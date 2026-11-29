@@ -841,7 +841,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         : <String, int>{};
     final order = sameRunners && old?['order'] is List
         ? List<String>.from(old!['order'] as List) : [...ids];
-    bool? force = sameRunners ? old?['force_third_out'] as bool? : null;
+    bool? force = sameRunners ? (old!['force_third_out'] as bool?) : null;
     final accept = await showDialog<bool>(
       context: context,
       builder: (dialog) => StatefulBuilder(
