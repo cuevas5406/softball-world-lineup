@@ -1,3 +1,4 @@
+import 'swl_cl_evidence.dart';
 import 'swl_secondary_actions.dart';
 import 'swl_double_play.dart';
 import 'swl_official_box_score.dart';
@@ -3171,6 +3172,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final first = bases['first'] == true;
     final second = bases['second'] == true;
     final third = bases['third'] == true;
+    final withoutError = <String, String>{};
+    final clEnabled = defensiveError && game['swl_cl_capture_enabled'] == true;
     int batterBase = 1;
     bool countRunsOnThirdOut = false;
     int? lastOutSource;
@@ -3207,6 +3210,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             },
           );
           final destinations = [firstTo, secondTo, thirdTo];
+          final clSources = clEnabled ? swlClAffectedSources(destinations) : const <int>[];
+          withoutError.removeWhere((key, _) =>
+            clSources.isEmpty || (key != '0' && !clSources.contains(int.parse(key))));
           final outCount = destinations.whereType<int>().where((d) => d < 0).length;
           final retired = destinations.indexWhere((d) => d != null && d < 0);
           final outSources = <int>[
@@ -3332,6 +3338,18 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   const Text(
                     'Esta jugada admite un solo out de corredor.',
                     style: TextStyle(color: Colors.amber, fontSize: 12)),
+                if (clSources.isNotEmpty)
+                  SwlClEvidenceFields(
+                    sources: clSources,
+                    values: withoutError,
+                    onChanged: (source, value) => update(() {
+                      if (value == null) {
+                        withoutError.remove(source);
+                      } else {
+                        withoutError[source] = value;
+                      }
+                    }),
+                  ),
                 if (defensiveError)
                   const Text('Se sumará 1 error al equipo a la defensa y 0 hits.',
                     style: TextStyle(color: Colors.amber, fontSize: 12)),
@@ -3354,6 +3372,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   (!defensiveError && outCount > 1) ? null : () =>
                   Navigator.pop(dialogContext, {
                     'p_batter_id': batterId,
+                    if (clSources.isNotEmpty) 'cl_evidence': {...withoutError},
                     'p_batter_base': batterBase,
                     'p_first_to': firstTo,
                     'p_second_to': secondTo,

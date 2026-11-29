@@ -750,7 +750,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         await _client.rpc(action == 'DOUBLE_PLAY'
             ? (rpcParams.containsKey('p_advances') ? 'swl_v57_double_play_advanced' : 'swl_v57_double_play') :
             action == 'FOUL' ? 'swl_v56_record_foul' : special ? (extendedBall
-              ? (action == 'ERROR' ? 'swl_v57_defensive_error' : 'swl_v57_batted_ball')
+              ? (action == 'ERROR' ? (hitParams?['cl_evidence'] == null
+                  ? 'swl_v57_defensive_error' : 'swl_v57_defensive_error_with_cl')
+                  : 'swl_v57_batted_ball')
               : 'swl_v56_special_play') : isHit ? 'swl_v56_apply_hit' :
             'swl_v56_record_plate_action', params: rpcParams)
             .timeout(const Duration(seconds: 12));

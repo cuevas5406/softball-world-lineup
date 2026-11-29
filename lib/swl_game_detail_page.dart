@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_game_box_data.dart';
+import 'swl_cl_evidence.dart';
 import 'swl_lineup_identity.dart';
 import 'swl_lineup_draft.dart';
 import 'swl_official_box_score.dart';
@@ -759,6 +760,96 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     );
   }
 
+  bool _reviewingCl = false;
+
+  Future<void> _reviewCleanRuns(SwlRow game) async {
+    if (_reviewingCl) return;
+    _reviewingCl = true;
+    try {
+      final result = await _client.rpc(
+        'swl_v57_cl_evidence',
+        params: {'p_game_id': widget.gameId},
+      ).timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      final rows = swlRows(result);
+      final candidate = await showModalBottomSheet<SwlRow>(
+        context: context,
+        builder: (sheet) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Revisar evidencia de carreras limpias')),
+              if (rows.isEmpty)
+                const ListTile(title: Text('No hay jugadas disponibles para revisar.')),
+              for (final row in rows)
+                ListTile(
+                  title: Text('Entrada ${row['inning']} · jugada ${row['play_version']}'),
+                  subtitle: Text(row['stale'] == true
+                      ? 'Revisar de nuevo tras una corrección'
+                      : 'Ver avance sin el error'),
+                  onTap: () => Navigator.pop(sheet, row),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || candidate == null) return;
+      final sources = candidate['sources'] as Map;
+      final values = Map<String, String>.from(candidate['facts'] as Map);
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+          builder: (_, update) => AlertDialog(
+            title: const Text('Revisar jugada sin el error'),
+            content: SingleChildScrollView(
+              child: SwlClEvidenceFields(
+                sources: [for (final n in [1, 2, 3]) if (sources.containsKey('$n')) n],
+                values: values,
+                onChanged: (key, value) => update(() {
+                  if (value == null) {
+                    values.remove(key);
+                  } else {
+                    values[key] = value;
+                  }
+                }),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Guardar evidencia')),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || accepted != true) return;
+      await _client.rpc(
+        'swl_v57_review_cl_evidence',
+        params: {
+          'p_game_id': widget.gameId,
+          'p_game_version': game['version'],
+          'p_play_version': candidate['play_version'],
+          'p_expected_revision': candidate['revision'],
+          'p_facts': values,
+        },
+      ).timeout(const Duration(seconds: 10));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Evidencia guardada.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo confirmar la revisión. Actualiza antes de reintentar.')),
+        );
+      }
+    } finally {
+      _reviewingCl = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final game = _game;
@@ -791,6 +882,14 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
           toolbarHeight: compact ? 44 : null,
           title: Text('$title · ${game['game_pin']}'),
           actions: [
+            if (widget.boxScore && !widget.spectator &&
+                game['swl_cl_capture_enabled'] == true &&
+                (game['status'] == 'IN_PROGRESS' || game['status'] == 'FINAL'))
+              IconButton(
+                onPressed: () => _reviewCleanRuns(game),
+                tooltip: 'Revisar evidencia de CL',
+                icon: const Icon(Icons.fact_check_outlined),
+              ),
             IconButton(
               onPressed: _read,
               tooltip: 'Actualizar',
