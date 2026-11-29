@@ -11,6 +11,7 @@ Future<bool?> showSwlLineupEditor(
   required Map<String, SwlRosterPlayer> roster,
   required SwlLineupDraft draft,
   ValueChanged<SwlLineupDraft>? onDraftChanged,
+  Widget? matchDetails,
   Map<String, String> unavailable = const {},
 }) {
   // Edit a detached copy: cancelling the dialog must never mutate the draft.
@@ -68,7 +69,14 @@ Future<bool?> showSwlLineupEditor(
             }
           }
           return AlertDialog(
-            title: Text('Elegir mi alineación · $teamName'),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Elegir mi alineación · $teamName'),
+                if (matchDetails != null) matchDetails,
+              ],
+            ),
             content: SizedBox(
               width: 450,
               child: ListView(
@@ -181,6 +189,7 @@ Future<bool?> showSwlLineupEditor(
                         draft: working,
                         roster: roster,
                         onChanged: onDraftChanged,
+                        matchDetails: matchDetails,
                         unavailable: unavailable.keys.toSet(),
                       ),
                     ),
@@ -215,10 +224,12 @@ class _SwlBattingOrderPage extends StatefulWidget {
     required this.draft,
     required this.roster,
     this.onChanged,
+    this.matchDetails,
     required this.unavailable,
   });
 
   final Set<String> unavailable;
+  final Widget? matchDetails;
   final SwlLineupDraft draft;
   final Map<String, SwlRosterPlayer> roster;
   final ValueChanged<SwlLineupDraft>? onChanged;
@@ -272,6 +283,11 @@ class _SwlBattingOrderPageState extends State<_SwlBattingOrderPage> {
       body: SafeArea(
         child: Column(
           children: [
+            if (widget.matchDetails case final Widget details)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: details,
+              ),
             // El pitcher puede ser un jugador defensivo que no batea.
             // Mostrar el roster completo, no solamente los bateadores.
             Padding(

@@ -1,3 +1,4 @@
+import 'swl_match_preparation.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_lineup_draft.dart';
 import 'swl_lineup_conflicts.dart';
@@ -55,6 +56,8 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
   final Map<String, String> _teamLogos = {};
   final Map<String, String> _teamColors = {};
   Map<String, dynamic>? _game;
+  final _preparation = ValueNotifier<SwlPreparationDetails?>(null);
+  bool _savingKnockout = false;
   final _scoreboard = ValueNotifier<SwlLiveScoreboardSnapshot?>(null);
   List<Map<String, dynamic>> _savedLineups = [];
   Map<String, String> _lineupPlayerNames = {};
@@ -251,6 +254,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         _recording = false;
         _scoringMessage = null;
       });
+      _preparation.value = swlPreparationDetails(game, _myTeamId(game));
       _scoreboard.value = SwlLiveScoreboardSnapshot.fromGame(game);
       _subscribe(game['id'].toString());
       await _refreshGame(afterCurrent: true);
@@ -301,6 +305,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           });
         }
         if (changed) {
+          _preparation.value = swlPreparationDetails(incoming, _myTeamId(incoming));
           _scoreboard.value = SwlLiveScoreboardSnapshot.fromGame(incoming);
         }
       }
@@ -978,6 +983,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
   @override
   void dispose() {
     _stopWatching();
+    _preparation.dispose();
     _scoreboard.dispose();
     _searchTimer?.cancel();
     _searchGeneration++;
@@ -1178,6 +1184,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           _client.auth.currentUser?.id == myId) {
         final save = await showSwlLineupEditor(
           context, teamName: teamName, roster: roster, draft: draft, unavailable: unavailable,
+          matchDetails: _matchPreparation(),
           onDraftChanged: (working) => persistDraft(jsonEncode(working.toLocalJson())),
         );
         if (save == null) persistDraft(previous);
@@ -1479,6 +1486,57 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       row['lineup'] is List && (row['lineup'] as List).isNotEmpty);
   }
 
+  Widget _matchPreparation({bool allowEditing = false}) =>
+      ValueListenableBuilder<SwlPreparationDetails?>(
+        valueListenable: _preparation,
+        builder: (_, details, _) {
+          final game = _game;
+          if (details == null || game == null || _myTeamId(game) == null) {
+            return const SizedBox.shrink();
+          }
+          return SwlMatchPreparation(
+            details: details,
+            onKnockoutChanged: allowEditing && !_savingKnockout &&
+                    !_startingGame && !_savingLineup &&
+                    swlCanChangeKnockout(game, _myTeamId(game))
+                ? _setKnockoutMode
+                : null,
+          );
+        },
+      );
+
+  Future<void> _setKnockoutMode(String mode) async {
+    final game = _game;
+    if (game == null || _savingKnockout || _startingGame || _savingLineup ||
+        !swlKnockoutLabels.containsKey(mode) ||
+        !swlCanChangeKnockout(game, _myTeamId(game)) ||
+        game['swl_knockout_mode'] == mode) {
+      return;
+    }
+    setState(() => _savingKnockout = true);
+    try {
+      final version = (game['version'] as num).toInt();
+      await _sendDecision(game['id'].toString(), version, 'KO_$mode');
+      if (!mounted || _game?['id'] != game['id']) return;
+      await _refreshGame(requireFresh: true, minimumVersion: version + 1);
+      if ((_game?['version'] as num?)?.toInt() == version ||
+          _game?['swl_knockout_mode'] != mode) {
+        throw StateError('La modalidad oficial no coincide con la solicitada.');
+      }
+    } catch (_) {
+      if (mounted && _game?['id'] == game['id']) {
+        await _refreshGame(afterCurrent: true);
+        if (mounted && _game?['id'] == game['id']) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No se pudo confirmar la modalidad de knockout. Revisa el valor mostrado.'),
+          ));
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _savingKnockout = false);
+    }
+  }
+
   Widget _teamConfirmationView() {
     final game = _game!;
     final myTeamId = _myTeamId(game);
@@ -1489,8 +1547,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         style: TextStyle(color: Colors.amber, fontSize: 20,
           fontWeight: FontWeight.bold)),
       const SizedBox(height: 10),
-      SelectableText('Partido ${game['game_pin'] ?? ''}',
-        style: const TextStyle(color: Colors.white70)),
+      _matchPreparation(),
       const SizedBox(height: 14),
       for (final side in [
         {'id': homeId, 'label': 'LOCAL'},
@@ -1550,7 +1607,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
 
   Future<void> _startGame() async {
     final game = _game;
-    if (_startingGame || _savingLineup || game == null || !_canStartGame(game)) return;
+    if (_startingGame || _savingLineup || _savingKnockout || game == null || !_canStartGame(game)) return;
     setState(() => _startingGame = true);
     String? correctionTeam;
     try {
@@ -1853,6 +1910,8 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       Text(_name(myTeamId), style: const TextStyle(color: Colors.white,
         fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
+      _matchPreparation(allowEditing: true),
+      if (_savingKnockout) const Text('Guardando modalidad de knockout…'),
       _lineupStatus(myTeamId, 'Mi alineación'),
       if (_lineupsError != null)
         Text(_lineupsError!, style: const TextStyle(color: Colors.orangeAccent)),
@@ -1882,31 +1941,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
             if (swlDefenseIssue(defense) case final String issue)
               Text('${_name(row['team_id'])} · $issue',
                 style: const TextStyle(color: Colors.amber)),
-      if (game['status'] == 'SCHEDULED' && myTeamId == homeId &&
-          game['swl_knockout_mode'] is String)
-        ListTile(
-          title: const Text('Regla de knockout'),
-          trailing: DropdownButton<String>(
-            value: game['swl_knockout_mode'] as String,
-            items: const [
-              DropdownMenuItem(value: 'AUTO', child: Text('Automático')),
-              DropdownMenuItem(value: 'CONSULT', child: Text('Consultar a ambos')),
-              DropdownMenuItem(value: 'DISABLED', child: Text('Sin knockout')),
-            ],
-            onChanged: (mode) async {
-              if (mode == null) return;
-              try {
-                await _sendDecision(game['id'].toString(), (game['version'] as num).toInt(), 'KO_$mode');
-              } catch (error) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('No se guardó la regla: $error')));
-              }
-            },
-          ),
-        ),
       if (game['status'] == 'SCHEDULED' && myTeamId == homeId)
         FilledButton(
-          onPressed: _startingGame || _savingLineup || !_canStartGame(game)
+          onPressed: _startingGame || _savingLineup || _savingKnockout || !_canStartGame(game)
                 ? null : _startGame,
           child: Text(_startingGame ? 'INICIANDO…' : 'INICIAR PARTIDO'),
         ),
@@ -1970,6 +2007,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
 
   void _leaveGame() {
     _stopWatching();
+    _preparation.value = null;
     setState(() {
       _game = null;
       _teamConfirmed = false;

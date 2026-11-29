@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_lineup_draft.dart';
 import 'package:softball_world_lineup/swl_lineup_editor.dart';
+import 'package:softball_world_lineup/swl_match_preparation.dart';
 import 'package:softball_world_lineup/swl_roster_repository.dart';
 
 void main() {
@@ -35,6 +36,9 @@ void main() {
                   teamName: 'Equipo',
                   roster: roster,
                   draft: draft,
+                  matchDetails: const SwlMatchPreparation(
+                    details: (pin: 'SWL-012345', knockout: 'CONSULT'),
+                  ),
                 );
                 if (result == true) {
                   confirmed = draft.saveParameters(
@@ -54,6 +58,8 @@ void main() {
     await tester.tap(find.text('ABRIR'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('PIN · SWL-012345'), findsOneWidget);
+    expect(find.text('Consultar a ambos mánagers'), findsOneWidget);
 
     // The compact roster page no longer exposes defensive ChoiceChips.
     // Defense is assigned on the second page, only for selected players.
@@ -62,6 +68,7 @@ void main() {
     await tester.tap(find.text('CONTINUAR · 9 SELECCIONADOS'));
     await tester.pumpAndSettle();
     expect(find.byType(ReorderableListView), findsOneWidget);
+    expect(find.text('PIN · SWL-012345'), findsOneWidget);
     expect(find.textContaining('Asigna un pitcher titular'), findsOneWidget);
     expect(draft.pitcherId, isNull);
     expect(find.text('GUARDAR ALINEACIÓN'), findsOneWidget);
