@@ -128,7 +128,13 @@ class SwlPitchRunCredit {
     Map<Object?, int> creditedOuts,
   ) {
     plays.sort((a, b) => (a['version'] as num).compareTo(b['version'] as num));
+    final hasEvidence = plays.any((play) =>
+        play['event_data'] is Map &&
+        (play['event_data']['cl_errorless'] is Map ||
+          play['event_data']['cl_evidence'] is Map));
+    final collectiveReplay = hasEvidence ? swlReplayErrorlessHalf(plays) : null;
     final bases = <String, _Runner>{};
+    final stintReplays = <int, SwlErrorlessHalf>{};
     final stintMisses = <int, int>{};
     final stintUnknownOuts = <int, int>{};
     var stint = 0;
@@ -153,6 +159,14 @@ class SwlPitchRunCredit {
         activePitcher = pitcher;
         stintMisses[++stint] = missedOuts;
         stintUnknownOuts[stint] = unknownOuts;
+        // Relevistas begin with actual outs, not theoretical outs recorded
+        // before they entered. Use an independent replay when real bases
+        // are known empty; otherwise retain the inherited-runner fallback.
+        if (hasEvidence && bases.isEmpty) {
+          stintReplays[stint] = swlReplayErrorlessHalf(
+            plays.skip(playIndex), outs: actualOuts,
+          );
+        }
       }
       if (type == 'SUBSTITUTION') {
         final runner = bases.remove(data['outgoing_player_id']);
@@ -356,9 +370,19 @@ class SwlPitchRunCredit {
             };
           }
         }
+        final teamReplayResult = switch (collectiveReplay?.result(id)) {
+          SwlErrorlessRun.scored => _EarnedStatus.earned,
+          SwlErrorlessRun.retired => _EarnedStatus.unearned,
+          _ => null,
+        };
+        final pitcherReplayResult = switch (stintReplays[runner.stint]?.result(id)) {
+          SwlErrorlessRun.scored => _EarnedStatus.earned,
+          SwlErrorlessRun.retired => _EarnedStatus.unearned,
+          _ => null,
+        };
         final pitcherStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
-            : review?.pitcher ?? replayResult ??
+            : review?.pitcher ?? pitcherReplayResult ?? replayResult ??
                 onThisPlay(pitcherOuts, pitcherOuts + unknownOuts + ambiguousPitcherOuts -
                     (stintUnknownOuts[runner.stint] ?? 0)) ??
                 infer(
@@ -368,7 +392,7 @@ class SwlPitchRunCredit {
                 );
         final teamStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
-            : review?.team ?? replayResult ??
+            : review?.team ?? teamReplayResult ?? replayResult ??
                 onThisPlay(projected, projected + unknownOuts + ambiguousTeamOuts) ??
                 infer(projected, projected + unknownOuts + ambiguousTeamOuts);
         if (pitcherStatus == _EarnedStatus.unknown) {

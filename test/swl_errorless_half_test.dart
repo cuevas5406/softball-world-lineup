@@ -42,6 +42,31 @@ void main() {
     expect(outcome, SwlErrorlessRun.scored);
   });
 
+  test('la media entrada conserva al anotador real fuera de las bases reales', () {
+    final timeline = <Map<String, dynamic>>[
+      {'event_type': 'HIT', 'event_data': {'batter_id': 'scored', 'batter_base': 3}},
+      {'event_type': 'RUNNER_MOVE', 'event_data': {'advance_cause': 'PASSED_BALL'}},
+    ];
+    expect(swlReplayErrorlessHalf(timeline).knownBases, {'scored': 3});
+    final hit = {'event_type': 'HIT', 'event_data': {
+      'batter_id': 'double', 'batter_base': 2,
+      'cl_errorless': {'destinations': {'scored': 4, 'double': 2}},
+    }};
+    expect(
+      swlReplayErrorlessHalf([...timeline, hit]).result('scored'),
+      SwlErrorlessRun.scored,
+    );
+    expect(
+      swlReplayErrorlessHalf([...timeline, {
+        'event_type': 'HIT', 'event_data': {
+          'batter_id': 'double', 'batter_base': 2,
+          'cl_errorless': {'destinations': <String, int>{}},
+        },
+      }]).result('scored'),
+      SwlErrorlessRun.unknown,
+    );
+  });
+
   test('destinos contradictorios no cuentan como outs ni como carreras', () {
     final half = SwlErrorlessHalf(outs: 2, runners: {'a': 1, 'b': 2});
     half.apply({'a': 3, 'b': 3, 'new': 0}, batter: 'new');

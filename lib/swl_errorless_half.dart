@@ -13,6 +13,9 @@ class SwlErrorlessHalf {
   final _retired = <String>{};
   bool _uncertain = false;
 
+  Map<String, int>? get knownBases =>
+      _uncertain || _outs >= 3 ? null : Map.unmodifiable(_runners);
+
   void markUncertain() => _uncertain = true;
 
   SwlErrorlessRun result(String id) {
@@ -112,8 +115,21 @@ SwlErrorlessRun swlReplayPassedBallRun(
   required int base,
   required int outs,
 }) {
-  final replay = SwlErrorlessHalf(outs: outs, runners: {scorer: base});
-  for (final play in plays.skip(start + 1)) {
+  final replay = swlReplayErrorlessHalf(
+    plays.skip(start + 1), outs: outs, runners: {scorer: base},
+  );
+  return replay.result(scorer);
+}
+
+/// Replays all runners in the alternative state. Results already certified
+/// survive the first incomplete or contradictory event.
+SwlErrorlessHalf swlReplayErrorlessHalf(
+  Iterable<Map<String, dynamic>> plays, {
+  int outs = 0,
+  Map<String, int> runners = const {},
+}) {
+  final replay = SwlErrorlessHalf(outs: outs, runners: runners);
+  for (final play in plays) {
     final data = play['event_data'];
     if (data is! Map) {
       replay.markUncertain();
@@ -138,6 +154,25 @@ SwlErrorlessRun swlReplayPassedBallRun(
       );
     } else if (type == 'HIT' && data['batter_base'] == 4 && batter is String) {
       replay.homeRun(batter);
+    } else if (type == 'HIT' && batter is String && replay._runners.isEmpty &&
+        data['batter_base'] is int) {
+      replay.apply({batter: data['batter_base'] as int}, batter: batter);
+    } else if (type == 'ERROR' && data['cl_evidence'] is Map) {
+      final evidence = data['cl_evidence'] as Map;
+      final facts = evidence['facts'];
+      final sources = evidence['sources'];
+      if (facts is! Map || sources is! Map || batter is! String ||
+          sources['0'] != batter || replay._runners.entries.any((e) =>
+              sources['${e.value}'] != e.key)) {
+        replay.markUncertain();
+        break;
+      }
+      const bases = {'OUT': 0, 'FIRST': 1, 'SECOND': 2, 'THIRD': 3, 'SCORED': 4};
+      replay.apply({
+        for (final id in [...replay._runners.keys, batter])
+          for (final entry in sources.entries.where((e) => e.value == id))
+            if (bases[facts[entry.key]] case final int destination) id: destination,
+      }, batter: batter);
     } else if (type == 'BALL' && data['plate_appearance_completed'] == true && batter is String) {
       replay.walk(batter);
     } else if (type == 'OUT' ||
@@ -151,7 +186,7 @@ SwlErrorlessRun swlReplayPassedBallRun(
         break;
       }
       replay.replace(outgoing, incoming);
-      if (scorer == outgoing) scorer = incoming;
+
     } else if (type == 'UNDO_OUT' || type == 'PITCHER_CHANGE' ||
         (const {'BALL', 'STRIKE', 'FOUL'}.contains(type) &&
           data['plate_appearance_completed'] != true)) {
@@ -164,8 +199,6 @@ SwlErrorlessRun swlReplayPassedBallRun(
       replay.markUncertain();
       break;
     }
-    final outcome = replay.result(scorer);
-    if (outcome != SwlErrorlessRun.unknown) return outcome;
   }
-  return replay.result(scorer);
+  return replay;
 }

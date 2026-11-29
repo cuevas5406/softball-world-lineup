@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_game_box_data.dart';
 import 'swl_cl_evidence.dart';
+import 'swl_errorless_half.dart';
 import 'swl_lineup_identity.dart';
 import 'swl_lineup_draft.dart';
 import 'swl_official_box_score.dart';
@@ -177,6 +178,8 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                   'event_data': {
                     if (event['event_data'] case final Map data) ...data,
                     'cl_evidence': captured,
+                    if (captured['cl_errorless'] case final Map alternative)
+                      'cl_errorless': alternative,
                   },
                 }
               else
@@ -786,6 +789,128 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     );
   }
 
+  Future<void> _reviewAlternativeDestinations(SwlRow game) async {
+    final uid = _client.auth.currentUser?.id;
+    final visiting = uid != null && uid == game['away_manager_id'];
+    if (!visiting && (uid == null || uid != game['home_manager_id'])) return;
+    final undone = {
+      for (final event in _events)
+        if (event['event_type'] == 'UNDO_OUT' && event['event_data'] is Map)
+          event['event_data']['reverts_version'],
+    };
+    final halves = <Object?, List<SwlRow>>{};
+    final targets = <(SwlRow, Map<String, int>)>[];
+    for (final event in _events) {
+      if (event['is_top'] != visiting || undone.contains(event['version'])) continue;
+      final history = halves.putIfAbsent(event['inning'], () => []);
+      final data = event['event_data'];
+      if (event['event_type'] == 'HIT' && data is Map &&
+          data['batter_base'] != 4 && data['batter_id'] is String &&
+          history.any((e) => e['event_data'] is Map &&
+              e['event_data']['cl_evidence'] is Map)) {
+        final bases = swlReplayErrorlessHalf(history).knownBases;
+        if (bases != null && bases.isNotEmpty && !bases.containsKey(data['batter_id'])) {
+          targets.add((event, bases));
+        }
+      }
+      history.add(event);
+    }
+    final selected = await showModalBottomSheet<(SwlRow, Map<String, int>)>(
+      context: context,
+      builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
+        const ListTile(title: Text('Destinos en la entrada reconstruida')),
+        if (targets.isEmpty)
+          const ListTile(title: Text('No hay batazos con bases alternativas verificables.')),
+        for (final target in targets)
+          ListTile(
+            title: Text('Entrada ${target.$1['inning']} · jugada ${target.$1['version']}'),
+            onTap: () => Navigator.pop(sheet, target),
+          ),
+      ])),
+    );
+    if (!mounted || selected == null) return;
+    final (event, bases) = selected;
+    final data = event['event_data'] as Map;
+    final old = data['cl_errorless'] as Map?;
+    final ids = [...bases.keys, data['batter_id'] as String];
+    final recorded = old?['destinations'];
+    final sameRunners = recorded is Map && recorded.length == ids.length &&
+        ids.every(recorded.containsKey);
+    final values = sameRunners
+        ? Map<String, int>.from(recorded)
+        : <String, int>{};
+    final order = sameRunners && old?['order'] is List
+        ? List<String>.from(old!['order'] as List) : [...ids];
+    bool? force = sameRunners ? old?['force_third_out'] as bool? : null;
+    final accept = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (_, update) => AlertDialog(
+          title: const Text('Revisar destinos alternativos'),
+          content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Ordena los retiros y cruces tal como habrían ocurrido.'),
+              for (var i = 0; i < order.length; i++)
+                Row(children: [
+                  Expanded(child: DropdownButtonFormField<int>(
+                    key: ValueKey(order[i]),
+                    initialValue: values[order[i]],
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: _name(order[i])),
+                    items: [
+                      for (final (n, label) in const [(0,'Out'),(1,'Primera'),(2,'Segunda'),(3,'Tercera'),(4,'Anota')])
+                        if (n == 0 || n >= (bases[order[i]] ?? 1))
+                          DropdownMenuItem(value: n, child: Text(label)),
+                    ],
+                    onChanged: (value) => update(() {
+                      if (value != null) values[order[i]] = value;
+                    }),
+                  )),
+                  IconButton(
+                    tooltip: 'Subir en el orden',
+                    icon: const Icon(Icons.arrow_upward),
+                    onPressed: i == 0 ? null : () => update(() {
+                      order.insert(i - 1, order.removeAt(i));
+                    }),
+                  ),
+                ]),
+              if (values.values.contains(0) && values.values.contains(4))
+                DropdownButtonFormField<bool>(
+                  initialValue: force,
+                  decoration: const InputDecoration(labelText: 'Tercer out alternativo'),
+                  items: const [
+                    DropdownMenuItem(value: true, child: Text('Forzado o bateador antes de primera')),
+                    DropdownMenuItem(value: false, child: Text('Jugada de tiempo')),
+                  ],
+                  onChanged: (value) => update(() => force = value),
+                ),
+            ],
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: ids.every(values.containsKey) ? () => Navigator.pop(dialog, true) : null,
+              child: const Text('Guardar evidencia'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || accept != true) return;
+    await _client.rpc('swl_v57_review_cl_destinations', params: {
+      'p_game_id': widget.gameId,
+      'p_game_version': game['version'],
+      'p_play_version': event['version'],
+      'p_expected_revision': old?['revision'] ?? 0,
+      'p_destinations': values,
+      'p_order': order,
+      'p_force_third': force,
+    }).timeout(const Duration(seconds: 10));
+    if (mounted) await _read();
+  }
+
   bool _reviewingCl = false;
 
   Future<void> _reviewCleanRuns(SwlRow game) async {
@@ -805,6 +930,10 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
             shrinkWrap: true,
             children: [
               const ListTile(title: Text('Revisar evidencia de carreras limpias')),
+              ListTile(
+                title: const Text('Revisar destino en un batazo posterior'),
+                onTap: () => Navigator.pop(sheet, {'later': true}),
+              ),
               if (rows.isEmpty)
                 const ListTile(title: Text('No hay jugadas disponibles para revisar.')),
               for (final row in rows)
@@ -820,6 +949,10 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         ),
       );
       if (!mounted || candidate == null) return;
+      if (candidate['later'] == true) {
+        await _reviewAlternativeDestinations(game);
+        return;
+      }
       final sources = candidate['sources'] as Map;
       final values = Map<String, String>.from(candidate['facts'] as Map);
       final accepted = await showDialog<bool>(
