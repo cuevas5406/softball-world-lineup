@@ -563,7 +563,6 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     final runs = swlStat(game[isHome ? 'home_runs' : 'away_runs']);
     final bTotal = SwlGameBoxData.total(bats.values, 11);
     bTotal[2] = runs;
-    final pTotal = SwlGameBoxData.total(throws.values, 10);
     List<String> battingLine(List<int> row, {bool total = false}) => [
       for (var i = 0; i < row.length; i++)
         if ((i == 2 && !total && stats.incompleteRuns.contains(team)) ||
@@ -572,17 +571,6 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         else
           '${row[i]}',
       SwlGameBoxData.average(row),
-    ];
-    List<String> pitchingLine(List<int> row, {String? pitcher}) => [
-      SwlGameBoxData.ip(row[0]),
-      '${row[1]}',
-      pitcher == null
-          ? '$runsAllowed'
-          : stats.runCredit.runsLabel(team, pitcher),
-      pitcher == null
-          ? stats.runCredit.cleanTotalLabel(team)
-          : stats.runCredit.cleanLabel(team, pitcher),
-      for (final n in row.skip(4)) '$n',
     ];
     final positions = lineup['defensive_positions'];
     final substitutions = _substitutions(team);
@@ -611,9 +599,9 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
           for (final id in orderedPitchers)
             (
               _name(id),
-              pitchingLine(throws[id] ?? List.filled(10, 0), pitcher: id),
+              stats.pitchingLine(team, pitcher: id, runsAllowed: runsAllowed),
             ),
-          ('Total', pitchingLine(pTotal)),
+          ('Total', stats.pitchingLine(team, runsAllowed: runsAllowed)),
         ],
       ),
       (

@@ -10,6 +10,12 @@ class SwlGameBoxData {
   final Map<String, Map<String, List<int>>> pitching = {};
   final Map<String, List<int?>> innings = {};
   final Set<String> incompletePitching = {};
+  final _battersFaced = <String, Map<String, int>>{};
+  final _teamBattersFaced = <String, int>{};
+  final _unassignedBatters = <String>{};
+  final _unknownBattersFaced = <String>{};
+  final _unknownOuts = <String, Set<String?>>{};
+  final _unknownBaserunners = <String, Set<String?>>{};
   final Set<String> incompleteRuns = {};
   final Set<String> incompleteRbi = {};
 
@@ -38,6 +44,9 @@ class SwlGameBoxData {
     'B',
     'S',
     'P',
+    'ERA',
+    'WHIP',
+    'BF',
   ];
   static const contact = {
     'HIT',
@@ -64,7 +73,10 @@ class SwlGameBoxData {
           int.tryParse('${e['event_data']['reverts_version']}'),
     };
     runCredit = SwlPitchRunCredit(game, events, pitches, undone);
-    final credited = {for (final p in pitches) p['version']};
+    final credits = <Object?, List<SwlRow>>{};
+    for (final pitch in pitches) {
+      (credits[pitch['version']] ??= []).add(pitch);
+    }
     for (final (team, side) in [(home, 'home'), (away, 'away')]) {
       if (team is! String) continue;
       final inning = swlStat(game['inning']);
@@ -82,6 +94,7 @@ class SwlGameBoxData {
       final defense = (team == home ? away : home) as String;
       final type = event['event_type'];
       final d = event['event_data'];
+      _recordAdvancedPitching(defense, type, d, credits[event['version']]);
       if (d is! Map) continue;
       final complete = d['plate_appearance_completed'] == true;
       final hit = type == 'HIT';
@@ -129,7 +142,7 @@ class SwlGameBoxData {
       }
       if ((contact.contains(type) ||
               const {'BALL', 'STRIKE', 'FOUL'}.contains(type)) &&
-          !credited.contains(event['version'])) {
+          !credits.containsKey(event['version'])) {
         incompletePitching.add(defense);
       }
     }
@@ -197,6 +210,92 @@ class SwlGameBoxData {
     }
   }
 
+  void _recordAdvancedPitching(
+    String defense,
+    Object? type,
+    Object? data,
+    List<SwlRow>? credits,
+  ) {
+    final pitch = credits?.length == 1 ? credits!.single : null;
+    final details = data is Map ? data : const {};
+    final rowOwner = pitch?['pitcher_id'];
+    final eventOwner = details['pitcher_id'];
+    final owner = switch ((rowOwner, eventOwner)) {
+      (final String row, final String event) when row != event => null,
+      (final String row, _) => row,
+      (null, final String event) when credits == null => event,
+      _ => null,
+    };
+    final complete = details['plate_appearance_completed'];
+    final isCountEvent = type == 'BALL' || type == 'STRIKE';
+    final terminalCredit = switch (type) {
+      'BALL' => pitch?['walks'],
+      'STRIKE' => pitch?['strikes_out'],
+      _ => null,
+    };
+    final appearance = contact.contains(type) ||
+        (isCountEvent && (complete == true ||
+            (complete == null && terminalCredit == 1)));
+    final ambiguousCount =
+        isCountEvent && complete == null && terminalCredit == null;
+    if (appearance) {
+      _teamBattersFaced.update(defense, (n) => n + 1, ifAbsent: () => 1);
+      if (owner == null) {
+        _unassignedBatters.add(defense);
+      } else {
+        final pitchers = _battersFaced.putIfAbsent(defense, () => {});
+        pitchers.update(owner, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    if (ambiguousCount) _unknownBattersFaced.add(defense);
+
+    final canRecordOut = appearance || ambiguousCount || type == 'RUNNER_OUT';
+    if ((canRecordOut || pitch != null) &&
+        (pitch?['outs'] is! int || owner == null)) {
+      (_unknownOuts[defense] ??= {}).add(owner);
+    }
+    final canPutOnBase = type == 'HIT' ||
+        (type == 'BALL' && (appearance || ambiguousCount));
+    if ((canPutOnBase || pitch != null) &&
+        (pitch?['hits'] is! int || pitch?['walks'] is! int || owner == null)) {
+      (_unknownBaserunners[defense] ??= {}).add(owner);
+    }
+  }
+
+  List<String> pitchingLine(String team, {String? pitcher, required int runsAllowed}) {
+    const size = 10;
+    final pitchers = pitching[team];
+    final row = pitcher == null
+        ? total(pitchers?.values ?? const <List<int>>[], size)
+        : pitchers?[pitcher] ?? List<int>.filled(size, 0);
+    final outs = row[0];
+    final clean = pitcher == null
+        ? runCredit.cleanTotal(team)
+        : runCredit.cleanRuns(team, pitcher);
+    bool incomplete(Map<String, Set<String?>> values) {
+      final unknown = values[team];
+      return unknown != null &&
+          (pitcher == null || unknown.contains(null) || unknown.contains(pitcher));
+    }
+    final hasInnings = outs > 0 && !incomplete(_unknownOuts);
+    final bf = _unknownBattersFaced.contains(team) ||
+            (pitcher != null && _unassignedBatters.contains(team))
+        ? '—'
+        : '${pitcher == null ? _teamBattersFaced[team] ?? 0 : _battersFaced[team]?[pitcher] ?? 0}';
+    return [
+      ip(outs),
+      '${row[1]}',
+      pitcher == null ? '$runsAllowed' : runCredit.runsLabel(team, pitcher),
+      pitcher == null ? runCredit.cleanTotalLabel(team) : runCredit.cleanLabel(team, pitcher),
+      for (final n in row.skip(4)) '$n',
+      hasInnings && clean != null ? (18 * clean / outs).toStringAsFixed(2) : '—',
+      hasInnings && !incomplete(_unknownBaserunners)
+          ? (3 * (row[1] + row[4]) / outs).toStringAsFixed(2)
+          : '—',
+      bf,
+    ];
+  }
+
   /// A defensive error was recorded without a pitching row in LAB.
   /// Reconcile its owner from both directions of the official timeline.
   static List<SwlRow> _creditDefensiveErrors(
@@ -253,6 +352,8 @@ class SwlGameBoxData {
           'version': version,
           'pitcher_id': before,
           'outs': data['outs_added'],
+          'walks': 0,
+          'hits': 0,
         });
       }
     }

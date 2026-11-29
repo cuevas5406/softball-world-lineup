@@ -1,7 +1,6 @@
 import 'swl_cl_evidence.dart';
 import 'swl_secondary_actions.dart';
 import 'swl_double_play.dart';
-import 'swl_official_box_score.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_history_events.dart';
 import 'swl_roster_repository.dart';
@@ -3613,7 +3612,19 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           if (widget.onLiveDetails case final VoidCallback open)
             _secondaryAction('Compartir Box Score', open)
           else
-            SwlShareBoxScoreButton(gameId: snapshot!.gameId),
+            _secondaryAction('Compartir Box Score', () {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SwlGameDetailPage(
+                  gameId: snapshot!.gameId,
+                  boxScore: true,
+                  spectator: widget.spectator != null,
+                  teamName: (id) => id == snapshot!.homeTeamId
+                      ? homeName : visitorName,
+                  teamLogo: (id) => id == snapshot!.homeTeamId
+                      ? widget.homeLogo : widget.awayLogo,
+                ),
+              ));
+            }),
         if (snapshot != null) ..._matchDecisionButtons(snapshot, userId, labels: true),
         if (snapshot?.status == 'CANCELLED')
           const Text('Partido cancelado por ambos mánagers'),

@@ -22,12 +22,13 @@ SwlRow play(int version, String type, SwlRow data) => {
   'event_data': data,
 };
 
-SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0}) =>
+SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int walks = 0}) =>
     {
       'version': version,
       'pitcher_id': id,
       'outs': outs,
       'hits': hits,
+      'walks': walks,
       'strikes_out': k,
     };
 
@@ -127,4 +128,120 @@ void main() {
     expect(stats.incompleteRuns, {'away'});
     expect(stats.incompletePitching, {'home'});
   });
+  List<String> advanced(SwlGameBoxData stats, {String? pitcher = 'p'}) =>
+      stats.pitchingLine('home', pitcher: pitcher, runsAllowed: 1).sublist(10);
+
+  test('ERA y WHIP usan outs reales, BF existe sin outs', () {
+    for (final (outs, era, whip) in [
+      (0, '—', '—'),
+      (1, '18.00', '3.00'),
+      (2, '9.00', '1.50'),
+      (14, '1.29', '0.21'),
+    ]) {
+      final stats = SwlGameBoxData(
+        game(awayRuns: 1),
+        [
+          play(1, 'HIT', {
+            'batter_id': 'scorer',
+            'batter_base': 4,
+            'runs': 1,
+            'scoring_player_ids': ['scorer'],
+          }),
+          for (var i = 0; i < outs; i++)
+            play(i + 2, 'OUT', {'batter_id': 'b$i'}),
+        ],
+        [
+          pitch(1, 'p', hits: 1),
+          for (var i = 0; i < outs; i++) pitch(i + 2, 'p', outs: 1),
+        ],
+      );
+      expect(advanced(stats), [era, whip, '${outs + 1}']);
+      expect(advanced(stats, pitcher: null), [era, whip, '${outs + 1}']);
+    }
+  });
+
+  test('BF usa el crédito del desenlace tras un relevo y una sustitución', () {
+    final stats = SwlGameBoxData(
+      game(),
+      [
+        play(1, 'BALL', {'batter_id': 'original'}),
+        play(2, 'SUBSTITUTION', {'incoming_player_id': 'pinch'}),
+        play(3, 'FOUL', {'batter_id': 'pinch'}),
+        play(4, 'BALL', {
+          'batter_id': 'pinch', 'plate_appearance_completed': true,
+        }),
+        play(5, 'SACRIFICE_FLY', {'batter_id': 'next'}),
+        play(6, 'DOUBLE_PLAY', {'batter_id': 'third'}),
+        play(7, 'UNDO_OUT', {'reverts_version': 6}),
+        play(8, 'ERROR', {'batter_id': 'third'}),
+      ],
+      [
+        pitch(1, 'p'),
+        pitch(3, 'relief'),
+        pitch(4, 'relief', walks: 1),
+        pitch(5, 'relief', outs: 1),
+        pitch(6, 'relief', outs: 2),
+        pitch(8, 'relief'),
+      ],
+    );
+    expect(advanced(stats), ['—', '—', '0']);
+    expect(advanced(stats, pitcher: 'relief'), ['0.00', '3.00', '3']);
+    expect(advanced(stats, pitcher: null), ['0.00', '3.00', '3']);
+  });
+
+  test('los totales usan outs y carreras, con revisión de un corredor heredado', () {
+    for (final decision in [null, 'EARNED', 'UNEARNED']) {
+      final stats = SwlGameBoxData(
+        game(awayRuns: 1),
+        [
+          play(1, 'OUT', {'batter_id': 'first'}),
+          play(2, 'HIT', {'batter_id': 'runner', 'batter_base': 1}),
+          play(3, 'RUNNER_MOVE', {
+            'runner_id': 'runner',
+            'advance_cause': 'PASSED_BALL',
+            'runs': 1,
+            'scoring_player_ids': ['runner'],
+            if (decision != null) 'cl_reconstruction': {
+              'schema': 1,
+              'runs': {
+                'runner': {
+                  'pitcher_id': 'p', 'pitcher': decision, 'team': decision,
+                },
+              },
+            },
+          }),
+          play(4, 'OUT', {'batter_id': 'second'}),
+          play(5, 'OUT', {'batter_id': 'third'}),
+        ],
+        [
+          pitch(1, 'p', outs: 1), pitch(2, 'p', hits: 1),
+          pitch(3, 'relief'), pitch(4, 'relief', outs: 1),
+          pitch(5, 'relief', outs: 1),
+        ],
+      );
+      expect(advanced(stats), [
+        decision == null ? '—' : decision == 'EARNED' ? '18.00' : '0.00',
+        '3.00', '2',
+      ]);
+      expect(advanced(stats, pitcher: 'relief'), ['0.00', '0.00', '2']);
+      expect(advanced(stats, pitcher: null), [
+        decision == null ? '—' : decision == 'EARNED' ? '6.00' : '0.00',
+        '1.00', '4',
+      ]);
+    }
+  });
+
+  test('no inventa WHIP ni BF individuales cuando falta crédito histórico', () {
+    final stats = SwlGameBoxData(
+      game(),
+      [
+        play(1, 'OUT', {'batter_id': 'first'}),
+        play(2, 'HIT', {'batter_id': 'runner', 'batter_base': 1}),
+      ],
+      [pitch(1, 'p', outs: 1)],
+    );
+    expect(advanced(stats), ['—', '—', '—']);
+    expect(advanced(stats, pitcher: null), ['—', '—', '2']);
+  });
+
 }

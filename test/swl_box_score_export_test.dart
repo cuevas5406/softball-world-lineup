@@ -88,6 +88,16 @@ void main() {
       )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
       final sample = result()..['code'] = 'SWL-DEMO';
       sample['finish'] = 'Datos sintéticos de verificación';
+      final stats = SwlGameBoxData(
+        {'home_team_id': 'h', 'away_team_id': 'a', 'inning': 1},
+        [
+          {'version': 1, 'event_type': 'OUT', 'inning': 1,
+           'batting_team_id': 'a', 'event_data': {'batter_id': 'opponent'}},
+        ],
+        [{'version': 1, 'pitcher_id': 'p', 'outs': 1, 'hits': 0, 'walks': 0}],
+      );
+      expect(stats.pitchingLine('h', pitcher: 'p', runsAllowed: 0).sublist(10),
+          ['0.00', '0.00', '1']);
       final report = SwlOfficialBoxScore(
         sample,
         reports: {
@@ -140,11 +150,11 @@ void main() {
                 rows: [
                   (
                     'Lanzador de muestra · #1',
-                    ['6.0', '4', '3', '≥2', '0', '2', '1', '5', '11', '28'],
+                    stats.pitchingLine(team, pitcher: 'p', runsAllowed: 0),
                   ),
                   (
                     'Total',
-                    ['6.0', '4', '3', '≥2', '0', '2', '1', '5', '11', '28'],
+                    stats.pitchingLine(team, runsAllowed: 0),
                   ),
                 ],
               ),

@@ -572,7 +572,7 @@ class SwlOfficialBoxScore {
           24 + nameWidth + (column - 1) * cell,
           y + 13,
           cell,
-          block.first.length > 8 ? 21 : 24,
+          block.first.length > 13 ? 17 : block.first.length > 8 ? 21 : 24,
         );
       }
     }
