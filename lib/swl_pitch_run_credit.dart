@@ -6,6 +6,31 @@ typedef _Runner = ({
 });
 typedef _Play = Map<String, dynamic>;
 
+enum _EarnedStatus { earned, unearned, unknown }
+
+/// Optional server projection for a reviewed run, keyed by its scorer UUID.
+({ _EarnedStatus pitcher, _EarnedStatus team })? _reviewForRun(
+  Object? projection,
+  String runnerId,
+  String owner,
+) {
+  if (projection is! Map || projection['schema'] != 1) return null;
+  final runs = projection['runs'];
+  if (runs is! Map) return null;
+  final run = runs[runnerId];
+  if (run is! Map || run['pitcher_id'] != owner) return null;
+
+  _EarnedStatus? parse(Object? value) => switch (value) {
+    'EARNED' => _EarnedStatus.earned,
+    'UNEARNED' => _EarnedStatus.unearned,
+    'UNKNOWN' => _EarnedStatus.unknown,
+    _ => null,
+  };
+  final pitcher = parse(run['pitcher']);
+  final team = parse(run['team']);
+  return pitcher == null || team == null ? null : (pitcher: pitcher, team: team);
+}
+
 /// Replays each half with the UUIDs and versions recorded by the server.
 class SwlPitchRunCredit {
   final firstPitchVersion = <String, int>{};
@@ -220,7 +245,8 @@ class SwlPitchRunCredit {
           _unknownTeamEarned.add(team);
           continue;
         }
-        (charged[team] ??= {}).update(owner!, (n) => n + 1, ifAbsent: () => 1);
+        final chargedPitcher = owner!;
+        (charged[team] ??= {}).update(chargedPitcher, (n) => n + 1, ifAbsent: () => 1);
         final ambiguousTeamOuts =
             ambiguousErrorOuts.values.fold(0, (a, b) => a + b);
         final ambiguousPitcherOuts = ambiguousErrorOuts.entries
@@ -235,27 +261,38 @@ class SwlPitchRunCredit {
                 .where((entry) => entry.key >= runner.stint)
                 .fold(0, (outs, entry) => outs + entry.value) -
             ambiguousPitcherOuts;
-        if (!runner.reachedOnError && pitcherOuts < 3) {
-          if ((uncertainAdvance && !homer) ||
-              pitcherOuts +
-                      unknownOuts + ambiguousPitcherOuts -
-                      (stintUnknownOuts[runner.stint] ?? 0) >=
-                  3) {
-            (_unknownEarned[team] ??= {}).add(owner);
-          } else {
-            (earned[team] ??= {}).update(
-              owner,
-              (n) => n + 1,
-              ifAbsent: () => 1,
-            );
+        _EarnedStatus infer(int certainOuts, int possibleOuts) {
+          if (runner.reachedOnError || certainOuts >= 3) {
+            return _EarnedStatus.unearned;
           }
+          if ((uncertainAdvance && !homer) || possibleOuts >= 3) {
+            return _EarnedStatus.unknown;
+          }
+          return _EarnedStatus.earned;
         }
-        if (!runner.reachedOnError && projected < 3) {
-          if ((uncertainAdvance && !homer) || projected + unknownOuts + ambiguousTeamOuts >= 3) {
-            _unknownTeamEarned.add(team);
-          } else {
-            teamEarned.update(team, (n) => n + 1, ifAbsent: () => 1);
-          }
+
+        final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
+        final pitcherStatus = runner.reachedOnError
+            ? _EarnedStatus.unearned
+            : review?.pitcher ??
+                infer(
+                  pitcherOuts,
+                  pitcherOuts + unknownOuts + ambiguousPitcherOuts -
+                      (stintUnknownOuts[runner.stint] ?? 0),
+                );
+        final teamStatus = runner.reachedOnError
+            ? _EarnedStatus.unearned
+            : review?.team ??
+                infer(projected, projected + unknownOuts + ambiguousTeamOuts);
+        if (pitcherStatus == _EarnedStatus.unknown) {
+          (_unknownEarned[team] ??= {}).add(chargedPitcher);
+        } else if (pitcherStatus == _EarnedStatus.earned) {
+          (earned[team] ??= {}).update(chargedPitcher, (n) => n + 1, ifAbsent: () => 1);
+        }
+        if (teamStatus == _EarnedStatus.unknown) {
+          _unknownTeamEarned.add(team);
+        } else if (teamStatus == _EarnedStatus.earned) {
+          teamEarned.update(team, (n) => n + 1, ifAbsent: () => 1);
         }
       }
       final retired = data['out_runner_ids'];

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/swl_game_box_data.dart';
+import '../lib/swl_pitch_run_credit.dart';
 
 SwlRow play(
   int version,
@@ -409,6 +410,40 @@ void main() {
     expect(credit.runs('home', 'p'), 1);
     expect(credit.cleanRuns('home', 'p'), 1);
     expect(credit.cleanTotal('home'), 1);
+  });
+
+  test('bola pasada: conserva C y solo aplica una revisión con pitcher correspondiente', () {
+    SwlPitchRunCredit credit(Map<String, dynamic>? review, {String cause = 'PASSED_BALL'}) =>
+        SwlGameBoxData(
+          game(1),
+          [
+            play(1, 'HIT', hit('runner')),
+            play(2, 'RUNNER_MOVE', {
+              'runner_id': 'runner',
+              'advance_cause': cause,
+              'runs': 1,
+              'scoring_player_ids': ['runner'],
+              if (review != null) 'cl_reconstruction': review,
+            }),
+          ],
+          [pitch(1, 'starter'), pitch(2, 'relief')],
+        ).runCredit;
+    Map<String, dynamic> review(String pitcher, String individual, String team) => {
+      'schema': 1,
+      'runs': {
+        'runner': {'pitcher_id': pitcher, 'pitcher': individual, 'team': team},
+      },
+    };
+    expect(credit(null).runs('home', 'starter'), 1);
+    expect(credit(null).cleanRuns('home', 'starter'), isNull);
+    expect(credit(null, cause: 'WILD_PITCH').cleanRuns('home', 'starter'), 1);
+    expect(credit(review('relief', 'UNEARNED', 'UNEARNED')).cleanTotal('home'), isNull);
+    final unearned = credit(review('starter', 'UNEARNED', 'UNEARNED'));
+    expect(unearned.cleanRuns('home', 'starter'), 0);
+    expect(unearned.cleanTotal('home'), 0);
+    final earned = credit(review('starter', 'EARNED', 'EARNED'));
+    expect(earned.cleanRuns('home', 'starter'), 1);
+    expect(earned.cleanRuns('home', 'relief'), 0);
   });
 
   test('una carrera sin anotador identificado deja C y CL pendientes', () {
