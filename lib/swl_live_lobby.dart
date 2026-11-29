@@ -753,7 +753,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
               ? (action == 'ERROR' ? (hitParams?['cl_evidence'] == null
                   ? 'swl_v57_defensive_error' : 'swl_v57_defensive_error_with_cl')
                   : 'swl_v57_batted_ball')
-              : 'swl_v56_special_play') : isHit ? 'swl_v56_apply_hit' :
+              : (action == 'RUNNER_MOVE' && hitParams?['advance_cause'] == 'PASSED_BALL' &&
+                    game['swl_cl_capture_enabled'] == true
+                  ? 'swl_v57_passed_ball_with_cl' : 'swl_v56_special_play')) : isHit ? 'swl_v56_apply_hit' :
             'swl_v56_record_plate_action', params: rpcParams)
             .timeout(const Duration(seconds: 12));
       } on PostgrestException catch (error) {

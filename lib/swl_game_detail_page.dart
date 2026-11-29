@@ -160,6 +160,32 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                 .timeout(const Duration(seconds: 10)),
         ]);
       }
+      if (widget.boxScore && game['swl_cl_capture_enabled'] == true) {
+        // The evidence is only used for CL. A failed read leaves the normal
+        // event stream available and the next refresh retries the evidence.
+        try {
+          final evidence = swlRows(await _client.rpc(
+            'swl_v57_cl_box_evidence',
+            params: {'p_game_id': widget.gameId, 'p_version': game['version']},
+          ).timeout(const Duration(seconds: 4)));
+          final byVersion = {for (final row in evidence) row['version']: row};
+          rows[1] = [
+            for (final event in rows[1])
+              if (byVersion[event['version']] case final SwlRow captured)
+                {
+                  ...event,
+                  'event_data': {
+                    if (event['event_data'] case final Map data) ...data,
+                    'cl_evidence': captured,
+                  },
+                }
+              else
+                event,
+          ];
+        } catch (_) {
+          // A sidecar outage must not turn an unknown run into a certified one.
+        }
+      }
       final stats = widget.boxScore
           ? SwlGameBoxData(
               game,

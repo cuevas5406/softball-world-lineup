@@ -446,6 +446,34 @@ void main() {
     expect(earned.cleanRuns('home', 'relief'), 0);
   });
 
+  test('evidencia del error distingue limpia, sucia y desconocida sin mover C', () {
+    for (final (fate, expected) in [
+      ('SCORED', 1), ('OUT', 0), (null, null),
+    ]) {
+      final stats = SwlGameBoxData(
+        game(1),
+        [
+          play(1, 'HIT', hit('runner')),
+          play(2, 'ERROR', {
+            ...hit('batter'),
+            'first_to': 0,
+            'runs': 1,
+            'scoring_player_ids': ['runner'],
+            'cl_evidence': {
+              'sources': {'0': 'batter', '1': 'runner'},
+              'facts': {'0': 'OUT', if (fate != null) '1': fate},
+            },
+          }),
+        ],
+        [pitch(1, 'starter'), pitch(2, 'relief')],
+      );
+      expect(stats.runCredit.runs('home', 'starter'), 1);
+      expect(stats.runCredit.runs('home', 'relief'), 0);
+      expect(stats.runCredit.cleanRuns('home', 'starter'), expected);
+      expect(stats.runCredit.cleanTotal('home'), expected);
+    }
+  });
+
   test('una carrera sin anotador identificado deja C y CL pendientes', () {
     final credit = SwlGameBoxData(game(1), [
       play(1, 'RUN', {'runs': 1}),

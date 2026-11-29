@@ -2,6 +2,7 @@ typedef _Runner = ({
   String? pitcher,
   int stint,
   bool reachedOnError,
+  bool uncertainReach,
   bool ghost,
 });
 typedef _Play = Map<String, dynamic>;
@@ -180,6 +181,7 @@ class SwlPitchRunCredit {
             pitcher: null,
             stint: stint,
             reachedOnError: false,
+            uncertainReach: false,
             ghost: true,
           );
         }
@@ -193,25 +195,65 @@ class SwlPitchRunCredit {
           type == 'HIT' ||
           (error && (data['batter_base'] as num? ?? 0) > 0) ||
           (type == 'BALL' && completed);
+      final evidence = data['cl_evidence'];
+      final sources = evidence is Map && evidence['sources'] is Map
+          ? evidence['sources'] as Map : const {};
+      final facts = evidence is Map && evidence['facts'] is Map
+          ? evidence['facts'] as Map : const {};
+      final priorUncertainty = {...uncertainRunners};
+      final priorUnknownAdvance = uncertainErrorAdvance || unidentifiedAdvance;
+      final alternate = <String, String>{
+        for (final entry in sources.entries)
+          if (entry.value is String && facts[entry.key] is String)
+            entry.value as String: facts[entry.key] as String,
+      };
+      final batterFact = alternate[batter];
+      final batterReachedWithoutError = error &&
+          const {'FIRST', 'SECOND', 'THIRD'}.contains(batterFact);
       if (reached && batter is String) {
         uncertainRunners.remove(batter);
         bases[batter] = (
           pitcher: pitcher,
           stint: stint,
-          reachedOnError: error,
+          reachedOnError: error && (sources.isEmpty || batterFact == 'OUT'),
+          uncertainReach: error && sources.isNotEmpty && batterFact == null,
           ghost: false,
         );
       }
       if (error) {
-        if (reached) {
-          missedOuts++;
-        } else {
+        if (reached && !batterReachedWithoutError) {
+          if (sources.isEmpty || batterFact == 'OUT') {
+            missedOuts++;
+          } else {
+            unknownOuts++;
+          }
+        } else if (!reached) {
           unknownOuts++;
         }
-        uncertainErrorAdvance = true;
+        if (sources.isEmpty) {
+          uncertainErrorAdvance = true;
+        } else {
+          const destination = {
+            0: 'SCORED', 1: 'FIRST', 2: 'SECOND', 3: 'THIRD',
+          };
+          for (final (index, key) in const ['first_to','second_to','third_to'].indexed) {
+            final runner = sources['${index + 1}'];
+            final actual = data[key];
+            if (runner is String &&
+                alternate[runner] != (actual is num && actual < 0
+                  ? 'OUT' : destination[actual])) {
+              uncertainRunners.add(runner);
+            }
+          }
+          if (batterReachedWithoutError &&
+              destination[data['batter_base']] != batterFact && batter is String) {
+            uncertainRunners.add(batter);
+          }
+        }
       }
       if (type == 'RUNNER_MOVE' &&
-          !const {'STEAL', 'WILD_PITCH'}.contains(data['advance_cause'])) {
+          ((evidence is Map && evidence['passed_ball'] == true) ||
+           !const {'STEAL', 'WILD_PITCH'}.contains(data['advance_cause']))) {
         if (data['runner_id'] case final String id) {
           uncertainRunners.add(id);
         } else {
@@ -265,16 +307,35 @@ class SwlPitchRunCredit {
           if (runner.reachedOnError || certainOuts >= 3) {
             return _EarnedStatus.unearned;
           }
-          if ((uncertainAdvance && !homer) || possibleOuts >= 3) {
+          if (runner.uncertainReach || (uncertainAdvance && !homer) || possibleOuts >= 3) {
             return _EarnedStatus.unknown;
           }
           return _EarnedStatus.earned;
+        }
+
+        _EarnedStatus? onThisPlay(int certainOuts, int possibleOuts) {
+          if (!error || runner.uncertainReach || priorUnknownAdvance || priorUncertainty.contains(id)) {
+            return null;
+          }
+          if (alternate[id] == 'OUT') return _EarnedStatus.unearned;
+          final extraPossibleOuts = sources.entries.where((entry) =>
+            entry.key != '0' && entry.value != id &&
+            (facts[entry.key] == null || facts[entry.key] == 'OUT')).length;
+          if (alternate[id] == 'SCORED' && possibleOuts + extraPossibleOuts < 3) {
+            return _EarnedStatus.earned;
+          }
+          if (alternate[id] != 'SCORED' && certainOuts < 3) {
+            return _EarnedStatus.unknown;
+          }
+          return null;
         }
 
         final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
         final pitcherStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
             : review?.pitcher ??
+                onThisPlay(pitcherOuts, pitcherOuts + unknownOuts + ambiguousPitcherOuts -
+                    (stintUnknownOuts[runner.stint] ?? 0)) ??
                 infer(
                   pitcherOuts,
                   pitcherOuts + unknownOuts + ambiguousPitcherOuts -
@@ -283,6 +344,7 @@ class SwlPitchRunCredit {
         final teamStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
             : review?.team ??
+                onThisPlay(projected, projected + unknownOuts + ambiguousTeamOuts) ??
                 infer(projected, projected + unknownOuts + ambiguousTeamOuts);
         if (pitcherStatus == _EarnedStatus.unknown) {
           (_unknownEarned[team] ??= {}).add(chargedPitcher);
