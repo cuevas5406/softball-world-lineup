@@ -12,6 +12,7 @@ import 'swl_team_lookup.dart';
 import 'swl_live_scoreboard_snapshot.dart';
 import 'dart:math';
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -196,7 +197,7 @@ class SwlSpectatorView {
 }
 
 class SwlAdvancedScoreboard extends StatefulWidget {
-  const SwlAdvancedScoreboard({super.key, required this.gamePin, required this.homeTeam, required this.awayTeam, this.liveSnapshot, this.onLiveAction, this.onLiveDetails, this.onLiveLineups, this.onLiveSubstitute, this.onLivePitcher, this.onLiveSwapFielders, this.onLiveRefresh, this.onMatchDecision, this.homeLogo, this.awayLogo, this.spectator}) : assert(spectator == null || liveSnapshot != null);
+  const SwlAdvancedScoreboard({super.key, required this.gamePin, required this.homeTeam, required this.awayTeam, this.liveSnapshot, this.readOfficialSnapshot, this.hasPendingScoring, this.onLiveAction, this.onLiveDetails, this.onLiveLineups, this.onLiveSubstitute, this.onLivePitcher, this.onLiveSwapFielders, this.onLiveRefresh, this.onMatchDecision, this.homeLogo, this.awayLogo, this.spectator}) : assert(spectator == null || liveSnapshot != null);
   final SwlSpectatorView? spectator;
   final String? homeLogo;
   final String? awayLogo;
@@ -207,6 +208,8 @@ class SwlAdvancedScoreboard extends StatefulWidget {
   final VoidCallback? onLiveSwapFielders;
   final Future<void> Function()? onLiveRefresh;
   final SwlLiveScoreboardSnapshot? liveSnapshot;
+  final SwlLiveScoreboardSnapshot? Function()? readOfficialSnapshot;
+  final bool Function()? hasPendingScoring;
   final Future<void> Function(int version, String action)? onMatchDecision;
   final Future<void> Function(int version, String action, Map<String, dynamic>? hitParams)? onLiveAction;
   final String gamePin;
@@ -253,25 +256,19 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     _lineupsLoading = true;
     try {
       final client = Supabase.instance.client;
-      final rawLineups = await client.from('swl_game_lineups')
-          .select().eq('game_id', live.gameId)
-          .timeout(const Duration(seconds: 12));
-      final rawTurns = await client.from('swl_game_batting_turns')
-          .select('team_id,next_order').eq('game_id', live.gameId)
-          .timeout(const Duration(seconds: 12));
-      // Estadísticas preliminares basadas solo en eventos confirmados de este partido.
-      final rawEvents = <Map<String, dynamic>>[];
-      const pageSize = 250;
-      for (var offset = 0; ; offset += pageSize) {
-        final page = await client.from('swl_game_events')
-            .select('version,event_type,event_data,inning,is_top')
-            .eq('game_id', live.gameId).lte('version', live.version)
-            .order('version').order('id').range(offset, offset + pageSize - 1)
-            .timeout(const Duration(seconds: 12));
-        rawEvents.addAll(page);
-        if (page.length < pageSize) break;
-        if (!mounted || _currentLiveSnapshot?.version != live.version) return;
-      }
+      final pitchingRead = swlLoadPitching(client, live.gameId, live.version)
+          .then<Map<String, SwlPitchingTotals>?>((value) => value,
+            onError: (Object _) => null);
+      final sources = await Future.wait([
+        client.from('swl_game_lineups').select().eq('game_id', live.gameId)
+          .timeout(const Duration(seconds: 12)),
+        client.from('swl_game_batting_turns').select('team_id,next_order')
+          .eq('game_id', live.gameId).timeout(const Duration(seconds: 12)),
+        _readLiveEvents(live),
+      ]);
+      final rawLineups = sources[0];
+      final rawTurns = sources[1];
+      final rawEvents = sources[2];
       // Las correcciones UNDO_OUT no deben mantener el turno original
       // en las estadísticas preliminares de la alineación.
       final revertedVersions = <String>{
@@ -380,12 +377,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       }
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId ||
           _currentLiveSnapshot?.version != live.version) return;
-      Map<String, SwlPitchingTotals>? pitching;
-      try {
-        pitching = await swlLoadPitching(client, live.gameId, live.version);
-      } catch (_) {
-        // La lectura de pitcheo es independiente de la identidad del lanzador.
-      }
+      final pitching = await pitchingRead;
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId ||
           _currentLiveSnapshot?.version != live.version) return;
       final away = parseLineup(live.awayTeamId);
@@ -462,6 +454,34 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   Completer<void>? _historyIdleCompleter;
   String? _historyReadError;
 
+  final _eventReads = <(String, int), Future<List<Map<String, dynamic>>>>{};
+
+  Future<List<Map<String, dynamic>>> _readLiveEvents(SwlLiveScoreboardSnapshot live) {
+    final key = (live.gameId, live.version);
+    _eventReads.removeWhere((other, _) => other != key);
+    return _eventReads.putIfAbsent(key, () async {
+      final timing = developer.TimelineTask()..start('SWL lectura de eventos');
+      try {
+        final events = <Map<String, dynamic>>[];
+        const size = 250;
+        for (var offset = 0; ; offset += size) {
+          final page = await Supabase.instance.client.from('swl_game_events')
+              .select('id,event_type,event_data,inning,is_top,version,batting_team_id')
+              .eq('game_id', live.gameId).lte('version', live.version)
+              .order('version', ascending: true).order('id', ascending: true).range(offset, offset + size - 1)
+              .timeout(const Duration(seconds: 8));
+          events.addAll(page);
+          if (page.length < size || !mounted) return events;
+        }
+      } catch (_) {
+        _eventReads.remove(key);
+        rethrow;
+      } finally {
+        timing.finish();
+      }
+    });
+  }
+
   Future<void> _refreshLiveHistory() async {
     final live = _currentLiveSnapshot;
     if (!mounted || live == null || live.gameId.isEmpty) return;
@@ -475,19 +495,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     _historyLoading = true;
     try {
       final client = Supabase.instance.client;
-      final events = <Map<String, dynamic>>[];
+      final events = (await _readLiveEvents(live)).where(swlIsHistoryPlay).toList();
       const size = 250;
-      for (var offset = 0; ; offset += size) {
-        final page = await client.from('swl_game_events')
-            .select('id,event_type,event_data,inning,is_top,version,batting_team_id')
-            .eq('game_id', live.gameId)
-            .order('version', ascending: true).order('id', ascending: true)
-            .range(offset, offset + size - 1)
-            .timeout(const Duration(seconds: 8));
-        events.addAll(page.where(swlIsHistoryPlay));
-        if (page.length < size) break;
-        if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
-      }
+      if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // La RPC de pitcheo registra su bitácora aparte del historial de bateo.
       try {
         for (var offset = 0; ; offset += size) {
@@ -900,11 +910,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       Future.microtask(_refreshLiveHistory);
       _liveRefreshTimer = Timer.periodic(
         const Duration(seconds: 4), (_) {
-          if (widget.spectator == null) {
+          if (widget.spectator == null && widget.readOfficialSnapshot == null) {
+            _eventReads.clear();
             unawaited(_refreshLiveScore());
             unawaited(_refreshLiveHistory());
           } else {
-            if (_lastLineupRefreshVersion != _currentLiveSnapshot?.version) {
+            if (!_pitchingConfirmed || _lineupLoadError != null ||
+                _lastLineupRefreshVersion != _currentLiveSnapshot?.version) {
               unawaited(_loadLiveLineups());
             }
             if (_historyReadError != null || playsLog.isEmpty) unawaited(_refreshLiveHistory());
@@ -915,6 +927,21 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
   // Vista de lectura de un partido real: conserva el diseño original, pero
   // impide que los controles locales alteren un marcador de demostración.
+  void _keepConfirmedBatterForCount(
+    SwlLiveScoreboardSnapshot? previous,
+    SwlLiveScoreboardSnapshot? next,
+  ) {
+    if (previous == null || next == null ||
+        previous.gameId != next.gameId || next.version != previous.version+1 ||
+        _lastLineupRefreshVersion != previous.version ||
+        previous.status != 'IN_PROGRESS' || next.status != 'IN_PROGRESS' ||
+        previous.inning != next.inning || previous.isTop != next.isTop ||
+        previous.outs != next.outs) return;
+    final ball = next.balls == previous.balls+1 && next.strikes == previous.strikes;
+    final strike = next.strikes == previous.strikes+1 && next.balls == previous.balls;
+    if (ball || strike) _lastLineupRefreshVersion = next.version;
+  }
+
   void _syncLiveSnapshot() {
     final live = _currentLiveSnapshot;
     if (live == null) return;
@@ -947,7 +974,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }
     final incoming = widget.liveSnapshot;
     final current = _currentLiveSnapshot;
-    if (incoming != oldWidget.liveSnapshot && (incoming == null ||
+    if (incoming != oldWidget.liveSnapshot && incoming != current && (incoming == null ||
         incoming.gameId != current?.gameId ||
         incoming.version >= current!.version)) {
       if (incoming?.gameId != current?.gameId) {
@@ -955,6 +982,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         _historyPlayers.clear();
         _historyReadError = null;
       }
+      _keepConfirmedBatterForCount(current, incoming);
       _currentLiveSnapshot = incoming;
       _syncLiveSnapshot();
       if (incoming != null && (incoming.version != current?.version ||
@@ -2137,6 +2165,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           if (widget.liveSnapshot != null && !watching)
             IconButton(tooltip: 'Actualizar pizarra', icon: const Icon(Icons.refresh, size: 20),
               onPressed: () async {
+                _eventReads.clear();
                 // Primero actualizar la versión del partido. Esa lectura ya
                 // coordina la alineación; luego recuperar el historial.
                 await _refreshLiveScore(forceLineups: true);
@@ -2712,6 +2741,31 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     ]);
   }
 
+  Future<void> _completeLiveAction(SwlLiveScoreboardSnapshot sent) async {
+    final readOfficial = widget.readOfficialSnapshot;
+    if (readOfficial == null) {
+      await _refreshLiveScore();
+      await _refreshLiveHistory();
+      return;
+    }
+    final latest = readOfficial();
+    if (!mounted || latest?.gameId != sent.gameId ||
+        _currentLiveSnapshot?.gameId != sent.gameId ||
+        latest!.version <= sent.version) return;
+    if (latest.version > (_currentLiveSnapshot?.version ?? -1)) {
+      setState(() {
+        _keepConfirmedBatterForCount(_currentLiveSnapshot, latest);
+        _currentLiveSnapshot = latest;
+        _syncLiveSnapshot();
+      });
+      unawaited(_loadLiveLineups());
+      unawaited(_refreshLiveHistory());
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) developer.Timeline.instantSync('SWL pizarra y controles renderizados');
+    });
+  }
+
   Future<void> _sendSpecial(String action, Map<String, dynamic> data) async {
     final game = _currentLiveSnapshot;
     final user = Supabase.instance.client.auth.currentUser?.id;
@@ -2725,10 +2779,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       // Todas las jugadas pasan por el controlador del partido, que
       // reconcilia respuestas inciertas y comprueba permisos y versión.
       await widget.onLiveAction!(game.version, action, data);
-      // El marcador se actualiza primero; después esperamos el historial
-      // para que la jugada confirmada aparezca antes de habilitar otra.
-      await _refreshLiveScore();
-      await _refreshLiveHistory();
+      await _completeLiveAction(game);
     } catch (error) {
       if (mounted) setState(() => _liveActionError = error.toString());
     } finally {
@@ -3386,28 +3437,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       // reconciliación de versiones ni validación del mánager.
       await widget.onLiveAction!(snapshot!.version,
         action == 'HIT' ? 'HIT_WITH_OUT' : action, hitParams);
-      // La RPC ya terminó correctamente. Un fallo posterior al actualizar
-      // la vista no significa que la jugada haya sido rechazada.
-      try {
-        await _refreshLiveScore();
-        await _refreshLiveHistory();
-        // No afirmar que el marcador está al día si la lectura no avanzó
-        // hasta la versión que la RPC acaba de confirmar.
-        if (mounted && _currentLiveSnapshot?.gameId == snapshot.gameId &&
-            (_currentLiveSnapshot?.version ?? -1) <= snapshot.version) {
-          setState(() => _liveActionError =
-              'Jugada enviada, pero el marcador aún no confirma la actualización. Revisa el historial antes de continuar.');
-        }
-        // El lector de historial gestiona internamente sus errores; comprobar
-        // su estado para no anunciar una actualización completa si falló.
-        if (mounted && _historyReadError != null) {
-          setState(() => _liveActionError =
-              'Jugada enviada, pero no se pudo actualizar el historial. Revisa la pizarra antes de continuar.');
-        }
-      } catch (_) {
-        if (mounted) setState(() => _liveActionError =
-            'Jugada enviada. No se pudo actualizar la pizarra; revisa el historial antes de continuar.');
-      }
+      await _completeLiveAction(snapshot);
     } catch (error) {
       if (mounted) setState(() => _liveActionError =
           'No se pudo registrar la jugada: $error');
@@ -3491,7 +3521,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final snapshot = _currentLiveSnapshot;
     final userId = Supabase.instance.client.auth.currentUser?.id;
     final block = snapshot?.scoringBlock(userId, authorized: widget.onLiveAction != null);
-    final allowed = snapshot != null && block == null && !_liveActionInFlight;
+    final allowed = snapshot != null && block == null && !_liveActionInFlight &&
+        widget.hasPendingScoring?.call() != true;
     Widget liveButton(String label, String action, Color color) => Expanded(
       child: ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: color,

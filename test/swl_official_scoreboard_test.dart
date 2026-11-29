@@ -454,6 +454,97 @@ void main() {
   });
 
   testWidgets(
+    'Desbloquea al aplicar la versión oficial con historial pendiente',
+    (tester) async {
+      final auth = Supabase.instance.client.auth;
+      final expiry =
+          DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+          1000;
+      final payload = base64Url.encode(
+        utf8.encode(jsonEncode({'exp': expiry})),
+      );
+      await auth.recoverSession(
+        jsonEncode({
+          'access_token': 'e30.$payload.signature',
+          'refresh_token': 'test-token',
+          'token_type': 'bearer',
+          'user': {
+            'id': 'manager',
+            'aud': 'authenticated',
+            'created_at': '2026-11-29T00:00:00Z',
+          },
+        }),
+      );
+      addTearDown(() => auth.signOut(scope: SignOutScope.local));
+      final send = Completer<void>();
+      final history = Completer<http.Response>();
+      final versions = <int>[];
+      var gameReads = 0;
+      var eventReads = 0;
+      Map<String, dynamic> row(int version) => {
+        'id': 'live-performance',
+        'version': version,
+        'status': 'IN_PROGRESS',
+        'inning': 1,
+        'is_top': true,
+        'balls': version - 1,
+        'away_manager_id': 'manager',
+        'home_manager_id': 'other',
+        'away_team_id': 'away',
+        'home_team_id': 'home',
+      };
+      final initial = SwlLiveScoreboardSnapshot.fromGame(row(1));
+      var latest = initial;
+      respond = (request) async {
+        if (request.url.path.endsWith('/swl_live_games')) gameReads++;
+        if (request.url.path.endsWith('/swl_game_events') &&
+            request.url.queryParameters['version'] == 'lte.2') {
+          eventReads++;
+          return history.future;
+        }
+        return jsonResponse([]);
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SwlAdvancedScoreboard(
+            gamePin: 'SWL-999999',
+            homeTeam: 'Local',
+            awayTeam: 'Visitante',
+            liveSnapshot: initial,
+            readOfficialSnapshot: () => latest,
+            onLiveAction: (version, action, _) async {
+              versions.add(version);
+              if (version == 1) {
+                await send.future;
+                latest = SwlLiveScoreboardSnapshot.fromGame(row(2));
+              }
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final ball = find.widgetWithText(ElevatedButton, 'BOLA');
+      await tester.tap(ball);
+      await tester.pump();
+      expect(tester.widget<ElevatedButton>(ball).onPressed, isNull);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(versions, [1]);
+      send.complete();
+      await tester.pump();
+      expect(tester.widget<ElevatedButton>(ball).onPressed, isNotNull);
+      expect(history.isCompleted, isFalse);
+      expect(eventReads, 1);
+      expect(gameReads, 0);
+      await tester.tap(ball);
+      await tester.pump();
+      expect(versions, [1, 2]);
+      history.complete(jsonResponse([]));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'La pizarra ofrece sustitución y actualización manual sin barra',
     (tester) async {
       var substituted = false;
@@ -594,7 +685,7 @@ void main() {
         }
         if (request.url.path.endsWith('/swl_game_events')) {
           expect(request.url.queryParameters['game_id'], 'eq.partido-prueba');
-          expect(request.url.queryParameters.containsKey('version'), isFalse);
+          expect(request.url.queryParameters['version'], anyOf('lte.1', 'lte.2'));
           expect(
             request.url.queryParameters['order'],
             'version.asc.nullslast,id.asc.nullslast',

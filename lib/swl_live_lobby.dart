@@ -10,6 +10,7 @@ import 'swl_advanced_scoreboard.dart';
 import 'swl_live_scoreboard_snapshot.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'swl_code_input.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -86,6 +87,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
   bool _eventsLoading = false;
   bool _eventsRefreshQueued = false;
   int _historyPollTicks = 0;
+  bool _scoreboardOpen = false;
   String? _eventsRequestGameId;
   int _eventsRequestGeneration = 0;
   String? _eventsError;
@@ -261,15 +263,21 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     }
   }
 
-  Future<void> _refreshGame({bool afterCurrent = false, bool requireFresh = false}) async {
+  Future<void> _refreshGame({bool afterCurrent = false, bool requireFresh = false,
+      int? minimumVersion}) async {
     final id = _game?['id']?.toString();
     if (id == null || !mounted) return;
     final generation = _watchGeneration;
+    bool hasMinimum() => minimumVersion != null &&
+        ((_game?['version'] as num?)?.toInt() ?? -1) >= minimumVersion &&
+        _connectionWarning == null;
+    if (hasMinimum()) return;
     final current = _gameRefresh;
     if (current != null) {
       await current.future;
-      if ((afterCurrent || requireFresh) && mounted && generation == _watchGeneration) {
-        await _refreshGame(requireFresh: requireFresh);
+      if ((afterCurrent || requireFresh || minimumVersion != null) &&
+          !hasMinimum() && mounted && generation == _watchGeneration) {
+        await _refreshGame(requireFresh: requireFresh, minimumVersion: minimumVersion);
       }
       return;
     }
@@ -590,10 +598,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       throw StateError('Hay una operación del partido en curso.');
     }
 
-    final latest = await _client.from('swl_live_games').select()
-        .eq('id', gameId).single().timeout(const Duration(seconds: 12));
-    if (!mounted || _game?['id']?.toString() != gameId) return;
-    final game = Map<String, dynamic>.from(latest);
+    final game = _game!;
     final snapshot = SwlLiveScoreboardSnapshot.fromGame(game);
     if (_recording || _confirmingPlay || _substitutionPending ||
         _uncertainPlay || _uncertainSubstitutionVersion != null) {
@@ -671,16 +676,32 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     final requestGeneration = ++_recordGeneration;
     setState(() { _recording = true; _scoringMessage = null; });
     var sent = false;
+    final timing = developer.TimelineTask()..start('SWL registrar jugada');
     try {
-      String? plateBatterId;
-      if (isHit || !special || const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR'}.contains(action)) {
-        final lineup = await _client.from('swl_game_lineups').select('lineup')
+      final needsBatter = isHit || !special ||
+          const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR'}.contains(action);
+      final inputs = await Future.wait<dynamic>([
+        _client.rpc('swl_can_manage_roster',
+          params: {'p_team_id': snapshot.battingTeamId}).timeout(const Duration(seconds: 12)),
+        if (needsBatter) ...[
+          _client.from('swl_game_lineups').select('lineup')
             .eq('game_id', gameId).eq('team_id', snapshot.battingTeamId)
-            .maybeSingle().timeout(const Duration(seconds: 12));
-        final cursor = await _client.from('swl_game_batting_turns')
-            .select('next_order').eq('game_id', gameId)
-            .eq('team_id', snapshot.battingTeamId)
-            .maybeSingle().timeout(const Duration(seconds: 12));
+            .maybeSingle().timeout(const Duration(seconds: 12)),
+          _client.from('swl_game_batting_turns').select('next_order')
+            .eq('game_id', gameId).eq('team_id', snapshot.battingTeamId)
+            .maybeSingle().timeout(const Duration(seconds: 12)),
+        ],
+      ]);
+      timing.instant('SWL lecturas previas');
+      if (!mounted || _game?['id']?.toString() != gameId) return;
+      if (inputs.first != true || _client.auth.currentUser?.id != userId ||
+          SwlLiveScoreboardSnapshot.fromGame(_game!).version != expectedVersion) {
+        throw StateError('Cambió la sesión, el permiso o el marcador. Revisa la jugada.');
+      }
+      String? plateBatterId;
+      if (needsBatter) {
+        final lineup = inputs[1] as Map<String, dynamic>?;
+        final cursor = inputs[2] as Map<String, dynamic>?;
         final turn = swlResolveBattingTurn(lineup?['lineup'], cursor);
         if (turn == null) {
           throw StateError('No se pudo confirmar el turno al bate. Actualiza la pizarra y la alineación.');
@@ -689,18 +710,6 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         if ((isHit || extendedBall) && plateBatterId != hitParams?['p_batter_id']) {
           throw StateError('Cambió el bateador. Vuelve a abrir el batazo.');
         }
-      }
-      if (!mounted || _game?['id']?.toString() != gameId) return;
-      if (_client.auth.currentUser?.id != userId ||
-          SwlLiveScoreboardSnapshot.fromGame(_game!).version > expectedVersion) {
-        throw StateError('Cambió la sesión o el marcador. Vuelve a revisar la jugada.');
-      }
-      final authorized = await _client.rpc('swl_can_manage_roster',
-          params: {'p_team_id': snapshot.battingTeamId}).timeout(const Duration(seconds: 12));
-      if (!mounted || _game?['id']?.toString() != gameId) return;
-      if (authorized != true || _client.auth.currentUser?.id != userId ||
-          SwlLiveScoreboardSnapshot.fromGame(_game!).version > expectedVersion) {
-        throw StateError('Ya no tienes permiso vigente para anotar esta jugada.');
       }
       final params = {
         'p_game_id': gameId,
@@ -736,6 +745,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         },
       } : params;
       sent = true;
+      timing.instant('SWL envío RPC');
       try {
         await _client.rpc(action == 'DOUBLE_PLAY'
             ? (rpcParams.containsKey('p_advances') ? 'swl_v57_double_play_advanced' : 'swl_v57_double_play') :
@@ -763,8 +773,19 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       }
       // La RPC respondió; un fallo posterior de refresco no es un envío incierto.
       sent = false;
-      await _refreshGame(afterCurrent: true);
-      await _loadRecentEvents();
+      timing.instant('SWL respuesta RPC');
+      await _refreshGame(minimumVersion: expectedVersion+1);
+      if (!mounted || requestGeneration != _recordGeneration ||
+          _game?['id']?.toString() != gameId) return;
+      if ((_scoreboard.value?.version ?? -1) <= expectedVersion) {
+        setState(() {
+          _uncertainPlayVersion = expectedVersion;
+          _scoringMessage = 'Jugada confirmada. Actualiza la pizarra para verificar la nueva versión.';
+        });
+        throw StateError(_scoringMessage!);
+      }
+      timing.instant('SWL versión oficial disponible');
+
     } catch (error) {
       if (!sent) rethrow;
       if (error is PostgrestException) {
@@ -774,12 +795,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           // la pizarra y el relato en versiones distintas.
           // El error de la RPC es el diagnóstico principal. Un fallo de red
           // durante el refresco no debe ocultarlo con otro mensaje.
-          try {
-            await _refreshGame(afterCurrent: true);
-            await _loadRecentEvents();
-          } catch (_) {
-            // Mantener visible el rechazo original del servidor.
-          }
+          unawaited(_refreshGame(minimumVersion: expectedVersion+1));
           throw StateError(error.code == 'PGRST202' || error.code == '42883'
               ? (special ? 'Esta jugada todavía no está habilitada en el servidor. No se registró; contacta al administrador.' : 'Esta anotación todavía no está habilitada en el servidor. No se registró; contacta al administrador.')
               : error.message);
@@ -796,6 +812,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         throw StateError(_scoringMessage!);
       }
     } finally {
+      timing.finish();
       if (mounted && requestGeneration == _recordGeneration) {
         setState(() => _recording = false);
       }
@@ -862,8 +879,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           if (!mounted || _game?['id']?.toString() != id) return;
           // Realtime puede entregar campos incompletos o eventos fuera de orden.
           // La lectura SELECT con versión es la fuente de verdad.
-          _refreshGame(afterCurrent: true);
-          if (_teamConfirmed && !_lineupsLoading) _loadSavedLineups();
+          final version = (payload.newRecord['version'] as num?)?.toInt();
+          developer.Timeline.instantSync('SWL aviso Realtime');
+          unawaited(_refreshGame(minimumVersion: version));
         },
       )..onPostgresChanges(
         event: PostgresChangeEvent.insert,
@@ -874,13 +892,14 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         callback: (payload) {
           if (!mounted || _game?['id']?.toString() != id) return;
           // El historial se lee desde la base de datos, nunca del payload.
-          _loadRecentEvents();
+          if (!_scoreboardOpen) unawaited(_loadRecentEvents());
         },
       ).subscribe();
     _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       // La recepción de un evento Realtime no garantiza que la conexión
       // continúe activa. La consulta periódica permite detectar cortes.
       _refreshGame();
+      if (_scoreboardOpen) return;
       if (_teamConfirmed && !_lineupsLoading) _loadSavedLineups();
       // Respaldo si Realtime pierde eventos o se desconecta.
       if (++_historyPollTicks % 4 == 0) _loadRecentEvents();
@@ -2011,7 +2030,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
   Future<void> _openOriginalScoreboardPreview({bool exitLobbyOnReturn = false}) async {
     final game = _game;
     if (game == null) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    _scoreboardOpen = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ValueListenableBuilder(
         valueListenable: _scoreboard,
         builder: (context, live, child) => SwlAdvancedScoreboard(
@@ -2058,12 +2079,21 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
             (version, action) => _sendDecision(game['id'].toString(), version, action),
         homeLogo: _teamLogos[game['home_team_id']],
         awayLogo: _teamLogos[game['away_team_id']],
+        readOfficialSnapshot: () => _scoreboard.value,
+        hasPendingScoring: () => _uncertainPlay || _uncertainSubstitutionVersion != null,
         onLiveAction: _myTeamId(game) == null ? null :
             (version, action, hitParams) =>
                 _recordPlay(game['id'].toString(), version, action, hitParams),
         ),
       ),
     ));
+    } finally {
+      _scoreboardOpen = false;
+      if (mounted && !exitLobbyOnReturn && _teamConfirmed) {
+        unawaited(_loadSavedLineups());
+        unawaited(_loadRecentEvents());
+      }
+    }
     if (mounted && exitLobbyOnReturn) Navigator.of(context).pop();
   }
 
