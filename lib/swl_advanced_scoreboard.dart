@@ -2,6 +2,7 @@ import 'swl_cl_evidence.dart';
 import 'swl_secondary_actions.dart';
 import 'swl_double_play.dart';
 import 'swl_game_detail_page.dart';
+import 'swl_official_box_score.dart' show swlRows;
 import 'swl_history_events.dart';
 import 'swl_roster_repository.dart';
 import 'swl_special_play.dart';
@@ -3618,9 +3619,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   gameId: snapshot!.gameId,
                   boxScore: true,
                   spectator: widget.spectator != null,
-                  teamName: (id) => id == snapshot!.homeTeamId
+                  teamName: (id) => id == snapshot.homeTeamId
                       ? homeName : visitorName,
-                  teamLogo: (id) => id == snapshot!.homeTeamId
+                  teamLogo: (id) => id == snapshot.homeTeamId
                       ? widget.homeLogo : widget.awayLogo,
                 ),
               ));
