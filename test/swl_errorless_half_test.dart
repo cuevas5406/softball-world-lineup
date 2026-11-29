@@ -67,6 +67,17 @@ void main() {
     );
   });
 
+  test('el relevo se siembra con los corredores de la bitácora real', () {
+    final plays = <Map<String, dynamic>>[
+      {'version': 1, 'event_type': 'HIT', 'event_data': {'batter_id': 'r1', 'batter_base': 1}},
+      {'version': 2, 'event_type': 'HIT', 'event_data': {'batter_id': 'r2', 'batter_base': 1, 'first_to': 3}},
+      {'version': 3, 'event_type': 'OUT', 'event_data': {'batter_id': 'out'}},
+    ];
+    expect(swlRealBasesBefore(plays)[3], {'r1': 3, 'r2': 1});
+    plays[1]['event_data'].remove('first_to');
+    expect(swlRealBasesBefore(plays)[3], isNull);
+  });
+
   test('destinos contradictorios no cuentan como outs ni como carreras', () {
     final half = SwlErrorlessHalf(outs: 2, runners: {'a': 1, 'b': 2});
     half.apply({'a': 3, 'b': 3, 'new': 0}, batter: 'new');

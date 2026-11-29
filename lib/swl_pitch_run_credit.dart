@@ -133,6 +133,7 @@ class SwlPitchRunCredit {
         (play['event_data']['cl_errorless'] is Map ||
           play['event_data']['cl_evidence'] is Map));
     final collectiveReplay = hasEvidence ? swlReplayErrorlessHalf(plays) : null;
+    final actualBasesBefore = hasEvidence ? swlRealBasesBefore(plays) : const <Object?, Map<String, int>>{};
     final bases = <String, _Runner>{};
     final stintReplays = <int, SwlErrorlessHalf>{};
     final stintMisses = <int, int>{};
@@ -159,12 +160,11 @@ class SwlPitchRunCredit {
         activePitcher = pitcher;
         stintMisses[++stint] = missedOuts;
         stintUnknownOuts[stint] = unknownOuts;
-        // Relevistas begin with actual outs, not theoretical outs recorded
-        // before they entered. Use an independent replay when real bases
-        // are known empty; otherwise retain the inherited-runner fallback.
-        if (hasEvidence && bases.isEmpty) {
+        // A reliever starts from the real outs and occupied bases.
+        final actualBases = actualBasesBefore[play['version']];
+        if (actualBases != null) {
           stintReplays[stint] = swlReplayErrorlessHalf(
-            plays.skip(playIndex), outs: actualOuts,
+            plays.skip(playIndex), outs: actualOuts, runners: actualBases,
           );
         }
       }

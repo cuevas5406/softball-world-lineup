@@ -12,12 +12,10 @@ Conserva los resultados certificados y usa el cálculo previo como respaldo
 cuando el recorrido no puede reconstruirse. El pitcher responsable sigue
 siendo el que deriva el historial oficial, no el mánager que revisa ni el
 pitcher presente en el batazo posterior. Se crean recorridos independientes
-por stint cuando se conoce que el relevista entró con bases vacías. La
-reconstrucción de su estado completo cuando entra con corredores heredados
-aún usa el cálculo conservador previo. Falta registrar o reconstruir de
-forma completa las posiciones reales cuando la bitácora no contiene todos
-los avances, de modo que ese estado alternativo pueda sembrarse con la
-ocupación oficial exacta.
+por stint a partir de los outs y de la ocupación real anterior a su
+entrada, cuando los eventos identifican todos los corredores y destinos.
+Si la ocupación de partida es incierta, se conserva el cálculo previo
+para ese tramo y la responsabilidad del pitcher de origen.
 
 ## Inventario y control
 

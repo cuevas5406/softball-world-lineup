@@ -202,3 +202,86 @@ SwlErrorlessHalf swlReplayErrorlessHalf(
   }
   return replay;
 }
+
+/// Returns occupied bases before each play as long as the actual history
+/// contains enough information to identify them. Used to seed relievers.
+Map<Object?, Map<String, int>> swlRealBasesBefore(
+  List<Map<String, dynamic>> plays,
+) {
+  final result = <Object?, Map<String, int>>{};
+  var runners = <String, int>{};
+  for (final play in plays) {
+    result[play['version']] = Map.unmodifiable(runners);
+    final data = play['event_data'];
+    if (data is! Map) break;
+    final type = play['event_type'];
+    final batter = data['batter_id'];
+    if (type == 'HIT' && data['batter_base'] == 4) {
+      runners = {};
+    } else if (type == 'HIT' || type == 'ERROR') {
+      final batterBase = data['batter_base'];
+      if (batter is! String || batterBase is! int || batterBase < 1 || batterBase > 3) break;
+      final next = <String, int>{batter: batterBase};
+      var complete = true;
+      for (final entry in runners.entries) {
+        final destination = data[const ['first_to','second_to','third_to'][entry.value - 1]];
+        if (destination is! int || destination > 3) {
+          complete = false;
+          break;
+        }
+        if (destination > 0) next[entry.key] = destination;
+      }
+      if (!complete || next.values.toSet().length != next.length) break;
+      runners = next;
+    } else if (type == 'RUNNER_MOVE') {
+      final runner = data['runner_id'];
+      final destination = data['destination'];
+      if (runner is! String || !runners.containsKey(runner) || destination is! int ||
+          destination < 0 || destination > 3) break;
+      runners.remove(runner);
+      if (destination > 0) {
+        if (runners.containsValue(destination)) break;
+        runners[runner] = destination;
+      }
+    } else if (type == 'GHOST_RUNNER') {
+      final runner = data['runner_id'] ?? data['player_id'];
+      if (runner is! String || runners.containsKey(runner) || runners.containsValue(2)) break;
+      runners[runner] = 2;
+    } else if (const {'RUNNER_REPLACE','SUBSTITUTION'}.contains(type)) {
+      final outgoing = data['outgoing_player_id'];
+      final incoming = data['incoming_player_id'] ?? data['runner_id'];
+      if (outgoing is! String || incoming is! String) break;
+      if (runners.remove(outgoing) case final int base) {
+        if (runners.containsKey(incoming)) break;
+        runners[incoming] = base;
+      }
+    } else if (type == 'BALL' && data['plate_appearance_completed'] == true) {
+      if (batter is! String) break;
+      final next = SwlErrorlessHalf(outs: 0, runners: runners)..walk(batter);
+      final bases = next.knownBases;
+      if (bases == null) break;
+      runners = Map.of(bases);
+    } else if (type == 'RUNNER_OUT' || type == 'DOUBLE_PLAY') {
+      final runner = data['runner_id'];
+      if (runner is! String || runners.remove(runner) == null) break;
+      if (type == 'DOUBLE_PLAY' && data['advances'] is Map) {
+        final advances = data['advances'] as Map;
+        final next = <String, int>{};
+        var complete = true;
+        for (final e in runners.entries) {
+          final to = advances['${e.value}'] ?? e.value;
+          if (to is! int || to < 0 || to > 3) {
+            complete = false;
+            break;
+          }
+          if (to > 0) next[e.key] = to;
+        }
+        if (!complete || next.values.toSet().length != next.length) break;
+        runners = next;
+      }
+    } else if (!const {'BALL','STRIKE','FOUL','OUT','UNDO_OUT','PITCHER_CHANGE'}.contains(type)) {
+      break;
+    }
+  }
+  return result;
+}
