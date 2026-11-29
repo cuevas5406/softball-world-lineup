@@ -45,3 +45,12 @@ En PostgreSQL queda por probar la carrera de dos sesiones bajo bloqueo
 de partido, ACL de mánager rival/fanático/anónimo, rollback por error del
 insert posterior a la RPC deportiva y comparación de historial y snapshots
 protegidos. No solicitar autorización para ejecutar este borrador.
+
+## Prueba aislada
+
+prueba_aislada.mjs ejecuta el borrador completo en PGlite con un esquema
+sintético mínimo. Requiere Node.js y el paquete @electric-sql/pglite.
+Recibe como argumento la ruta al SQL. Comprueba que las validaciones
+internas terminan y que el ROLLBACK final conserva las tres filas y revierte
+la tabla y la RPC nuevas. El esquema no contiene las RPC deportivas de LAB:
+la prueba no cubre su interacción, concurrencia real ni permisos por rol.

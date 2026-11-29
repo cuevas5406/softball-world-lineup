@@ -265,7 +265,7 @@ AS $source$
        'event_data', (SELECT coalesce(jsonb_object_agg(f.key,f.value),'{}'::jsonb)
          FROM jsonb_each(CASE WHEN jsonb_typeof(e.event_data)='object'
               THEN e.event_data ELSE '{}'::jsonb END) f
-         WHERE f.key IN ('advance_cause', 'batter_base', 'batter_id', 'incoming_player_id', 'outgoing_player_id', 'out_runner_id', 'out_runner_ids', 'outs', 'outs_added', 'pitcher_id', 'plate_appearance_completed', 'player_id', 'rbi', 'reverts_version', 'runner_id', 'runs', 'scope', 'scoring_player_ids'))) AS data
+         WHERE f.key IN ('advance_cause', 'first_to', 'second_to', 'third_to', 'batter_base', 'batter_id', 'incoming_player_id', 'outgoing_player_id', 'out_runner_id', 'out_runner_ids', 'outs', 'outs_added', 'pitcher_id', 'plate_appearance_completed', 'player_id', 'rbi', 'reverts_version', 'runner_id', 'runs', 'scope', 'scoring_player_ids'))) AS data
     FROM public.swl_game_events e WHERE e.game_id=p_game_id
   ), changes AS (
     SELECT c.version, c.team_id, jsonb_build_object('version', c.version,

@@ -201,6 +201,7 @@ class SwlPitchRunCredit {
       final facts = evidence is Map && evidence['facts'] is Map
           ? evidence['facts'] as Map : const {};
       final priorUncertainty = {...uncertainRunners};
+      final missesBeforePlay = missedOuts;
       final priorUnknownAdvance = uncertainErrorAdvance || unidentifiedAdvance;
       final alternate = <String, String>{
         for (final entry in sources.entries)
@@ -314,8 +315,11 @@ class SwlPitchRunCredit {
         }
 
         _EarnedStatus? onThisPlay(int certainOuts, int possibleOuts) {
-          if (!error || runner.uncertainReach || priorUnknownAdvance || priorUncertainty.contains(id)) {
-            return null;
+          if (!error || sources.isEmpty) return null;
+          final certainBeforePlay = certainOuts - (missedOuts - missesBeforePlay);
+          if (certainBeforePlay >= 3) return _EarnedStatus.unearned;
+          if (runner.uncertainReach || priorUnknownAdvance || priorUncertainty.contains(id)) {
+            return _EarnedStatus.unknown;
           }
           if (alternate[id] == 'OUT') return _EarnedStatus.unearned;
           final extraPossibleOuts = sources.entries.where((entry) =>
@@ -324,10 +328,8 @@ class SwlPitchRunCredit {
           if (alternate[id] == 'SCORED' && possibleOuts + extraPossibleOuts < 3) {
             return _EarnedStatus.earned;
           }
-          if (alternate[id] != 'SCORED' && certainOuts < 3) {
-            return _EarnedStatus.unknown;
-          }
-          return null;
+          // The evidence has no chronology for an out on this play.
+          return _EarnedStatus.unknown;
         }
 
         final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
