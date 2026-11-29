@@ -34,6 +34,14 @@ void main() {
     expect(half.result('new'), SwlErrorlessRun.retired);
   });
 
+  test('el recorrido después de bola pasada admite un HR sin datos adicionales', () {
+    final outcome = swlReplayPassedBallRun([
+      {'event_type': 'RUNNER_MOVE', 'event_data': {'advance_cause': 'PASSED_BALL'}},
+      {'event_type': 'HIT', 'event_data': {'batter_id': 'homer', 'batter_base': 4}},
+    ], 0, 'runner', base: 3, outs: 2);
+    expect(outcome, SwlErrorlessRun.scored);
+  });
+
   test('destinos contradictorios no cuentan como outs ni como carreras', () {
     final half = SwlErrorlessHalf(outs: 2, runners: {'a': 1, 'b': 2});
     half.apply({'a': 3, 'b': 3, 'new': 0}, batter: 'new');

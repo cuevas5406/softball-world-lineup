@@ -35,8 +35,11 @@ class SwlErrorlessHalf {
     if (_uncertain || _outs >= 3) return;
     final expected = {..._runners.keys, if (batter != null) batter};
     final occupied = destinations.values.where((n) => n >= 1 && n <= 3);
-    if (destinations.keys.toSet().length != expected.length ||
+    if ((batter != null && _runners.containsKey(batter)) ||
+        destinations.length != expected.length ||
         !expected.every(destinations.containsKey) ||
+        (order != null && (order.length != expected.length ||
+          order.toSet().length != expected.length || !order.every(expected.contains))) ||
         destinations.values.any((n) => n < 0 || n > 4) ||
         occupied.toSet().length != occupied.length ||
         _runners.entries.any((e) =>
@@ -48,9 +51,7 @@ class SwlErrorlessHalf {
     final crosses = destinations.values.contains(4);
     final endsHalf = _outs + outs >= 3;
     if (crosses && endsHalf &&
-        (forceThirdOut == null ||
-         (!forceThirdOut && (order == null || order.length != expected.length ||
-           order.toSet().length != expected.length || !order.every(expected.contains))))) {
+        (forceThirdOut == null || (!forceThirdOut && order == null))) {
       markUncertain();
       return;
     }
