@@ -382,7 +382,10 @@ class SwlPitchRunCredit {
         };
         final pitcherStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
-            : review?.pitcher ?? pitcherReplayResult ?? replayResult ??
+            : review?.pitcher ??
+                (stintReplays[runner.stint]?.hasAmbiguousIdentity(id) == true
+                    ? _EarnedStatus.unknown : null) ??
+                pitcherReplayResult ?? replayResult ??
                 onThisPlay(pitcherOuts, pitcherOuts + unknownOuts + ambiguousPitcherOuts -
                     (stintUnknownOuts[runner.stint] ?? 0)) ??
                 infer(
@@ -392,7 +395,10 @@ class SwlPitchRunCredit {
                 );
         final teamStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
-            : review?.team ?? teamReplayResult ?? replayResult ??
+            : review?.team ??
+                (collectiveReplay?.hasAmbiguousIdentity(id) == true
+                    ? _EarnedStatus.unknown : null) ??
+                teamReplayResult ?? replayResult ??
                 onThisPlay(projected, projected + unknownOuts + ambiguousTeamOuts) ??
                 infer(projected, projected + unknownOuts + ambiguousTeamOuts);
         if (pitcherStatus == _EarnedStatus.unknown) {

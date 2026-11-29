@@ -78,6 +78,14 @@ void main() {
     expect(swlRealBasesBefore(plays)[3], isNull);
   });
 
+  test('una segunda aparición del mismo UUID no hereda el resultado anterior', () {
+    final half = SwlErrorlessHalf(outs: 0, runners: {});
+    half.homeRun('batter');
+    expect(half.result('batter'), SwlErrorlessRun.scored);
+    half.ordinaryOut('batter');
+    expect(half.result('batter'), SwlErrorlessRun.unknown);
+  });
+
   test('destinos contradictorios no cuentan como outs ni como carreras', () {
     final half = SwlErrorlessHalf(outs: 2, runners: {'a': 1, 'b': 2});
     half.apply({'a': 3, 'b': 3, 'new': 0}, batter: 'new');

@@ -11,6 +11,7 @@ class SwlErrorlessHalf {
   final Map<String, int> _runners;
   final _scored = <String>{};
   final _retired = <String>{};
+  final _reusedIdentity = <String>{};
   bool _uncertain = false;
 
   Map<String, int>? get knownBases =>
@@ -18,7 +19,10 @@ class SwlErrorlessHalf {
 
   void markUncertain() => _uncertain = true;
 
+  bool hasAmbiguousIdentity(String id) => _reusedIdentity.contains(id);
+
   SwlErrorlessRun result(String id) {
+    if (hasAmbiguousIdentity(id)) return SwlErrorlessRun.unknown;
     if (_scored.contains(id)) return SwlErrorlessRun.scored;
     if (_retired.contains(id) || (_outs >= 3 && !_uncertain)) {
       return SwlErrorlessRun.retired;
@@ -35,6 +39,9 @@ class SwlErrorlessHalf {
     List<String>? order,
     bool? forceThirdOut,
   }) {
+    if (batter != null && (_scored.contains(batter) || _retired.contains(batter))) {
+      _reusedIdentity.add(batter);
+    }
     if (_uncertain || _outs >= 3) return;
     final expected = {..._runners.keys, if (batter != null) batter};
     final occupied = destinations.values.where((n) => n >= 1 && n <= 3);
@@ -100,8 +107,14 @@ class SwlErrorlessHalf {
     if (_retired.remove(outgoing)) _retired.add(incoming);
   }
 
-  void ordinaryOut() {
-    if (!_uncertain && _outs < 3) _outs++;
+  void ordinaryOut([String? batter]) {
+    if (batter != null && (_scored.contains(batter) || _retired.contains(batter))) {
+      _reusedIdentity.add(batter);
+    }
+    if (!_uncertain && _outs < 3) {
+      _outs++;
+      if (batter != null) _retired.add(batter);
+    }
   }
 }
 
@@ -177,7 +190,7 @@ SwlErrorlessHalf swlReplayErrorlessHalf(
       replay.walk(batter);
     } else if (type == 'OUT' ||
         (type == 'STRIKE' && data['plate_appearance_completed'] == true)) {
-      replay.ordinaryOut();
+      replay.ordinaryOut(batter is String ? batter : null);
     } else if (const {'RUNNER_REPLACE', 'SUBSTITUTION'}.contains(type)) {
       final outgoing = data['outgoing_player_id'];
       final incoming = data['incoming_player_id'] ?? data['runner_id'];
