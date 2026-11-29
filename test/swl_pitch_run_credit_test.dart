@@ -474,6 +474,39 @@ void main() {
     }
   });
 
+  test('la evidencia posterior a una bola pasada reclasifica CL sin transferir C', () {
+    for (final confirms in [true, false]) {
+      final stats = SwlGameBoxData(
+        game(1),
+        [
+          play(1,'HIT', {...hit('runner'), 'batter_base': 3}),
+          play(2,'RUNNER_MOVE', {
+            'runner_id': 'runner',
+            'runs': 1,
+            'scoring_player_ids': ['runner'],
+            'cl_evidence': {
+              'passed_ball': true,
+              'sources': {'3': 'runner'},
+              'facts': {'3': 'THIRD'},
+            },
+          }),
+          play(3, 'HIT', {
+            ...hit('double'),
+            'batter_base': 2,
+            if (confirms) 'cl_errorless': {
+              'destinations': {'runner': 4, 'double': 2},
+            },
+          }),
+        ],
+        [pitch(1,'starter'), pitch(3,'relief')],
+      );
+      expect(stats.runCredit.runs('home','starter'), 1);
+      expect(stats.runCredit.runs('home','relief'), 0);
+      expect(stats.runCredit.cleanRuns('home','starter'), confirms ? 1 : null);
+      expect(stats.runCredit.cleanTotal('home'), confirms ? 1 : null);
+    }
+  });
+
   test('una carrera sin anotador identificado deja C y CL pendientes', () {
     final credit = SwlGameBoxData(game(1), [
       play(1, 'RUN', {'runs': 1}),

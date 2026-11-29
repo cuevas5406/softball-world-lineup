@@ -1,3 +1,5 @@
+import 'swl_errorless_half.dart';
+
 typedef _Runner = ({
   String? pitcher,
   int stint,
@@ -142,7 +144,7 @@ class SwlPitchRunCredit {
     final uncertainRunners = <String>{};
     var unidentifiedAdvance = false;
     String? activePitcher;
-    for (final play in plays) {
+    for (final (playIndex, play) in plays.indexed) {
       final data = play['event_data'];
       if (data is! Map) continue;
       final type = play['event_type'];
@@ -333,9 +335,30 @@ class SwlPitchRunCredit {
         }
 
         final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
+        _EarnedStatus? replayResult;
+        // Only seed a trajectory when the official pre-play state is
+        // errorless and the sole runner is identified by the saved evidence.
+        if (type == 'RUNNER_MOVE' && evidence is Map &&
+            evidence['passed_ball'] == true && sources.length == 1 &&
+            sources.values.single == id && bases.isEmpty &&
+            !runner.reachedOnError && !runner.uncertainReach &&
+            !priorUnknownAdvance && priorUncertainty.isEmpty &&
+            missesBeforePlay == 0 && unknownOuts == 0 &&
+            ambiguousErrorOuts.isEmpty && retiredAfterError.isEmpty) {
+          final base = int.tryParse('${sources.keys.single}');
+          if (base != null && base >= 1 && base <= 3) {
+            replayResult = switch (swlReplayPassedBallRun(
+              plays, playIndex, id, base: base, outs: actualOuts,
+            )) {
+              SwlErrorlessRun.scored => _EarnedStatus.earned,
+              SwlErrorlessRun.retired => _EarnedStatus.unearned,
+              SwlErrorlessRun.unknown => null,
+            };
+          }
+        }
         final pitcherStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
-            : review?.pitcher ??
+            : review?.pitcher ?? replayResult ??
                 onThisPlay(pitcherOuts, pitcherOuts + unknownOuts + ambiguousPitcherOuts -
                     (stintUnknownOuts[runner.stint] ?? 0)) ??
                 infer(
@@ -345,7 +368,7 @@ class SwlPitchRunCredit {
                 );
         final teamStatus = runner.reachedOnError
             ? _EarnedStatus.unearned
-            : review?.team ??
+            : review?.team ?? replayResult ??
                 onThisPlay(projected, projected + unknownOuts + ambiguousTeamOuts) ??
                 infer(projected, projected + unknownOuts + ambiguousTeamOuts);
         if (pitcherStatus == _EarnedStatus.unknown) {
