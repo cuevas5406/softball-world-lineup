@@ -50,7 +50,7 @@ class SwlPitchRunCredit {
     final away = game['away_team_id'];
     for (final row in pitches) {
       if (row['pitcher_id'] case final String id) {
-        if (row['version'] case final int version) {
+        if (row['version'] case final int version when !undone.contains(version)) {
           firstPitchVersion.update(
             id,
             (old) => old < version ? old : version,
@@ -105,6 +105,10 @@ class SwlPitchRunCredit {
     final stintUnknownOuts = <int, int>{};
     var stint = 0;
     var actualOuts = 0;
+    // An error may have already counted a theoretical out for a batter.
+    // Retiring that same runner later cannot produce a second theoretical out.
+    final retiredAfterError = <int, int>{};
+    final ambiguousErrorOuts = <int, int>{};
     var missedOuts = 0;
     var unknownOuts = 0;
     var recorded = 0;
@@ -217,12 +221,24 @@ class SwlPitchRunCredit {
           continue;
         }
         (charged[team] ??= {}).update(owner!, (n) => n + 1, ifAbsent: () => 1);
-        final projected = actualOuts + missedOuts;
-        final pitcherOuts = projected - (stintMisses[runner.stint] ?? 0);
+        final ambiguousTeamOuts =
+            ambiguousErrorOuts.values.fold(0, (a, b) => a + b);
+        final ambiguousPitcherOuts = ambiguousErrorOuts.entries
+            .where((entry) => entry.key >= runner.stint)
+            .fold(0, (outs, entry) => outs + entry.value);
+        final projected = actualOuts + missedOuts -
+            retiredAfterError.values.fold(0, (a, b) => a + b) -
+            ambiguousTeamOuts;
+        final pitcherOuts = actualOuts + missedOuts -
+            (stintMisses[runner.stint] ?? 0) -
+            retiredAfterError.entries
+                .where((entry) => entry.key >= runner.stint)
+                .fold(0, (outs, entry) => outs + entry.value) -
+            ambiguousPitcherOuts;
         if (!runner.reachedOnError && pitcherOuts < 3) {
           if ((uncertainAdvance && !homer) ||
               pitcherOuts +
-                      unknownOuts -
+                      unknownOuts + ambiguousPitcherOuts -
                       (stintUnknownOuts[runner.stint] ?? 0) >=
                   3) {
             (_unknownEarned[team] ??= {}).add(owner);
@@ -235,32 +251,30 @@ class SwlPitchRunCredit {
           }
         }
         if (!runner.reachedOnError && projected < 3) {
-          if ((uncertainAdvance && !homer) || projected + unknownOuts >= 3) {
+          if ((uncertainAdvance && !homer) || projected + unknownOuts + ambiguousTeamOuts >= 3) {
             _unknownTeamEarned.add(team);
           } else {
             teamEarned.update(team, (n) => n + 1, ifAbsent: () => 1);
           }
         }
       }
-      if (type == 'ERROR') {
-        final retired = data['out_runner_ids'];
-        final ids = retired is List
-            ? retired.whereType<String>()
-            : [data['out_runner_id']].whereType<String>();
-        for (final id in ids) {
-          bases.remove(id);
-          uncertainRunners.remove(id);
+      final retired = data['out_runner_ids'];
+      final retiredIds = <String>{
+        if (retired is List) ...retired.whereType<String>(),
+        if (data['out_runner_id'] case final String id) id,
+        if (const {'RUNNER_OUT', 'DOUBLE_PLAY', 'HIT'}.contains(type))
+          if (data['runner_id'] case final String id) id,
+      };
+      var repeatedErrorOuts = 0;
+      for (final id in retiredIds) {
+        final runner = bases.remove(id);
+        uncertainRunners.remove(id);
+        if (runner != null && runner.reachedOnError) {
+          repeatedErrorOuts++;
+          retiredAfterError.update(runner.stint, (n) => n + 1, ifAbsent: () => 1);
         }
       }
-      if (type == 'RUNNER_OUT' || type == 'DOUBLE_PLAY' || type == 'HIT') {
-        if (type != 'HIT' || data['runner_id'] != null)
-          bases.remove(data['runner_id']);
-        uncertainRunners.remove(data['runner_id']);
-
-        // Legacy hit events may encode outs by destination without an ID.
-        // The runner cannot score unless a later official play identifies them.
-      }
-      actualOuts +=
+      final playOuts =
           creditedOuts[play['version']] ??
           ((data['outs_added'] ?? data['outs']) as num?)?.toInt() ??
           (switch (type) {
@@ -269,6 +283,14 @@ class SwlPitchRunCredit {
             'STRIKE' when completed => 1,
             _ => 0,
           });
+      actualOuts += playOuts;
+      // An out on a play with an error may depend on the extra advance
+      // created by that error. Preserve the possible out without treating
+      // it as certain in the reconstruction.
+      if (error && playOuts > repeatedErrorOuts) {
+        ambiguousErrorOuts.update(stint, (n) => n + playOuts - repeatedErrorOuts,
+            ifAbsent: () => playOuts - repeatedErrorOuts);
+      }
     }
     return recorded;
   }

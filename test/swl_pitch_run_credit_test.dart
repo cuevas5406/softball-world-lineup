@@ -359,6 +359,58 @@ void main() {
     expect(credit.cleanTotal('home'), isNull);
   });
 
+  test('SWL-280507, 5.ª baja: dos hits, DP anulado, bases llenas y error con dos outs', () {
+    final stats = SwlGameBoxData(
+      {...game(0, home: 1), 'inning': 5, 'is_top': false, 'version': 62},
+      [
+        play(48, 'HIT', hit('scorer'), inning: 5, team: 'home'),
+        play(49, 'HIT', {...hit('other'), 'first_to': 2}, inning: 5, team: 'home'),
+        play(50, 'DOUBLE_PLAY', {'runner_id': 'other', 'batter_id': 'on-error', 'outs_added': 2, 'advances': {'2': 3}}, inning: 5, team: 'home'),
+        play(51, 'UNDO_OUT', {'reverts_version': 50}, inning: 5, team: 'home'),
+        play(52, 'ERROR', {...hit('on-error'), 'first_to': 2, 'second_to': 3, 'outs_added': 0}, inning: 5, team: 'home'),
+        play(53, 'ERROR', {
+          ...hit('second-error'),
+          'first_to': -2,
+          'second_to': -3,
+          'third_to': 0,
+          'outs_added': 2,
+          'out_runner_ids': ['on-error', 'other'],
+          'runs': 1,
+          'scoring_player_ids': ['scorer'],
+        }, inning: 5, team: 'home'),
+        play(54, 'OUT', {'batter_id': 'last'}, inning: 5, team: 'home'),
+      ],
+      [
+        {...pitch(48, '91'), 'hits': 1},
+        {...pitch(49, '91'), 'hits': 1},
+        pitch(50, '91', outs: 2),
+        pitch(52, '91', outs: 0),
+        pitch(53, '91', outs: 2),
+        pitch(54, '91', outs: 1),
+      ],
+    );
+    expect(stats.runCredit.runsLabel('away', '91'), '1');
+    expect(stats.runCredit.cleanLabel('away', '91'), '—');
+    expect(stats.runCredit.cleanTotal('away'), isNull);
+    expect(stats.pitching['away']!['91']!.take(2), [3, 2]);
+  });
+
+  test('no duplica el out teórico al retirar al corredor llegado por error', () {
+    final credit = SwlGameBoxData(
+      game(1),
+      [
+        play(1, 'OUT', {}),
+        play(2, 'ERROR', hit('on-error')),
+        play(3, 'RUNNER_OUT', {'runner_id': 'on-error'}),
+        play(4, 'HIT', hit('homer', scoring: ['homer'])),
+      ],
+      [for (var i = 1; i <= 4; i++) pitch(i, 'p')],
+    ).runCredit;
+    expect(credit.runs('home', 'p'), 1);
+    expect(credit.cleanRuns('home', 'p'), 1);
+    expect(credit.cleanTotal('home'), 1);
+  });
+
   test('una carrera sin anotador identificado deja C y CL pendientes', () {
     final credit = SwlGameBoxData(game(1), [
       play(1, 'RUN', {'runs': 1}),
