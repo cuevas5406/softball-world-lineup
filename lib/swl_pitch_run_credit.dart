@@ -248,18 +248,18 @@ class SwlPitchRunCredit {
         final chargedPitcher = owner!;
         (charged[team] ??= {}).update(chargedPitcher, (n) => n + 1, ifAbsent: () => 1);
         final ambiguousTeamOuts =
-            ambiguousErrorOuts.values.fold(0, (a, b) => a + b);
+            ambiguousErrorOuts.values.fold<int>(0, (a, b) => a + b);
         final ambiguousPitcherOuts = ambiguousErrorOuts.entries
             .where((entry) => entry.key >= runner.stint)
-            .fold(0, (outs, entry) => outs + entry.value);
+            .fold<int>(0, (outs, entry) => outs + entry.value);
         final projected = actualOuts + missedOuts -
-            retiredAfterError.values.fold(0, (a, b) => a + b) -
+            retiredAfterError.values.fold<int>(0, (a, b) => a + b) -
             ambiguousTeamOuts;
         final pitcherOuts = actualOuts + missedOuts -
             (stintMisses[runner.stint] ?? 0) -
             retiredAfterError.entries
                 .where((entry) => entry.key >= runner.stint)
-                .fold(0, (outs, entry) => outs + entry.value) -
+                .fold<int>(0, (outs, entry) => outs + entry.value) -
             ambiguousPitcherOuts;
         _EarnedStatus infer(int certainOuts, int possibleOuts) {
           if (runner.reachedOnError || certainOuts >= 3) {
