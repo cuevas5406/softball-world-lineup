@@ -14,6 +14,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'swl_pitching_stats.dart';
 import 'swl_team_lookup.dart';
 
+const _reportSymbols = 'assets/fonts/NotoSansMath-Report.ttf';
+Future<void>? _symbolsFont;
 const _brandAsset = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
 
 List<Map<String, dynamic>> swlRows(dynamic data) => data is List
@@ -156,18 +158,20 @@ class SwlOfficialBoxScore {
         : DateFormat('dd/MM/yyyy HH:mm').format(parsed.toLocal());
   }
 
-  List<List<List<String>>> get tables {
+  List<List<List<String>>> get tables => _scoreboardTables(9);
+
+  List<List<List<String>>> _scoreboardTables(int columns) {
     final sides = [side('away'), side('home')];
     final count = sides.fold<int>(
       max(1, (data['inning'] as num?)?.toInt() ?? 1),
       (largest, team) => max(largest, (team['innings'] as List?)?.length ?? 0),
     );
     return [
-      for (var start = 0; start < count; start += 9)
+      for (var start = 0; start < count; start += columns)
         [
           [
             'Equipo',
-            for (var i = start; i < min(count, start + 9); i++) '${i + 1}',
+            for (var i = start; i < min(count, start + columns); i++) '${i + 1}',
             'R',
             'H',
             'E',
@@ -175,7 +179,7 @@ class SwlOfficialBoxScore {
           for (final team in sides)
             [
               _display(team['name']),
-              for (var i = start; i < min(count, start + 9); i++)
+              for (var i = start; i < min(count, start + columns); i++)
                 _display(
                   i < ((team['innings'] as List?)?.length ?? 0)
                       ? (team['innings'] as List)[i]
@@ -406,10 +410,11 @@ class SwlOfficialBoxScore {
     final theme = pw.ThemeData.withFont(
       base: pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Regular.ttf')),
       bold: pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Bold.ttf')),
+      fontFallback: [pw.Font.ttf(await rootBundle.load(_reportSymbols))],
     );
     const navy = PdfColor.fromInt(0xff162438);
     const gold = PdfColor.fromInt(0xffffc947);
-    final scoreBlocks = tables;
+    final scoreBlocks = _scoreboardTables(12);
     final pages = _pages(teamId: teamId, capacity: max(12, 48 - 4 * scoreBlocks.length));
     pw.Widget table(List<List<String>> rows) {
       final count = rows.first.length;
@@ -427,7 +432,7 @@ class SwlOfficialBoxScore {
         cellAlignments: {0: pw.Alignment.centerLeft},
         headerAlignments: {0: pw.Alignment.centerLeft},
         cellAlignment: pw.Alignment.center,
-        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 1.8),
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 1.5),
         columnWidths: {
           0: pw.FlexColumnWidth(count > 10 ? 6 : count < 5 ? 4 : 3.3),
           for (var col = 1; col < count; col++) col: const pw.FlexColumnWidth(),
@@ -502,9 +507,11 @@ class SwlOfficialBoxScore {
     String? teamId,
     bool scoreboardOnly = false,
   }) async {
+    await (_symbolsFont ??= (FontLoader('SwlReportSymbols')
+      ..addFont(rootBundle.load(_reportSymbols))).load());
     final logos = await _teamLogos();
     final brand = (await rootBundle.load(_brandAsset)).buffer.asUint8List();
-    final scoreBlocks = tables;
+    final scoreBlocks = _scoreboardTables(12);
     final pages = _pages(
       teamId: teamId, scoreboardOnly: scoreboardOnly,
       capacity: max(12, 48 - 3 * scoreBlocks.length),
@@ -535,7 +542,8 @@ class SwlOfficialBoxScore {
       Color color = Colors.white, TextAlign align = TextAlign.center,
     }) => TextPainter(
       text: TextSpan(text: value, style: TextStyle(
-        fontSize: size, color: color, fontFamily: 'SwlReport', fontWeight: FontWeight.w700,
+        fontSize: size, color: color, fontFamily: 'SwlReport',
+        fontFamilyFallback: const ['SwlReportSymbols'], fontWeight: FontWeight.w700,
       )),
       textAlign: align,
       textDirection: ui.TextDirection.ltr,
@@ -594,7 +602,8 @@ class SwlOfficialBoxScore {
         final ink = total ? navy : Colors.white;
         final layouts = [
           for (final (column, value) in row.indexed)
-            painter(value, (column == 0 ? first : cell) - 8, 20,
+            painter(value, (column == 0 ? first : cell) - 8,
+              column > 0 && columns > 13 && (index == 0 || value.length > 4) ? 17 : 20,
               color: ink, align: column == 0 ? TextAlign.left : TextAlign.center),
         ];
         final height = max(31.0, layouts.map((layout) => layout.height).reduce(max) + 6);
