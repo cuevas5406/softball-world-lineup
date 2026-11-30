@@ -327,4 +327,64 @@ void main() {
     expect(stats.runCredit.cleanTotal('home'), 0);
   });
 
+  List<SwlRow> ghostHalf({bool substitute = false}) => [
+    {...play(51, 'GHOST_RUNNER', {
+      'player_id': 'LAST_OUT', 'runner_id': 'ghost',
+      'runs': 0, 'plate_appearance_completed': false,
+    }), 'inning': 7},
+    if (substitute)
+      {...play(52, 'RUNNER_REPLACE', {
+        'outgoing_player_id': 'ghost', 'incoming_player_id': 'sub',
+      }), 'inning': 7},
+    {...play(53, 'HIT', {
+      'batter_id': 'hitter', 'batter_base': 4, 'second_to': 0,
+      'runs': 2, 'scoring_player_ids': ['hitter', substitute ? 'sub' : 'ghost'],
+    }), 'inning': 7},
+    for (final version in [54, 55, 56])
+      {...play(version, 'OUT', {'batter_id': 'out$version'}), 'inning': 7},
+  ];
+
+  test('el corredor fantasma anota una sucia y el jonrón una limpia', () {
+    final rows = [
+      pitch(51, 'p'), pitch(53, 'p', hits: 1),
+      for (final version in [54, 55, 56]) pitch(version, 'p', outs: 1),
+    ];
+    final stats = SwlGameBoxData(game(awayRuns: 2), ghostHalf(), rows);
+    for (final pitcher in ['p', null]) {
+      final line = stats.pitchingLine('home', pitcher: pitcher, runsAllowed: 2);
+      expect(line.take(7), ['1.0', '1', '2', '1', '0', '0', '1']);
+      expect(line.sublist(10), ['6.00', '1.00', '4']);
+    }
+    final placed = SwlGameBoxData(game(), ghostHalf().take(1).toList(), rows.take(1).toList());
+    final line = placed.pitchingLine('home', pitcher: 'p', runsAllowed: 0);
+    expect(line.take(7), ['0.0', '0', '0', '0', '0', '0', '0']);
+    expect(line.sublist(10), ['—', '—', '0']);
+  });
+
+  test('el relevo y la sustitución del corredor conservan el cargo original', () {
+    final stats = SwlGameBoxData(game(awayRuns: 2), ghostHalf(substitute: true), [
+      pitch(51, 'p'),
+      pitch(53, 'relief', hits: 1),
+      for (final version in [54, 55, 56]) pitch(version, 'relief', outs: 1),
+    ]);
+    expect(stats.runCredit.runs('home', 'p'), 1);
+    expect(stats.runCredit.cleanRuns('home', 'p'), 0);
+    expect(stats.runCredit.runs('home', 'relief'), 1);
+    expect(stats.runCredit.cleanRuns('home', 'relief'), 1);
+    expect(stats.runCredit.cleanTotal('home'), 1);
+    expect(stats.pitchingLine('home', pitcher: 'p', runsAllowed: 2).last, '0');
+    expect(stats.pitchingLine('home', pitcher: 'relief', runsAllowed: 2).sublist(10), ['6.00', '1.00', '4']);
+  });
+
+  test('sin crédito de colocación, la sucia no se inventa para el relevista', () {
+    final stats = SwlGameBoxData(game(awayRuns: 2), ghostHalf(), [
+      pitch(53, 'relief', hits: 1),
+      for (final version in [54, 55, 56]) pitch(version, 'relief', outs: 1),
+    ]);
+    expect(stats.runCredit.runs('home', 'relief'), isNull);
+    expect(stats.runCredit.runsLabel('home', 'relief'), '≥1');
+    expect(stats.runCredit.cleanRuns('home', 'relief'), 1);
+    expect(stats.runCredit.cleanTotal('home'), 1);
+  });
+
 }

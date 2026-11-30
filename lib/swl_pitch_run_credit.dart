@@ -41,11 +41,13 @@ class SwlPitchRunCredit {
   final earned = <String, Map<String, int>>{};
   final teamEarned = <String, int>{};
   final _unknownCharge = <String>{};
+  final _unknownGhostCharge = <String>{};
   final _unknownEarned = <String, Set<String>>{};
   final _unknownTeamEarned = <String>{};
 
   int? runs(String team, String id) =>
-      _unknownCharge.contains(team) ? null : charged[team]?[id] ?? 0;
+      _unknownCharge.contains(team) || _unknownGhostCharge.contains(team)
+      ? null : charged[team]?[id] ?? 0;
 
   int? cleanRuns(String team, String id) =>
       _unknownCharge.contains(team) ||
@@ -198,7 +200,7 @@ class SwlPitchRunCredit {
         final id = data['runner_id'] ?? data['player_id'];
         if (id is String) {
           bases[id] = (
-            pitcher: null,
+            pitcher: pitcher,
             stint: stint,
             reachedOnError: false,
             uncertainReach: false,
@@ -299,17 +301,20 @@ class SwlPitchRunCredit {
             unidentifiedAdvance ||
             uncertainErrorAdvance;
         final owner = runner?.pitcher;
-        if (runner == null || (owner == null && !runner.ghost)) {
-          _unknownCharge.add(team);
-          _unknownTeamEarned.add(team);
+        if (owner == null) {
+          if (runner?.ghost == true) {
+            _unknownGhostCharge.add(team);
+          } else {
+            _unknownCharge.add(team);
+            _unknownTeamEarned.add(team);
+          }
           continue;
         }
-        if (runner.ghost) {
-          _unknownTeamEarned.add(team);
-          continue;
-        }
-        final chargedPitcher = owner!;
+        final chargedPitcher = owner;
         (charged[team] ??= {}).update(chargedPitcher, (n) => n + 1, ifAbsent: () => 1);
+        // The tiebreaker runner is an unearned run charged to the pitcher
+        // credited at placement, even if a reliever inherits the runner.
+        if (runner!.ghost) continue;
         final ambiguousTeamOuts =
             ambiguousErrorOuts.values.fold<int>(0, (a, b) => a + b);
         final ambiguousPitcherOuts = ambiguousErrorOuts.entries
