@@ -3,6 +3,7 @@ import 'swl_code_input.dart';
 import 'swl_role_screens.dart';
 import 'swl_push_notifications.dart';
 import 'swl_player_positions.dart';
+import 'swl_player_invitation.dart';
 import 'swl_roster_repository.dart';
 import 'swl_team_settings.dart';
 import 'swl_team_lookup.dart';
@@ -2715,6 +2716,25 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                       label: const Text('Editar posiciones'),
                     )
                   : const SizedBox.shrink(),
+              ),
+            if (teamId != null && playerId != null && player['is_refuerzo'] != true)
+              FutureBuilder<bool>(
+                future: _canRemovePlayer,
+                builder: (context, permission) => permission.data == true
+                    ? OutlinedButton.icon(
+                        icon: const Icon(Icons.person_add_alt),
+                        label: const Text('Invitar pelotero'),
+                        onPressed: () => showDialog<void>(
+                          context: sheetContext,
+                          builder: (_) => SwlPlayerInvitationDialog(
+                            playerName: name,
+                            run: (action, email) => swlRosterInvitation(
+                              teamId, playerId, action, email,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(sheetContext).pop(),
