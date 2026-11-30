@@ -7,6 +7,11 @@ import 'swl_game_box_data.dart';
 import 'swl_roster_repository.dart';
 import 'swl_team_lookup.dart';
 
+SwlStatsFilter swlStatsCurrentYear() {
+  final year = DateTime.now().year;
+  return (from: DateTime(year), until: DateTime(year + 1), teamId: null);
+}
+
 class SwlStatsProfile {
   const SwlStatsProfile(this.games, this.teams, {this.playerId, this.complete = true});
   final List<SwlOfficialStatsGame> games;
@@ -19,7 +24,7 @@ class SwlStatsRepository {
   const SwlStatsRepository(this.client);
   final SupabaseClient client;
 
-  Future<SwlStatsProfile> load({String? teamId}) async {
+  Future<SwlStatsProfile> load({String? teamId, SwlStatsFilter? filter}) async {
     final matches = <SwlOfficialStatsGame>[];
     final teams = <String, SwlRow>{};
     String? playerId, beforeId;
@@ -31,6 +36,9 @@ class SwlStatsRepository {
           'p_team_id': teamId,
           'p_before_date': beforeDate,
           'p_before_id': beforeId,
+          'p_from': filter?.from?.toUtc().toIso8601String(),
+          'p_until': filter?.until?.toUtc().toIso8601String(),
+          'p_represented_team_id': filter?.teamId,
         }).timeout(const Duration(seconds: 20));
       } on PostgrestException catch (error) {
         if (teamId != null && matches.isEmpty &&
@@ -101,7 +109,9 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
   late final _client = Supabase.instance.client;
   late final _roster = SwlRosterRepository(_client).activePlayers(widget.team['id'] as String)
       .timeout(const Duration(seconds: 12));
-  late final _history = SwlStatsRepository(_client).load(teamId: widget.team['id'] as String);
+  late final _history = SwlStatsRepository(_client).load(
+    teamId: widget.team['id'] as String, filter: swlStatsCurrentYear(),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -119,7 +129,11 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
           builder: (_, snapshot) {
             if (snapshot.hasError) return const ListTile(title: Text('No se pudo consultar el historial oficial.'));
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            return SwlAccumulatedPanel(profile: snapshot.data!, teamId: widget.team['id'] as String);
+            return SwlAccumulatedPanel(profile: snapshot.data!, teamId: widget.team['id'] as String,
+              loadFilter: snapshot.data!.complete ? (filter) =>
+                SwlStatsRepository(_client).load(teamId: widget.team['id'] as String, filter: filter)
+                : null,
+            );
           },
         ),
         const ListTile(title: Text('Roster activo')),
@@ -144,38 +158,64 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
 }
 
 class SwlAccumulatedPanel extends StatefulWidget {
-  const SwlAccumulatedPanel({super.key, required this.profile, this.teamId, this.now});
+  const SwlAccumulatedPanel({super.key, required this.profile, this.teamId, this.now, this.loadFilter});
   final SwlStatsProfile profile;
   final String? teamId;
   final DateTime? now;
+  final Future<SwlStatsProfile> Function(SwlStatsFilter)? loadFilter;
 
   @override
   State<SwlAccumulatedPanel> createState() => _SwlAccumulatedPanelState();
 }
 
 class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
-  var _period = 'all';
+  late var _period = widget.loadFilter == null ? 'all' : 'year';
+  final _knownTeams = <String, SwlRow>{};
   String? _team;
+  Future<SwlStatsProfile>? _filtered;
+  SwlStatsFilter? _lastFilter;
+  SwlStatsFilter _filter(DateTime now) {
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    return switch (_period) {
+      'week' => (from: monday, until: DateTime(monday.year,monday.month,monday.day + 7), teamId: _team),
+      'month' => (from: DateTime(now.year,now.month), until: DateTime(now.year,now.month+1), teamId: _team),
+      'year' => (from: DateTime(now.year), until: DateTime(now.year+1), teamId: _team),
+      _ => (from: null, until: null, teamId: _team),
+    };
+  }
+
+  void _change(VoidCallback change) => setState(() {
+    change();
+    final filter = _filter(_reference ?? widget.now ?? DateTime.now());
+    if (filter == _lastFilter) return;
+    _lastFilter = filter;
+    final next = _filtered = widget.loadFilter?.call(filter);
+    next?.then<void>((data) {
+      if (mounted && identical(_filtered, next)) {
+        setState(() => _rememberRepresentedTeams(data));
+      }
+    }, onError: (Object _, StackTrace _) {});
+  });
+
+  void _rememberRepresentedTeams(SwlStatsProfile data) {
+    if (data.playerId case final String id) {
+      for (final game in data.games) {
+        for (final team in game.playerTeams(id)) {
+          _knownTeams[team] = data.teams[team] ?? {};
+        }
+      }
+    }
+  }
   DateTime? _reference;
 
   @override
   Widget build(BuildContext context) {
     final profile = widget.profile;
     final now = _reference ?? widget.now ?? DateTime.now();
-    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
-    final SwlStatsFilter filter = switch (_period) {
-      'week' => (from: monday, until: DateTime(monday.year,monday.month,monday.day + 7), teamId: _team),
-      'month' => (from: DateTime(now.year,now.month), until: DateTime(now.year,now.month+1), teamId: _team),
-      'year' => (from: DateTime(now.year), until: DateTime(now.year+1), teamId: _team),
-      _ => (from: null, until: null, teamId: _team),
-    };
-    final stats = SwlAccumulatedStats(profile.games, playerId: profile.playerId,
-      teamId: widget.teamId, filter: filter);
-    final represented = {
-      if (profile.playerId case final String id)
-        for (final game in profile.games) ...game.playerTeams(id),
-    };
-    String teamName(String id) => profile.teams[id]?['name']?.toString() ?? 'Equipo';
+    final filter = _filter(now);
+    _rememberRepresentedTeams(profile);
+    final represented = _knownTeams.keys;
+    String teamName(String id) => _knownTeams[id]?['name']?.toString() ?? 'Equipo';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -188,7 +228,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             DropdownMenuItem(value: 'month', child: Text('Mes')),
             DropdownMenuItem(value: 'week', child: Text('Semana')),
           ],
-          onChanged: (value) { if (value != null) setState(() => _period = value); },
+          onChanged: (value) { if (value != null) _change(() => _period = value); },
         ),
         if (_period != 'all')
           OutlinedButton.icon(
@@ -197,7 +237,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             onPressed: () async {
               final selected = await showDatePicker(context: context,
                 initialDate: now, firstDate: DateTime(2000), lastDate: DateTime(2100));
-              if (mounted && selected != null) setState(() => _reference = selected);
+              if (mounted && selected != null) _change(() => _reference = selected);
             },
           ),
         if (widget.teamId == null && represented.isNotEmpty)
@@ -207,8 +247,31 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
               const DropdownMenuItem(value: '', child: Text('Todos los equipos representados')),
               for (final id in represented) DropdownMenuItem(value: id, child: Text(teamName(id))),
             ],
-            onChanged: (value) => setState(() => _team = value == '' ? null : value),
+            onChanged: (value) => _change(() => _team = value == '' ? null : value),
           ),
+        if (_filtered case final Future<SwlStatsProfile> future)
+          FutureBuilder<SwlStatsProfile>(
+            future: future,
+            builder: (_, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                return const ListTile(title: Text('No se pudo consultar este filtro.'));
+              }
+              return _summary(context, snapshot.data!, filter);
+            },
+          )
+        else _summary(context, profile, filter),
+      ],
+    );
+  }
+
+  Widget _summary(BuildContext context, SwlStatsProfile profile, SwlStatsFilter filter) {
+    final stats = SwlAccumulatedStats(profile.games, playerId: profile.playerId,
+      teamId: widget.teamId, filter: filter);
+    String teamName(String id) => profile.teams[id]?['name']?.toString() ?? 'Equipo';
+    return Column(children: [
         if (stats.ambiguousParticipation)
           const ListTile(title: Text('Hay partidos con representación ambigua. Las estadísticas afectadas quedan indeterminadas.')),
         if (widget.teamId != null)
@@ -233,7 +296,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
               if (game.date case final DateTime date) DateFormat('dd/MM/yyyy').format(date.toLocal()),
             ].join('\n')),
           ),
-      ],
-    );
+    ]);
   }
+
 }

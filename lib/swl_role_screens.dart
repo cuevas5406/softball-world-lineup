@@ -29,7 +29,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   late Future<Map<String, dynamic>?> _profile;
   bool _busy = false;
   Future<SwlStatsProfile>? _officialStats;
-  Future<SwlStatsProfile> _readOfficialStats() => SwlStatsRepository(_client).load();
+  Future<SwlStatsProfile> _readOfficialStats() => SwlStatsRepository(_client).load(filter: swlStatsCurrentYear());
 
   @override
   void initState() {
@@ -290,7 +290,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
           FutureBuilder<SwlStatsProfile>(
             future: _officialStats ??= _readOfficialStats(),
             builder: (_, snapshot) {
-              if (snapshot.hasData) return SwlAccumulatedPanel(profile: snapshot.data!);
+              if (snapshot.hasData) return SwlAccumulatedPanel(profile: snapshot.data!, loadFilter: (filter) => SwlStatsRepository(_client).load(filter: filter));
               if (!snapshot.hasError) return const Center(child: CircularProgressIndicator());
               return Column(children: [
                 ListTile(title: Text(_missingRpc(snapshot.error!)

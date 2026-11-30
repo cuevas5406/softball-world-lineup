@@ -1,7 +1,5 @@
--- Pruebas para una copia aislada del esquema, después de instalar la propuesta.
--- El fixture genera una cuenta con doble rol, dos equipos y ocho partidos.
+-- Extraído como referencia. Las pruebas autorizables están en el archivo transaccional.
 BEGIN;
-SET LOCAL search_path = public, extensions;
 DO $tests$
 DECLARE
   account uuid := gen_random_uuid();
@@ -14,6 +12,7 @@ DECLARE
   payload jsonb;
   cursor_date timestamptz;
   cursor_id uuid;
+  first_page jsonb;
   i integer;
 BEGIN
   INSERT INTO swl_private.v57_participation_gate(id) VALUES(true) ON CONFLICT DO NOTHING;
@@ -45,10 +44,16 @@ BEGIN
     OR jsonb_array_length(payload->'games') <> 5
     OR EXISTS (SELECT FROM jsonb_array_elements(payload->'games') AS item WHERE item->'game'->>'status'<>'OFFICIAL')
   THEN RAISE EXCEPTION 'STATS_PLAYER_PAGE_FAILED'; END IF;
+  first_page := payload->'games';
   cursor_date := (payload->'next'->>'date')::timestamptz;
   cursor_id := (payload->'next'->>'id')::uuid;
+  IF jsonb_array_length(public.swl_v58_stats_page(NULL,NULL,NULL,'2026-02-01'::timestamptz)->'games') <> 0
+     OR jsonb_array_length(public.swl_v58_stats_page(NULL,NULL,NULL,'2026-01-01'::timestamptz,'2026-01-02'::timestamptz,home)->'games') <> 5
+  THEN RAISE EXCEPTION 'STATS_FILTER_FAILED'; END IF;
   payload := public.swl_v58_stats_page(NULL,cursor_date,cursor_id);
-  IF jsonb_array_length(payload->'games')<>1 OR payload->'next'<>'null'::jsonb THEN
+  IF jsonb_array_length(payload->'games')<>1 OR payload->'next'<>'null'::jsonb
+     OR (SELECT count(DISTINCT item->'game'->>'id')
+         FROM jsonb_array_elements(first_page || (payload->'games')) AS item)<>6 THEN
     RAISE EXCEPTION 'STATS_PLAYER_CURSOR_FAILED'; END IF;
   PERFORM set_config('request.jwt.claim.sub',outsider::text,true);
   BEGIN
@@ -68,7 +73,7 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   RESET ROLE;
-  IF has_function_privilege('anon','public.swl_v58_stats_page(uuid,timestamptz,uuid)','EXECUTE') THEN
+  IF has_function_privilege('anon','public.swl_v58_stats_page(uuid,timestamptz,uuid,timestamptz,timestamptz,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'STATS_ANON_ALLOWED';
   END IF;
 END;
