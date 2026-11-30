@@ -540,14 +540,26 @@ class SwlOfficialBoxScore {
     canvas.drawColor(navy, BlendMode.src);
     TextPainter painter(String value, double w, double size, {
       Color color = Colors.white, TextAlign align = TextAlign.center,
-    }) => TextPainter(
-      text: TextSpan(text: value, style: TextStyle(
-        fontSize: size, color: color, fontFamily: 'SwlReport',
-        fontFamilyFallback: const ['SwlReportSymbols'], fontWeight: FontWeight.w700,
-      )),
-      textAlign: align,
-      textDirection: ui.TextDirection.ltr,
-    )..layout(minWidth: w, maxWidth: w);
+      bool singleLine = false,
+    }) {
+      TextSpan span(double fontSize) => TextSpan(
+        text: value,
+        style: TextStyle(
+          fontSize: fontSize, color: color, fontFamily: 'SwlReport',
+          fontFamilyFallback: const ['SwlReportSymbols'], fontWeight: FontWeight.w700,
+        ),
+      );
+      final layout = TextPainter(
+        text: span(size),
+        textAlign: align,
+        textDirection: ui.TextDirection.ltr,
+      );
+      if (singleLine) {
+        layout.layout();
+        if (layout.width > w) layout.text = span(size * w / layout.width * .98);
+      }
+      return layout..layout(minWidth: w, maxWidth: w);
+    }
     void text(String value, double x, double y, double w, double size, {
       Color color = Colors.white, TextAlign align = TextAlign.center,
     }) {
@@ -595,16 +607,16 @@ class SwlOfficialBoxScore {
 
     void table(List<List<String>> rows) {
       final columns = rows.first.length;
-      final first = columns > 10 ? 336.0 : columns < 5 ? 484.0 : 300.0;
+      final first = columns > 13 ? 310.0 : columns > 10 ? 336.0 : columns < 5 ? 484.0 : 300.0;
       final cell = (1024 - first) / (columns - 1);
       for (final (index, row) in rows.indexed) {
         final total = index > 0 && row.first == 'Total';
         final ink = total ? navy : Colors.white;
         final layouts = [
           for (final (column, value) in row.indexed)
-            painter(value, (column == 0 ? first : cell) - 8,
-              column > 0 && columns > 13 && (index == 0 || value.length > 4) ? 17 : 20,
-              color: ink, align: column == 0 ? TextAlign.left : TextAlign.center),
+            painter(value, (column == 0 ? first : cell) - 8, 20,
+              color: ink, align: column == 0 ? TextAlign.left : TextAlign.center,
+              singleLine: column > 0 && columns > 5),
         ];
         final height = max(31.0, layouts.map((layout) => layout.height).reduce(max) + 6);
         canvas.drawRect(Rect.fromLTWH(28, y, 1024, height),
