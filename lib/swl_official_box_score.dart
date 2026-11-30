@@ -134,14 +134,18 @@ typedef SwlReportTable = ({
   List<(String, List<String>)> rows,
 });
 
+typedef _ExportTable = ({String title, List<List<String>> rows});
+typedef _ExportPage = ({String? team, int part, List<_ExportTable> tables});
+
 class SwlOfficialBoxScore {
-  SwlOfficialBoxScore(this.data, {this.reports = const {}}) {
+  SwlOfficialBoxScore(this.data, {this.reports = const {}, this.loadLogo}) {
     if (data['status'] != 'OFFICIAL')
       throw StateError('El resultado aún requiere las dos firmas.');
   }
 
   final Map<String, dynamic> data;
   final Map<String, List<SwlReportTable>> reports;
+  final Future<Uint8List> Function(Uri)? loadLogo;
   Map<String, dynamic> side(String key) =>
       Map<String, dynamic>.from(data[key] as Map);
   String get code => _display(data['code']);
@@ -199,203 +203,298 @@ class SwlOfficialBoxScore {
   }
 
   Future<Map<String, Uint8List>> _teamLogos() async {
-    final entries = await Future.wait(
-      ['away', 'home'].map((key) async {
-        final url = Uri.tryParse(swlTeamLogo(side(key)) ?? '');
-        if (url == null || url.scheme != 'https' || url.host.isEmpty)
-          return null;
-        try {
-          final bytes = await NetworkAssetBundle(url)
-              .load(url.toString())
-              .timeout(const Duration(seconds: 4));
-          if (bytes.lengthInBytes <= 2 * 1024 * 1024) {
-            return MapEntry(
-              key,
-              bytes.buffer.asUint8List(
-                bytes.offsetInBytes,
-                bytes.lengthInBytes,
-              ),
-            );
+    final fallback = await _shield();
+    return Map.fromEntries(await Future.wait([
+      for (final key in ['away', 'home'])
+        () async {
+          final uri = Uri.tryParse(swlTeamLogo(side(key)) ?? '');
+          if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) {
+            try {
+              final bytes = await (loadLogo?.call(uri) ??
+                      NetworkAssetBundle(uri).load(uri.toString()).then(
+                        (data) => data.buffer.asUint8List(
+                          data.offsetInBytes, data.lengthInBytes,
+                        ),
+                      ))
+                  .timeout(const Duration(seconds: 4));
+              if (bytes.length <= 2 * 1024 * 1024) {
+                final codec = await ui.instantiateImageCodec(bytes, targetWidth: 200);
+                try {
+                  final image = (await codec.getNextFrame()).image;
+                  try {
+                    return MapEntry(key, await _pngBytes(image));
+                  } finally {
+                    image.dispose();
+                  }
+                } finally {
+                  codec.dispose();
+                }
+              }
+            } catch (_) {
+              // Also use the shield for an unavailable or invalid logo.
+            }
           }
-        } catch (_) {
-          // El nombre del equipo sigue disponible.
-        }
-        return null;
-      }),
-    );
-    return Map.fromEntries(entries.whereType<MapEntry<String, Uint8List>>());
+          return MapEntry(key, fallback);
+        }(),
+    ]));
   }
 
-  Future<Uint8List> pdf({String? teamId}) async {
-    final doc = pw.Document(
-      title: 'Box Score $code',
-      author: 'Softball World Lineup',
+  static Future<Uint8List> _pngBytes(ui.Image image) async {
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) throw StateError('No se pudo renderizar la imagen.');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  static Future<Uint8List> _shield() async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final shape = Path()
+      ..moveTo(64, 8)
+      ..lineTo(113, 24)
+      ..lineTo(108, 70)
+      ..quadraticBezierTo(101, 101, 64, 120)
+      ..quadraticBezierTo(27, 101, 20, 70)
+      ..lineTo(15, 24)
+      ..close();
+    canvas.drawPath(shape, Paint()..color = const Color(0xff263c54));
+    canvas.drawPath(shape, Paint()
+      ..color = const Color(0xffffc947)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4);
+    canvas.drawCircle(const Offset(64, 61), 22, Paint()..color = Colors.white);
+    final seam = Paint()
+      ..color = const Color(0xffae443d)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    canvas.drawPath(Path()..moveTo(53, 43)..quadraticBezierTo(66, 61, 53, 79), seam);
+    canvas.drawPath(Path()..moveTo(75, 43)..quadraticBezierTo(62, 61, 75, 79), seam);
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(128, 128);
+      try {
+        return await _pngBytes(image);
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  static String _shirtFirst(String name) {
+    final split = name.lastIndexOf(' · #');
+    return split < 0 ? name : '${name.substring(split + 3)} · ${name.substring(0, split)}';
+  }
+
+  List<_ExportTable> _statistics(String id) {
+    final current = reports[id];
+    if (current != null) {
+      return [
+        for (final report in current)
+          if (report.rows.isNotEmpty)
+            (
+              title: report.title,
+              rows: [
+                ['Pelotero', ...report.labels],
+                for (final (name, values) in report.rows) [_shirtFirst(name), ...values],
+              ],
+            ),
+      ];
+    }
+    if (reports.isNotEmpty) return [];
+    final batting = swlRows(data['batting']).where(
+      (row) => row['team_id'] == id && row['name'] != null,
     );
-    final branding = pw.MemoryImage(
-      (await rootBundle.load(_brandAsset)).buffer.asUint8List(),
-    );
-    final teamLogos = await _teamLogos();
-    pw.Widget table(List<List<String>> rows) => pw.TableHelper.fromTextArray(
-      headers: rows.first,
-      data: rows
-          .skip(1)
-          .map(
-            (row) => row
-                .map(
-                  (cell) =>
-                      cell.startsWith('≥') ? 'mín. ${cell.substring(1)}' : cell,
-                )
-                .toList(),
-          )
-          .toList(),
-      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-      cellStyle: const pw.TextStyle(fontSize: 9),
-      cellAlignment: pw.Alignment.center,
-      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-      columnWidths: {
-        0: pw.FlexColumnWidth(rows.first.length > 7 ? 4 : 2),
-        for (var column = 1; column < rows.first.length; column++)
-          column: const pw.FlexColumnWidth(),
-      },
-    );
-    final batting = swlRows(data['batting'])
-        .where((row) => row['name'] != null);
-    final pitching = swlRows(data['pitching'])
-        .where((row) => row['name'] != null);
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        theme: pw.ThemeData.withFont(
-          base: pw.Font.ttf(
-            await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'),
-          ),
-          bold: pw.Font.ttf(
-            await rootBundle.load('assets/fonts/NotoSans-Bold.ttf'),
-          ),
+    return [
+      if (batting.isNotEmpty)
+        (
+          title: 'Bateo',
+          rows: [
+            ['Pelotero', 'AB', 'R', 'H', '2B', '3B', 'HR', 'RBI', 'BB', 'K', 'AVG'],
+            for (final row in batting)
+              [
+                _shirtFirst(_display(row['name'])),
+                for (final key in ['ab', 'r', 'h', 'doubles', 'triples', 'hr', 'rbi', 'bb', 'k'])
+                  _display(row[key]),
+                swlBattingAverage(row),
+              ],
+          ],
         ),
-        margin: const pw.EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-        header: (_) =>
-            pw.Text('SWL · $code', style: const pw.TextStyle(fontSize: 9)),
-        footer: (context) =>
-            pw.Text('Softball World Lineup · ${context.pageNumber}'),
-        build: (_) => [
-          pw.Row(
-            children: [
-              pw.Image(branding, width: 45),
-              pw.SizedBox(width: 12),
-              pw.Text(
-                'BOX SCORE OFICIAL',
-                style: pw.TextStyle(
-                  fontWeight: pw.FontWeight.bold,
-                  fontSize: 20,
-                ),
-              ),
+    ];
+  }
+
+  List<_ExportTable> _legacyPitching() {
+    final pitching = swlRows(data['pitching']).where((row) => row['name'] != null);
+    if (reports.isNotEmpty || pitching.isEmpty) return [];
+    return [
+      (
+        title: 'Pitcheo',
+        rows: [
+          ['Pitcher', 'Equipo', 'IP', 'H', 'BB', 'K'],
+          for (final row in pitching)
+            [
+              _shirtFirst(_display(row['name'])),
+              _display(row['team_name']),
+              if (row['outs'] case final num outs) '${outs ~/ 3}.${outs % 3}' else '—',
+              for (final key in ['h', 'bb', 'k']) _display(row[key]),
             ],
-          ),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              for (final key in ['away', 'home'])
-                if (teamLogos[key] case final Uint8List bytes)
-                  pw.Image(
-                    pw.MemoryImage(bytes),
-                    width: 40,
-                    height: 40,
-                    fit: pw.BoxFit.contain,
-                  ),
-            ],
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            headline,
-            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.Text(detail),
-          if (reports.isNotEmpty)
-            pw.Text(
-              'mín. = mínimo confirmado',
-              style: const pw.TextStyle(fontSize: 8),
-            ),
-          pw.SizedBox(height: 8),
-          for (final block in tables) ...[table(block), pw.SizedBox(height: 5)],
-          for (final (team, report) in reportSections(teamId)) ...[
-            pw.SizedBox(height: 7),
-            pw.Text(
-              '${report.title} · $team',
-              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-            ),
-            table([
-              ['Pelotero', ...report.labels],
-              for (final (name, values) in report.rows) [name, ...values],
-            ]),
-          ],
-          if (reports.isEmpty) ...[
-            for (final key in ['away', 'home']) ...[
-              pw.Header(level: 1, text: 'Bateo · ${side(key)['name']}'),
-              if (!batting.any((row) => row['team_id'] == side(key)['id']))
-                pw.Text('Estadísticas disponibles insuficientes.')
-              else
-                table([
-                  [
-                    'Pelotero',
-                    'AB',
-                    'R',
-                    'H',
-                    '2B',
-                    '3B',
-                    'HR',
-                    'RBI',
-                    'BB',
-                    'K',
-                    'AVG',
-                  ],
-                  for (final row in batting.where(
-                    (row) => row['team_id'] == side(key)['id'],
-                  ))
-                    [
-                      for (final col in [
-                        'name',
-                        'ab',
-                        'r',
-                        'h',
-                        'doubles',
-                        'triples',
-                        'hr',
-                        'rbi',
-                        'bb',
-                        'k',
-                      ])
-                        _display(row[col]),
-                      swlBattingAverage(row),
-                    ],
-                ]),
-            ],
-            pw.Header(level: 1, text: 'Pitcheo'),
-            pw.Text(
-              'Los registros de pitcheo se muestran sin atribución de equipo '
-              'cuando el origen no la proporciona.',
-              style: const pw.TextStyle(fontSize: 8),
-            ),
-            if (pitching.isEmpty)
-              pw.Text('Estadísticas disponibles insuficientes.')
-            else
-              table([
-                ['Pitcher', 'Equipo', 'IP', 'H', 'BB', 'K'],
-                for (final row in pitching)
-                  [
-                    _display(row['name']),
-                    _display(row['team_name']),
-                    if (row['outs'] case final num outs)
-                      '${outs ~/ 3}.${outs % 3}'
-                    else
-                      '-',
-                    for (final col in ['h', 'bb', 'k']) _display(row[col]),
-                  ],
-              ]),
-          ],
         ],
       ),
+    ];
+  }
+
+  List<_ExportPage> _pages({
+    String? teamId,
+    bool scoreboardOnly = false,
+    required int capacity,
+  }) {
+    if (scoreboardOnly) return [(team: null, part: 1, tables: [])];
+    final teams = [side('away'), side('home')];
+    final pages = <_ExportPage>[];
+    for (final team in teams.where((team) => teamId == null || team['id'] == teamId)) {
+      final sections = _statistics(team['id'].toString());
+      if (sections.isEmpty) continue;
+      var part = 1;
+      var available = capacity;
+      var blocks = <_ExportTable>[];
+      void nextPage() {
+        pages.add((team: _display(team['name']), part: part++, tables: blocks));
+        blocks = [];
+        available = capacity;
+      }
+      for (final section in sections) {
+        final rows = section.rows;
+        var index = 1;
+        while (index < rows.length) {
+          // Heading and labels consume two row units. Keep at least two data
+          // rows together when the table would otherwise strand its total.
+          final firstCost = _rowUnits(rows[index]);
+          final nextCost = index + 1 < rows.length ? _rowUnits(rows[index + 1]) : 0;
+          if (blocks.isNotEmpty && available < 2 + firstCost + nextCost) nextPage();
+          var end = index;
+          var used = 2;
+          while (end < rows.length && used + _rowUnits(rows[end]) <= available) {
+            used += _rowUnits(rows[end++]);
+          }
+          if (end == index) end++;
+          if (end == rows.length - 1 && rows.last.first == 'Total' && end > index + 1) {
+            used -= _rowUnits(rows[--end]);
+          }
+          blocks.add((
+            title: index == 1 ? section.title : '${section.title} · continuación',
+            rows: [rows.first, ...rows.sublist(index, end)],
+          ));
+          available -= used;
+          index = end;
+          if (index < rows.length) nextPage();
+        }
+      }
+      if (blocks.isNotEmpty) nextPage();
+    }
+    final legacy = _legacyPitching();
+    if (legacy.isNotEmpty) pages.add((team: null, part: 1, tables: legacy));
+    return pages.isEmpty ? [(team: null, part: 1, tables: [])] : pages;
+  }
+
+  static int _rowUnits(List<String> row) =>
+      max(1, (row.first.runes.length / (row.length > 11 ? 34 : 42)).ceil());
+
+  Future<Uint8List> pdf({String? teamId}) async {
+    final doc = pw.Document(title: 'Box Score $code', author: 'Softball World Lineup');
+    final brand = pw.MemoryImage((await rootBundle.load(_brandAsset)).buffer.asUint8List());
+    final logos = (await _teamLogos()).map((key, bytes) => MapEntry(key, pw.MemoryImage(bytes)));
+    final theme = pw.ThemeData.withFont(
+      base: pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Regular.ttf')),
+      bold: pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Bold.ttf')),
     );
+    const navy = PdfColor.fromInt(0xff162438);
+    const gold = PdfColor.fromInt(0xffffc947);
+    final scoreBlocks = tables;
+    final pages = _pages(teamId: teamId, capacity: max(12, 48 - 4 * scoreBlocks.length));
+    pw.Widget table(List<List<String>> rows) {
+      final count = rows.first.length;
+      return pw.TableHelper.fromTextArray(
+        headers: rows.first,
+        data: rows.skip(1).toList(),
+        headerDecoration: const pw.BoxDecoration(color: navy),
+        headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 8),
+        cellStyle: const pw.TextStyle(fontSize: 8),
+        cellDecoration: (column, value, row) => pw.BoxDecoration(
+          color: row == rows.length - 1 && rows.last.first == 'Total'
+              ? const PdfColor.fromInt(0xffffefc2)
+              : row.isEven ? PdfColors.grey100 : PdfColors.white,
+        ),
+        cellAlignments: {0: pw.Alignment.centerLeft},
+        headerAlignments: {0: pw.Alignment.centerLeft},
+        cellAlignment: pw.Alignment.center,
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 1.8),
+        columnWidths: {
+          0: pw.FlexColumnWidth(count > 10 ? 6 : count < 5 ? 4 : 3.3),
+          for (var col = 1; col < count; col++) col: const pw.FlexColumnWidth(),
+        },
+      );
+    }
+    pw.Widget teamHeader(String key) => pw.Expanded(
+      child: pw.Column(children: [
+        pw.Image(logos[key]!, width: 38, height: 38, fit: pw.BoxFit.contain),
+        pw.SizedBox(height: 4),
+        pw.Text(_display(side(key)['name']), textAlign: pw.TextAlign.center,
+          style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 10)),
+      ]),
+    );
+    for (final page in pages) {
+      doc.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        theme: theme,
+        margin: const pw.EdgeInsets.fromLTRB(24, 22, 24, 22),
+        footer: (context) => pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text('${context.pageNumber}', style: const pw.TextStyle(fontSize: 8)),
+        ),
+        build: (_) => [
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: const pw.BoxDecoration(color: navy, borderRadius: pw.BorderRadius.all(pw.Radius.circular(6))),
+            child: pw.Column(children: [
+              pw.Row(mainAxisAlignment: pw.MainAxisAlignment.center, children: [
+                pw.Image(brand, width: 25, height: 25),
+                pw.SizedBox(width: 7),
+                pw.Text('SOFTBALL WORLD LINEUP', style: pw.TextStyle(color: gold, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+              ]),
+              pw.SizedBox(height: 5),
+              pw.Row(children: [
+                teamHeader('away'),
+                pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 11),
+                  child: pw.Text('${_display(side('away')['runs'])}  –  ${_display(side('home')['runs'])}',
+                    style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 25)),
+                ),
+                teamHeader('home'),
+              ]),
+              pw.SizedBox(height: 5),
+              pw.Text('Resultado oficial · $detail', textAlign: pw.TextAlign.center,
+                style: const pw.TextStyle(fontSize: 8, color: PdfColors.white)),
+            ]),
+          ),
+          for (final rows in scoreBlocks) ...[pw.SizedBox(height: 4), table(rows)],
+          if (page.team != null) pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 8),
+            child: pw.Text('${page.team}${page.part > 1 ? ' · Continuación ${page.part}' : ''}',
+              style: pw.TextStyle(color: navy, fontWeight: pw.FontWeight.bold, fontSize: 13)),
+          ),
+          for (final block in page.tables) ...[
+            pw.SizedBox(height: 6),
+            pw.Text(block.title, style: pw.TextStyle(color: navy, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 2),
+            table(block.rows),
+          ],
+          if (page.tables.isNotEmpty) pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 5),
+            child: pw.Text('≥ Mínimo confirmado   ·   — Dato indeterminado', style: const pw.TextStyle(fontSize: 7)),
+          ),
+        ],
+      ));
+    }
     return doc.save();
   }
 
@@ -404,187 +503,144 @@ class SwlOfficialBoxScore {
     bool scoreboardOnly = false,
   }) async {
     final logos = await _teamLogos();
-    final blocks = tables;
-    final pages = <(String, List<List<String>>, bool)>[
-      for (final block in blocks) ('Pizarra', block, true),
-      if (!scoreboardOnly)
-        for (final (team, report) in reportSections(teamId))
-          for (var start = 0; start < report.rows.length; start += 20)
-            (
-              '${report.title} · $team',
-              [
-                ['Pelotero', ...report.labels],
-                for (final (name, values) in report.rows.skip(start).take(20))
-                  [name, ...values],
-              ],
-              false,
-            ),
-    ];
+    final brand = (await rootBundle.load(_brandAsset)).buffer.asUint8List();
+    final scoreBlocks = tables;
+    final pages = _pages(
+      teamId: teamId, scoreboardOnly: scoreboardOnly,
+      capacity: max(12, 48 - 3 * scoreBlocks.length),
+    );
     return [
       for (final (index, page) in pages.indexed)
-        await _pngPage(
-          page.$1,
-          page.$2,
-          index + 1,
-          pages.length,
-          logos,
-          [
-            side('away'),
-            side('home'),
-          ].where((side) => side['id'] == teamId).firstOrNull,
-        ),
+        await _pngPage(page, scoreBlocks, index + 1, pages.length, logos, brand),
     ];
   }
 
   Future<Uint8List> png() async => (await images(scoreboardOnly: true)).first;
 
   Future<Uint8List> _pngPage(
-    String title,
-    List<List<String>> block,
+    _ExportPage page,
+    List<List<List<String>>> scoreBlocks,
     int index,
     int total,
     Map<String, Uint8List> logos,
-    Map<String, dynamic>? selected,
+    Uint8List brand,
   ) async {
     const width = 1080;
-    const height = 1920;
+    const navy = Color(0xff111b2a);
+    const gold = Color(0xffffc947);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    canvas.drawColor(const Color(0xff111b2a), BlendMode.src);
-    void text(
-      String value,
-      double x,
-      double y,
-      double w,
-      double size, {
-      Color color = Colors.white,
-      int lines = 1,
+    canvas.drawColor(navy, BlendMode.src);
+    TextPainter painter(String value, double w, double size, {
+      Color color = Colors.white, TextAlign align = TextAlign.center,
+    }) => TextPainter(
+      text: TextSpan(text: value, style: TextStyle(
+        fontSize: size, color: color, fontFamily: 'SwlReport', fontWeight: FontWeight.w700,
+      )),
+      textAlign: align,
+      textDirection: ui.TextDirection.ltr,
+    )..layout(minWidth: w, maxWidth: w);
+    void text(String value, double x, double y, double w, double size, {
+      Color color = Colors.white, TextAlign align = TextAlign.center,
     }) {
-      final layout = TextPainter(
-        text: TextSpan(
-          text: value,
-          style: TextStyle(
-            color: color,
-            fontFamily: 'SwlReport',
-            fontSize: size,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        maxLines: lines,
-        ellipsis: '…',
-        textDirection: ui.TextDirection.ltr,
-        textAlign: TextAlign.center,
-      )..layout(minWidth: w, maxWidth: w);
-      layout.paint(
-        canvas,
-        Offset(x, y + (lines == 2 ? (56 - layout.height) / 2 : 0)),
-      );
+      final layout = painter(value, w, size, color: color, align: align);
+      layout.paint(canvas, Offset(x, y));
       layout.dispose();
     }
-
-    Future<void> logo(Uint8List bytes, Rect target) async {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 160);
+    Future<void> logo(Uint8List bytes, Rect box) async {
+      final codec = await ui.instantiateImageCodec(bytes);
       try {
-        final frame = await codec.getNextFrame();
+        final image = (await codec.getNextFrame()).image;
         try {
-          final image = frame.image;
-          final scale = min(
-            target.width / image.width,
-            target.height / image.height,
-          );
-          final fitted = Rect.fromCenter(
-            center: target.center,
-            width: image.width * scale,
-            height: image.height * scale,
-          );
+          final scale = min(box.width / image.width, box.height / image.height);
           canvas.drawImageRect(
-            image,
-            Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-            fitted,
+            image, Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+            Rect.fromCenter(center: box.center, width: image.width * scale, height: image.height * scale),
             Paint()..filterQuality = FilterQuality.medium,
           );
         } finally {
-          frame.image.dispose();
+          image.dispose();
         }
       } finally {
         codec.dispose();
       }
     }
 
-    await logo(
-      (await rootBundle.load(_brandAsset)).buffer.asUint8List(),
-      const Rect.fromLTWH(492, 22, 96, 96),
-    );
-    for (final (key, x) in [('away', 84.0), ('home', 900.0)]) {
-      if (logos[key] case final Uint8List bytes) {
-        try {
-          await logo(bytes, Rect.fromLTWH(x, 22, 96, 96));
-        } catch (_) {
-          // El nombre sigue visible si el archivo no es decodificable.
+    await logo(brand, const Rect.fromLTWH(275, 28, 55, 55));
+    text('SOFTBALL WORLD LINEUP', 342, 35, 475, 29, color: gold, align: TextAlign.left);
+    canvas.drawRect(const Rect.fromLTWH(28, 93, 1024, 3), Paint()..color = gold);
+    await logo(logos['away']!, const Rect.fromLTWH(143, 108, 112, 112));
+    await logo(logos['home']!, const Rect.fromLTWH(825, 108, 112, 112));
+    final away = painter(_display(side('away')['name']), 338, 25);
+    final home = painter(_display(side('home')['name']), 338, 25);
+    away.paint(canvas, const Offset(30, 226));
+    home.paint(canvas, const Offset(712, 226));
+    var y = 236 + max(away.height, home.height);
+    away.dispose();
+    home.dispose();
+    text('${_display(side('away')['runs'])}  –  ${_display(side('home')['runs'])}', 365, 123, 350, 74);
+    text('RESULTADO OFICIAL', 347, 218, 386, 22, color: gold);
+    final match = painter(detail, 1024, 20);
+    match.paint(canvas, Offset(28, y));
+    y += match.height + 14;
+    match.dispose();
+
+    void table(List<List<String>> rows) {
+      final columns = rows.first.length;
+      final first = columns > 10 ? 336.0 : columns < 5 ? 484.0 : 300.0;
+      final cell = (1024 - first) / (columns - 1);
+      for (final (index, row) in rows.indexed) {
+        final total = index > 0 && row.first == 'Total';
+        final ink = total ? navy : Colors.white;
+        final layouts = [
+          for (final (column, value) in row.indexed)
+            painter(value, (column == 0 ? first : cell) - 8, 20,
+              color: ink, align: column == 0 ? TextAlign.left : TextAlign.center),
+        ];
+        final height = max(31.0, layouts.map((layout) => layout.height).reduce(max) + 6);
+        canvas.drawRect(Rect.fromLTWH(28, y, 1024, height),
+          Paint()..color = total ? gold : index == 0
+              ? const Color(0xff385570)
+              : index.isEven ? const Color(0xff1e3045) : const Color(0xff172638));
+        for (final (column, layout) in layouts.indexed) {
+          final x = column == 0 ? 32.0 : 32 + first + (column - 1) * cell;
+          layout.paint(canvas, Offset(x, y + (height - layout.height) / 2));
+          layout.dispose();
         }
+        y += height;
       }
     }
-    final hex =
-        selected?['primary_color']?.toString().replaceFirst('#', '') ?? '';
-    final accentValue = hex.length == 6 ? int.tryParse(hex, radix: 16) : null;
-    final accent = accentValue == null
-        ? Colors.amber
-        : Color(0xff000000 | accentValue);
-    canvas.drawRect(
-      const Rect.fromLTWH(24, 171, 1032, 8),
-      Paint()..color = accent,
-    );
-    text('SOFTBALL WORLD LINEUP', 80, 118, 920, 38, color: Colors.amber);
-    text('RESULTADO OFICIAL', 80, 193, 920, 31);
-    text(headline, 40, 248, 1000, 40);
-    text(detail, 40, 314, 1000, 25);
-    final caption = selected == null ? title : '${selected['name']} · $title';
-    text(caption, 40, 398, 1000, 32, color: Colors.amber);
-    final nameWidth = block.first.length > 8 ? 370.0 : 420.0;
-    final cell = (1032 - nameWidth) / (block.first.length - 1);
-    for (var row = 0; row < block.length; row++) {
-      final y = 454.0 + row * 61;
-      canvas.drawRect(
-        Rect.fromLTWH(24, y, 1032, 58),
-        Paint()
-          ..color = row == 0
-              ? const Color(0xff36516b)
-              : row.isEven
-              ? const Color(0xff1f3147)
-              : const Color(0xff19293c),
-      );
-      final name = block[row].first;
-      final split = name.lastIndexOf(' · #');
-      text(
-        split < 0
-            ? name
-            : '${name.substring(split + 3)} · ${name.substring(0, split)}',
-        27,
-        y,
-        nameWidth - 6,
-        22,
-        lines: 2,
-      );
-      for (var column = 1; column < block[row].length; column++) {
-        final value = block[row][column];
-        text(
-          value.startsWith('≥') ? 'm${value.substring(1)}' : value,
-          24 + nameWidth + (column - 1) * cell,
-          y + 13,
-          cell,
-          block.first.length > 13 ? 17 : block.first.length > 8 ? 21 : 24,
-        );
-      }
+
+    for (final rows in scoreBlocks) {
+      table(rows);
+      y += 4;
     }
-    text('m = mínimo confirmado · — Dato no disponible', 40, 1800, 1000, 24);
-    text('$code · $index/$total', 40, 1850, 1000, 28, color: Colors.amber);
+    if (page.team != null) {
+      final label = painter('${page.team}${page.part > 1 ? ' · Continuación ${page.part}' : ''}',
+        1024, 27, color: gold, align: TextAlign.left);
+      label.paint(canvas, Offset(28, y + 8));
+      y += label.height + 13;
+      label.dispose();
+    }
+    for (final block in page.tables) {
+      text(block.title, 28, y + 3, 1024, 23, color: gold, align: TextAlign.left);
+      y += 34;
+      table(block.rows);
+      y += 6;
+    }
+    if (page.tables.isNotEmpty) {
+      text('≥ Mínimo confirmado   ·   — Dato indeterminado', 28, y + 4, 850, 17, align: TextAlign.left);
+      y += 27;
+    }
+    if (total > 1) {
+      text('$index / $total', 942, y + 3, 110, 17, color: gold, align: TextAlign.right);
+      y += 25;
+    }
     final picture = recorder.endRecording();
     try {
-      final image = await picture.toImage(width, height);
+      final image = await picture.toImage(width, (y + 22).ceil());
       try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (data == null) throw StateError('No se pudo renderizar la imagen.');
-        return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        return await _pngBytes(image);
       } finally {
         image.dispose();
       }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,27 +80,50 @@ void main() {
     expect(bytes.length, greaterThan(1000));
   });
 
-  testWidgets('exporta equipo y global con páginas de 1080 × 1920', (
+  testWidgets('exporta equipo, global y marcador con paginación compacta', (
     tester,
   ) async {
     await tester.runAsync(() async {
       await (FontLoader(
         'SwlReport',
       )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
-      final sample = result()..['code'] = 'SWL-DEMO';
-      sample['finish'] = 'Datos sintéticos de verificación';
-      final stats = SwlGameBoxData(
-        {'home_team_id': 'h', 'away_team_id': 'a', 'inning': 1},
-        [
-          {'version': 1, 'event_type': 'OUT', 'inning': 1,
-           'batting_team_id': 'a', 'event_data': {'batter_id': 'opponent'}},
-        ],
-        [{'version': 1, 'pitcher_id': 'p', 'outs': 1, 'hits': 0, 'walks': 0}],
-      );
-      expect(stats.pitchingLine('h', pitcher: 'p', runsAllowed: 0).sublist(10),
-          ['0.00', '0.00', '1']);
+      final sample = result(inning: 10)..['code'] = 'SWL-DEMO';
+      sample['finish'] = 'Final en 10 entradas · Muestra de prueba';
+      (sample['away'] as Map).addAll({
+        'name': 'Tiburones del Este',
+        'logo_url': 'https://logos.example/sharks.png',
+        'innings': [0, 1, 0, 0, 1, 0, 0, 0, 0, 0],
+      });
+      (sample['home'] as Map).addAll({
+        'name': 'Halcones del Parque',
+        'innings': [0, 2, 0, 0, 0, 0, 0, 0, 0, 1],
+      });
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder)
+        ..drawCircle(const ui.Offset(64, 64), 60, ui.Paint()..color = const ui.Color(0xff197c95))
+        ..drawPath(ui.Path()
+          ..moveTo(16, 82)
+          ..quadraticBezierTo(49, 74, 62, 29)
+          ..quadraticBezierTo(83, 45, 85, 65)
+          ..quadraticBezierTo(98, 66, 111, 82)
+          ..close(), ui.Paint()..color = const ui.Color(0xffeff8f9));
+      final crest = recorder.endRecording();
+      final crestImage = await crest.toImage(128, 128);
+      final crestPng = (await crestImage.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+      crestImage.dispose();
+      crest.dispose();
+      final batters = [
+        'Ángel Núñez', 'Carlos Rosario', 'Gabriel de los Santos Rodríguez',
+        'Mateo Alcántara', 'Luis Jiménez', 'José Pérez', 'Manuel Santana',
+        'Raúl Gómez', 'Javier Peralta', 'Rafael Martínez', 'Miguel Paredes',
+        'Joel Guzmán', 'Daniel Suárez', 'Francisco Arias',
+      ];
       final report = SwlOfficialBoxScore(
         sample,
+        loadLogo: (uri) async {
+          expect(uri.host, 'logos.example');
+          return crestPng;
+        },
         reports: {
           for (final team in ['a', 'h'])
             team: [
@@ -107,9 +131,9 @@ void main() {
                 title: 'Bateo',
                 labels: SwlGameBoxData.battingLabels,
                 rows: [
-                  for (var i = 0; i < 9; i++)
+                  for (var i = 0; i < batters.length; i++)
                     (
-                      '${team == 'h' ? 'Local' : 'Visitante'} Gabriel de los Santos Rodríguez ${i + 1} · #${10 + i}',
+                      '${batters[i]} · #${(team == 'h' ? 10 : 30) + i}',
                       [
                         '3',
                         '3',
@@ -149,12 +173,24 @@ void main() {
                 labels: SwlGameBoxData.pitchingLabels,
                 rows: [
                   (
-                    'Lanzador de muestra · #1',
-                    stats.pitchingLine(team, pitcher: 'p', runsAllowed: 0),
+                    'Omar Ventura · #1',
+                    ['5.2', '4', '2', '≥1', '2', '3', '1', '17', '26', '54', '—', '1.06', '23'],
+                  ),
+                  (
+                    'Roberto Castillo · #8',
+                    ['2.0', '1', '0', '0', '1', '2', '0', '7', '12', '21', '0.00', '1.00', '7'],
+                  ),
+                  (
+                    'Ernesto Medina · #35',
+                    ['1.1', '0', '0', '0', '0', '1', '0', '4', '8', '15', '0.00', '0.00', '4'],
+                  ),
+                  (
+                    'Gustavo Méndez · #47',
+                    ['1.0', '1', '1', '1', '0', '1', '0', '3', '7', '12', '6.00', '1.00', '4'],
                   ),
                   (
                     'Total',
-                    stats.pitchingLine(team, runsAllowed: 0),
+                    ['10.0', '6', '3', '≥2', '3', '7', '1', '31', '53', '102', '—', '0.90', '38'],
                   ),
                 ],
               ),
@@ -162,22 +198,24 @@ void main() {
                 title: 'Defensa registrada',
                 labels: const ['POS', 'Participación'],
                 rows: [
-                  ('Pelotero de muestra 1 · #10', ['C', 'Titular']),
+                  for (final (i, position) in ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'].indexed)
+                    ('${batters[i]} · #${(team == 'h' ? 10 : 30) + i}', [position, 'Titular']),
+                  ('${batters.last} · #${(team == 'h' ? 10 : 30) + batters.length - 1}', ['RF', 'Sustituto']),
                 ],
               ),
             ],
         },
       );
-      expect(report.reportSections('h').map((e) => e.$1).toSet(), {'Local'});
+      expect(report.reportSections('h').map((e) => e.$1).toSet(), {'Halcones del Parque'});
       expect(report.reportSections(null).map((e) => e.$1).toSet(), {
-        'Local',
-        'Visitante',
+        'Halcones del Parque',
+        'Tiburones del Este',
       });
       final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
       if (folder != null) await Directory(folder).create(recursive: true);
       for (final (label, team, pageCount) in [
-        ('equipo', 'h', 4),
-        ('global', null, 7),
+        ('equipo', 'h', 1),
+        ('global', null, 2),
       ]) {
         final pdf = await report.pdf(teamId: team);
         expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
@@ -185,12 +223,19 @@ void main() {
         expect(pages.length, pageCount);
         for (final (index, png) in pages.indexed) {
           final size = ByteData.sublistView(png);
-          expect([size.getUint32(16), size.getUint32(20)], [1080, 1920]);
+          expect(size.getUint32(16), 1080);
+          expect(size.getUint32(20), inInclusiveRange(700, 2050));
           if (folder != null) {
             await File('$folder/$label-${index + 1}.png').writeAsBytes(png);
           }
         }
         if (folder != null) await File('$folder/$label.pdf').writeAsBytes(pdf);
+      }
+      final scoreboard = await report.images(scoreboardOnly: true);
+      expect(scoreboard, hasLength(1));
+      expect(ByteData.sublistView(scoreboard.single).getUint32(20), lessThan(650));
+      if (folder != null) {
+        await File('$folder/marcador.png').writeAsBytes(scoreboard.single);
       }
     });
   });
