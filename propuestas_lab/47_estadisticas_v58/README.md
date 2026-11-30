@@ -8,7 +8,7 @@ El roster se consulta con los permisos existentes. Por ahora la defensa individu
 
 Con la RPC aún sin instalar, el perfil de pelotero conserva el historial y las estadísticas disponibles en V5.7. El perfil de equipo puede mostrar resultados, historial oficial y roster según los permisos de la cuenta. El detalle acumulado nuevo queda pendiente de instalar y validar en LAB. No se requiere cambiar funciones o tablas previas ni los partidos existentes.
 
-`SWL-Estadisticas-V58-LAB.sql` contiene la propuesta de instalación y comprobaciones de dependencias y permisos. `pruebas_integracion.sql` está preparado para una copia desechable del esquema y revierte el fixture. La propuesta y las pruebas SQL no se ejecutaron. La carga queda en lotes y cada Box Score se calcula una vez por partido consultado en la sesión del perfil.
+`SWL-Estadisticas-V58-LAB.sql` contiene la propuesta de instalación y comprobaciones de dependencias y permisos. `pruebas_integracion.sql` está preparado para una copia desechable del esquema y revierte el fixture. La carga queda en lotes y cada Box Score se calcula una vez por partido consultado en la sesión del perfil.
 
 ## Validación transaccional
 
