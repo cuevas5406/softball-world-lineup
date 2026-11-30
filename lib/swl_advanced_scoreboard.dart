@@ -557,10 +557,17 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           break;
         }
       }
+      final byVersion = {
+        for (final event in events)
+          if (swlHistoryVersion(event['version']) case final int version)
+            if (event['event_type'] != 'PITCHER_CHANGE') version: event,
+      };
       final reversed = {
-        for (final e in events)
-          if (e['event_type'] == 'UNDO_OUT' && e['event_data'] is Map)
-            e['event_data']['reverts_version'],
+        for (final event in events)
+          if (event['event_type'] == 'UNDO_OUT' && event['event_data'] is Map)
+            if (swlHistoryVersion(event['event_data']['reverts_version'])
+                case final int version)
+              version,
       };
       final latestDp = dp.where((e) => e['version'] == live.version &&
           e['event_data'] is Map && e['event_data']['pitcher_id'] is String).firstOrNull;
@@ -647,31 +654,17 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         final dpDescription = [
           if (dpBatterName.isNotEmpty) 'Doble play · bateador: $dpBatterName' else 'Doble play',
           if (historicalPitcher != null) 'pitcher: $historicalPitcher',
-          if (reversed.contains(event['version'])) 'anulado',
         ].join(' · ');
-        final hitBase = int.tryParse('${data['batter_base']}');
         final (notation, description) = switch (action) {
-          'HIT' => switch (hitBase) {
-            1 => ('H1', 'Sencillo'),
-            2 => ('H2', 'Doble'),
-            3 => ('H3', 'Triple'),
-            4 => ('HR', 'Jonrón'),
-            _ => ('H', 'Hit'),
-          },
-          'BALL' => ('BB', 'Base por bolas'),
-          'STRIKE' => ('K', 'Ponche'),
-          'OUT' => ('O', 'Out'),
-          'UNDO_OUT' => ('ANULADO', 'OUT anulado · corrección registrada'),
-          'SUBSTITUTION' => ('SUST', 'Sustitución'),
-          'GHOST_RUNNER' => ('CF', 'Corredor fantasma en segunda'),
-          'RUNNER_MOVE' => ('AV', 'Movimiento de corredor'),
-          'RUNNER_OUT' => ('O', 'Out del corredor'),
+          'UNDO_OUT' => (
+            'ANULADO',
+            swlHistoryUndoLabel(data, byVersion[swlHistoryVersion(data['reverts_version'])]),
+          ),
           'DOUBLE_PLAY' => ('DP', dpDescription),
-          'SACRIFICE_FLY' => ('SF', 'Fly de sacrificio'),
-          'RUN' => ('CARRERA', 'Carrera registrada'),
-          'ERROR' => ('E', 'Error registrado'),
-          _ => ('JUGADA', 'Evento del partido'),
+          _ => swlHistoryLabel(action, data),
         };
+        final cancellation = reversed.contains(swlHistoryVersion(event['version']))
+            ? ' · anulado' : '';
         // V5.7 guarda outs_added y destinos sin prefijo p_ en el evento.
         // Conservar compatibilidad con el historial de versiones anteriores.
         final outsAdded = int.tryParse('${data['outs_added'] ?? data['outs']}') ?? 0;
@@ -687,7 +680,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                 -1 => 'primera',
                 -2 => 'segunda',
                 -3 => 'tercera',
-                -4 => 'home',
+                -4 => 'Home',
                 _ => 'base desconocida',
               },
         ];
@@ -703,7 +696,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               final runner = players[runnerIds[index]?.toString()];
               final name =
                   '${runner?['first_name'] ?? ''} ${runner?['last_name'] ?? ''}'.trim();
-              return ' · ${name.isEmpty ? 'out' : '$name: out'} en $location';
+              return ' · ${name.isEmpty ? 'Out' : '$name: Out'} en $location';
             }(),
         ].join();
         // En un error defensivo no hubo hit. Describir el destino del
@@ -742,8 +735,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           inning: (event['inning'] as num?)?.toInt() ?? live.inning,
           isTopInning: event['is_top'] == true,
           description: outsAdded > 0 && (action == 'HIT' || action == 'ERROR')
-              ? '$description · $outsAdded out(s)$outDetail$thirdOutDetail$runsDetail'
-              : '$description$errorDetail',
+              ? '$description · $outsAdded out(s)$outDetail$thirdOutDetail$runsDetail$cancellation'
+              : '$description$errorDetail$cancellation',
           notation: notation,
           batterName: name.isEmpty ? publicNames[playerId?.toString()] ?? 'Partido' : name,
           batterId: data['batter_id']?.toString(),
