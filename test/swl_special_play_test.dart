@@ -110,7 +110,7 @@ void main() {
     expect(() => swlPreviewSpecial(state.copy(outs: 2),
       'DOUBLE_PLAY', source: 1), throwsStateError);
   });
-  test('Fantasma solo en extras empatados al inicio con bases vacías', () {
+  test('Fantasma requiere extras, conteo inicial y bases vacías', () {
     expect(
       () => swlPreviewSpecial(state.copy(inning: 5), 'GHOST_RUNNER'),
       throwsStateError,
@@ -126,4 +126,25 @@ void main() {
     expect(swlPreviewSpecial(extra, 'GHOST_RUNNER', regulationInnings: 5).second, isTrue);
     expect(() => swlPreviewSpecial(extra, 'GHOST_RUNNER', regulationInnings: 0), throwsStateError);
   });
+  for (final isTop in [true, false]) {
+    for (final (home, away, result) in [
+      (3, 3, 'empatado'),
+      (5, 3, isTop ? 'desfavorable' : 'favorable'),
+      (3, 5, isTop ? 'favorable' : 'desfavorable'),
+    ]) {
+      test('Fantasma en ${isTop ? "alta" : "baja"} con marcador $result', () {
+        final extra = state.copy(
+          inning: 7, isTop: isTop, outs: 0, first: false, third: false,
+          homeRuns: home, awayRuns: away,
+        );
+        expect(swlCanPlaceGhostRunner(extra, 6), isTrue);
+        final placed = swlPreviewSpecial(extra, 'GHOST_RUNNER');
+        expect((placed.homeRuns, placed.awayRuns, placed.isTop), (home, away, isTop));
+        expect((placed.first, placed.second, placed.third, placed.outs), (false, true, false, 0));
+        expect(swlCanPlaceGhostRunner(placed, 6), isFalse);
+        expect(() => swlPreviewSpecial(placed, 'GHOST_RUNNER'), throwsStateError);
+      });
+    }
+  }
+
 }

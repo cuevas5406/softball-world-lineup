@@ -7,6 +7,14 @@ bool swlBaseOccupied(SwlPlayState state, int base) => switch (base) {
   _ => false,
 };
 
+bool swlCanPlaceGhostRunner(SwlPlayState state, int regulationInnings) =>
+    regulationInnings > 0 &&
+    state.inning > regulationInnings &&
+    state.outs == 0 &&
+    state.balls == 0 &&
+    state.strikes == 0 &&
+    !state.first && !state.second && !state.third;
+
 /// Previsualización para los menús en vivo. La escritura requiere un RPC
 /// transaccional que vuelva a aplicar las mismas comprobaciones.
 SwlPlayState swlPreviewSpecial(
@@ -29,11 +37,9 @@ SwlPlayState swlPreviewSpecial(
   switch (action) {
     case 'GHOST_RUNNER':
       if (regulationInnings < 1) throw StateError('Entradas reglamentarias inválidas.');
-      if (state.inning <= regulationInnings || state.outs != 0 ||
-          state.balls != 0 || state.strikes != 0 ||
-          state.first || state.second || state.third ||
-          state.homeRuns != state.awayRuns)
-        throw StateError('Corredor fantasma solo al inicio de extras empatados y con bases vacías.');
+      if (!swlCanPlaceGhostRunner(state, regulationInnings)) {
+        throw StateError('Corredor fantasma solo al inicio de cada media entrada extra, con bases vacías.');
+      }
       return state.copy(second: true);
     case 'SACRIFICE_FLY':
       if (!state.third || state.outs >= 2 || thirdTo != 0) {

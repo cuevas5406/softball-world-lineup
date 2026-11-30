@@ -2787,11 +2787,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         !game.canScore(Supabase.instance.client.auth.currentUser?.id)) return;
     if (!swlBaseOccupied(game.playState, base)) {
       if (base == 2 &&
-          game.inning > game.regulationInnings &&
-          game.outs == 0 && game.playState.balls == 0 &&
-          game.playState.strikes == 0 &&
-          !game.firstOccupied && !game.secondOccupied && !game.thirdOccupied &&
-          game.homeRuns == game.awayRuns) {
+          swlCanPlaceGhostRunner(game.playState, game.regulationInnings)) {
         await _chooseGhost(game);
       }
       return;
