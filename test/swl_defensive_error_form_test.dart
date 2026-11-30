@@ -14,6 +14,8 @@ void main() {
     if (folder != null) {
       await tester.runAsync(() async {
         await Directory(folder).create(recursive: true);
+        await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
         await (FontLoader('SwlFormPreview')
           ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
       });
