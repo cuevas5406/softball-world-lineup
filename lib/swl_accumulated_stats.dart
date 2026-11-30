@@ -1,0 +1,220 @@
+import 'swl_game_box_data.dart';
+
+typedef SwlStatsFilter = ({
+  DateTime? from,
+  DateTime? until,
+  String? teamId,
+});
+
+class SwlOfficialStatsGame {
+  SwlOfficialStatsGame.fromJson(SwlRow source)
+    : game = Map<String, dynamic>.from(source['game'] as Map),
+      lineups = _rows(source['lineups']),
+      events = _withEvidence(_rows(source['events']), _rows(source['evidence'])),
+      changes = _rows(source['changes']),
+      pitches = _rows(source['pitches']);
+
+  final SwlRow game;
+  final List<SwlRow> lineups, events, changes, pitches;
+  late final box = SwlGameBoxData(game, events, pitches,
+    lineups: lineups, changes: changes);
+
+  static List<SwlRow> _rows(Object? raw) =>
+      raw is List ? raw.whereType<Map>().map(SwlRow.from).toList() : [];
+
+  static List<SwlRow> _withEvidence(List<SwlRow> events, List<SwlRow> evidence) {
+    final byVersion = <Object?, SwlRow>{};
+    for (final row in evidence) {
+      final merged = byVersion.putIfAbsent(row['version'], () => {});
+      if (row.containsKey('facts')) merged['cl_evidence'] = row;
+      if (row['cl_errorless'] case final Map alternative) {
+        merged['cl_errorless'] = alternative;
+      }
+    }
+    return [
+      for (final event in events)
+        if (byVersion[event['version']] case final SwlRow additions)
+          {...event, 'event_data': {
+            if (event['event_data'] case final Map data) ...data,
+            ...additions,
+          }}
+        else event,
+    ];
+  }
+
+  String get id => game['id'] as String;
+  String get code => game['game_pin'] as String;
+  DateTime? get date => DateTime.tryParse('${game['created_at']}');
+  List<String> get teams => [
+    game['away_team_id'] as String, game['home_team_id'] as String,
+  ];
+
+  Iterable<String> playerTeams(String id) sync* {
+    final undone = {
+      for (final event in events)
+        if (event['event_type'] == 'UNDO_OUT' && event['event_data'] is Map)
+          '${event['event_data']['reverts_version']}',
+    };
+    for (final (index, team) in teams.indexed) {
+      final opponent = teams[1 - index];
+      final defensive = lineups.any((row) => row['team_id'] == team &&
+          (row['pitcher_id'] == id ||
+              (row['defensive_positions'] is Map && row['defensive_positions'].containsKey(id))));
+      if (defensive || box.batting[team]?.containsKey(id) == true ||
+          box.pitching[team]?.containsKey(id) == true ||
+          changes.any((row) => row['team_id'] == team &&
+            (row['old_pitcher_id'] == id || row['new_pitcher_id'] == id)) ||
+          events.any((row) {
+            if (undone.contains('${row['version']}') || row['event_data'] is! Map) return false;
+            final data = row['event_data'] as Map;
+            return (row['batting_team_id'] == team &&
+                (const ['runner_id','out_runner_id','incoming_player_id','outgoing_player_id']
+                    .any((key) => data[key] == id) ||
+                 (data['scoring_player_ids'] is List && data['scoring_player_ids'].contains(id)) ||
+                 (data['out_runner_ids'] is List && data['out_runner_ids'].contains(id)))) ||
+                (row['batting_team_id'] == opponent && data['pitcher_id'] == id);
+          })) {
+        yield team;
+      }
+    }
+  }
+}
+
+class SwlAccumulatedStats {
+  SwlAccumulatedStats(
+    Iterable<SwlOfficialStatsGame> source, {
+    String? playerId,
+    String? teamId,
+    required SwlStatsFilter filter,
+  }) {
+    final seen = <(String, String)>{};
+    for (final row in source) {
+      final date = row.date;
+      if (row.game['status'] != 'OFFICIAL' ||
+          (filter.from != null && (date == null || date.isBefore(filter.from!))) ||
+          (filter.until != null && (date == null || !date.isBefore(filter.until!)))) continue;
+      final represented = playerId != null ? row.playerTeams(playerId) : row.teams;
+      final matched = represented.where((team) =>
+          (teamId == null || team == teamId) &&
+          (filter.teamId == null || team == filter.teamId)).toSet();
+      // A conflicting historical identity is never counted for two teams.
+      if (playerId != null && represented.toSet().length > 1) {
+        if (matched.isNotEmpty) ambiguousParticipation = true;
+        continue;
+      }
+      for (final team in matched) {
+        if (!seen.add((row.id, team))) continue;
+        history.add((row, team));
+        _add(row, team, playerId);
+      }
+    }
+    history.sort((a, b) {
+      final dateOrder = (b.$1.date?.millisecondsSinceEpoch ?? 0)
+          .compareTo(a.$1.date?.millisecondsSinceEpoch ?? 0);
+      return dateOrder == 0 ? b.$1.id.compareTo(a.$1.id) : dateOrder;
+    });
+  }
+
+  final history = <(SwlOfficialStatsGame, String)>[];
+  final batting = List<int>.filled(11, 0);
+  int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
+  int _pitchOuts = 0;
+  int _hits = 0, _walks = 0;
+  final _pitchColumns = <int, int>{};
+  final _partialPitchColumns = <int>{};
+  final _minimumPitchColumns = <int>{};
+  int _teamErrors = 0;
+  bool _knownTeamErrors = true;
+  bool _battingIncomplete = false, _runsIncomplete = false, _rbiIncomplete = false;
+  bool _whipIncomplete = false, _outsIncomplete = false, _decisionIncomplete = false;
+  bool ambiguousParticipation = false;
+
+  void _add(SwlOfficialStatsGame row, String team, String? player) {
+    final box = row.box;
+    final side = team == row.teams.first ? 'away' : 'home';
+    final opposite = side == 'away' ? 'home' : 'away';
+    final runs = row.game['${side}_runs'];
+    final allowed = row.game['${opposite}_runs'];
+    if (player == null) {
+      if (runs is int && allowed is int) {
+        if (runs > allowed) { wins++; }
+        else if (runs < allowed) { losses++; }
+        else { ties++; }
+      } else {
+        _decisionIncomplete = true;
+      }
+      if (row.game['${side}_errors'] case final int errors) {
+        _teamErrors += errors;
+      } else {
+        _knownTeamErrors = false;
+      }
+    } else if (row.lineups.any((r) => r['team_id'] == team &&
+        (r['pitcher_id'] == player ||
+         (r['defensive_positions'] is Map && r['defensive_positions'].containsKey(player))))) {
+      fieldingAppearances++;
+    }
+    final allBatting = box.batting[team] ?? {};
+    final collective = SwlGameBoxData.total(allBatting.values, 11);
+    final values = player == null ? collective : allBatting[player];
+    for (var i = 0; i < batting.length; i++) {
+      batting[i] += values?[i] ?? 0;
+    }
+    _battingIncomplete |= row.game['${side}_hits'] != collective[3];
+    _runsIncomplete |= box.incompleteRuns.contains(team);
+    _rbiIncomplete |= box.incompleteRbi.contains(team);
+    final data = box.pitching[team];
+    final raw = player == null
+        ? SwlGameBoxData.total(data?.values ?? const <List<int>>[], 10)
+        : data?[player];
+    _pitchOuts += raw?[0] ?? 0;
+    _hits += raw?[1] ?? 0;
+    _walks += raw?[4] ?? 0;
+    final line = box.pitchingLine(team, pitcher: player, runsAllowed: allowed is int ? allowed : 0);
+    final incomplete = box.incompletePitching.contains(team);
+    _outsIncomplete |= !box.hasCompletePitchingOuts(team, player);
+    _whipIncomplete |= !box.hasCompleteWhipInputs(team, player);
+    for (final i in const [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]) {
+      final cell = line[i];
+      final value = int.tryParse(cell.startsWith('≥') ? cell.substring(1) : cell);
+      if (value != null) _pitchColumns.update(i, (n) => n + value, ifAbsent: () => value);
+      if (cell.startsWith('≥')) _minimumPitchColumns.add(i);
+      if (value == null || (i == 2 && player == null && allowed is! int) ||
+          (incomplete && const {1,4,5,6,7,8,9}.contains(i))) {
+        _partialPitchColumns.add(i);
+      }
+    }
+  }
+
+  String _pitch(int i) {
+    if (ambiguousParticipation || _partialPitchColumns.contains(i)) return '—';
+    return '${_minimumPitchColumns.contains(i) ? '≥' : ''}${_pitchColumns[i] ?? 0}';
+  }
+
+  String get battingLabel {
+    if (history.isEmpty || ambiguousParticipation || _battingIncomplete) return '—';
+    return [
+      for (final (i, label) in SwlGameBoxData.battingLabels.take(11).indexed)
+        '$label ${(i == 2 && _runsIncomplete || i == 7 && _rbiIncomplete) ? '—' : batting[i]}',
+      'AVE ${SwlGameBoxData.average(batting)}',
+    ].join(' · ');
+  }
+
+  String get pitchingLabel {
+    if (history.isEmpty || ambiguousParticipation) return '—';
+    final cl = int.tryParse(_pitch(3));
+    final outsKnown = !ambiguousParticipation && !_outsIncomplete;
+    final hasOuts = outsKnown && _pitchOuts > 0;
+    return [
+      'IP ${outsKnown ? SwlGameBoxData.ip(_pitchOuts) : '—'}',
+      for (final i in const [1,2,3,4,5,6,7,8,9])
+        '${SwlGameBoxData.pitchingLabels[i]} ${_pitch(i)}',
+      'ERA ${hasOuts && cl != null ? (18 * cl / _pitchOuts).toStringAsFixed(2) : '—'}',
+      'WHIP ${hasOuts && !_whipIncomplete ? (3 * (_hits + _walks) / _pitchOuts).toStringAsFixed(2) : '—'}',
+      'BF ${_pitch(12)}',
+    ].join(' · ');
+  }
+
+  String get winRate => wins + losses == 0 || _decisionIncomplete
+      ? '—' : '${(100 * wins / (wins + losses)).toStringAsFixed(1)}%';
+  String get teamErrors => history.isEmpty || !_knownTeamErrors ? '—' : '$_teamErrors';
+}

@@ -272,12 +272,7 @@ class SwlGameBoxData {
     final clean = pitcher == null
         ? runCredit.cleanTotal(team)
         : runCredit.cleanRuns(team, pitcher);
-    bool incomplete(Map<String, Set<String?>> values) {
-      final unknown = values[team];
-      return unknown != null &&
-          (pitcher == null || unknown.contains(null) || unknown.contains(pitcher));
-    }
-    final hasInnings = outs > 0 && !incomplete(_unknownOuts);
+    final hasInnings = outs > 0 && hasCompletePitchingOuts(team, pitcher);
     final bf = _unknownBattersFaced.contains(team) ||
             (pitcher != null && _unassignedBatters.contains(team))
         ? '—'
@@ -289,11 +284,23 @@ class SwlGameBoxData {
       pitcher == null ? runCredit.cleanTotalLabel(team) : runCredit.cleanLabel(team, pitcher),
       for (final n in row.skip(4)) '$n',
       hasInnings && clean != null ? (18 * clean / outs).toStringAsFixed(2) : '—',
-      hasInnings && !incomplete(_unknownBaserunners)
+      hasInnings && hasCompleteWhipInputs(team, pitcher)
           ? (3 * (row[1] + row[4]) / outs).toStringAsFixed(2)
           : '—',
       bf,
     ];
+  }
+
+  bool hasCompletePitchingOuts(String team, String? pitcher) =>
+      !_incomplete(_unknownOuts, team, pitcher);
+
+  bool hasCompleteWhipInputs(String team, String? pitcher) =>
+      !_incomplete(_unknownBaserunners, team, pitcher);
+
+  static bool _incomplete(Map<String, Set<String?>> values, String team, String? pitcher) {
+    final unknown = values[team];
+    return unknown != null &&
+        (pitcher == null || unknown.contains(null) || unknown.contains(pitcher));
   }
 
   /// A defensive error was recorded without a pitching row in LAB.

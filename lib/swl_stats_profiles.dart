@@ -1,0 +1,238 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'swl_accumulated_stats.dart';
+import 'swl_game_box_data.dart';
+import 'swl_roster_repository.dart';
+import 'swl_team_lookup.dart';
+
+class SwlStatsProfile {
+  const SwlStatsProfile(this.games, this.teams, {this.playerId, this.complete = true});
+  final List<SwlOfficialStatsGame> games;
+  final Map<String, SwlRow> teams;
+  final String? playerId;
+  final bool complete;
+}
+
+class SwlStatsRepository {
+  const SwlStatsRepository(this.client);
+  final SupabaseClient client;
+
+  Future<SwlStatsProfile> load({String? teamId}) async {
+    final matches = <SwlOfficialStatsGame>[];
+    final teams = <String, SwlRow>{};
+    String? playerId, beforeId;
+    String? beforeDate;
+    for (;;) {
+      final dynamic data;
+      try {
+        data = await client.rpc('swl_v58_stats_page', params: {
+          'p_team_id': teamId,
+          'p_before_date': beforeDate,
+          'p_before_id': beforeId,
+        }).timeout(const Duration(seconds: 20));
+      } on PostgrestException catch (error) {
+        if (teamId != null && matches.isEmpty &&
+            (error.code == 'PGRST202' || error.code == '42883')) {
+          return _existingTeamHistory(teamId);
+        }
+        rethrow;
+      }
+      final page = Map<String, dynamic>.from(data as Map);
+      playerId = page['player_id'] as String?;
+      for (final row in (page['teams'] as List).cast<Map>()) {
+        teams[row['id'] as String] = SwlRow.from(row);
+      }
+      for (final row in (page['games'] as List).cast<Map>()) {
+        matches.add(SwlOfficialStatsGame.fromJson(SwlRow.from(row)));
+      }
+      final next = page['next'];
+      if (next is! Map) return SwlStatsProfile(matches, teams, playerId: playerId);
+      final nextDate = next['date'] as String;
+      final nextId = next['id'] as String;
+      if (nextDate == beforeDate && nextId == beforeId) {
+        throw StateError('No avanzó el historial oficial.');
+      }
+      beforeDate = nextDate;
+      beforeId = nextId;
+    }
+  }
+
+  Future<SwlStatsProfile> _existingTeamHistory(String id) async {
+    final matches = <SwlOfficialStatsGame>[];
+    const limit = 50;
+    for (var offset = 0;; offset += limit) {
+      final rows = await client.from('swl_live_games')
+          .select('id,game_pin,status,created_at,home_team_id,away_team_id,home_runs,away_runs,home_errors,away_errors')
+          .or('home_team_id.eq.$id,away_team_id.eq.$id')
+          .eq('status', 'OFFICIAL')
+          .order('created_at', ascending: false).order('id', ascending: false)
+          .range(offset, offset + limit - 1)
+          .timeout(const Duration(seconds: 12));
+      for (final row in rows) {
+        matches.add(SwlOfficialStatsGame.fromJson({'game': row}));
+      }
+      if (rows.length < limit) break;
+    }
+    final ids = matches.expand((game) => game.teams).toSet().toList();
+    final teams = <String, SwlRow>{};
+    for (var offset = 0; offset < ids.length; offset += limit) {
+      final rows = await client.from('teams').select('id,name')
+          .inFilter('id', ids.skip(offset).take(limit).toList())
+          .timeout(const Duration(seconds: 12));
+      for (final row in rows) {
+        teams[row['id'] as String] = row;
+      }
+    }
+    return SwlStatsProfile(matches, teams, complete: false);
+  }
+}
+
+class SwlTeamStatsScreen extends StatefulWidget {
+  const SwlTeamStatsScreen({super.key, required this.team});
+  final SwlRow team;
+
+  @override
+  State<SwlTeamStatsScreen> createState() => _SwlTeamStatsScreenState();
+}
+
+class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
+  late final _client = Supabase.instance.client;
+  late final _roster = SwlRosterRepository(_client).activePlayers(widget.team['id'] as String)
+      .timeout(const Duration(seconds: 12));
+  late final _history = SwlStatsRepository(_client).load(teamId: widget.team['id'] as String);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Perfil del equipo')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        ListTile(
+          leading: SwlTeamBadge(url: swlTeamLogo(widget.team), size: 48),
+          title: Text(widget.team['name']?.toString() ?? 'Equipo'),
+          subtitle: Text([widget.team['team_code'], widget.team['province']].whereType<String>().join(' · ')),
+        ),
+        FutureBuilder<SwlStatsProfile>(
+          future: _history,
+          builder: (_, snapshot) {
+            if (snapshot.hasError) return const ListTile(title: Text('No se pudo consultar el historial oficial.'));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            return SwlAccumulatedPanel(profile: snapshot.data!, teamId: widget.team['id'] as String);
+          },
+        ),
+        const ListTile(title: Text('Roster activo')),
+        FutureBuilder<List<SwlRosterPlayer>>(
+          future: _roster,
+          builder: (_, snapshot) {
+            if (snapshot.hasError) return const ListTile(title: Text('Roster no disponible para esta cuenta.'));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            if (snapshot.data!.isEmpty) return const ListTile(title: Text('Sin jugadores visibles en el roster.'));
+            return Column(children: [
+              for (final player in snapshot.data!)
+                ListTile(
+                  title: Text(player.name),
+                  subtitle: Text('#${player.number} · ${player.universalId} · ${player.positionLabel} · ${player.isRefuerzo ? 'Refuerzo' : 'Principal'}'),
+                ),
+            ]);
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+class SwlAccumulatedPanel extends StatefulWidget {
+  const SwlAccumulatedPanel({super.key, required this.profile, this.teamId, this.now});
+  final SwlStatsProfile profile;
+  final String? teamId;
+  final DateTime? now;
+
+  @override
+  State<SwlAccumulatedPanel> createState() => _SwlAccumulatedPanelState();
+}
+
+class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
+  var _period = 'all';
+  String? _team;
+  DateTime? _reference;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = widget.profile;
+    final now = _reference ?? widget.now ?? DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final SwlStatsFilter filter = switch (_period) {
+      'week' => (from: monday, until: DateTime(monday.year,monday.month,monday.day + 7), teamId: _team),
+      'month' => (from: DateTime(now.year,now.month), until: DateTime(now.year,now.month+1), teamId: _team),
+      'year' => (from: DateTime(now.year), until: DateTime(now.year+1), teamId: _team),
+      _ => (from: null, until: null, teamId: _team),
+    };
+    final stats = SwlAccumulatedStats(profile.games, playerId: profile.playerId,
+      teamId: widget.teamId, filter: filter);
+    final represented = {
+      if (profile.playerId case final String id)
+        for (final game in profile.games) ...game.playerTeams(id),
+    };
+    String teamName(String id) => profile.teams[id]?['name']?.toString() ?? 'Equipo';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ListTile(title: Text('Estadísticas oficiales acumuladas')),
+        DropdownButton<String>(
+          value: _period, isExpanded: true,
+          items: const [
+            DropdownMenuItem(value: 'all', child: Text('Histórico general')),
+            DropdownMenuItem(value: 'year', child: Text('Año')),
+            DropdownMenuItem(value: 'month', child: Text('Mes')),
+            DropdownMenuItem(value: 'week', child: Text('Semana')),
+          ],
+          onChanged: (value) { if (value != null) setState(() => _period = value); },
+        ),
+        if (_period != 'all')
+          OutlinedButton.icon(
+            icon: const Icon(Icons.calendar_today_outlined),
+            label: Text(MaterialLocalizations.of(context).formatMediumDate(now)),
+            onPressed: () async {
+              final selected = await showDatePicker(context: context,
+                initialDate: now, firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (mounted && selected != null) setState(() => _reference = selected);
+            },
+          ),
+        if (widget.teamId == null && represented.isNotEmpty)
+          DropdownButton<String>(
+            value: represented.contains(_team) ? _team : '', isExpanded: true,
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Todos los equipos representados')),
+              for (final id in represented) DropdownMenuItem(value: id, child: Text(teamName(id))),
+            ],
+            onChanged: (value) => setState(() => _team = value == '' ? null : value),
+          ),
+        if (stats.ambiguousParticipation)
+          const ListTile(title: Text('Hay partidos con representación ambigua. Las estadísticas afectadas quedan indeterminadas.')),
+        if (widget.teamId != null)
+          ListTile(title: const Text('Resultados oficiales'),
+            subtitle: Text('${stats.wins} V · ${stats.losses} D · ${stats.ties} E · ${stats.winRate} de victorias')),
+        if (profile.complete) ...[
+          ListTile(title: const Text('Bateo'), subtitle: Text(stats.battingLabel)),
+          ListTile(title: const Text('Pitcheo'), subtitle: Text(stats.pitchingLabel)),
+        ] else
+          const ListTile(title: Text('El detalle acumulado requiere habilitación en el servidor.')),
+        ListTile(title: const Text('Defensa'), subtitle: Text(widget.teamId == null
+          ? '${stats.fieldingAppearances} partidos con posición registrada · PO, A y E: —'
+          : '${stats.teamErrors} errores oficiales · PO y A: —')),
+        const ListTile(title: Text('Historial de partidos oficiales')),
+        if (stats.history.isEmpty) const ListTile(subtitle: Text('Sin partidos oficiales para este filtro.')),
+        for (final (game, representedTeam) in stats.history)
+          ListTile(
+            title: Text(game.code),
+            subtitle: Text([
+              '${teamName(game.teams.first)} ${game.game['away_runs'] ?? '—'} – ${game.game['home_runs'] ?? '—'} ${teamName(game.teams.last)}',
+              if (profile.playerId != null) 'Representó a ${teamName(representedTeam)}',
+              if (game.date case final DateTime date) MaterialLocalizations.of(context).formatMediumDate(date.toLocal()),
+            ].join('\n')),
+          ),
+      ],
+    );
+  }
+}

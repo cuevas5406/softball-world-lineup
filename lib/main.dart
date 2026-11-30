@@ -1,3 +1,4 @@
+import 'swl_stats_profiles.dart';
 import 'swl_code_input.dart';
 import 'swl_role_screens.dart';
 import 'swl_push_notifications.dart';
@@ -2889,6 +2890,20 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
             ])),
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _selectedTeamId == null ? null : () async {
+              final id = _selectedTeamId;
+              final teams = await _teams;
+              if (!context.mounted || id != _selectedTeamId) return;
+              final team = teams.where((row) => row['id'] == id).firstOrNull;
+              if (team == null) return;
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SwlTeamStatsScreen(team: team),
+              ));
+            },
+            icon: const Icon(Icons.insights_outlined),
+            label: const Text('Perfil y estadísticas'),
+          ),
           OutlinedButton.icon(
             onPressed: _openMyTeams,
             icon: const Icon(Icons.groups_outlined),

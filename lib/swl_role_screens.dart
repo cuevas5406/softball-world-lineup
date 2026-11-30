@@ -1,3 +1,4 @@
+import 'swl_stats_profiles.dart';
 import 'swl_finish_label.dart';
 import 'dart:async';
 
@@ -27,6 +28,8 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   static const _bucket = 'swl-player-photos';
   late Future<Map<String, dynamic>?> _profile;
   bool _busy = false;
+  Future<SwlStatsProfile>? _officialStats;
+  Future<SwlStatsProfile> _readOfficialStats() => SwlStatsRepository(_client).load();
 
   @override
   void initState() {
@@ -53,7 +56,10 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     return profile;
   }
 
-  void _reload() => setState(() => _profile = _read());
+  void _reload() => setState(() {
+    _officialStats = null;
+    _profile = _read();
+  });
 
   Future<void> _mutate(Future<void> Function() operation) async {
     if (_busy) return;
@@ -74,6 +80,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     } finally {
       if (mounted)
         setState(() {
+          _officialStats = null;
           _profile = _read();
           _busy = false;
         });
@@ -280,51 +287,63 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
                 roster['refuerzo'] == true ? 'Refuerzo' : 'Principal',
               ),
             ),
-          const ListTile(title: Text('Estadísticas oficiales acumuladas')),
-          if (games.isEmpty && pitching.isEmpty)
-            const ListTile(
-              title: Text('Aún no hay estadísticas oficiales acreditadas.'),
-            ),
-          if (games.isNotEmpty)
-            ListTile(title: const Text('Bateo'), subtitle: Text(_stats(games))),
-          if (pitching.isNotEmpty)
-            ListTile(
-              title: const Text('Pitcheo'),
-              subtitle: Text(_stats(pitching, pitching: true)),
-            ),
-          for (final entry in teams.entries)
-            ListTile(
-              title: Text(entry.value),
-              subtitle: Text(
-                [
-                  if (games.any((row) => row['team_id'] == entry.key))
-                    _stats(games.where((row) => row['team_id'] == entry.key)),
-                  if (pitching.any((row) => row['team_id'] == entry.key))
-                    _stats(
-                      pitching.where((row) => row['team_id'] == entry.key),
-                      pitching: true,
+          FutureBuilder<SwlStatsProfile>(
+            future: _officialStats ??= _readOfficialStats(),
+            builder: (_, snapshot) {
+              if (snapshot.hasData) return SwlAccumulatedPanel(profile: snapshot.data!);
+              if (!snapshot.hasError) return const Center(child: CircularProgressIndicator());
+              return Column(children: [
+                ListTile(title: Text(_missingRpc(snapshot.error!)
+                  ? 'Los filtros y el detalle acumulado requieren habilitación en el servidor.'
+                  : 'No se pudo consultar el detalle acumulado.')),
+                const ListTile(title: Text('Estadísticas oficiales acumuladas')),
+                if (games.isEmpty && pitching.isEmpty)
+                  const ListTile(
+                    title: Text('Aún no hay estadísticas oficiales acreditadas.'),
+                  ),
+                if (games.isNotEmpty)
+                  ListTile(title: const Text('Bateo'), subtitle: Text(_stats(games))),
+                if (pitching.isNotEmpty)
+                  ListTile(
+                    title: const Text('Pitcheo'),
+                    subtitle: Text(_stats(pitching, pitching: true)),
+                  ),
+                for (final entry in teams.entries)
+                  ListTile(
+                    title: Text(entry.value),
+                    subtitle: Text(
+                      [
+                        if (games.any((row) => row['team_id'] == entry.key))
+                          _stats(games.where((row) => row['team_id'] == entry.key)),
+                        if (pitching.any((row) => row['team_id'] == entry.key))
+                          _stats(
+                            pitching.where((row) => row['team_id'] == entry.key),
+                            pitching: true,
+                          ),
+                      ].join('\n'),
                     ),
-                ].join('\n'),
-              ),
-            ),
-          const ListTile(title: Text('Historial de partidos oficiales')),
-          for (final match in {
-            ...games.map((row) => row['code']),
-            ...pitching.map((row) => row['code']),
-          })
-            ListTile(
-              title: Text(match?.toString() ?? 'Partido'),
-              subtitle: Text(
-                [
-                  for (final row in games.where((row) => row['code'] == match))
-                    '${team(row)} · ${_stats([row])}',
-                  for (final row in pitching.where(
-                    (row) => row['code'] == match,
-                  ))
-                    '${team(row)} · ${_stats([row], pitching: true)}',
-                ].join('\n'),
-              ),
-            ),
+                  ),
+                const ListTile(title: Text('Historial de partidos oficiales')),
+                for (final match in {
+                  ...games.map((row) => row['code']),
+                  ...pitching.map((row) => row['code']),
+                })
+                  ListTile(
+                    title: Text(match?.toString() ?? 'Partido'),
+                    subtitle: Text(
+                      [
+                        for (final row in games.where((row) => row['code'] == match))
+                          '${team(row)} · ${_stats([row])}',
+                        for (final row in pitching.where(
+                          (row) => row['code'] == match,
+                        ))
+                          '${team(row)} · ${_stats([row], pitching: true)}',
+                      ].join('\n'),
+                    ),
+                  ),
+              ]);
+            },
+          ),
         ],
       ),
     );

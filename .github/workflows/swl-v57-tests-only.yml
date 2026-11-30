@@ -4,7 +4,7 @@ name: SWL V5.7 - Solo pruebas (sin APK)
 on:
   workflow_dispatch:
   push:
-    branches: [pruebas-de-V5.7]
+    branches: [pruebas-de-V5.7, pruebas-de-V5.8]
     paths:
       - '.github/workflows/swl-v57-tests-only.yml'
       - 'lib/**'
