@@ -575,7 +575,7 @@ class SwlOfficialBoxScore {
     final home = painter(_display(side('home')['name']), 338, 25);
     away.paint(canvas, const Offset(30, 226));
     home.paint(canvas, const Offset(712, 226));
-    var y = 236 + max(away.height, home.height);
+    var y = 236.0 + max(away.height, home.height);
     away.dispose();
     home.dispose();
     text('${_display(side('away')['runs'])}  –  ${_display(side('home')['runs'])}', 365, 123, 350, 74);
