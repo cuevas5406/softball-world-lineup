@@ -244,4 +244,87 @@ void main() {
     expect(advanced(stats, pitcher: null), ['—', '—', '2']);
   });
 
+  List<SwlRow> passedBallHalf({bool includeHomer = true}) => [
+    play(11, 'HIT', {'batter_id': 'r1', 'batter_base': 1, 'runs': 0}),
+    play(12, 'RUNNER_MOVE', {
+      'runner_id': 'r1', 'source': 1, 'destination': 2,
+      'advance_cause': 'PASSED_BALL', 'runs': 0,
+      'cl_evidence': {
+        'passed_ball': true,
+        'sources': {'1': 'r1'},
+        'facts': {'1': 'FIRST'},
+      },
+    }),
+    play(13, 'HIT', {
+      'batter_id': 'r2', 'batter_base': 1, 'second_to': 0,
+      'runs': 1, 'scoring_player_ids': ['r1'],
+    }),
+    if (includeHomer) play(14, 'HIT', {
+      'batter_id': 'r3', 'batter_base': 4, 'first_to': 0,
+      'runs': 2, 'scoring_player_ids': ['r3', 'r2'],
+    }),
+    for (final version in [15, 16, 17])
+      play(version, 'OUT', {'batter_id': 'b$version'}),
+  ];
+
+  List<SwlRow> passedBallCredits({bool relief = false, bool includeHomer = true}) => [
+    pitch(11, 'p', hits: 1),
+    pitch(12, 'p'),
+    pitch(13, relief ? 'relief' : 'p', hits: 1),
+    if (includeHomer) pitch(14, relief ? 'relief' : 'p', hits: 1),
+    for (final version in [15, 16, 17]) pitch(version, relief ? 'relief' : 'p', outs: 1),
+  ];
+
+  test('SWL-978354: el jonrón confirma las tres limpias sin repetir carreras', () {
+    final stats = SwlGameBoxData(game(awayRuns: 3), passedBallHalf(), passedBallCredits());
+    final line = stats.pitchingLine('home', pitcher: 'p', runsAllowed: 3);
+    expect(line.take(7), ['1.0', '3', '3', '3', '0', '0', '1']);
+    expect(line.sublist(10), ['18.00', '3.00', '6']);
+    expect(stats.runCredit.cleanTotal('home'), 3);
+  });
+
+  test('el relevista no hereda el cargo del corredor de la bola pasada', () {
+    final stats = SwlGameBoxData(game(awayRuns: 3), passedBallHalf(), passedBallCredits(relief: true));
+    expect(stats.runCredit.runs('home', 'p'), 1);
+    expect(stats.runCredit.cleanRuns('home', 'p'), 1);
+    expect(stats.runCredit.runs('home', 'relief'), 2);
+    expect(stats.runCredit.cleanRuns('home', 'relief'), 2);
+    expect(stats.runCredit.cleanTotal('home'), 3);
+  });
+
+  test('sin jugada que pruebe el resultado alternativo, CL sigue indeterminada', () {
+    final stats = SwlGameBoxData(game(awayRuns: 1), passedBallHalf(includeHomer: false),
+        passedBallCredits(includeHomer: false));
+    expect(stats.runCredit.runs('home', 'p'), 1);
+    expect(stats.runCredit.cleanRuns('home', 'p'), isNull);
+  });
+
+  test('un tercer out teórico anterior impide que el jonrón certifique carreras', () {
+    final stats = SwlGameBoxData(
+      game(awayRuns: 4),
+      [
+        play(7, 'OUT', {'batter_id': 'out1'}),
+        play(8, 'OUT', {'batter_id': 'out2'}),
+        play(9, 'ERROR', {
+          'batter_id': 'error-batter', 'batter_base': 1, 'outs_added': 0,
+          'cl_evidence': {
+            'sources': {'0': 'error-batter'},
+            'facts': {'0': 'OUT'},
+          },
+        }),
+        play(11, 'HIT', {'batter_id': 'r1', 'batter_base': 1, 'first_to': 0,
+          'runs': 1, 'scoring_player_ids': ['error-batter']}),
+        ...passedBallHalf().skip(1).take(3),
+        play(15, 'OUT', {'batter_id': 'out3'}),
+      ],
+      [
+        pitch(7, 'p', outs: 1), pitch(8, 'p', outs: 1), pitch(9, 'p'),
+        ...passedBallCredits().take(5),
+      ],
+    );
+    expect(stats.runCredit.runs('home', 'p'), 4);
+    expect(stats.runCredit.cleanRuns('home', 'p'), 0);
+    expect(stats.runCredit.cleanTotal('home'), 0);
+  });
+
 }

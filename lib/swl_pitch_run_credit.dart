@@ -131,7 +131,11 @@ class SwlPitchRunCredit {
     final hasEvidence = plays.any((play) =>
         play['event_data'] is Map &&
         (play['event_data']['cl_errorless'] is Map ||
-          play['event_data']['cl_evidence'] is Map));
+          play['event_data']['cl_evidence'] is Map ||
+          (play['event_type'] == 'RUNNER_MOVE' &&
+           play['event_data']['advance_cause'] == 'PASSED_BALL' &&
+           play['event_data']['source'] == 1 &&
+           const {2, 3}.contains(play['event_data']['destination']))));
     final collectiveReplay = hasEvidence ? swlReplayErrorlessHalf(plays) : null;
     final actualBasesBefore = hasEvidence ? swlRealBasesBefore(plays) : const <Object?, Map<String, int>>{};
     final bases = <String, _Runner>{};

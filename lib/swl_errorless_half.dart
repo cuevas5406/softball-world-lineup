@@ -11,11 +11,13 @@ class SwlErrorlessHalf {
   final Map<String, int> _runners;
   final _scored = <String>{};
   final _retired = <String>{};
+  final _pendingHitScore = <String>{};
   final _reusedIdentity = <String>{};
   bool _uncertain = false;
 
   Map<String, int>? get knownBases =>
-      _uncertain || _outs >= 3 ? null : Map.unmodifiable(_runners);
+      _uncertain || _outs >= 3 || _pendingHitScore.isNotEmpty
+          ? null : Map.unmodifiable(_runners);
 
   void markUncertain() => _uncertain = true;
 
@@ -24,6 +26,7 @@ class SwlErrorlessHalf {
   SwlErrorlessRun result(String id) {
     if (hasAmbiguousIdentity(id)) return SwlErrorlessRun.unknown;
     if (_scored.contains(id)) return SwlErrorlessRun.scored;
+    if (_pendingHitScore.contains(id)) return SwlErrorlessRun.unknown;
     if (_retired.contains(id) || (_outs >= 3 && !_uncertain)) {
       return SwlErrorlessRun.retired;
     }
@@ -39,7 +42,8 @@ class SwlErrorlessHalf {
     List<String>? order,
     bool? forceThirdOut,
   }) {
-    if (batter != null && (_scored.contains(batter) || _retired.contains(batter))) {
+    if (batter != null && (_scored.contains(batter) || _retired.contains(batter) ||
+        _pendingHitScore.contains(batter))) {
       _reusedIdentity.add(batter);
     }
     if (_uncertain || _outs >= 3) return;
@@ -81,7 +85,27 @@ class SwlErrorlessHalf {
   }
 
   void homeRun(String batter) {
+    if (_pendingHitScore.contains(batter)) {
+      _reusedIdentity.add(batter);
+      markUncertain();
+      return;
+    }
     apply({for (final id in _runners.keys) id: 4, batter: 4}, batter: batter);
+    if (!_uncertain && _outs < 3) {
+      _scored.addAll(_pendingHitScore);
+      _pendingHitScore.clear();
+    }
+  }
+
+  // A clean single recorded a score after a passed-ball advance. Without
+  // that advance the forced runner may still be on base or already home.
+  // Keep the identity separate until a play proves the run without needing
+  // the exact destination. Never put it back into the official run list.
+  void deferHitScore(String runner, String batter) {
+    if (_uncertain || _outs >= 3) return;
+    _runners.remove(runner);
+    _pendingHitScore.add(runner);
+    apply({batter: 1}, batter: batter);
   }
 
   void walk(String batter) {
@@ -108,7 +132,8 @@ class SwlErrorlessHalf {
   }
 
   void ordinaryOut([String? batter]) {
-    if (batter != null && (_scored.contains(batter) || _retired.contains(batter))) {
+    if (batter != null && (_scored.contains(batter) || _retired.contains(batter) ||
+        _pendingHitScore.contains(batter))) {
       _reusedIdentity.add(batter);
     }
     if (!_uncertain && _outs < 3) {
@@ -142,6 +167,7 @@ SwlErrorlessHalf swlReplayErrorlessHalf(
   Map<String, int> runners = const {},
 }) {
   final replay = SwlErrorlessHalf(outs: outs, runners: runners);
+  (String, int)? passedBall;
   for (final play in plays) {
     final data = play['event_data'];
     if (data is! Map) {
@@ -150,6 +176,17 @@ SwlErrorlessHalf swlReplayErrorlessHalf(
     }
     final batter = data['batter_id'];
     final type = play['event_type'];
+    if (replay._pendingHitScore.isNotEmpty &&
+        !(type == 'HIT' && data['batter_base'] == 4 &&
+          (data['outs_added'] ?? data['outs'] ?? 0) == 0 &&
+          data['third_out'] != true) &&
+        type != 'OUT' && type != 'PITCHER_CHANGE' && type != 'UNDO_OUT' &&
+        !(type == 'STRIKE' && data['plate_appearance_completed'] == true) &&
+        !(const {'BALL', 'STRIKE', 'FOUL'}.contains(type) &&
+          data['plate_appearance_completed'] != true)) {
+      replay.markUncertain();
+      break;
+    }
     if (data['cl_errorless'] case final Map facts) {
       final moves = facts['destinations'];
       if (moves is! Map || moves.entries.any((e) => e.key is! String || e.value is! int)) {
@@ -170,6 +207,19 @@ SwlErrorlessHalf swlReplayErrorlessHalf(
     } else if (type == 'HIT' && batter is String && replay._runners.isEmpty &&
         data['batter_base'] is int) {
       replay.apply({batter: data['batter_base'] as int}, batter: batter);
+    } else if (type == 'HIT' && data['batter_base'] == 1 &&
+        batter is String && passedBall != null &&
+        replay._runners.length == 1 && replay._runners[passedBall.$1] == 1 &&
+        passedBall.$1 != batter &&
+        (data['outs_added'] ?? data['outs'] ?? 0) == 0 &&
+        data['third_out'] != true &&
+        data['runs'] == 1 &&
+        data['scoring_player_ids'] is List &&
+        (data['scoring_player_ids'] as List).length == 1 &&
+        (data['scoring_player_ids'] as List).single == passedBall.$1 &&
+        data[passedBall.$2 == 2 ? 'second_to' : 'third_to'] == 0) {
+      replay.deferHitScore(passedBall.$1, batter);
+      passedBall = null;
     } else if (type == 'ERROR' && data['cl_evidence'] is Map) {
       final evidence = data['cl_evidence'] as Map;
       final facts = evidence['facts'];
@@ -207,6 +257,11 @@ SwlErrorlessHalf swlReplayErrorlessHalf(
     } else if (type == 'RUNNER_MOVE' &&
         (data['advance_cause'] == 'PASSED_BALL' ||
           (data['cl_evidence'] is Map && data['cl_evidence']['passed_ball'] == true))) {
+      final runner = data['runner_id'];
+      final destination = data['destination'];
+      passedBall = runner is String && replay._runners[runner] == 1 &&
+              data['source'] == 1 && (destination == 2 || destination == 3)
+          ? (runner, destination as int) : null;
       continue;
     } else {
       replay.markUncertain();
