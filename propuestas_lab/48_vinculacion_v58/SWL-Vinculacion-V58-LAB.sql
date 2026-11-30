@@ -1,4 +1,94 @@
 BEGIN;
+SET LOCAL lock_timeout = '5s';
+LOCK TABLE auth.users,
+  public.profiles,
+  public.players,
+  public.teams,
+  public.rosters,
+  public.team_admins,
+  public.team_managers,
+  public.team_admin_audit,
+  public.team_admin_requests,
+  public.swl_roster_history,
+  public.swl_player_code_aliases,
+  public.swl_live_games,
+  public.swl_game_events,
+  public.swl_game_lineups,
+  public.swl_game_batting_turns,
+  public.swl_v56_pitching_events,
+  public.swl_v56_pitcher_changes,
+  public.swl_v56_runner_identity,
+  public.swl_v56_match_decisions,
+  public.swl_v57_cancel_decisions,
+  public.swl_push_outbox,
+  swl_private.v57_dp_undo_state,
+  swl_private.v57_knockout_audit,
+  swl_private.v57_participation,
+  swl_private.v57_participation_gate,
+  swl_private.v57_cl_capture,
+  swl_private.v57_cl_destinations,
+  swl_private.player_identity,
+  swl_private.player_invitation IN SHARE MODE;
+CREATE TEMP VIEW swl_v58_link_integrity AS
+SELECT 'auth.users' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM auth.users r) q
+UNION ALL
+SELECT 'public.profiles' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.profiles r) q
+UNION ALL
+SELECT 'public.players' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.players r) q
+UNION ALL
+SELECT 'public.teams' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.teams r) q
+UNION ALL
+SELECT 'public.rosters' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.rosters r) q
+UNION ALL
+SELECT 'public.team_admins' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_admins r) q
+UNION ALL
+SELECT 'public.team_managers' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_managers r) q
+UNION ALL
+SELECT 'public.team_admin_audit' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_admin_audit r) q
+UNION ALL
+SELECT 'public.team_admin_requests' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_admin_requests r) q
+UNION ALL
+SELECT 'public.swl_roster_history' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_roster_history r) q
+UNION ALL
+SELECT 'public.swl_player_code_aliases' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_player_code_aliases r) q
+UNION ALL
+SELECT 'public.swl_live_games' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_live_games r) q
+UNION ALL
+SELECT 'public.swl_game_events' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_game_events r) q
+UNION ALL
+SELECT 'public.swl_game_lineups' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_game_lineups r) q
+UNION ALL
+SELECT 'public.swl_game_batting_turns' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_game_batting_turns r) q
+UNION ALL
+SELECT 'public.swl_v56_pitching_events' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_pitching_events r) q
+UNION ALL
+SELECT 'public.swl_v56_pitcher_changes' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_pitcher_changes r) q
+UNION ALL
+SELECT 'public.swl_v56_runner_identity' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_runner_identity r) q
+UNION ALL
+SELECT 'public.swl_v56_match_decisions' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_match_decisions r) q
+UNION ALL
+SELECT 'public.swl_v57_cancel_decisions' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v57_cancel_decisions r) q
+UNION ALL
+SELECT 'public.swl_push_outbox' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_push_outbox r) q
+UNION ALL
+SELECT 'swl_private.v57_dp_undo_state' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_dp_undo_state r) q
+UNION ALL
+SELECT 'swl_private.v57_knockout_audit' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_knockout_audit r) q
+UNION ALL
+SELECT 'swl_private.v57_participation' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_participation r) q
+UNION ALL
+SELECT 'swl_private.v57_participation_gate' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_participation_gate r) q
+UNION ALL
+SELECT 'swl_private.v57_cl_capture' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_cl_capture r) q
+UNION ALL
+SELECT 'swl_private.v57_cl_destinations' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_cl_destinations r) q
+UNION ALL
+SELECT 'swl_private.player_identity' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.player_identity r) q
+UNION ALL
+SELECT 'swl_private.player_invitation' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5((to_jsonb(r) - ARRAY['issued_by','issued_team','verified_email'])::text) AS h FROM swl_private.player_invitation r) q;
+CREATE TEMP TABLE swl_v58_link_before ON COMMIT DROP AS SELECT * FROM pg_temp.swl_v58_link_integrity;
+DROP VIEW pg_temp.swl_v58_link_integrity;
 ALTER TABLE swl_private.player_invitation
   ADD COLUMN issued_by uuid REFERENCES auth.users(id),
   ADD COLUMN issued_team uuid REFERENCES public.teams(id),
@@ -120,4 +210,196 @@ BEGIN
   INSERT INTO swl_private.player_link_audit(action,actor,account_id,player_id,team_id)
     VALUES ('claimed',account,account,invite.player_id,invite.issued_team);
 END $$;
+SAVEPOINT swl_v58_link_fixtures;
+DO $$
+DECLARE
+  issuer uuid := gen_random_uuid();
+  recipient uuid := gen_random_uuid();
+  outsider uuid := gen_random_uuid();
+  main_team uuid := gen_random_uuid();
+  other_team uuid := gen_random_uuid();
+  player uuid := gen_random_uuid();
+  founder_player uuid := gen_random_uuid();
+  first_token text;
+  token text;
+BEGIN
+  INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
+    (issuer,'issuer@example.invalid',now()),
+    (recipient,'recipient@example.invalid',now()),
+    (outsider,'outsider@example.invalid',NULL);
+  INSERT INTO public.teams(id,name,province,team_code,created_by) VALUES
+    (main_team,'Equipo de prueba','Santo Domingo','SWL-99881',issuer),
+    (other_team,'Equipo de refuerzo','Santo Domingo','SWL-99882',outsider);
+  INSERT INTO public.team_admins(team_id,user_id) VALUES
+    (main_team,issuer),(main_team,recipient),(other_team,outsider);
+  INSERT INTO public.players(id,universal_id,first_name,last_name)
+    VALUES(player,'SWL-99881','Identidad','Existente');
+  INSERT INTO public.rosters(team_id,player_id,is_refuerzo)
+    VALUES(main_team,player,false),(other_team,player,true);
+  IF has_function_privilege('anon','public.swl_v58_player_invitation(uuid,uuid,text,text)','EXECUTE')
+    OR has_table_privilege('authenticated','swl_private.player_link_audit','SELECT') THEN
+    RAISE EXCEPTION 'Permisos incorrectos';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',outsider::text,true);
+  BEGIN
+    PERFORM public.swl_v58_player_invitation(other_team,player,'issue','recipient@example.invalid');
+    RAISE EXCEPTION 'Emisión indebida como refuerzo';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claim.sub',recipient::text,true);
+  BEGIN
+    PERFORM public.swl_v58_player_invitation(main_team,player,'issue','recipient@example.invalid');
+    RAISE EXCEPTION 'Autoemisión indebida';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claim.sub',issuer::text,true);
+  BEGIN
+    PERFORM public.swl_v58_player_invitation(main_team,player,'issue','outsider@example.invalid');
+    RAISE EXCEPTION 'Se aceptó un correo sin confirmar';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'El destinatario debe tener una cuenta con correo verificado.' THEN RAISE; END IF;
+  END;
+  first_token := public.swl_v58_player_invitation(main_team,player,'issue','RECIPIENT@example.invalid')->>'token';
+  IF public.swl_v58_player_invitation(main_team,player)->>'state' <> 'pending' OR length(first_token) <> 64 THEN
+    RAISE EXCEPTION 'Emisión incorrecta';
+  END IF;
+  PERFORM public.swl_v58_player_invitation(main_team,player,'revoke');
+  IF public.swl_v58_player_invitation(main_team,player)->>'state' <> 'unlinked' THEN
+    RAISE EXCEPTION 'Revocación incorrecta';
+  END IF;
+  token := public.swl_v58_player_invitation(main_team,player,'issue','recipient@example.invalid')->>'token';
+  PERFORM set_config('request.jwt.claim.sub',outsider::text,true);
+  BEGIN
+    PERFORM public.swl_v57_claim_player(token);
+    RAISE EXCEPTION 'Canje indebido por tercero';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Invitación inválida o vencida.' THEN RAISE; END IF;
+  END;
+  PERFORM set_config('request.jwt.claim.sub',recipient::text,true);
+  BEGIN
+    PERFORM public.swl_v57_claim_player(first_token);
+    RAISE EXCEPTION 'Canje de un token revocado';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Invitación inválida o vencida.' THEN RAISE; END IF;
+  END;
+  UPDATE auth.users SET email='changed@example.invalid' WHERE id=recipient;
+  BEGIN
+    PERFORM public.swl_v57_claim_player(token);
+    RAISE EXCEPTION 'Canje con correo cambiado';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'El correo verificado de la invitación cambió.' THEN RAISE; END IF;
+  END;
+  UPDATE auth.users SET email='recipient@example.invalid' WHERE id=recipient;
+  PERFORM public.swl_v57_claim_player(token);
+  BEGIN
+    PERFORM public.swl_v57_claim_player(token);
+    RAISE EXCEPTION 'Canje duplicado';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Invitación inválida o vencida.' THEN RAISE; END IF;
+  END;
+  IF (SELECT count(*) FROM swl_private.player_link_audit WHERE player_id=player)<>4
+    OR NOT EXISTS (SELECT 1 FROM swl_private.player_identity WHERE player_id=player AND account_id=recipient)
+    OR (SELECT count(*) FROM public.players WHERE universal_id='SWL-99881')<>1 THEN
+    RAISE EXCEPTION 'Auditoría o identidad incorrecta';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',issuer::text,true);
+  IF public.swl_v58_player_invitation(main_team,player)->>'state' <> 'linked' THEN
+    RAISE EXCEPTION 'Estado vinculado incorrecto';
+  END IF;
+  INSERT INTO public.players(id,universal_id,first_name,last_name)
+    VALUES(founder_player,'SWL-99882','Fundador','Verificado');
+  INSERT INTO public.rosters(team_id,player_id,is_refuerzo) VALUES (main_team,founder_player,false);
+  token := replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','');
+  -- Simula al operador privilegiado después de la verificación independiente.
+  INSERT INTO swl_private.player_invitation(account_id,player_id,token_hash,expires_at)
+  VALUES(issuer,founder_player,sha256(convert_to(token,'UTF8')),now()+interval '15 minutes');
+  PERFORM public.swl_v57_claim_player(token);
+  IF NOT EXISTS (SELECT FROM swl_private.player_identity WHERE account_id=issuer AND player_id=founder_player)
+    OR NOT EXISTS (SELECT FROM swl_private.player_link_audit WHERE account_id=issuer AND player_id=founder_player AND action='claimed')
+    OR NOT EXISTS (SELECT FROM public.team_admins WHERE user_id=issuer AND team_id=main_team AND status='active')
+    OR EXISTS (SELECT FROM swl_private.player_invitation WHERE account_id=issuer) THEN
+    RAISE EXCEPTION 'Falló el canje excepcional del fundador';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT swl_v58_link_fixtures;
+RELEASE SAVEPOINT swl_v58_link_fixtures;
+CREATE TEMP VIEW swl_v58_link_integrity AS
+SELECT 'auth.users' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM auth.users r) q
+UNION ALL
+SELECT 'public.profiles' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.profiles r) q
+UNION ALL
+SELECT 'public.players' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.players r) q
+UNION ALL
+SELECT 'public.teams' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.teams r) q
+UNION ALL
+SELECT 'public.rosters' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.rosters r) q
+UNION ALL
+SELECT 'public.team_admins' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_admins r) q
+UNION ALL
+SELECT 'public.team_managers' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_managers r) q
+UNION ALL
+SELECT 'public.team_admin_audit' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_admin_audit r) q
+UNION ALL
+SELECT 'public.team_admin_requests' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.team_admin_requests r) q
+UNION ALL
+SELECT 'public.swl_roster_history' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_roster_history r) q
+UNION ALL
+SELECT 'public.swl_player_code_aliases' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_player_code_aliases r) q
+UNION ALL
+SELECT 'public.swl_live_games' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_live_games r) q
+UNION ALL
+SELECT 'public.swl_game_events' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_game_events r) q
+UNION ALL
+SELECT 'public.swl_game_lineups' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_game_lineups r) q
+UNION ALL
+SELECT 'public.swl_game_batting_turns' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_game_batting_turns r) q
+UNION ALL
+SELECT 'public.swl_v56_pitching_events' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_pitching_events r) q
+UNION ALL
+SELECT 'public.swl_v56_pitcher_changes' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_pitcher_changes r) q
+UNION ALL
+SELECT 'public.swl_v56_runner_identity' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_runner_identity r) q
+UNION ALL
+SELECT 'public.swl_v56_match_decisions' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v56_match_decisions r) q
+UNION ALL
+SELECT 'public.swl_v57_cancel_decisions' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_v57_cancel_decisions r) q
+UNION ALL
+SELECT 'public.swl_push_outbox' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM public.swl_push_outbox r) q
+UNION ALL
+SELECT 'swl_private.v57_dp_undo_state' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_dp_undo_state r) q
+UNION ALL
+SELECT 'swl_private.v57_knockout_audit' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_knockout_audit r) q
+UNION ALL
+SELECT 'swl_private.v57_participation' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_participation r) q
+UNION ALL
+SELECT 'swl_private.v57_participation_gate' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_participation_gate r) q
+UNION ALL
+SELECT 'swl_private.v57_cl_capture' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_cl_capture r) q
+UNION ALL
+SELECT 'swl_private.v57_cl_destinations' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.v57_cl_destinations r) q
+UNION ALL
+SELECT 'swl_private.player_identity' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5(to_jsonb(r)::text) AS h FROM swl_private.player_identity r) q
+UNION ALL
+SELECT 'swl_private.player_invitation' AS relation, count(*) AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS fingerprint FROM (SELECT md5((to_jsonb(r) - ARRAY['issued_by','issued_team','verified_email'])::text) AS h FROM swl_private.player_invitation r) q;
+DO $integrity$
+BEGIN
+  IF has_function_privilege('anon','public.swl_v58_player_invitation(uuid,uuid,text,text)','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.swl_v58_player_invitation(uuid,uuid,text,text)','EXECUTE')
+    OR has_function_privilege('anon','public.swl_v57_claim_player(text)','EXECUTE')
+    OR NOT has_function_privilege('authenticated','public.swl_v57_claim_player(text)','EXECUTE')
+    OR has_table_privilege('authenticated','swl_private.player_invitation','INSERT')
+    OR has_table_privilege('authenticated','swl_private.player_link_audit','SELECT')
+    OR (SELECT count(*) FROM pg_class WHERE oid IN (
+         'swl_private.player_link_audit'::regclass, 'swl_private.player_invitation'::regclass,
+         'swl_private.player_identity'::regclass) AND relrowsecurity) <> 3 THEN
+    RAISE EXCEPTION 'SWL_V58_LINK_PERMISSIONS_MISMATCH';
+  END IF;
+  IF EXISTS (SELECT * FROM pg_temp.swl_v58_link_integrity EXCEPT SELECT * FROM pg_temp.swl_v58_link_before)
+    OR EXISTS (SELECT * FROM pg_temp.swl_v58_link_before EXCEPT SELECT * FROM pg_temp.swl_v58_link_integrity)
+    OR EXISTS (SELECT FROM swl_private.player_link_audit)
+    OR EXISTS (SELECT FROM swl_private.player_invitation WHERE num_nonnulls(issued_by,issued_team,verified_email)>0) THEN
+    RAISE EXCEPTION 'SWL_V58_LINK_INTEGRITY_MISMATCH';
+  END IF;
+END $integrity$;
+DROP VIEW pg_temp.swl_v58_link_integrity;
 COMMIT;

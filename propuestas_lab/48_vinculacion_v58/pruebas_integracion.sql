@@ -8,6 +8,7 @@ DECLARE
   main_team uuid := gen_random_uuid();
   other_team uuid := gen_random_uuid();
   player uuid := gen_random_uuid();
+  founder_player uuid := gen_random_uuid();
   first_token text;
   token text;
 BEGIN
@@ -93,6 +94,20 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',issuer::text,true);
   IF public.swl_v58_player_invitation(main_team,player)->>'state' <> 'linked' THEN
     RAISE EXCEPTION 'Estado vinculado incorrecto';
+  END IF;
+  INSERT INTO public.players(id,universal_id,first_name,last_name)
+    VALUES(founder_player,'SWL-99882','Fundador','Verificado');
+  INSERT INTO public.rosters(team_id,player_id,is_refuerzo) VALUES (main_team,founder_player,false);
+  token := replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','');
+  -- Simula al operador privilegiado después de la verificación independiente.
+  INSERT INTO swl_private.player_invitation(account_id,player_id,token_hash,expires_at)
+  VALUES(issuer,founder_player,sha256(convert_to(token,'UTF8')),now()+interval '15 minutes');
+  PERFORM public.swl_v57_claim_player(token);
+  IF NOT EXISTS (SELECT FROM swl_private.player_identity WHERE account_id=issuer AND player_id=founder_player)
+    OR NOT EXISTS (SELECT FROM swl_private.player_link_audit WHERE account_id=issuer AND player_id=founder_player AND action='claimed')
+    OR NOT EXISTS (SELECT FROM public.team_admins WHERE user_id=issuer AND team_id=main_team AND status='active')
+    OR EXISTS (SELECT FROM swl_private.player_invitation WHERE account_id=issuer) THEN
+    RAISE EXCEPTION 'Falló el canje excepcional del fundador';
   END IF;
 END $$;
 ROLLBACK;
