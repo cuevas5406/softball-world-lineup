@@ -89,12 +89,12 @@ void main() {
       )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
       final sample = result(inning: 10)..['code'] = 'SWL-DEMO';
       sample['finish'] = 'Final en 10 entradas · Muestra de prueba';
-      (sample['away'] as Map).addAll({
+      (sample['away'] as Map).addAll(<String, Object>{
         'name': 'Tiburones del Este',
         'logo_url': 'https://logos.example/sharks.png',
         'innings': [0, 1, 0, 0, 1, 0, 0, 0, 0, 0],
       });
-      (sample['home'] as Map).addAll({
+      (sample['home'] as Map).addAll(<String, Object>{
         'name': 'Halcones del Parque',
         'innings': [0, 2, 0, 0, 0, 0, 0, 0, 0, 1],
       });
