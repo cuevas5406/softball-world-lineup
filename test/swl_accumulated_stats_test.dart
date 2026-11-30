@@ -74,6 +74,29 @@ void main() {
     expect(team.teamErrors, '2');
   });
 
+  test('ERA y WHIP usan las carreras, corredores y outs acumulados', () {
+    final scored = fixture('000001', 1, 1);
+    scored.game['away_runs'] = 1;
+    scored.game['away_hits'] = 1;
+    scored.events.add({
+      'version': 7, 'inning': 1, 'event_type': 'HIT', 'batting_team_id': 'away',
+      'event_data': {
+        'batter_id': 'opponent-home-run', 'batter_base': 4,
+        'runs': 1, 'scoring_player_ids': ['opponent-home-run'],
+      },
+    });
+    scored.pitches.add({'version': 7, 'pitcher_id': 'p', 'outs': 0, 'hits': 1, 'walks': 0});
+    final games = [scored, fixture('000002', 1, 2)];
+    for (final stats in [
+      SwlAccumulatedStats(games, playerId: 'p', filter: all),
+      SwlAccumulatedStats(games, teamId: 'home', filter: all),
+    ]) {
+      expect(stats.pitchingLabel, contains('IP 1.0'));
+      expect(stats.pitchingLabel, contains('ERA 6.00'));
+      expect(stats.pitchingLabel, contains('WHIP 1.00'));
+    }
+  });
+
   test('un total de hits que no concilia conserva incertidumbre', () {
     final stats = SwlAccumulatedStats([fixture('000001', 1, 1, inconsistent: true)],
       playerId: 'p', filter: all);
