@@ -387,4 +387,29 @@ void main() {
     expect(stats.runCredit.cleanTotal('home'), 1);
   });
 
+  test('un error no confirmado conserva la incertidumbre y el jonrón confirma al bateador', () {
+    for (final facts in [null, <String, String>{}, {'0': 'OUT'}, {'0': 'FIRST'}]) {
+      final stats = SwlGameBoxData(
+        {...game(awayRuns: 2), 'swl_cl_capture_enabled': true},
+        [
+          play(1, 'ERROR', {
+            'batter_id': 'r1', 'batter_base': 1, 'outs_added': 0,
+            if (facts != null) 'cl_evidence': {
+              'sources': {'0': 'r1'}, 'facts': facts,
+            },
+          }),
+          play(2, 'HIT', {'batter_id': 'r2', 'batter_base': 4,
+            'first_to': 0, 'runs': 2, 'scoring_player_ids': ['r1', 'r2']}),
+        ],
+        [pitch(1, 'p'), pitch(2, 'p', hits: 1)],
+      );
+      expect(stats.runCredit.runs('home', 'p'), 2);
+      expect(stats.runCredit.cleanLabel('home', 'p'), switch (facts?['0']) {
+        'OUT' => '1',
+        'FIRST' => '2',
+        _ => '≥1',
+      });
+    }
+  });
+
 }

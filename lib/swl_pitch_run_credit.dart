@@ -109,7 +109,10 @@ class SwlPitchRunCredit {
     final recorded = <String, int>{};
     for (final entry in half.entries) {
       final team = (entry.key.$2 == home ? away : home) as String;
-      final runs = _replayHalf(team, entry.value, owners, creditedOuts);
+      final runs = _replayHalf(
+        team, entry.value, owners, creditedOuts,
+        captureEnabled: game['swl_cl_capture_enabled'] == true,
+      );
       recorded.update(team, (total) => total + runs, ifAbsent: () => runs);
     }
     for (final (team, goal) in [
@@ -127,8 +130,9 @@ class SwlPitchRunCredit {
     String team,
     List<_Play> plays,
     Map<Object?, String> owners,
-    Map<Object?, int> creditedOuts,
-  ) {
+    Map<Object?, int> creditedOuts, {
+    required bool captureEnabled,
+  }) {
     plays.sort((a, b) => (a['version'] as num).compareTo(b['version'] as num));
     final hasEvidence = plays.any((play) =>
         play['event_data'] is Map &&
@@ -231,6 +235,8 @@ class SwlPitchRunCredit {
             entry.value as String: facts[entry.key] as String,
       };
       final batterFact = alternate[batter];
+      final legacyError = !captureEnabled && sources.isEmpty;
+      final wouldBeOut = legacyError || batterFact == 'OUT';
       final batterReachedWithoutError = error &&
           const {'FIRST', 'SECOND', 'THIRD'}.contains(batterFact);
       if (reached && batter is String) {
@@ -238,14 +244,14 @@ class SwlPitchRunCredit {
         bases[batter] = (
           pitcher: pitcher,
           stint: stint,
-          reachedOnError: error && (sources.isEmpty || batterFact == 'OUT'),
-          uncertainReach: error && sources.isNotEmpty && batterFact == null,
+          reachedOnError: error && wouldBeOut,
+          uncertainReach: error && !wouldBeOut && batterFact == null,
           ghost: false,
         );
       }
       if (error) {
         if (reached && !batterReachedWithoutError) {
-          if (sources.isEmpty || batterFact == 'OUT') {
+          if (wouldBeOut) {
             missedOuts++;
           } else {
             unknownOuts++;

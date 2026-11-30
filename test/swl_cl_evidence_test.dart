@@ -9,6 +9,12 @@ void main() {
     expect(swlClAffectedSources([null, 3, null]), [2]);
   });
 
+  test('solo sugiere out en primera sin un retiro real de corredor', () {
+    expect(swlSuggestBatterOut(1, [null, null, null]), isTrue);
+    expect(swlSuggestBatterOut(2, [null, null, null]), isFalse);
+    expect(swlSuggestBatterOut(1, [-2, null, null]), isFalse);
+  });
+
   testWidgets('Captura opcional empieza plegada y admite sin determinar', (
     tester,
   ) async {

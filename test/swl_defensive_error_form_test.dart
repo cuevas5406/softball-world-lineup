@@ -1,0 +1,100 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
+import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
+
+void main() {
+  testWidgets('el formulario registra sin hipótesis y deja editar el out sugerido', (tester) async {
+    final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
+    if (folder != null) {
+      await tester.runAsync(() async {
+        await Directory(folder).create(recursive: true);
+        await (FontLoader('SwlFormPreview')
+          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
+      });
+    }
+    await tester.binding.setSurfaceSize(const Size(440, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final surface = GlobalKey();
+    Map<String, dynamic>? saved;
+    final theme = ThemeData.dark();
+    await tester.pumpWidget(RepaintBoundary(
+      key: surface,
+      child: MaterialApp(
+        theme: theme.copyWith(
+          textTheme: folder == null ? null : theme.textTheme.apply(fontFamily: 'SwlFormPreview'),
+        ),
+        home: Scaffold(
+          body: Center(
+            child: Builder(builder: (context) => FilledButton(
+              onPressed: () async {
+                saved = await showSwlBattedBallForm(
+                  context,
+                  live: SwlLiveScoreboardSnapshot.fromGame({'outs': 0}),
+                  order: 3,
+                  batterId: 'demo',
+                  batterName: 'Gabriel Rosario',
+                  batterJersey: '24',
+                  batterCode: 'SWL-0001',
+                  defensiveError: true,
+                  clEnabled: true,
+                );
+              },
+              child: const Text('Abrir formulario'),
+            )),
+          ),
+        ),
+      ),
+    ));
+    Future<void> capture(String name) async {
+      if (folder == null) return;
+      await tester.runAsync(() async {
+        final boundary = surface.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        try {
+          final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('$folder/$name.png').writeAsBytes(bytes.buffer.asUint8List(
+            bytes.offsetInBytes, bytes.lengthInBytes,
+          ));
+        } finally {
+          image.dispose();
+        }
+      });
+    }
+    Future<void> open() async {
+      await tester.tap(find.text('Abrir formulario'));
+      await tester.pumpAndSettle();
+    }
+    await open();
+    expect(find.text('Usar out sugerido'), findsNothing);
+    await capture('SWL-Error-opcional-cerrado');
+    await tester.tap(find.text('REGISTRAR ERROR'));
+    await tester.pumpAndSettle();
+    expect(saved?['cl_evidence'], isEmpty);
+    expect(saved?['p_batter_base'], 1);
+
+    await open();
+    await tester.tap(find.text('Sin el error · opcional'));
+    await tester.pumpAndSettle();
+    expect(find.text('Usar out sugerido'), findsOneWidget);
+    expect(find.text('No se puede determinar'), findsOneWidget);
+    await capture('SWL-Error-opcional-expandido');
+    await tester.tap(find.text('Usar out sugerido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Habría sido retirado'), findsOneWidget);
+    await capture('SWL-Error-out-confirmado');
+    await tester.tap(find.text('Habría sido retirado'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Primera').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('REGISTRAR ERROR'));
+    await tester.pumpAndSettle();
+    expect(saved?['cl_evidence'], {'0': 'FIRST'});
+    expect(saved?['p_batter_base'], 1);
+  });
+}

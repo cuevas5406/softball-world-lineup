@@ -3157,222 +3157,17 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         .map((part) => part.toString().trim()).join(' ');
     final batterJersey = batterRow['jersey_number']?.toString() ?? '—';
     final batterCode = batterRow['universal_id']?.toString() ?? '—';
-    final bases = Map<String, dynamic>.from(game['bases_state'] as Map? ?? {});
-    final first = bases['first'] == true;
-    final second = bases['second'] == true;
-    final third = bases['third'] == true;
-    final withoutError = <String, String>{};
-    final clEnabled = defensiveError && game['swl_cl_capture_enabled'] == true;
-    int batterBase = 1;
-    bool countRunsOnThirdOut = false;
-    int? lastOutSource;
-
-    // Avance sugerido según el tipo de batazo; editable por el mánager.
-    // El valor 0 indica que el corredor anotó.
-    int destination(int initialBase, int hitBases) {
-      final next = initialBase + hitBases;
-      return next >= 4 ? 0 : next;
-    }
-    int? firstTo = first ? destination(1, batterBase) : null;
-    int? secondTo = second ? destination(2, batterBase) : null;
-    int? thirdTo = third ? destination(3, batterBase) : null;
     if (!mounted) return null;
-    return showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, update) {
-          Widget choice(String title, int value, List<int> options,
-              void Function(int) change, {bool batter = false}) => DropdownButtonFormField<int>(
-            key: ValueKey((title, value)),
-            initialValue: value,
-            decoration: InputDecoration(labelText: title),
-            items: [for (final n in options) DropdownMenuItem(
-              value: n, child: Text(batter
-                  ? (defensiveError ? '${n}B por error' : const ['Hit', 'Doble', 'Triple', 'Jonrón'][n - 1])
-                  : n == 0 ? 'Anota carrera' : n == -4 ? 'Out en home'
-                  : n < 0 ? 'Out en ${-n}B' : '${n}B'))],
-            onChanged: (n) {
-              if (n != null) update(() {
-                countRunsOnThirdOut = false;
-                change(n);
-              });
-            },
-          );
-          final destinations = [firstTo, secondTo, thirdTo];
-          final clSources = clEnabled ? swlClAffectedSources(destinations) : const <int>[];
-          withoutError.removeWhere((key, _) =>
-            clSources.isEmpty || (key != '0' && !clSources.contains(int.parse(key))));
-          final outCount = destinations.whereType<int>().where((d) => d < 0).length;
-          final retired = destinations.indexWhere((d) => d != null && d < 0);
-          final outSources = <int>[
-            for (var i = 0; i < destinations.length; i++)
-              if (destinations[i] != null && destinations[i]! < 0) i + 1,
-          ];
-          if (lastOutSource != null && !outSources.contains(lastOutSource)) {
-            lastOutSource = null;
-          }
-
-          final lastRetired = outCount == 1 ? retired : (lastOutSource ?? 0) - 1;
-          final forced = lastRetired >= 0 &&
-              destinations[lastRetired] == -(lastRetired + 2) &&
-              List.generate(lastRetired, (i) => i).every(
-                (i) => destinations[i] != null && destinations[i]! >= 0,
-              );
-          final timePlay = live.outs + outCount == 3 && lastRetired >= 0 && !forced &&
-              destinations.skip(lastRetired + 1).contains(0);
-          int? runs;
-          if (!defensiveError) {
-            try {
-              final preview = live.playState.hit(
-              batterBase: batterBase, firstTo: firstTo,
-              secondTo: secondTo, thirdTo: thirdTo,
-              countRunsOnThirdOut: timePlay && countRunsOnThirdOut,
-            );
-              runs = live.isTop ? preview.awayRuns - live.awayRuns :
-                  preview.homeRuns - live.homeRuns;
-            } on StateError {
-              // Se revalida abajo con los destinos del anotador.
-            }
-          }
-          if (runs == null) {
-            // El error permite conservar bases y registrar varios outs.
-            // Para el hit se conserva la validación de un solo out adicional.
-            if ((outCount == 1 || defensiveError) && live.outs + outCount <= 3 &&
-                batterBase >= 1 && batterBase <= 3) {
-              final origins = <int>[if (first) 1, if (second) 2, if (third) 3];
-              final moves = <int?>[firstTo, secondTo, thirdTo];
-              final occupiedTargets = <int>{batterBase};
-              var lastTarget = batterBase;
-              var valid = true;
-              var candidateRuns = 0;
-              for (final origin in origins) {
-                final dest = moves[origin - 1];
-                if (dest == null) { valid = false; break; }
-                final allowed = switch (origin) {
-                  1 => const [0, 2, 3, -2, -3, -4],
-                  2 => const [0, 3, -3, -4],
-                  _ => const [0, -4],
-                };
-                if (!allowed.contains(dest) &&
-                    !(defensiveError && (dest == -origin || dest == origin))) {
-                  valid = false; break;
-                }
-                if (dest < 0) continue;
-                final target = dest == 0 ? 4 : dest;
-                if (target < lastTarget || (target == lastTarget && target != 4)) {
-                  valid = false; break;
-                }
-                lastTarget = target;
-                if (dest == 0) {
-                  candidateRuns++;
-                } else if (!occupiedTargets.add(dest)) {
-                  valid = false; break;
-                }
-              }
-              if (valid) {
-                // Con dos outs, la carrera solo vale en jugada de tiempo
-                // confirmada y si el tercer out no fue forzado.
-                if (live.outs + outCount == 3) {
-                  candidateRuns = timePlay && countRunsOnThirdOut
-                      ? destinations.skip(lastRetired + 1).where((d) => d == 0).length
-                      : 0;
-                }
-                runs = candidateRuns;
-              }
-            }
-          }
-          return AlertDialog(
-            title: Text(defensiveError ? 'Error defensivo' : 'Batazo'),
-            content: SingleChildScrollView(child: Column(
-              mainAxisSize: MainAxisSize.min, children: [
-                Text('Turno $order · $batterName  #$batterJersey\n$batterCode'),
-                choice(defensiveError ? 'Bateador llega por error' : 'Batazo del bateador', batterBase, [1, 2, 3, if (!defensiveError) 4], (n) {
-                  batterBase = n;
-                  if (first) firstTo = destination(1, n);
-                  if (second) secondTo = destination(2, n);
-                  if (third) thirdTo = destination(3, n);
-                }, batter: true),
-                if (first && batterBase != 4) choice('Corredor en primera', firstTo!, [2, 3, 0, if (defensiveError) -1, -2, -3, -4],
-                    (n) => firstTo = n),
-                if (second && batterBase != 4) choice('Corredor en segunda', secondTo!, [if (defensiveError) 2, 3, 0, if (defensiveError) -2, -3, -4],
-                    (n) => secondTo = n),
-                if (third && batterBase != 4) choice('Corredor en tercera', thirdTo!, [if (defensiveError) 3, 0, if (defensiveError) -3, -4],
-                    (n) => thirdTo = n),
-                if (defensiveError && outCount > 1 && live.outs + outCount == 3)
-                  DropdownButtonFormField<int>(
-                    key: ValueKey('last-out-$lastOutSource-${outSources.join("-")}'),
-                    initialValue: lastOutSource,
-                    decoration: const InputDecoration(
-                      labelText: '¿Cuál corredor fue el último out?',
-                    ),
-                    items: [
-                      for (final source in outSources)
-                        DropdownMenuItem<int>(
-                          value: source,
-                          child: Text('Corredor de ${source == 1 ? "primera" : source == 2 ? "segunda" : "tercera"}'),
-                        ),
-                    ],
-                    onChanged: (source) => update(() {
-                      lastOutSource = source;
-                      countRunsOnThirdOut = false;
-                    }),
-                  ),
-                if (timePlay)
-                  CheckboxListTile(
-                    title: const Text('Las carreras seleccionadas cruzaron antes del tercer out y este no fue forzado'),
-                    value: countRunsOnThirdOut,
-                    onChanged: (value) => update(() => countRunsOnThirdOut = value == true),
-                  ),
-                if (!defensiveError && outCount > 1)
-                  const Text(
-                    'Esta jugada admite un solo out de corredor.',
-                    style: TextStyle(color: Colors.amber, fontSize: 12)),
-                if (clSources.isNotEmpty)
-                  SwlClEvidenceFields(
-                    sources: clSources,
-                    values: withoutError,
-                    onChanged: (source, value) => update(() {
-                      if (value == null) {
-                        withoutError.remove(source);
-                      } else {
-                        withoutError[source] = value;
-                      }
-                    }),
-                  ),
-                if (defensiveError)
-                  const Text('Se sumará 1 error al equipo a la defensa y 0 hits.',
-                    style: TextStyle(color: Colors.amber, fontSize: 12)),
-                if (outCount == 1)
-                  Text(
-                    'Retirado: corredor de ${retired == 0 ? 'primera' : retired == 1 ? 'segunda' : 'tercera'} '
-                    '· out en ${destinations[retired] == -4 ? 'HOME' : destinations[retired] == -3 ? 'TERCERA' : destinations[retired] == -2 ? 'SEGUNDA' : 'PRIMERA'}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                if (runs != null) Text('Carreras de la jugada: $runs'),
-                if (runs == null) const Text('Revisa el orden y los destinos de los corredores',
-                    style: TextStyle(color: Colors.redAccent)),
-              ],
-            )),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('CANCELAR')),
-              FilledButton(onPressed: runs == null ||
-                  (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
-                  (!defensiveError && outCount > 1) ? null : () =>
-                  Navigator.pop(dialogContext, {
-                    'p_batter_id': batterId,
-                    if (clSources.isNotEmpty) 'cl_evidence': {...withoutError},
-                    'p_batter_base': batterBase,
-                    'p_first_to': firstTo,
-                    'p_second_to': secondTo,
-                    'p_third_to': thirdTo,
-                    if (outCount > 0) 'count_runs_on_third_out': timePlay && countRunsOnThirdOut,
-                    if (outCount > 1 && live.outs + outCount == 3) 'p_last_out_source': lastOutSource,
-                  }), child: Text(defensiveError ? 'REGISTRAR ERROR' : 'CONFIRMAR BATAZO')),
-            ],
-          );
-        },
-      ),
+    return showSwlBattedBallForm(
+      context,
+      live: live,
+      order: order,
+      batterId: batterId,
+      batterName: batterName,
+      batterJersey: batterJersey,
+      batterCode: batterCode,
+      defensiveError: defensiveError,
+      clEnabled: defensiveError && game['swl_cl_capture_enabled'] == true,
     );
   }
 
@@ -3707,4 +3502,234 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       ),
     );
   }
+}
+
+
+/// Shared form for a batted ball. The caller supplies the authorized snapshot.
+Future<Map<String, dynamic>?> showSwlBattedBallForm(
+  BuildContext context, {
+  required SwlLiveScoreboardSnapshot live,
+  required int order,
+  required String batterId,
+  required String batterName,
+  required String batterJersey,
+  required String batterCode,
+  required bool defensiveError,
+  required bool clEnabled,
+}) {
+  final first = live.firstOccupied;
+  final second = live.secondOccupied;
+  final third = live.thirdOccupied;
+  final withoutError = <String, String>{};
+  int batterBase = 1;
+  bool countRunsOnThirdOut = false;
+  int? lastOutSource;
+
+  // Avance sugerido según el tipo de batazo; editable por el mánager.
+  // El valor 0 indica que el corredor anotó.
+  int destination(int initialBase, int hitBases) {
+    final next = initialBase + hitBases;
+    return next >= 4 ? 0 : next;
+  }
+  int? firstTo = first ? destination(1, batterBase) : null;
+  int? secondTo = second ? destination(2, batterBase) : null;
+  int? thirdTo = third ? destination(3, batterBase) : null;
+  return showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, update) {
+        Widget choice(String title, int value, List<int> options,
+            void Function(int) change, {bool batter = false}) => DropdownButtonFormField<int>(
+          key: ValueKey((title, value)),
+          initialValue: value,
+          decoration: InputDecoration(labelText: title),
+          items: [for (final n in options) DropdownMenuItem(
+            value: n, child: Text(batter
+                ? (defensiveError ? '${n}B por error' : const ['Hit', 'Doble', 'Triple', 'Jonrón'][n - 1])
+                : n == 0 ? 'Anota carrera' : n == -4 ? 'Out en home'
+                : n < 0 ? 'Out en ${-n}B' : '${n}B'))],
+          onChanged: (n) {
+            if (n != null) update(() {
+              countRunsOnThirdOut = false;
+              change(n);
+            });
+          },
+        );
+        final destinations = [firstTo, secondTo, thirdTo];
+        final clSources = clEnabled ? swlClAffectedSources(destinations) : const <int>[];
+        withoutError.removeWhere((key, _) =>
+          !clEnabled || (key != '0' && !clSources.contains(int.parse(key))));
+        final outCount = destinations.whereType<int>().where((d) => d < 0).length;
+        final retired = destinations.indexWhere((d) => d != null && d < 0);
+        final outSources = <int>[
+          for (var i = 0; i < destinations.length; i++)
+            if (destinations[i] != null && destinations[i]! < 0) i + 1,
+        ];
+        if (lastOutSource != null && !outSources.contains(lastOutSource)) {
+          lastOutSource = null;
+        }
+
+        final lastRetired = outCount == 1 ? retired : (lastOutSource ?? 0) - 1;
+        final forced = lastRetired >= 0 &&
+            destinations[lastRetired] == -(lastRetired + 2) &&
+            List.generate(lastRetired, (i) => i).every(
+              (i) => destinations[i] != null && destinations[i]! >= 0,
+            );
+        final timePlay = live.outs + outCount == 3 && lastRetired >= 0 && !forced &&
+            destinations.skip(lastRetired + 1).contains(0);
+        int? runs;
+        if (!defensiveError) {
+          try {
+            final preview = live.playState.hit(
+            batterBase: batterBase, firstTo: firstTo,
+            secondTo: secondTo, thirdTo: thirdTo,
+            countRunsOnThirdOut: timePlay && countRunsOnThirdOut,
+          );
+            runs = live.isTop ? preview.awayRuns - live.awayRuns :
+                preview.homeRuns - live.homeRuns;
+          } on StateError {
+            // Se revalida abajo con los destinos del anotador.
+          }
+        }
+        if (runs == null) {
+          // El error permite conservar bases y registrar varios outs.
+          // Para el hit se conserva la validación de un solo out adicional.
+          if ((outCount == 1 || defensiveError) && live.outs + outCount <= 3 &&
+              batterBase >= 1 && batterBase <= 3) {
+            final origins = <int>[if (first) 1, if (second) 2, if (third) 3];
+            final moves = <int?>[firstTo, secondTo, thirdTo];
+            final occupiedTargets = <int>{batterBase};
+            var lastTarget = batterBase;
+            var valid = true;
+            var candidateRuns = 0;
+            for (final origin in origins) {
+              final dest = moves[origin - 1];
+              if (dest == null) { valid = false; break; }
+              final allowed = switch (origin) {
+                1 => const [0, 2, 3, -2, -3, -4],
+                2 => const [0, 3, -3, -4],
+                _ => const [0, -4],
+              };
+              if (!allowed.contains(dest) &&
+                  !(defensiveError && (dest == -origin || dest == origin))) {
+                valid = false; break;
+              }
+              if (dest < 0) continue;
+              final target = dest == 0 ? 4 : dest;
+              if (target < lastTarget || (target == lastTarget && target != 4)) {
+                valid = false; break;
+              }
+              lastTarget = target;
+              if (dest == 0) {
+                candidateRuns++;
+              } else if (!occupiedTargets.add(dest)) {
+                valid = false; break;
+              }
+            }
+            if (valid) {
+              // Con dos outs, la carrera solo vale en jugada de tiempo
+              // confirmada y si el tercer out no fue forzado.
+              if (live.outs + outCount == 3) {
+                candidateRuns = timePlay && countRunsOnThirdOut
+                    ? destinations.skip(lastRetired + 1).where((d) => d == 0).length
+                    : 0;
+              }
+              runs = candidateRuns;
+            }
+          }
+        }
+        return AlertDialog(
+          title: Text(defensiveError ? 'Error defensivo' : 'Batazo'),
+          content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min, children: [
+              Text('Turno $order · $batterName  #$batterJersey\n$batterCode'),
+              choice(defensiveError ? 'Bateador llega por error' : 'Batazo del bateador', batterBase, [1, 2, 3, if (!defensiveError) 4], (n) {
+                batterBase = n;
+                if (first) firstTo = destination(1, n);
+                if (second) secondTo = destination(2, n);
+                if (third) thirdTo = destination(3, n);
+              }, batter: true),
+              if (first && batterBase != 4) choice('Corredor en primera', firstTo!, [2, 3, 0, if (defensiveError) -1, -2, -3, -4],
+                  (n) => firstTo = n),
+              if (second && batterBase != 4) choice('Corredor en segunda', secondTo!, [if (defensiveError) 2, 3, 0, if (defensiveError) -2, -3, -4],
+                  (n) => secondTo = n),
+              if (third && batterBase != 4) choice('Corredor en tercera', thirdTo!, [if (defensiveError) 3, 0, if (defensiveError) -3, -4],
+                  (n) => thirdTo = n),
+              if (defensiveError && outCount > 1 && live.outs + outCount == 3)
+                DropdownButtonFormField<int>(
+                  key: ValueKey('last-out-$lastOutSource-${outSources.join("-")}'),
+                  initialValue: lastOutSource,
+                  decoration: const InputDecoration(
+                    labelText: '¿Cuál corredor fue el último out?',
+                  ),
+                  items: [
+                    for (final source in outSources)
+                      DropdownMenuItem<int>(
+                        value: source,
+                        child: Text('Corredor de ${source == 1 ? "primera" : source == 2 ? "segunda" : "tercera"}'),
+                      ),
+                  ],
+                  onChanged: (source) => update(() {
+                    lastOutSource = source;
+                    countRunsOnThirdOut = false;
+                  }),
+                ),
+              if (timePlay)
+                CheckboxListTile(
+                  title: const Text('Las carreras seleccionadas cruzaron antes del tercer out y este no fue forzado'),
+                  value: countRunsOnThirdOut,
+                  onChanged: (value) => update(() => countRunsOnThirdOut = value == true),
+                ),
+              if (!defensiveError && outCount > 1)
+                const Text(
+                  'Esta jugada admite un solo out de corredor.',
+                  style: TextStyle(color: Colors.amber, fontSize: 12)),
+              if (clEnabled)
+                SwlClEvidenceFields(
+                  sources: clSources,
+                  suggestBatterOut: swlSuggestBatterOut(batterBase, destinations),
+                  values: withoutError,
+                  onChanged: (source, value) => update(() {
+                    if (value == null) {
+                      withoutError.remove(source);
+                    } else {
+                      withoutError[source] = value;
+                    }
+                  }),
+                ),
+              if (defensiveError)
+                const Text('Se sumará 1 error al equipo a la defensa y 0 hits.',
+                  style: TextStyle(color: Colors.amber, fontSize: 12)),
+              if (outCount == 1)
+                Text(
+                  'Retirado: corredor de ${retired == 0 ? 'primera' : retired == 1 ? 'segunda' : 'tercera'} '
+                  '· out en ${destinations[retired] == -4 ? 'HOME' : destinations[retired] == -3 ? 'TERCERA' : destinations[retired] == -2 ? 'SEGUNDA' : 'PRIMERA'}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              if (runs != null) Text('Carreras de la jugada: $runs'),
+              if (runs == null) const Text('Revisa el orden y los destinos de los corredores',
+                  style: TextStyle(color: Colors.redAccent)),
+            ],
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('CANCELAR')),
+            FilledButton(onPressed: runs == null ||
+                (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
+                (!defensiveError && outCount > 1) ? null : () =>
+                Navigator.pop(dialogContext, {
+                  'p_batter_id': batterId,
+                  if (clEnabled) 'cl_evidence': {...withoutError},
+                  'p_batter_base': batterBase,
+                  'p_first_to': firstTo,
+                  'p_second_to': secondTo,
+                  'p_third_to': thirdTo,
+                  if (outCount > 0) 'count_runs_on_third_out': timePlay && countRunsOnThirdOut,
+                  if (outCount > 1 && live.outs + outCount == 3) 'p_last_out_source': lastOutSource,
+                }), child: Text(defensiveError ? 'REGISTRAR ERROR' : 'CONFIRMAR BATAZO')),
+          ],
+        );
+      },
+    ),
+  );
 }

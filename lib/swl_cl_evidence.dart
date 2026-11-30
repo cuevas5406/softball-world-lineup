@@ -14,14 +14,20 @@ List<int> swlClAffectedSources(List<int?> destinations) => [
     if (destination != null && destination != index + 1) index + 1,
 ];
 
+/// A suggestion is only an option until the scorer confirms it.
+bool swlSuggestBatterOut(int batterBase, List<int?> destinations) =>
+    batterBase == 1 && destinations.every((dest) => dest == null || dest >= 0);
+
 class SwlClEvidenceFields extends StatelessWidget {
   const SwlClEvidenceFields({
     super.key,
     required this.sources,
     required this.values,
     required this.onChanged,
+    this.suggestBatterOut = false,
   });
 
+  final bool suggestBatterOut;
   final List<int> sources;
   final Map<String, String> values;
   final void Function(String source, String? value) onChanged;
@@ -30,10 +36,20 @@ class SwlClEvidenceFields extends StatelessWidget {
   Widget build(BuildContext context) => ExpansionTile(
     tilePadding: EdgeInsets.zero,
     title: const Text('Sin el error · opcional'),
+    initiallyExpanded: false,
     children: [
+      if (suggestBatterOut && !values.containsKey('0'))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionChip(
+            label: const Text('Usar out sugerido'),
+            tooltip: 'Solo si el error evitó el retiro del bateador',
+            onPressed: () => onChanged('0', 'OUT'),
+          ),
+        ),
       for (final source in [0, ...sources])
         DropdownButtonFormField<String>(
-          key: ValueKey(('cl', source)),
+          key: ValueKey(('cl', source, values['$source'])),
           isExpanded: true,
           initialValue: values['$source'] ?? '',
           decoration: InputDecoration(
