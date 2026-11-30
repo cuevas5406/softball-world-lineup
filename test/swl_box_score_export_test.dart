@@ -88,7 +88,8 @@ void main() {
         'SwlReport',
       )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
       final sample = result(inning: 10)..['code'] = 'SWL-DEMO';
-      sample['finish'] = 'Final en 10 entradas · Muestra de prueba';
+      sample['finish'] = 'Final reglamentario';
+      sample['regulation_innings'] = 6;
       (sample['away'] as Map).addAll(<String, Object>{
         'name': 'Tiburones del Este',
         'logo_url': 'https://logos.example/sharks.png',
@@ -197,6 +198,7 @@ void main() {
             ],
         },
       );
+      expect(report.detail, endsWith('Final en entradas extras'));
       expect(report.reportSections('h').map((e) => e.$1).toSet(), {'Halcones del Parque'});
       expect(report.reportSections(null).map((e) => e.$1).toSet(), {
         'Halcones del Parque',

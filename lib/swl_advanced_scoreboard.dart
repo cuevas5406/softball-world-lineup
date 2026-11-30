@@ -1,3 +1,4 @@
+import 'swl_finish_label.dart';
 import 'swl_cl_evidence.dart';
 import 'swl_secondary_actions.dart';
 import 'swl_double_play.dart';
@@ -2399,44 +2400,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     Expanded(
                       child: playsLog.isEmpty
                           ? const Center(child: Text("Esperando primera jugada...", style: TextStyle(color: Colors.white38, fontSize: 13)))
-                          : ListView.builder(
+                          : SwlPlayHistoryList(
+                              plays: playsLog,
+                              awayTeam: visitorName,
+                              homeTeam: homeName,
+                              awayLogo: widget.awayLogo,
+                              homeLogo: widget.homeLogo,
                               controller: widget.liveSnapshot == null ? null : _historyScroll,
-                              itemCount: playsLog.length,
-                              itemBuilder: (context, index) {
-                                final p = playsLog[index];
-                                final isHit = p.notation.startsWith("H");
-                                final isError = p.notation.startsWith("E");
-                                final isWalk = p.notation == "BB";
-                                final isBaseOut = p.notation == "CS" || p.notation == "PO";
-
-                                Color badgeColor = Colors.amber.shade700;
-                                if (p.notation == "DP" || isBaseOut) badgeColor = Colors.red.shade700;
-                                else if (isHit || p.notation == "CARRERA") badgeColor = Colors.green.shade700;
-                                else if (isError) badgeColor = Colors.orange.shade800;
-                                else if (isWalk) badgeColor = Colors.teal.shade700;
-
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 3),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(color: badgeColor, borderRadius: BorderRadius.circular(4)),
-                                        child: Text(p.notation, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      if (watching && p.playerIds.any(_isFavoritePlayer))
-                                        const Icon(Icons.star, color: Colors.amber, size: 15),
-                                      Expanded(
-                                        child: Text(
-                                          "${p.inning}ra ${p.isTopInning ? 'Alta' : 'Baja'} · ${p.batterName}: ${p.description}",
-                                          style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                              favorite: watching ? _isFavoritePlayer : null,
                             ),
                     ),
                   ],
@@ -2877,13 +2848,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           .map((player) => player.playerId).whereType<String>().toSet();
       final eligible = roster.where((player) =>
           game.rosterGhostAllowed || confirmedBatters.contains(player.playerId));
-      final player = await showModalBottomSheet<String>(context: context, builder: (sheet) =>
-        SafeArea(child: ListView(shrinkWrap: true, children: [
-          const ListTile(title: Text('Colocar corredor fantasma en segunda')),
-          ListTile(title: const Text('Último out'), onTap: () => Navigator.pop(sheet, 'LAST_OUT')),
-          for (final player in eligible)
-            ListTile(title: Text(player.name), onTap: () => Navigator.pop(sheet, player.playerId)),
-        ])));
+      final player = await showSwlGhostRunnerSelector(
+        context, [for (final player in eligible) (player.playerId, player.name)],
+      );
       if (!mounted || player == null || _currentLiveSnapshot?.version != game.version) return;
       await _sendSpecial('GHOST_RUNNER', {'player_id': player});
     } catch (_) {
@@ -3297,12 +3264,22 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final signed = userId == game.homeManagerId ? game.homeSigned : game.awaySigned;
       return [
         if (labels) ...[
-          Text(game.finishReason ?? 'Partido finalizado'),
+          Text(swlFinishLabel(game.finishReason, status: game.status,
+            inning: game.inning, regulationInnings: game.regulationInnings)
+            ?? 'Partido finalizado'),
           if (signed) const Text('Firma registrada · esperando la otra firma'),
         ] else if (!signed) decision('Firmar resultado', 'SIGN'),
       ];
     }
-    if (game.status == 'OFFICIAL') return [if (labels) const Text('Resultado oficial · dos firmas')];
+    if (game.status == 'OFFICIAL') return [
+      if (labels)
+        Text([
+          'Resultado oficial · dos firmas',
+          if (swlFinishLabel(game.finishReason, status: game.status,
+              inning: game.inning, regulationInnings: game.regulationInnings)
+              case final String finalLabel) finalLabel,
+        ].join(' · ')),
+    ];
     return [];
   }
 
@@ -3733,3 +3710,105 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
     ),
   );
 }
+
+/// Used by the manager and spectator scoreboards.
+class SwlPlayHistoryList extends StatelessWidget {
+  const SwlPlayHistoryList({
+    super.key,
+    required this.plays,
+    required this.awayTeam,
+    required this.homeTeam,
+    this.awayLogo,
+    this.homeLogo,
+    this.controller,
+    this.favorite,
+  });
+
+  final List<SwlScorePlayRecord> plays;
+  final String awayTeam;
+  final String homeTeam;
+  final String? awayLogo;
+  final String? homeLogo;
+  final ScrollController? controller;
+  final bool Function(String)? favorite;
+
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+    controller: controller,
+    itemCount: plays.length,
+    itemBuilder: (context, index) {
+      final play = plays[index];
+      final previous = index == 0 ? null : plays[index - 1];
+      final top = play.isTopInning;
+      final startsHalf = previous == null || previous.inning != play.inning ||
+          previous.isTopInning != top;
+      final team = top ? awayTeam : homeTeam;
+      final notation = play.notation;
+      final color = switch (notation) {
+        'DP' || 'CS' || 'PO' => Colors.red.shade700,
+        'BB' => Colors.teal.shade700,
+        'CARRERA' => Colors.green.shade700,
+        _ when notation.startsWith('H') => Colors.green.shade700,
+        _ when notation.startsWith('E') => Colors.orange.shade800,
+        _ => Colors.amber.shade700,
+      };
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (startsHalf)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 5),
+              child: Row(children: [
+                SwlTeamBadge(url: top ? awayLogo : homeLogo, size: 22),
+                const SizedBox(width: 7),
+                Expanded(child: Text(
+                  '${play.inning}.ª ${top ? "ALTA" : "BAJA"} · ${team.toUpperCase()} AL BATE',
+                  style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 12),
+                )),
+              ]),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+                child: Text(notation, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+              ),
+              const SizedBox(width: 8),
+              if (favorite case final bool Function(String) isFavorite)
+                if (play.playerIds.any(isFavorite))
+                  const Icon(Icons.star, color: Colors.amber, size: 15),
+              Expanded(child: Text(
+                '${play.batterName}: ${play.description}',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              )),
+            ]),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+Future<String?> showSwlGhostRunnerSelector(
+  BuildContext context,
+  List<(String, String)> eligible,
+) => showModalBottomSheet<String>(
+  context: context,
+  builder: (sheet) => SafeArea(child: Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const ListTile(
+        title: Text('Colocar corredor fantasma en segunda',
+          style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+      ),
+      const Divider(height: 1, indent: 16, endIndent: 16),
+      Flexible(child: ListView(shrinkWrap: true, children: [
+        ListTile(title: const Text('Último out'), onTap: () => Navigator.pop(sheet, 'LAST_OUT')),
+        for (final (id, name) in eligible)
+          ListTile(title: Text(name), onTap: () => Navigator.pop(sheet, id)),
+      ])),
+    ],
+  )),
+);

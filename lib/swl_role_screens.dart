@@ -1,3 +1,4 @@
+import 'swl_finish_label.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -502,7 +503,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         var query = _client
             .from('swl_live_games')
             .select(
-              'id,game_pin,created_at,home_team_id,away_team_id,home_runs,away_runs,inning,is_top,status',
+              'id,game_pin,created_at,home_team_id,away_team_id,home_runs,away_runs,inning,is_top,status,swl_regulation_innings,swl_finish_reason',
             )
             .eq('status', section);
         if (ids != null) {
@@ -749,7 +750,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       ),
       subtitle: Text(
         row['status'] == 'OFFICIAL'
-            ? "${row['game_pin']} · Oficial"
+            ? [
+                row['game_pin'], 'Oficial',
+                if (swlFinishLabelFromGame(row) case final String label) label,
+              ].join(' · ')
             : "${row['game_pin']} · En vivo · ${row['is_top'] == true
                   ? 'Alta'
                   : row['is_top'] == false
@@ -871,6 +875,7 @@ class _SwlFanGameState extends State<_SwlFanGame> {
         'version': game['version'],
         'inning': game['inning'],
         'swl_finish_reason': game['finish'],
+        'swl_regulation_innings': game['regulation_innings'],
         for (final side in ['home', 'away'])
           if (game[side] case final Map team) ...{
             '${side}_team_id': team['id'],

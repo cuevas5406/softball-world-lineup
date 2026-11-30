@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_game_box_data.dart';
+import 'swl_finish_label.dart';
 import 'swl_cl_evidence.dart';
 import 'swl_errorless_half.dart';
 import 'swl_lineup_identity.dart';
@@ -646,6 +647,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         'status': game['status'],
         'finish': game['swl_finish_reason'],
         'inning': game['inning'],
+        'regulation_innings': game['swl_regulation_innings'],
         'away': side('away'),
         'home': side('home'),
       },
@@ -1061,6 +1063,9 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
               const Text(
                 'No se pudo actualizar. Se muestra la última lectura confirmada.',
               ),
+            if (widget.boxScore && const {'FINAL', 'OFFICIAL'}.contains(game['status']))
+              if (swlFinishLabelFromGame(game) case final String label)
+                Text(label, style: const TextStyle(color: Colors.amber)),
             if (game['status'] == 'CANCELLED')
               const Text('Partido cancelado · registro para consulta'),
             if (compact)

@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_pitching_stats.dart';
+import 'swl_finish_label.dart';
 import 'swl_team_lookup.dart';
 
 const _reportSymbols = 'assets/fonts/NotoSansMath-Report.ttf';
@@ -37,7 +38,7 @@ Future<Map<String, dynamic>> swlReadSpectatorGame(String id) async {
   final game = await client
       .from('swl_live_games')
       .select(
-        'id,game_pin,status,created_at,version,inning,swl_finish_reason,'
+        'id,game_pin,status,created_at,version,inning,swl_regulation_innings,swl_finish_reason,'
         'home_team_id,home_runs,home_hits,home_errors,home_innings,'
         'away_team_id,away_runs,away_hits,away_errors,away_innings',
       )
@@ -64,6 +65,7 @@ Future<Map<String, dynamic>> swlReadSpectatorGame(String id) async {
     'status': game['status'],
     'date': game['created_at'],
     'inning': game['inning'],
+    'regulation_innings': game['swl_regulation_innings'],
     'finish': game['swl_finish_reason'],
     'home': team('home'),
     'away': team('away'),
@@ -193,8 +195,11 @@ class SwlOfficialBoxScore {
 
   String get headline =>
       "${side('away')['name']} ${_display(side('away')['runs'])} - ${_display(side('home')['runs'])} ${side('home')['name']}";
-  String get detail =>
-      '$code · $date · ${data['finish'] ?? 'Resultado oficial'}';
+  String get detail {
+    final finish = swlFinishLabel(data['finish'], status: data['status'],
+      inning: data['inning'], regulationInnings: data['regulation_innings']);
+    return '$code · $date · ${finish ?? 'Resultado oficial'}';
+  }
 
   Iterable<(String, SwlReportTable)> reportSections(String? teamId) sync* {
     for (final key in ['away', 'home']) {
