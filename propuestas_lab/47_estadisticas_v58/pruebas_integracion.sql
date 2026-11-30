@@ -43,7 +43,7 @@ BEGIN
   payload := public.swl_v58_stats_page();
   IF payload->>'player_id' IS DISTINCT FROM player::text
     OR jsonb_array_length(payload->'games') <> 5
-    OR EXISTS (SELECT FROM jsonb_array_elements(payload->'games') row WHERE row->'game'->>'status'<>'OFFICIAL')
+    OR EXISTS (SELECT FROM jsonb_array_elements(payload->'games') AS item WHERE item->'game'->>'status'<>'OFFICIAL')
   THEN RAISE EXCEPTION 'STATS_PLAYER_PAGE_FAILED'; END IF;
   cursor_date := (payload->'next'->>'date')::timestamptz;
   cursor_id := (payload->'next'->>'id')::uuid;

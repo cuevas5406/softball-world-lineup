@@ -15,6 +15,8 @@ void main() {
     if (folder != null) {
       await tester.runAsync(() async {
         await Directory(folder).create(recursive: true);
+        await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
         await (FontLoader('SwlStatsPreview')
           ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
       });
@@ -38,9 +40,9 @@ void main() {
             appBar: AppBar(title: Text(player ? 'Perfil del pelotero' : 'Perfil del equipo')),
             body: ListView(padding: const EdgeInsets.all(16), children: [
               if (player)
-                const ListTile(title: Text('Gabriel Rosario'), subtitle: Text('SWL-0001 · #24 · P · 1B')),
+                const ListTile(leading: CircleAvatar(child: Icon(Icons.person_outline)), title: Text('Gabriel Rosario'), subtitle: Text('SWL-0001 · #24 · P · 1B')),
               if (!player)
-                const ListTile(title: Text('Halcones'), subtitle: Text('SWL-100000 · Santo Domingo')),
+                const ListTile(leading: Icon(Icons.shield_outlined, color: Colors.amber), title: Text('Halcones'), subtitle: Text('SWL-100000 · Santo Domingo')),
               SwlAccumulatedPanel(
                 key: ValueKey(player),
                 profile: SwlStatsProfile(data, {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_accumulated_stats.dart';
@@ -192,7 +193,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
         if (_period != 'all')
           OutlinedButton.icon(
             icon: const Icon(Icons.calendar_today_outlined),
-            label: Text(MaterialLocalizations.of(context).formatMediumDate(now)),
+            label: Text(DateFormat('dd/MM/yyyy').format(now)),
             onPressed: () async {
               final selected = await showDatePicker(context: context,
                 initialDate: now, firstDate: DateTime(2000), lastDate: DateTime(2100));
@@ -229,7 +230,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             subtitle: Text([
               '${teamName(game.teams.first)} ${game.game['away_runs'] ?? '—'} – ${game.game['home_runs'] ?? '—'} ${teamName(game.teams.last)}',
               if (profile.playerId != null) 'Representó a ${teamName(representedTeam)}',
-              if (game.date case final DateTime date) MaterialLocalizations.of(context).formatMediumDate(date.toLocal()),
+              if (game.date case final DateTime date) DateFormat('dd/MM/yyyy').format(date.toLocal()),
             ].join('\n')),
           ),
       ],
