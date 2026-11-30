@@ -22,10 +22,18 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final surface = GlobalKey();
     Map<String, dynamic>? saved;
-    final theme = ThemeData.dark();
+    final theme = ThemeData.dark().copyWith(
+      scaffoldBackgroundColor: const Color(0xff080d14),
+      primaryColor: Colors.amber,
+      colorScheme: const ColorScheme.dark(
+        primary: Colors.amber,
+        surface: Color(0xff16202c),
+      ),
+    );
     await tester.pumpWidget(RepaintBoundary(
       key: surface,
       child: MaterialApp(
+        debugShowCheckedModeBanner: false,
         theme: theme.copyWith(
           textTheme: folder == null ? null : theme.textTheme.apply(fontFamily: 'SwlFormPreview'),
         ),
