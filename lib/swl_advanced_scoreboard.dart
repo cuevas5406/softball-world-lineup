@@ -2811,6 +2811,38 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }
   }
 
+  void _onLiveBaseTap(int base) {
+    final game = _currentLiveSnapshot;
+    if (game == null) return;
+    if (widget.spectator == null && game.canScore(Supabase.instance.client.auth.currentUser?.id)) {
+      unawaited(_liveBaseMenu(base));
+    } else if (swlBaseOccupied(game.playState, base)) {
+      unawaited(_showRunnerCard(game, base));
+    }
+  }
+
+  Future<void> _showRunnerCard(SwlLiveScoreboardSnapshot game, int base) async {
+    try {
+      final row = await Supabase.instance.client.rpc('swl_v58_runner_card', params: {
+        'p_game_id': game.gameId, 'p_version': game.version, 'p_base': base,
+      }).timeout(const Duration(seconds: 8));
+      if (!mounted || _currentLiveSnapshot?.version != game.version) return;
+      if (row is! Map || row['player_id'] is! String ||
+          row['game_version'] != game.version || row['team_id'] != game.battingTeamId) {
+        throw StateError('Identidad no confirmada');
+      }
+      final name = '${row['first_name'] ?? ''} ${row['last_name'] ?? ''}'.trim();
+      _showLivePlayerStats(name.isEmpty ? 'Corredor' : name,
+        'Corredor en ${base}B', playerId: row['player_id'] as String,
+        teamLogo: game.isTop ? widget.awayLogo : widget.homeLogo);
+    } catch (_) {
+      if (mounted && _currentLiveSnapshot?.version == game.version) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Ficha del corredor no disponible.')));
+      }
+    }
+  }
+
   Future<void> _liveBaseMenu(int base) async {
     final game = _currentLiveSnapshot;
     if (game == null || _liveActionInFlight || widget.onLiveAction == null ||
@@ -2836,8 +2868,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             onTap: () => Navigator.pop(sheet, target)),
         ListTile(title: const Text('Registrar out del corredor'), onTap: () => Navigator.pop(sheet, -1)),
         ListTile(title: const Text('Sustituir corredor'), onTap: () => Navigator.pop(sheet, -2)),
+        ListTile(title: const Text('Ver ficha deportiva'), onTap: () => Navigator.pop(sheet, -3)),
       ])));
     if (!mounted || choice == null || choice == base || _currentLiveSnapshot?.version != game.version) return;
+    if (choice == -3) {
+      await _showRunnerCard(game, base);
+      return;
+    }
     if (choice == -2) {
       await _chooseRunnerReplacement(game, base);
       return;
@@ -3083,7 +3120,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           top: 0,
           child: _baseNode(on2B, () {
             if (widget.liveSnapshot != null) {
-              if (widget.spectator == null) _liveBaseMenu(2);
+              _onLiveBaseTap(2);
               return;
             }
             if (on2B) _openRunnerActionModal(2);
@@ -3095,7 +3132,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           top: 20,
           child: _baseNode(on3B, () {
             if (widget.liveSnapshot != null) {
-              if (widget.spectator == null) _liveBaseMenu(3);
+              _onLiveBaseTap(3);
               return;
             }
             if (on3B) _openRunnerActionModal(3);
@@ -3107,7 +3144,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           top: 20,
           child: _baseNode(on1B, () {
             if (widget.liveSnapshot != null) {
-              if (widget.spectator == null) _liveBaseMenu(1);
+              _onLiveBaseTap(1);
               return;
             }
             if (on1B) _openRunnerActionModal(1);
