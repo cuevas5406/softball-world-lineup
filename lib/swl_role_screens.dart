@@ -376,9 +376,8 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       if (scheduled.isNotEmpty) () async {
         try {
           for (var offset = 0; offset < scheduled.length; offset += pageSize) {
-            final rows = await _client.from('swl_v56_challenges')
+            final rows = await _client.rpc('swl_v58_confirmed_schedule')
                 .select('game_id,scheduled_at,stadium')
-                .eq('status', 'ACCEPTED')
                 .inFilter('game_id', scheduled.skip(offset).take(pageSize).toList())
                 .timeout(const Duration(seconds: 8));
             for (final row in rows) {
