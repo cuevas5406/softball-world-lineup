@@ -354,8 +354,8 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     final confirmed = <Map<String, dynamic>>[];
     for (var offset = 0;; offset += pageSize) {
       final rows = await _client.rpc('swl_v58_confirmed_schedule')
-          .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium')
           .or('home_team_id.in.($scope),away_team_id.in.($scope)')
+          .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium')
           .order('scheduled_at').order('challenge_id')
           .range(offset, offset + pageSize - 1)
           .timeout(const Duration(seconds: 10));
@@ -576,13 +576,12 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       ) async {
         if (ids != null && ids.isEmpty) return [];
         if (section == 'SCHEDULED') {
-          var query = _client.rpc('swl_v58_confirmed_schedule')
-              .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium');
+          var query = _client.rpc('swl_v58_confirmed_schedule');
           if (ids != null) {
             final teams = ids.join(',');
             query = query.or('home_team_id.in.($teams),away_team_id.in.($teams)');
           }
-          final rows = await query.order('scheduled_at').order('challenge_id')
+          final rows = await query.select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium').order('scheduled_at').order('challenge_id')
               .range(from, from + 29).timeout(const Duration(seconds: 12));
           return [for (final row in rows)
             {...row, 'id': row['challenge_id'], 'status': 'SCHEDULED'}];
