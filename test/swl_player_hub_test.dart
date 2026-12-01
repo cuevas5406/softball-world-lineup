@@ -16,10 +16,10 @@ const _memberships = <SwlRow>[
 ];
 
 final _teams = {for (final team in _memberships) team['id'] as String: team};
-final _game = SwlOfficialStatsGame.fromJson({
+SwlOfficialStatsGame _fixture(int day) => SwlOfficialStatsGame.fromJson({
   'game': {
-    'id': 'game', 'game_pin': 'SWL-123456', 'status': 'OFFICIAL',
-    'created_at': DateTime(2026, 11, 28, 17).toIso8601String(),
+    'id': 'game-$day', 'game_pin': 'SWL-1234$day', 'status': 'OFFICIAL',
+    'created_at': DateTime(2026, 11, day, 17).toIso8601String(),
     'home_team_id': 'home', 'away_team_id': 'away', 'home_runs': 1, 'away_runs': 0,
     'home_hits': 1, 'away_hits': 0, 'inning': 1,
   },
@@ -37,6 +37,33 @@ final _game = SwlOfficialStatsGame.fromJson({
   ],
 });
 
+final _game = _fixture(28);
+const _testPhoto = 'https://swl.invalid/player.png';
+const _testLogo = 'https://swl.invalid/team.png';
+const _brandAsset = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
+
+Future<void> _loadScreenshotFonts() async {
+  final text = FontLoader('Roboto')
+    ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
+  await text.load();
+
+  // flutter_test replaces app fonts with Ahem. Load the same icon face used by
+  // the app bundle before exporting any images.
+  var directory = File(Platform.resolvedExecutable).parent;
+  while (directory.path != directory.parent.path) {
+    final icons = File('${directory.path}/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    if (await icons.exists()) {
+      final material = FontLoader('MaterialIcons')
+        ..addFont(icons.readAsBytes().then(ByteData.sublistView));
+      await material.load();
+      return;
+    }
+    directory = directory.parent;
+  }
+  throw StateError('MaterialIcons-Regular.otf no se encontró en la caché de Flutter.');
+}
+
 void main() {
   testWidgets('Pelotero reúne las cinco vistas, filtros, Box Score y tarjeta con una sola carga',
       (tester) async {
@@ -48,8 +75,7 @@ void main() {
     final samples = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
     if (samples != null) {
       await tester.runAsync(() async {
-        final fonts = FontLoader('Roboto')..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
-        await fonts.load();
+        await _loadScreenshotFonts();
         await Directory(samples).create(recursive: true);
       });
     }
@@ -64,7 +90,7 @@ void main() {
         now: DateTime(2026, 11, 30),
         loadStats: () async {
           statsReads++;
-          return SwlStatsProfile([_game], _teams, playerId: 'player');
+          return SwlStatsProfile([_game, _fixture(26), _fixture(22)], _teams, playerId: 'player');
         },
         loadTeams: () async {
           rosterReads++;
@@ -72,7 +98,7 @@ void main() {
         },
         loadSchedule: (_) async {
           scheduleReads++;
-          return (teams: _teams, games: [
+          return (teams: _teams, games: <SwlRow>[
             {..._game.game, 'status': 'SCHEDULED', 'id': 'scheduled', 'game_pin': 'SWL-654321'},
             {..._game.game, 'status': 'IN_PROGRESS', 'id': 'live', 'game_pin': 'SWL-123123'},
           ]);
@@ -112,17 +138,28 @@ void main() {
 
     await navigate('Estadísticas');
     expect(find.text('Bateo'), findsOneWidget);
-    await capture('estadisticas');
+    expect(find.text('AVE por partido'), findsOneWidget);
+    await capture('estadisticas-bateo');
+    await tester.tap(find.text('Pitcheo'));
+    await tester.pumpAndSettle();
+    expect(find.text('ERA por partido'), findsOneWidget);
+    await capture('estadisticas-pitcheo');
+    await tester.tap(find.text('Defensa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asistencias'), findsOneWidget);
+    await capture('estadisticas-defensa');
+    await tester.tap(find.text('Bateo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Semana'));
     await tester.pumpAndSettle();
-    expect(find.text('Sin datos suficientes para este filtro.'), findsNWidgets(2));
+    expect(find.text('Sin datos suficientes para este filtro.'), findsOneWidget);
     await tester.tap(find.text('Histórico'));
     await tester.pumpAndSettle();
-    final boxScore = find.byIcon(Icons.table_chart_outlined).hitTestable();
+    final boxScore = find.byIcon(Icons.table_chart_outlined).hitTestable().first;
     await tester.scrollUntilVisible(boxScore, 220, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(boxScore);
-    expect(opened, ('game', true));
+    expect(opened, ('game-28', true));
 
     await navigate('Agenda');
     expect(find.text('En vivo'), findsOneWidget);
@@ -137,7 +174,7 @@ void main() {
     await capture('equipos');
     await tester.tap(find.text('SWL-100002'));
     await tester.pumpAndSettle();
-    expect(find.text('Sin datos suficientes para este filtro.'), findsNWidgets(2));
+    expect(find.text('Sin datos suficientes para este filtro.'), findsOneWidget);
     await navigate('Equipos');
     await tester.tap(find.text('SWL-100001'));
     await tester.pumpAndSettle();
@@ -157,9 +194,71 @@ void main() {
     await tester.pumpAndSettle();
     await navigate('Inicio');
     await capture('inicio-tablet');
+    await navigate('Estadísticas');
+    for (final (tab, name) in const [('Bateo', 'bateo'), ('Pitcheo', 'pitcheo'), ('Defensa', 'defensa')]) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      await capture('estadisticas-$name-tablet');
+    }
+    for (final (tab, name) in const [('Agenda', 'agenda'), ('Equipos', 'equipos'), ('Perfil', 'perfil')]) {
+      await navigate(tab);
+      await capture('$name-tablet');
+    }
+    await tester.tap(find.text('Tarjeta deportiva'));
+    await tester.pumpAndSettle();
+    await capture('tarjeta-tablet');
+    expect(find.byType(Image), findsOneWidget);
     expect(statsReads, 1);
     expect(rosterReads, 1);
     expect(scheduleReads, 1);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('foto y logo de equipos usan sus proveedores de imagen', (tester) async {
+    final bytes = await tester.runAsync(() async => (await rootBundle.load(_brandAsset)).buffer.asUint8List());
+    expect(bytes, isNotNull);
+    final images = await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(bytes!);
+      try {
+        final frame = await codec.getNextFrame();
+        return [frame.image, frame.image.clone()];
+      } finally {
+        codec.dispose();
+      }
+    });
+    final cache = PaintingBinding.instance.imageCache;
+    for (final (index, url) in const [_testPhoto, _testLogo].indexed) {
+      cache.putIfAbsent(NetworkImage(url), () => OneFrameImageStreamCompleter(
+        Future.value(ImageInfo(image: images![index])),
+      ));
+    }
+    addTearDown(() {
+      cache.evict(const NetworkImage(_testPhoto));
+      cache.evict(const NetworkImage(_testLogo));
+    });
+    await tester.pumpWidget(MaterialApp(home: SwlPlayerHub(
+      profile: const {'name': 'Ficha de prueba', 'photo': _testPhoto},
+      loadStats: () async => const SwlStatsProfile([], {}, playerId: 'player'),
+      loadTeams: () async => const [
+        {'id': 'home', 'name': 'Los Jodones', 'logo_url': _testLogo, 'refuerzo': false},
+      ],
+      loadSchedule: (_) async => (teams: <String, SwlRow>{}, games: <SwlRow>[]),
+      openGame: (_, _, {required boxScore}) {},
+      refreshProfile: () async {},
+      changePhoto: null,
+      changeBio: null,
+    )));
+    await tester.pumpAndSettle();
+    final photo = find.descendant(of: find.byType(CircleAvatar), matching: find.byType(DecoratedBox));
+    expect(photo, findsWidgets);
+    expect(tester.widget<CircleAvatar>(find.byType(CircleAvatar)).foregroundImage,
+      const NetworkImage(_testPhoto));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Equipos')));
+    await tester.pumpAndSettle();
+    final logo = find.byWidgetPredicate((widget) =>
+        widget is Image && widget.image == const NetworkImage(_testLogo));
+    expect(logo, findsOneWidget);
+    final pixels = find.descendant(of: logo, matching: find.byType(RawImage));
+    expect(tester.widget<RawImage>(pixels).image, isNotNull);
     expect(tester.takeException(), isNull);
   });
 }

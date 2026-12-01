@@ -18,3 +18,10 @@ Una lectura paginada del historial oficial se comparte en las vistas. Semana, me
 La prueba de widgets `test/swl_player_hub_test.dart` recorre la navegación, cambia el período y el equipo representado, abre el Box Score desde el historial, abre un encuentro activo y verifica la vista previa de la tarjeta. Comprueba también la reutilización de las lecturas al cambiar de vista.
 
 El workflow de pruebas sin APK exporta PNG con prefijo `pelotero-` dentro del artefacto `muestras-box-score`. Las capturas proceden del Flutter real en tamaños de teléfono y tablet con un fixture de prueba que permite reproducir el diseño. La app obtiene sus datos de la ficha vinculada y las fuentes oficiales. El envío a WhatsApp y la validación de sesión en dispositivos físicos se registran por separado.
+
+## Refinamiento visual
+
+- La selección usa amarillo SWL en navegación, filtros y pestañas. Inicio y Perfil comparten una cabecera con foto o iniciales, equipo, dorsal, código y posiciones.
+- Estadísticas separa Bateo, Pitcheo y Defensa. Con tres o más valores oficiales exactos en el filtro, muestra AVE o ERA por partido según la pestaña. El historial y el Box Score permanecen disponibles. Los gráficos reutilizan la salida del motor para cada juego y excluyen guiones y mínimos.
+- Agenda presenta estados, logos y resultados en tarjetas. Equipos distingue afiliación oficial, refuerzos e historial por club. Las vistas usan dos columnas cuando hay ancho suficiente. La tarjeta compartible conserva el período y la leyenda de incertidumbre.
+- El exportador visual carga explícitamente Material Icons porque el renderizador de pruebas sustituye las fuentes por defecto. El artefacto de CI incluye vistas de las cinco pantallas, las tres pestañas estadísticas y la tarjeta en teléfono y tablet. Una prueba independiente carga bitmaps controlados para foto y logo sin consultar cuentas ni almacenamiento.

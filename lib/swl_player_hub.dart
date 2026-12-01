@@ -12,7 +12,9 @@ import 'swl_stats_profiles.dart';
 import 'swl_team_lookup.dart';
 
 const swlPlayerSurface = Color(0xff080d14);
-const _panel = Color(0xff141e2b);
+const _panel = Color(0xff151b24);
+const _muted = Color(0xffb8c2d0);
+const _line = Color(0xff2d3847);
 const _yellow = Color(0xffffd83e);
 const _red = Color(0xffff555f);
 const _brand = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
@@ -62,6 +64,7 @@ enum _Period {
 
 class _SwlPlayerHubState extends State<SwlPlayerHub> {
   int _tab = 0;
+  int _discipline = 0;
   _Period _period = _Period.year;
   DateTime? _reference;
   String? _team;
@@ -133,13 +136,13 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       key: PageStorageKey(title == 'Estadísticas' ? (title, _team) : title),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
-        constraints.maxWidth > 920 ? (constraints.maxWidth - 880) / 2 : 16,
+        constraints.maxWidth > 1180 ? (constraints.maxWidth - 1120) / 2 : 16,
         18,
-        constraints.maxWidth > 920 ? (constraints.maxWidth - 880) / 2 : 16,
+        constraints.maxWidth > 1180 ? (constraints.maxWidth - 1120) / 2 : 16,
         28,
       ),
       children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+        Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1)),
         const SizedBox(height: 16),
         ...children,
       ],
@@ -177,7 +180,8 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   Widget _home() => _page('Inicio', [
     _PlayerIdentity(profile: widget.profile),
     const SizedBox(height: 20),
-    _load(_stats, (source) {
+    _adaptivePair(
+      _load(_stats, (source) {
       final stats = _aggregate(source, _filter);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _sectionTitle('Rendimiento oficial · ${_period.label}'),
@@ -188,14 +192,16 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
             child: Text('Equipo representado: ${source.teams[_team]?['name'] ?? 'Equipo seleccionado'}')),
       ]);
     }, retry: _retryStats),
-    const SizedBox(height: 20),
-    Wrap(spacing: 8, runSpacing: 8, children: [
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitle('Accesos'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
       OutlinedButton.icon(onPressed: () => _select(1), icon: const Icon(Icons.bar_chart), label: const Text('Estadísticas')),
       OutlinedButton.icon(onPressed: () => _select(2), icon: const Icon(Icons.calendar_month), label: const Text('Agenda')),
       OutlinedButton.icon(onPressed: () => _select(3), icon: const Icon(Icons.groups_outlined), label: const Text('Mis equipos')),
       OutlinedButton.icon(onPressed: () => _select(4), icon: const Icon(Icons.person_outline), label: const Text('Mi perfil')),
       FilledButton.icon(onPressed: _openCard, icon: const Icon(Icons.badge_outlined), label: const Text('Tarjeta deportiva')),
-    ]),
+      ]),
+    ])),
   ]);
 
   Widget _statistics() => _page('Estadísticas', [
@@ -207,7 +213,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final period in _Period.values)
-            ChoiceChip(label: Text(period.label), selected: _period == period,
+            ChoiceChip(label: Text(period.label, style: TextStyle(color: _period == period ? swlPlayerSurface : _muted)), selected: _period == period,
               onSelected: (_) => setState(() => _period = period)),
           if (_period != _Period.all)
             OutlinedButton.icon(onPressed: _chooseDate, icon: const Icon(Icons.event),
@@ -233,20 +239,66 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         )),
         if (stats.ambiguousParticipation)
           const ListTile(title: Text('El historial contiene representación ambigua.')),
-        _statSection('Bateo', stats.battingLabel),
-        _statSection('Pitcheo', stats.pitchingLabel),
-        _sectionTitle('Defensa'),
-        _metricGrid([
-          ('Partidos con posición', '${stats.fieldingAppearances}'),
-          ('PO', '—'), ('Asistencias', '—'), ('Errores individuales', '—'),
-        ]),
-        const SizedBox(height: 16),
-        _sectionTitle('Historial oficial'),
-        if (stats.history.isEmpty) const ListTile(title: Text('Sin partidos oficiales para este filtro.')),
-        for (final (game, team) in stats.history) _officialMatch(game, source.teams, represented: team),
+        const SizedBox(height: 12),
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? _yellow : _panel),
+            foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? swlPlayerSurface : _muted),
+          ),
+          segments: const [
+            ButtonSegment(value: 0, label: Text('Bateo')),
+            ButtonSegment(value: 1, label: Text('Pitcheo')),
+            ButtonSegment(value: 2, label: Text('Defensa')),
+          ],
+          selected: {_discipline},
+          onSelectionChanged: (values) => setState(() => _discipline = values.single),
+        ),
+        const SizedBox(height: 12),
+        _adaptivePair(
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            switch (_discipline) {
+              0 => _statSection('Rendimiento al bate', stats.battingLabel),
+              1 => _statSection('Rendimiento en el círculo', stats.pitchingLabel),
+              _ => _metricGrid([
+                ('Partidos con posición', '${stats.fieldingAppearances}'),
+                ('PO', '—'), ('Asistencias', '—'), ('Errores individuales', '—'),
+              ]),
+            },
+            if (_discipline != 2) _performance(source, stats),
+          ]),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _sectionTitle('Historial oficial'),
+            if (stats.history.isEmpty) const ListTile(title: Text('Sin partidos oficiales para este filtro.')),
+            for (final (game, team) in stats.history) _officialMatch(game, source.teams, represented: team),
+          ]),
+        ),
       ]);
     }, retry: _retryStats, fallback: widget.legacyStats),
   ]);
+
+  Widget _performance(SwlStatsProfile source, SwlAccumulatedStats stats) {
+    final player = source.playerId;
+    if (player == null || stats.ambiguousParticipation || stats.history.length < 3) {
+      return const SizedBox.shrink();
+    }
+    final metric = _discipline == 0 ? 'AVE' : 'ERA';
+    final points = <(String, double)>[];
+    for (final (game, team) in stats.history) {
+      final single = SwlAccumulatedStats([game], playerId: player,
+        filter: (from: null, until: null, teamId: team));
+      final label = _discipline == 0 ? single.battingLabel : single.pitchingLabel;
+      final value = double.tryParse(_metrics(label)[metric] ?? '');
+      if (value != null && value.isFinite && value >= 0) {
+        points.add((game.code, value));
+        if (points.length == 6) break;
+      }
+    }
+    if (points.length < 3) return const SizedBox.shrink();
+    return _PerformanceChart(metric: metric, points: points.reversed.toList());
+  }
 
   Future<void> _chooseDate() async {
     final value = await showDatePicker(
@@ -260,32 +312,58 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
 
   Widget _match(SwlRow row, Map<String, SwlRow> teams, {String? represented,
       required bool boxScore}) {
-    final home = teams[row['home_team_id']]?['name'] ?? 'Local';
-    final away = teams[row['away_team_id']]?['name'] ?? 'Visitante';
-    final code = row['game_pin'] ?? 'Partido';
     final id = row['id'];
     final scheduled = row['status'] == 'SCHEDULED';
+    final live = row['status'] == 'IN_PROGRESS';
+    final status = scheduled ? 'Programado' : live ? 'En juego' : 'Oficial';
     final date = DateTime.tryParse('${row[scheduled ? 'scheduled_at' : 'created_at']}')?.toLocal();
-    return Card(child: ListTile(
-      title: Text('$away vs. $home'),
-      subtitle: Text([
-        '$code',
-        if (!scheduled) '${row['away_runs'] ?? '—'} – ${row['home_runs'] ?? '—'}',
-        if (date != null) DateFormat(scheduled ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy').format(date),
-        if (scheduled && date == null) 'Fecha por confirmar',
-        if (represented != null && teams[represented]?['name'] != null)
-          'Representó a ${teams[represented]!['name']}',
-      ].join(' · ')),
-      trailing: scheduled || id is! String ? null : Icon(
-        boxScore ? Icons.table_chart_outlined : Icons.chevron_right,
-        semanticLabel: boxScore ? 'Ver Box Score' : 'Ver encuentro',
-      ),
-      onTap: scheduled || id is! String ? null : () => widget.openGame(id, teams, boxScore: boxScore),
+    final action = scheduled || id is! String ? null : () => widget.openGame(id, teams, boxScore: boxScore);
+    return Card(child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: action,
+      child: Padding(padding: const EdgeInsets.all(13), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            _statusLabel(status, color: live ? _red : _yellow),
+            const SizedBox(width: 8),
+            Expanded(child: Text('${row['game_pin'] ?? 'Partido'}',
+              textAlign: TextAlign.end, style: const TextStyle(color: _muted))),
+          ]),
+          const SizedBox(height: 12),
+          for (final side in const ['away', 'home'])
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+              SwlTeamBadge(url: swlTeamLogo(teams[row['${side}_team_id']]), size: 30),
+              const SizedBox(width: 10),
+              Expanded(child: Text(
+                teams[row['${side}_team_id']]?['name']?.toString() ??
+                    (side == 'home' ? 'Local' : 'Visitante'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              )),
+              if (!scheduled)
+                Text('${row['${side}_runs'] ?? '—'}',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            ])),
+          const Divider(height: 10),
+          Row(children: [
+            Expanded(child: Text([
+              if (date != null) DateFormat(scheduled ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy').format(date),
+              if (scheduled && date == null) 'Fecha por confirmar',
+              if (represented != null && teams[represented]?['name'] != null)
+                'Representó a ${teams[represented]!['name']}',
+            ].join(' · '), style: const TextStyle(color: _muted, fontSize: 12))),
+            if (action != null) Icon(
+              boxScore ? Icons.table_chart_outlined : Icons.chevron_right,
+              semanticLabel: boxScore ? 'Ver Box Score' : 'Ver encuentro', color: _yellow,
+            ),
+          ]),
+        ],
+      )),
     ));
   }
 
   Widget _agenda() => _page('Agenda', [
-    _sectionTitle('Partidos'),
+    _adaptivePair(
     _load(_schedule, (data) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (status, title, empty) in const [
         ('IN_PROGRESS', 'En vivo', 'Sin encuentros activos en tus equipos.'),
@@ -297,7 +375,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           _match(game, data.teams, boxScore: false),
       ],
     ]), retry: _retrySchedule),
-    const SizedBox(height: 12),
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _sectionTitle('Resultados oficiales'),
     _load(_stats, (source) {
       final history = _aggregate(source, (from: null, until: null, teamId: null)).history;
@@ -306,9 +384,11 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         for (final (game, team) in history) _officialMatch(game, source.teams, represented: team),
       ]);
     }, retry: _retryStats),
+    ])),
   ]);
 
   Widget _myTeams() => _page('Mis equipos', [
+    _adaptivePair(
     _load(_teams, (memberships) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (refuerzo, title) in const [(false, 'Equipo oficial'), (true, 'Refuerzos')]) ...[
         _sectionTitle(title),
@@ -318,7 +398,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           _teamTile(team),
       ],
     ]), retry: _retryTeams),
-    const SizedBox(height: 12),
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _sectionTitle('Participación oficial por equipo'),
     _load(_stats, (source) {
       final history = _aggregate(source, (from: null, until: null, teamId: null)).history;
@@ -337,26 +417,36 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           )),
       ]);
     }, retry: _retryStats),
+    ])),
   ]);
 
   Widget _teamTile(SwlRow team) => Card(child: ListTile(
-    leading: SwlTeamBadge(url: swlTeamLogo(team)),
-    title: Text(team['name']?.toString() ?? 'Equipo'),
-    subtitle: Text(team['team_code']?.toString() ?? 'Código no disponible'),
-    trailing: team['id'] is String ? const Icon(Icons.insights_outlined, semanticLabel: 'Ver estadísticas') : null,
+    contentPadding: const EdgeInsets.all(14),
+    leading: SwlTeamBadge(url: swlTeamLogo(team), size: 44),
+    title: Text(team['name']?.toString() ?? 'Equipo',
+      style: const TextStyle(fontWeight: FontWeight.w800)),
+    subtitle: Text(team['team_code']?.toString() ?? 'Código no disponible',
+      style: const TextStyle(color: _muted)),
+    trailing: team['id'] is String
+        ? const Icon(Icons.insights_outlined, color: _yellow, semanticLabel: 'Ver estadísticas')
+        : null,
     onTap: team['id'] is String ? () => _select(1, teamId: team['id'] as String) : null,
   ));
 
   Widget _profile() => _page('Mi perfil', [
-    _PlayerIdentity(profile: widget.profile),
-    const SizedBox(height: 12),
-    if ((widget.profile['bio']?.toString() ?? '').trim().isNotEmpty)
-      Card(child: ListTile(title: const Text('Sobre mí'), subtitle: Text(widget.profile['bio'].toString()))),
-    Wrap(spacing: 8, runSpacing: 8, children: [
-      OutlinedButton.icon(onPressed: widget.changePhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Cambiar foto')),
-      OutlinedButton.icon(onPressed: widget.changeBio, icon: const Icon(Icons.edit_outlined), label: const Text('Editar información')),
-      FilledButton.icon(onPressed: _openCard, icon: const Icon(Icons.badge_outlined), label: const Text('Tarjeta deportiva')),
-    ]),
+    _adaptivePair(
+      _PlayerIdentity(profile: widget.profile),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if ((widget.profile['bio']?.toString() ?? '').trim().isNotEmpty)
+          Card(child: ListTile(title: const Text('Sobre mí'), subtitle: Text(widget.profile['bio'].toString()))),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(onPressed: widget.changePhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Cambiar foto')),
+          OutlinedButton.icon(onPressed: widget.changeBio, icon: const Icon(Icons.edit_outlined), label: const Text('Editar información')),
+          FilledButton.icon(onPressed: _openCard, icon: const Icon(Icons.badge_outlined), label: const Text('Tarjeta deportiva')),
+        ]),
+      ]),
+    ),
   ]);
 
   void _openCard() {
@@ -395,9 +485,34 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
 
   static final _theme = ThemeData(
     brightness: Brightness.dark,
-    colorScheme: const ColorScheme.dark(primary: _yellow, surface: _panel, onPrimary: swlPlayerSurface),
+    colorScheme: const ColorScheme.dark(
+      primary: _yellow, secondary: _yellow, secondaryContainer: _yellow,
+      onSecondaryContainer: swlPlayerSurface, surface: _panel,
+      onPrimary: swlPlayerSurface, outline: _line,
+    ),
+    chipTheme: const ChipThemeData(
+      selectedColor: _yellow, secondarySelectedColor: _yellow,
+      secondaryLabelStyle: TextStyle(color: swlPlayerSurface, fontWeight: FontWeight.w800),
+      side: BorderSide(color: _line),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: _panel,
+      indicatorColor: _yellow,
+      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+        color: states.contains(WidgetState.selected) ? swlPlayerSurface : _muted,
+      )),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+        color: states.contains(WidgetState.selected) ? _yellow : _muted,
+        fontSize: 11, fontWeight: FontWeight.w700,
+      )),
+    ),
     scaffoldBackgroundColor: swlPlayerSurface,
-    cardTheme: const CardThemeData(color: _panel, margin: EdgeInsets.symmetric(vertical: 5)),
+    cardTheme: CardThemeData(
+      color: _panel,
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: _line)),
+    ),
   );
 
   @override
@@ -414,7 +529,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) => _select(index),
-        height: 68,
+        height: 64,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Inicio'),
           NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Estadísticas'),
@@ -456,25 +571,80 @@ Widget _statSection(String title, String line) => Column(
   ],
 );
 
-Widget _metricGrid(List<(String, String)> metrics) => Wrap(
-  spacing: 8, runSpacing: 8,
-  children: [
-    for (final (label, value) in metrics)
-      DecoratedBox(
-        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xff354153))),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: Color(0xffd3dbe7))),
-              Text(value, style: const TextStyle(fontSize: 21, color: _yellow, fontWeight: FontWeight.w800)),
-            ],
-          ),
-        ),
-      ),
-  ],
+Widget _adaptivePair(Widget first, Widget second) => LayoutBuilder(
+  builder: (context, constraints) {
+    if (constraints.maxWidth < 680) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        first, const SizedBox(height: 14), second,
+      ]);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: first), const SizedBox(width: 18), Expanded(child: second),
+    ]);
+  },
 );
+
+Widget _statusLabel(String label, {Color color = _yellow}) => DecoratedBox(
+  decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(6)),
+  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    child: Text(label.toUpperCase(), style: TextStyle(
+      color: color, fontWeight: FontWeight.w800, letterSpacing: .65, fontSize: 10,
+    ))),
+);
+
+Widget _metricGrid(List<(String, String)> metrics) => LayoutBuilder(
+  builder: (context, constraints) {
+    final columns = constraints.maxWidth < 430 ? 2 : 4;
+    final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final (label, value) in metrics)
+        SizedBox(width: width, child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: _line),
+          ),
+          child: Padding(padding: const EdgeInsets.all(11), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(value, style: const TextStyle(fontSize: 26, height: 1.05,
+                color: _yellow, fontWeight: FontWeight.w900, fontFeatures: [ui.FontFeature.tabularFigures()])),
+              const SizedBox(height: 5),
+              Text(label, style: const TextStyle(fontSize: 12, color: _muted, fontWeight: FontWeight.w600)),
+            ],
+          )),
+        )),
+    ]);
+  },
+);
+
+class _PerformanceChart extends StatelessWidget {
+  const _PerformanceChart({required this.metric, required this.points});
+  final String metric;
+  final List<(String, double)> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final ceiling = points.fold<double>(0, (max, point) => point.$2 > max ? point.$2 : max);
+    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$metric por partido', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        for (final (code, value) in points)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+            SizedBox(width: 83, child: Text(code, style: const TextStyle(fontSize: 11, color: _muted))),
+            Expanded(child: LinearProgressIndicator(
+              value: ceiling == 0 ? 0 : value / ceiling,
+              minHeight: 7, color: _yellow, backgroundColor: _line,
+              borderRadius: BorderRadius.circular(5),
+              semanticsLabel: '$metric en $code',
+              semanticsValue: value.toStringAsFixed(metric == 'AVE' ? 3 : 2),
+            )),
+            SizedBox(width: 54, child: Text(value.toStringAsFixed(metric == 'AVE' ? 3 : 2),
+              textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold))),
+          ])),
+      ],
+    )));
+  }
+}
 
 class _PlayerIdentity extends StatelessWidget {
   const _PlayerIdentity({required this.profile, this.card = false});
@@ -485,34 +655,50 @@ class _PlayerIdentity extends StatelessWidget {
   Widget build(BuildContext context) {
     final official = swlRows(profile['teams']).where((team) => team['refuerzo'] != true).firstOrNull;
     final photo = profile['photo'] as String?;
+    final name = profile['name']?.toString().trim() ?? '';
+    final initials = name.split(RegExp(r'\s+')).where((word) => word.isNotEmpty)
+        .take(2).map((word) => word.characters.first).join().toUpperCase();
+    final meta = [
+      if (profile['number'] != null) '#${profile['number']}',
+      if (profile['code'] != null) '${profile['code']}',
+    ].join(' · ');
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(card ? 15 : 18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xff24344a), Color(0xff101722)]),
-        border: const Border(left: BorderSide(color: _red, width: 4)),
-        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xff252e3a), Color(0xff141b25), Color(0xff0e131b)],
+        ),
+        border: const Border(left: BorderSide(color: _red, width: 4),
+          top: BorderSide(color: _line), right: BorderSide(color: _line), bottom: BorderSide(color: _line)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(children: [
-        CircleAvatar(
-          radius: card ? 35 : 32,
-          backgroundColor: swlPlayerSurface,
-          foregroundImage: photo == null ? null : NetworkImage(photo),
-          onForegroundImageError: photo == null ? null : (_, _) {},
-          child: const Icon(Icons.person_outline, color: _yellow, size: 32),
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle, border: Border.all(color: _yellow, width: 1.4),
+          ),
+          child: CircleAvatar(
+            radius: card ? 38 : 36, backgroundColor: swlPlayerSurface,
+            foregroundImage: photo == null ? null : NetworkImage(photo),
+            onForegroundImageError: photo == null ? null : (_, _) {},
+            child: Text(initials.isEmpty ? 'SWL' : initials,
+              style: const TextStyle(color: _yellow, fontSize: 21, fontWeight: FontWeight.w900)),
+          ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(profile['name']?.toString() ?? 'Pelotero',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          Text([
-            if (profile['number'] != null) '#${profile['number']}',
-            if (profile['code'] != null) '${profile['code']}',
-          ].join(' · '), style: const TextStyle(color: _yellow, fontWeight: FontWeight.bold)),
-          Text([
-            if (official?['name'] != null) '${official!['name']}',
-            ...[profile['position'], profile['secondary_position']]
-                .whereType<String>().where((value) => value.isNotEmpty),
-          ].join(' · ')),
+          if (official?['name'] != null)
+            Text('${official!['name']}'.toUpperCase(),
+              style: const TextStyle(color: _muted, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
+          Text(name.isEmpty ? 'Pelotero' : name, style: TextStyle(fontSize: card ? 23 : 27,
+            height: 1.05, letterSpacing: -.7, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          Text(meta, style: const TextStyle(color: _yellow, fontWeight: FontWeight.w800)),
+          if (profile['position'] != null || profile['secondary_position'] != null)
+            Text([profile['position'], profile['secondary_position']].whereType<String>()
+              .where((value) => value.isNotEmpty).join(' / '), style: const TextStyle(color: _muted)),
         ])),
       ]),
     );
@@ -574,29 +760,33 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
 
   @override
   Widget build(BuildContext context) => Center(child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 460),
+    constraints: const BoxConstraints(maxWidth: 482),
     child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
       RepaintBoundary(
         key: _boundary,
         child: Material(
           color: swlPlayerSurface,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(17),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const SizedBox(height: 4, child: ColoredBox(color: _yellow)),
+              const SizedBox(height: 11),
               Row(children: [
-                Image.asset(_brand, width: 45, height: 45),
-                const SizedBox(width: 10),
-                const Expanded(child: Text('Softball World Lineup',
-                  style: TextStyle(color: _yellow, fontSize: 18, fontWeight: FontWeight.w800))),
+                Image.asset(_brand, width: 48, height: 48),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('SOFTBALL WORLD LINEUP',
+                  style: TextStyle(color: _yellow, fontSize: 13, letterSpacing: 1.4, fontWeight: FontWeight.w900))),
               ]),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _PlayerIdentity(profile: widget.profile, card: true),
               const SizedBox(height: 12),
-              Text('Rendimiento oficial · ${widget.period}'),
+              Text('Rendimiento oficial · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               _highlightCards(widget.stats),
               const SizedBox(height: 8),
-              const Text('≥ Mínimo confirmado · — Dato insuficiente'),
+              const Text('≥ Mínimo confirmado · — Dato insuficiente', style: TextStyle(color: _muted, fontSize: 11)),
+              const SizedBox(height: 10),
+              const SizedBox(height: 3, child: ColoredBox(color: _red)),
             ]),
           ),
         ),
