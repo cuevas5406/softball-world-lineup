@@ -118,8 +118,10 @@ void main() {
     expect(find.text('Sin datos suficientes para este filtro.'), findsNWidgets(2));
     await tester.tap(find.text('Histórico'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byIcon(Icons.table_chart_outlined), 220, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.byIcon(Icons.table_chart_outlined));
+    final boxScore = find.byIcon(Icons.table_chart_outlined).hitTestable();
+    await tester.scrollUntilVisible(boxScore, 220, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(boxScore);
     expect(opened, ('game', true));
 
     await navigate('Agenda');
