@@ -164,4 +164,24 @@ void main() {
     expect(starter.pitchingLabel, contains('IP 0.0 · H 0 · C 1 · CL 1 · BB 1'));
     expect(starter.pitchingLabel, contains('ERA — · WHIP — · BF 1'));
   });
+  test('logros de bateo respetan oficialización, filtros y duplicados', () {
+    final cycle = fixture('000020', 4, 1);
+    final hits = cycle.events.where((e) => e['event_type'] == 'HIT').toList();
+    hits[1]['event_data']['batter_base'] = 1;
+    hits[2]['event_data']['batter_base'] = 2;
+    hits[3]['event_data']['batter_base'] = 3;
+    final power = fixture('000021', 2, 1, month: 10);
+    power.events[1]['event_data']['batter_base'] = 4;
+    final cancelled = fixture('000022', 4, 1, status: 'CANCELLED');
+    final stats = SwlAccumulatedStats([cycle, cycle, power, cancelled],
+      playerId: 'p', filter: all);
+    expect(stats.battingCycles, 1);
+    expect(stats.multiHomeRunGames, 1);
+    expect(stats.fourHitGames, 1);
+    final filtered = SwlAccumulatedStats([cycle, power], playerId: 'p',
+      filter: (from: DateTime.utc(2026, 11), until: null, teamId: 'home'));
+    expect(filtered.battingCycles, 1);
+    expect(filtered.multiHomeRunGames, 0);
+  });
+
 }
