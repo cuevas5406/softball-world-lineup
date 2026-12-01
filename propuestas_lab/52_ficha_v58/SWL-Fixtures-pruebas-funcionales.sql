@@ -105,6 +105,34 @@ BEGIN
     pid,NULL,NULL,NULL,NULL,'00000000-0000-0000-0000-000000000011')->'games') <> 0 THEN
     RAISE EXCEPTION 'STATS: rival team incorrectly credited player';
   END IF;
+  -- Sustituto que no figuraba en la alineación inicial: su entrada se
+  -- atribuye al equipo de la sustitución, nunca al adversario.
+  INSERT INTO public.players(id,universal_id,first_name,last_name,jersey_number)
+  VALUES ('00000000-0000-0000-0000-000000000003','SWL-TEST3','Refuerzo','Prueba','33');
+  INSERT INTO public.swl_game_events(game_id,batting_team_id,version,event_data)
+  VALUES ('00000000-0000-0000-0000-000000000107',
+          '00000000-0000-0000-0000-000000000012',9,
+          '{"incoming_player_id":"00000000-0000-0000-0000-000000000003"}'::jsonb);
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+    '00000000-0000-0000-0000-000000000003',NULL,NULL,NULL,NULL,
+    '00000000-0000-0000-0000-000000000012')->'games') <> 1 THEN
+    RAISE EXCEPTION 'STATS: substitute not credited to represented team';
+  END IF;
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+    '00000000-0000-0000-0000-000000000003',NULL,NULL,NULL,NULL,
+    '00000000-0000-0000-0000-000000000011')->'games') <> 0 THEN
+    RAISE EXCEPTION 'STATS: substitute credited to opposing team';
+  END IF;
+  -- Lanzador sustituto: comprobar equipo defensivo a través de pitcher_changes.
+  INSERT INTO public.swl_v56_pitcher_changes(game_id,team_id,old_pitcher_id,new_pitcher_id,version)
+  VALUES ('00000000-0000-0000-0000-000000000106',
+          '00000000-0000-0000-0000-000000000011',NULL,
+          '00000000-0000-0000-0000-000000000003',8);
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+    '00000000-0000-0000-0000-000000000003',NULL,NULL,NULL,NULL,
+    '00000000-0000-0000-0000-000000000011')->'games') <> 1 THEN
+    RAISE EXCEPTION 'STATS: replacement pitcher not credited to defense team';
+  END IF;
   -- Una segunda cuenta autenticada ve el mismo historial deportivo público,
   -- pero una sesión anónima no recibe información.
   PERFORM set_config('request.jwt.claim.sub',
