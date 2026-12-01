@@ -47,3 +47,12 @@ Decisiones vigentes recogidas al cierre del bloque de roles V5.8. El [estado act
 - Una transacción de instalación usa fixtures aislados con SAVEPOINT, controles de integridad antes de COMMIT y verificación posterior. Ante un fallo, ROLLBACK y detener la ejecución. Preservar partidos, estadísticas, identidades, códigos y secuencias. Mantener propietarios y permisos ajenos al cambio y excluir las secuencias internas de Auth del reinicio.
 - Los permisos se aplican en el servidor. Comprobar RLS, permisos efectivos de RPC por rol y auditoría en operaciones de identidad y administración. Mantener datos privados fuera de páginas públicas y secretos fuera del repositorio.
 - Pruebas en repositorio y PostgreSQL aislado según el cambio. Informar qué se ejecutó, qué pasó y qué queda por validar. El propietario compila APK mediante GitHub Actions. La documentación por sí sola no requiere compilación.
+
+
+## V5.8 — Ficha deportiva de consulta rápida (aprobada 2026-12-01)
+- Acceso desde pizarra de mánager y fanático, ambos equipos: bateador, pitcher, alineación, corredor e historial.
+- Solo lectura, datos deportivos públicos, estadísticas oficiales acumuladas y del partido separadas; logros confirmados, sin inventar datos faltantes.
+- Reutilizar cálculo existente, carga bajo demanda, cierre sin salir de pizarra; no interferir con anotación ni controles de corredores.
+- Conservar turquesa de pestañas de pizarra según decisión del usuario.
+- Agenda: mánager ve todos sus encuentros y retos; pelotero y fanático solo confirmados (incluso sin partido preparado), activos y resultados; excluir cancelados. No publicar PIN en próximos.
+- Estado: ficha aprobada, no implementada; agenda en validación, SQL no instalado.
