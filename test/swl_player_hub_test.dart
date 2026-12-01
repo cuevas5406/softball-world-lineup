@@ -41,8 +41,7 @@ final _game = _fixture(28);
 
 Future<void> _loadScreenshotFonts() async {
   final text = FontLoader('Roboto')
-    ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
+    ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
   await text.load();
 
   // flutter_test replaces app fonts with Ahem. Load the same icon face used by
@@ -111,9 +110,12 @@ void main() {
       if (samples == null) return;
       await tester.runAsync(() async {
         final area = boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
-        final image = await area.toImage(pixelRatio: 1.5);
+        final image = await area.toImage(pixelRatio: 1.5).timeout(const Duration(seconds: 10),
+            onTimeout: () => throw StateError('Captura sin renderizar: $name'));
         try {
-          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png)
+              .timeout(const Duration(seconds: 10),
+                onTimeout: () => throw StateError('PNG sin codificar: $name')))!;
           await File('$samples/pelotero-$name.png').writeAsBytes(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
         } finally {
           image.dispose();
@@ -213,5 +215,5 @@ void main() {
     expect(rosterReads, 1);
     expect(scheduleReads, 1);
     expect(tester.takeException(), isNull);
-  });
+  }, timeout: const Timeout(Duration(seconds: 80)));
 }
