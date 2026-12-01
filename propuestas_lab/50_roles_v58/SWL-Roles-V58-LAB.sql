@@ -90,6 +90,31 @@ BEGIN
   );
 END $$;
 
+-- Cambia solo la asignación administrativa. La versión deportiva queda intacta.
+CREATE FUNCTION swl_private.v58_handoff_games(p_team uuid,p_outgoing uuid,p_successor uuid) RETURNS integer
+LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE affected integer;
+BEGIN
+  IF p_successor IS NULL OR p_successor=p_outgoing THEN
+    RAISE EXCEPTION 'Se requiere un sucesor autorizado.';
+  END IF;
+  IF EXISTS (SELECT FROM public.swl_live_games g WHERE g.status IN ('SCHEDULED','IN_PROGRESS','FINAL')
+    AND ((g.home_team_id=p_team AND g.home_manager_id=p_outgoing AND g.away_manager_id=p_successor)
+      OR (g.away_team_id=p_team AND g.away_manager_id=p_outgoing AND g.home_manager_id=p_successor))) THEN
+    RAISE EXCEPTION 'El sucesor ya representa al rival en un encuentro abierto.';
+  END IF;
+  UPDATE public.swl_live_games g SET
+    home_manager_id=CASE WHEN g.home_team_id=p_team THEN p_successor ELSE g.home_manager_id END,
+    away_manager_id=CASE WHEN g.away_team_id=p_team THEN p_successor ELSE g.away_manager_id END,
+    updated_at=clock_timestamp()
+  WHERE g.status IN ('SCHEDULED','IN_PROGRESS','FINAL')
+    AND ((g.home_team_id=p_team AND g.home_manager_id=p_outgoing)
+      OR (g.away_team_id=p_team AND g.away_manager_id=p_outgoing));
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  RETURN affected;
+END $$;
+REVOKE ALL ON FUNCTION swl_private.v58_handoff_games(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
+
 CREATE FUNCTION public.swl_v58_change_team_role(p_action text, p_team uuid DEFAULT NULL,
   p_email text DEFAULT NULL,p_target uuid DEFAULT NULL,p_request uuid DEFAULT NULL,p_hours integer DEFAULT NULL)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -114,6 +139,7 @@ BEGIN
     IF request.request_type='invite' THEN PERFORM public.swl_accept_admin(p_request); RETURN; END IF;
     PERFORM 1 FROM auth.users u WHERE u.id=actor AND u.email_confirmed_at IS NOT NULL FOR SHARE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Confirma tu correo.'; END IF;
+    PERFORM swl_private.v58_handoff_games(p_team,owner_id,actor);
     UPDATE public.team_admins SET status='revoked',revoked_at=now()
       WHERE id=request.replace_admin_id AND team_id=p_team AND user_id=owner_id AND status='active';
     IF NOT FOUND THEN RAISE EXCEPTION 'El titular cambió.'; END IF;
@@ -138,6 +164,21 @@ BEGIN
     target := actor;
   ELSIF actor IS DISTINCT FROM owner_id THEN
     RAISE EXCEPTION 'La operación corresponde al titular.' USING ERRCODE='42501';
+  END IF;
+  IF p_action='recover_games' THEN
+    FOR target IN
+      SELECT DISTINCT m.user_id FROM public.team_managers m WHERE m.team_id=p_team
+        AND m.manager_type='temporary' AND (m.status='revoked' OR m.expires_at<=now())
+        AND NOT EXISTS (SELECT FROM public.team_admins a WHERE a.team_id=p_team AND a.user_id=m.user_id AND a.status='active')
+        AND NOT EXISTS (SELECT FROM public.team_managers x WHERE x.team_id=p_team AND x.user_id=m.user_id
+          AND x.status='active' AND x.starts_at<=now() AND (x.expires_at IS NULL OR x.expires_at>now()))
+    LOOP
+      IF swl_private.v58_handoff_games(p_team,target,actor)>0 THEN
+        INSERT INTO public.team_admin_audit(team_id,actor_id,target_user_id,action)
+          VALUES(p_team,actor,target,'GAME_MANAGER_RECOVERED');
+      END IF;
+    END LOOP;
+    RETURN;
   END IF;
   IF p_action IN ('invite','temporary','transfer') THEN
     SELECT u.id INTO STRICT target FROM auth.users u WHERE lower(u.email)=lower(btrim(p_email))
@@ -175,6 +216,7 @@ BEGIN
     AND NOT EXISTS (SELECT FROM public.team_managers WHERE team_id=p_team AND user_id=target AND status='active') THEN
     RAISE EXCEPTION 'No hay un nombramiento que retirar.';
   END IF;
+  PERFORM swl_private.v58_handoff_games(p_team,target,owner_id);
   UPDATE public.team_admins SET status='revoked',revoked_at=now()
     WHERE team_id=p_team AND user_id=target AND status='active';
   UPDATE public.team_managers SET status='revoked'

@@ -890,7 +890,12 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           // La lectura SELECT con versión es la fuente de verdad.
           final version = (payload.newRecord['version'] as num?)?.toInt();
           developer.Timeline.instantSync('SWL aviso Realtime');
-          unawaited(_refreshGame(minimumVersion: version));
+          final managerChanged = ['home_manager_id', 'away_manager_id'].any(
+            (key) => payload.newRecord.containsKey(key) && payload.newRecord[key] != _game?[key],
+          );
+          unawaited(managerChanged
+              ? _refreshGame(afterCurrent: true)
+              : _refreshGame(minimumVersion: version));
         },
       )..onPostgresChanges(
         event: PostgresChangeEvent.insert,

@@ -117,6 +117,12 @@ class _SwlTeamRolesState extends State<SwlTeamRoles> {
                     : null,
               ),
             if (data['owner'] == true) ...[
+              OutlinedButton(
+                onPressed: _busy ? null : () => _change(
+                  'recover_games', 'Recuperar encuentros de mánagers vencidos',
+                ),
+                child: const Text('Recuperar encuentros de mánagers vencidos'),
+              ),
               TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
