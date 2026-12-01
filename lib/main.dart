@@ -13,6 +13,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // URL y Claves de tu servidor Supabase
 const String kSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -1390,12 +1391,55 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
   Map<String, dynamic>? _activeTeam;
   late List<Map<String, dynamic>> _authorizedTeams;
   String? _chosenRole;
+  String? _rolePreferenceKey;
+  bool _restoringRole = true;
+  int _roleSelectionRevision = 0;
+
+  Future<void> _restoreRole() async {
+    final revision = _roleSelectionRevision;
+    try {
+      final key = _rolePreferenceKey;
+      final saved = key == null ? null : (await SharedPreferences.getInstance()).getString(key);
+      if (!mounted || revision != _roleSelectionRevision) return;
+      setState(() {
+        if (saved == 'player' || saved == 'fan' ||
+            (saved == 'manager' && _authorizedTeams.isNotEmpty)) {
+          _chosenRole = saved;
+        } else if (saved == 'manager') {
+          _chosenRole = 'fan';
+        }
+        _restoringRole = false;
+      });
+    } catch (_) {
+      if (mounted && revision == _roleSelectionRevision) {
+        setState(() => _restoringRole = false);
+      }
+    }
+  }
+
+  Future<void> _selectExperience(String role) async {
+    if (!mounted || !const ['manager', 'player', 'fan'].contains(role)) return;
+    _roleSelectionRevision++;
+    setState(() { _chosenRole = role; _restoringRole = false; });
+    final key = _rolePreferenceKey;
+    if (key == null) return;
+    try {
+      await (await SharedPreferences.getInstance()).setString(key, role);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo guardar el rol seleccionado.')),
+      );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _authorizedTeams = List<Map<String, dynamic>>.from(widget.authorizedTeams);
     if (_authorizedTeams.isNotEmpty) _activeTeam = _authorizedTeams.first;
+    final accountId = Supabase.instance.client.auth.currentUser?.id;
+    _rolePreferenceKey = accountId == null ? null : 'swl.last_role.$accountId';
+    unawaited(_restoreRole());
     _pushSubscription = SwlPushNotifications.instance.messages.listen((message) {
       if (!mounted) return;
       final title = message.notification?.title ?? 'Nueva notificación';
@@ -1404,7 +1448,8 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         content: Text('$title: $body'),
         action: SnackBarAction(label: 'AGENDA', onPressed: () {
           if (mounted && _authorizedTeams.isNotEmpty) {
-            setState(() { _currentIndex = 2; _chosenRole = 'manager'; });
+            setState(() => _currentIndex = 2);
+            unawaited(_selectExperience('manager'));
           }
         }),
       ));
@@ -1479,7 +1524,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       if (role == 'team_roles') {
         _openTeamRoles();
       } else {
-        setState(() => _chosenRole = role);
+        unawaited(_selectExperience(role));
       }
     },
     itemBuilder: (_) => const [
@@ -1523,6 +1568,9 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
 
   @override
   Widget build(BuildContext context) {
+    if (_restoringRole) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final experience = _experience;
     if (experience != 'manager') {
       return Scaffold(
