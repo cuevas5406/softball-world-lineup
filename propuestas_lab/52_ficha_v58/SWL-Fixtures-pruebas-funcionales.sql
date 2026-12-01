@@ -6,6 +6,7 @@ DECLARE
   gid uuid := '00000000-0000-0000-0000-000000000021';
   pid uuid := '00000000-0000-0000-0000-000000000001';
   result jsonb;
+  rejected boolean;
 BEGIN
   IF (SELECT count(*) FROM public.swl_v58_confirmed_schedule()) <> 1 THEN
     RAISE EXCEPTION 'AGENDA: accepted unlinked expected 1';
@@ -33,16 +34,20 @@ BEGIN
   IF public.swl_v58_runner_card('00000000-0000-0000-0000-000000000022',1,1) IS NOT NULL THEN
     RAISE EXCEPTION 'RUNNER: canceled game accepted';
   END IF;
+  rejected := false;
   BEGIN
     PERFORM public.swl_v58_public_player_stats_page(pid,NULL,'00000000-0000-0000-0000-000000000021');
-    RAISE EXCEPTION 'STATS: half cursor accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  EXCEPTION WHEN invalid_parameter_value THEN
+    rejected := true;
   END;
+  IF NOT rejected THEN RAISE EXCEPTION 'STATS: half cursor accepted'; END IF;
+  rejected := false;
   BEGIN
     PERFORM public.swl_v58_public_player_stats_page(pid,NULL,NULL,now(),now()-interval '1 day');
-    RAISE EXCEPTION 'STATS: reversed dates accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  EXCEPTION WHEN invalid_parameter_value THEN
+    rejected := true;
   END;
+  IF NOT rejected THEN RAISE EXCEPTION 'STATS: reversed dates accepted'; END IF;
   RAISE NOTICE 'Synthetic functional checks passed';
 END;
 $tests$;
