@@ -47,3 +47,18 @@ jobs:
           (root/'_run_isolated.sql').write_text(bundle + '\n' + security + '\n' + checks + '\nROLLBACK;\n')
           PY
           psql -v ON_ERROR_STOP=1 -f propuestas_lab/52_ficha_v58/_run_isolated.sql
+      - name: Confirmar que el ensayo no dejó funciones instaladas
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          BEGIN
+            IF to_regprocedure('public.swl_v58_confirmed_schedule()') IS NOT NULL
+              OR to_regprocedure('public.swl_v58_runner_card(uuid,bigint,integer)') IS NOT NULL
+              OR to_regprocedure('public.swl_v58_public_player_stats_page(uuid,timestamptz,uuid,timestamptz,timestamptz,uuid)') IS NOT NULL
+            THEN
+              RAISE EXCEPTION 'ISOLATION_FAILURE: test functions survived rollback';
+            END IF;
+            RAISE NOTICE 'Verified: no V5.8 functions remain after rollback';
+          END;
+          $verify$;
+          SQL
