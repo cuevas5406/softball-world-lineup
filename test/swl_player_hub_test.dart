@@ -132,7 +132,7 @@ void main() {
 
     expect(find.text('#91 · SWL-0019'), findsOneWidget);
     expect(statsReads, 1);
-    expect(rosterReads, 0);
+    expect(rosterReads, 1); // La cabecera carga el equipo oficial y su logo al abrir.
     expect(scheduleReads, 0);
     await capture('inicio');
 
