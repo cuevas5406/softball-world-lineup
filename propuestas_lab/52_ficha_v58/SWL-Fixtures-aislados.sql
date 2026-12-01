@@ -24,3 +24,17 @@ INSERT INTO public.swl_live_games VALUES
 ('00000000-0000-0000-0000-000000000022',now(),'00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000012',1,'CANCELLED',true,false);
 INSERT INTO public.swl_v56_runner_identity VALUES ('00000000-0000-0000-0000-000000000021',7,'00000000-0000-0000-0000-000000000001',NULL,NULL);
 INSERT INTO public.swl_v56_challenges SELECT ('00000000-0000-0000-0000-' || lpad((30+n)::text,12,'0'))::uuid, CASE WHEN n=4 THEN '00000000-0000-0000-0000-000000000022'::uuid END,'00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000012',now(),'Estadio ficticio',CASE n WHEN 2 THEN 'PENDING' WHEN 3 THEN 'REJECTED' ELSE 'ACCEPTED' END FROM generate_series(1,4) n;
+
+-- Siete partidos oficiales ficticios, fechas deterministas para probar paginación.
+INSERT INTO public.swl_live_games
+SELECT ('00000000-0000-0000-0000-' || lpad((100+n)::text,12,'0'))::uuid,
+       '2026-01-01 12:00:00+00'::timestamptz + n * interval '1 day',
+       '00000000-0000-0000-0000-000000000011'::uuid,
+       '00000000-0000-0000-0000-000000000012'::uuid,
+       10,'OFFICIAL',false,false
+FROM generate_series(1,7) n;
+INSERT INTO public.swl_game_lineups(game_id,pitcher_id,defensive_positions,lineup)
+SELECT ('00000000-0000-0000-0000-' || lpad((100+n)::text,12,'0'))::uuid,
+       NULL,'{}'::jsonb,
+       '[{"player_id":"00000000-0000-0000-0000-000000000001"}]'::jsonb
+FROM generate_series(1,7) n;
