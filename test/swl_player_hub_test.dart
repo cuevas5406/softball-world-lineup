@@ -96,7 +96,7 @@ void main() {
           return (teams: _teams, games: <SwlRow>[
             {..._game.game, 'status': 'SCHEDULED', 'id': 'scheduled', 'game_pin': 'SWL-654321'},
             {..._game.game, 'status': 'IN_PROGRESS', 'id': 'live', 'game_pin': 'SWL-123123'},
-            {..._game.game, 'status': 'SCHEDULED', 'id': 'future', 'game_pin': 'SWL-654322', 'scheduled_at': '2026-12-02T17:00:00'},
+            {..._game.game, 'status': 'SCHEDULED', 'id': 'future', 'game_pin': 'SWL-654322', 'scheduled_at': '2026-12-02T17:00:00', 'stadium': 'La Altagracia', 'challenge_id': 'future', 'game_id': null},
             {..._game.game, 'status': 'SCHEDULED', 'id': 'past', 'game_pin': 'SWL-654323', 'scheduled_at': '2026-11-29T17:00:00'},
           ]);
         },
@@ -166,6 +166,9 @@ void main() {
     expect(find.text('Próximos con fecha'), findsOneWidget);
     expect(find.text('Fecha por confirmar'), findsWidgets);
     expect(find.text('Programados con fecha vencida'), findsOneWidget);
+    expect(find.text('Confirmado'), findsNWidgets(3));
+    expect(find.textContaining('La Altagracia'), findsOneWidget);
+    expect(find.text('SWL-654322'), findsNothing);
     await capture('agenda');
     final liveLink = find.byIcon(Icons.chevron_right).first;
     await Scrollable.ensureVisible(tester.element(liveLink));
