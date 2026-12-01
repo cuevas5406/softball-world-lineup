@@ -10,10 +10,10 @@ CREATE TABLE public.teams(id uuid PRIMARY KEY,name text);
 CREATE TABLE public.swl_live_games(id uuid PRIMARY KEY,created_at timestamptz,home_team_id uuid,away_team_id uuid,version bigint,status text,is_top boolean,swl_cl_capture_enabled boolean);
 CREATE TABLE public.swl_v56_challenges(id uuid PRIMARY KEY,game_id uuid,home_team_id uuid,away_team_id uuid,scheduled_at timestamptz,stadium text,status text);
 CREATE TABLE public.swl_v56_runner_identity(game_id uuid PRIMARY KEY,game_version bigint,first_player_id uuid,second_player_id uuid,third_player_id uuid);
-CREATE TABLE public.swl_game_lineups(game_id uuid,pitcher_id uuid,defensive_positions jsonb,lineup jsonb);
+CREATE TABLE public.swl_game_lineups(game_id uuid,team_id uuid,pitcher_id uuid,defensive_positions jsonb,lineup jsonb);
 CREATE TABLE public.swl_v56_pitching_events(game_id uuid,pitcher_id uuid,version bigint);
-CREATE TABLE public.swl_v56_pitcher_changes(game_id uuid,old_pitcher_id uuid,new_pitcher_id uuid,version bigint);
-CREATE TABLE public.swl_game_events(game_id uuid,version bigint,event_data jsonb);
+CREATE TABLE public.swl_v56_pitcher_changes(game_id uuid,team_id uuid,old_pitcher_id uuid,new_pitcher_id uuid,version bigint);
+CREATE TABLE public.swl_game_events(game_id uuid,batting_team_id uuid,version bigint,event_data jsonb);
 -- Dobles de prueba: no validan el cálculo real del Box Score.
 CREATE FUNCTION public.swl_v57_spectator_box_source(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('game',jsonb_build_object('id',$1)) $$;
 CREATE FUNCTION public.swl_v57_cl_box_evidence(uuid,bigint) RETURNS jsonb LANGUAGE sql AS $$ SELECT '[]'::jsonb $$;
@@ -33,8 +33,8 @@ SELECT ('00000000-0000-0000-0000-' || lpad((100+n)::text,12,'0'))::uuid,
        '00000000-0000-0000-0000-000000000012'::uuid,
        10,'OFFICIAL',false,false
 FROM generate_series(1,7) n;
-INSERT INTO public.swl_game_lineups(game_id,pitcher_id,defensive_positions,lineup)
+INSERT INTO public.swl_game_lineups(game_id,team_id,pitcher_id,defensive_positions,lineup)
 SELECT ('00000000-0000-0000-0000-' || lpad((100+n)::text,12,'0'))::uuid,
-       NULL,'{}'::jsonb,
+       '00000000-0000-0000-0000-000000000012'::uuid,NULL,'{}'::jsonb,
        '[{"player_id":"00000000-0000-0000-0000-000000000001"}]'::jsonb
 FROM generate_series(1,7) n;
