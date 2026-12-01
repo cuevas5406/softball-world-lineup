@@ -130,6 +130,26 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> verifyCardLogo() async {
+      final logo = find.byWidgetPredicate((widget) =>
+          widget is Image && widget.image is AssetImage);
+      expect(logo, findsOneWidget);
+      // Asset decoding uses real asynchronous I/O even without screenshot export.
+      final logoWidget = tester.widget<Image>(logo);
+      final logoContext = tester.element(logo);
+      await tester.runAsync(() async {
+        Object? decodeError;
+        await precacheImage(logoWidget.image, logoContext,
+          onError: (error, _) => decodeError = error,
+        ).timeout(const Duration(seconds: 10));
+        expect(decodeError, isNull, reason: 'El logo SWL debe decodificarse');
+      });
+      await tester.pumpAndSettle();
+      expect(tester.widget<RawImage>(
+        find.descendant(of: logo, matching: find.byType(RawImage)),
+      ).image, isNotNull);
+    }
+
     expect(find.text('#91 · SWL-0019'), findsOneWidget);
     expect(statsReads, 1);
     expect(rosterReads, 1); // La cabecera carga el equipo oficial y su logo al abrir.
@@ -195,6 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rendimiento oficial · Histórico · Los Jodones'), findsOneWidget);
     expect(find.text('Compartir por WhatsApp'), findsOneWidget);
+    await verifyCardLogo();
     await capture('tarjeta');
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -214,24 +235,8 @@ void main() {
     }
     await tester.tap(find.text('Tarjeta deportiva'));
     await tester.pumpAndSettle();
+    await verifyCardLogo();
     await capture('tarjeta-tablet');
-    final logo = find.byWidgetPredicate((widget) =>
-        widget is Image && widget.image is AssetImage);
-    expect(logo, findsOneWidget);
-    // Asset decoding uses real asynchronous I/O even without screenshot export.
-    final logoWidget = tester.widget<Image>(logo);
-    final logoContext = tester.element(logo);
-    await tester.runAsync(() async {
-      Object? decodeError;
-      await precacheImage(logoWidget.image, logoContext,
-        onError: (error, _) => decodeError = error,
-      ).timeout(const Duration(seconds: 10));
-      expect(decodeError, isNull, reason: 'El logo SWL debe decodificarse');
-    });
-    await tester.pumpAndSettle();
-    expect(tester.widget<RawImage>(
-      find.descendant(of: logo, matching: find.byType(RawImage)),
-    ).image, isNotNull);
     expect(statsReads, 1);
     expect(rosterReads, 1);
     expect(scheduleReads, 1);

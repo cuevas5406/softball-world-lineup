@@ -25,3 +25,9 @@ El workflow de pruebas sin APK exporta PNG con prefijo `pelotero-` dentro del ar
 - Estadísticas separa Bateo, Pitcheo y Defensa. Con tres o más valores oficiales exactos en el filtro, muestra AVE o ERA por partido según la pestaña. El historial y el Box Score permanecen disponibles. Los gráficos reutilizan la salida del motor para cada juego y excluyen guiones y mínimos.
 - Agenda presenta estados, logos y resultados en tarjetas. Equipos distingue afiliación oficial, refuerzos e historial por club. Las vistas usan dos columnas cuando hay ancho suficiente. La tarjeta compartible conserva el período y la leyenda de incertidumbre.
 - El exportador visual carga explícitamente Material Icons porque el renderizador de pruebas sustituye las fuentes por defecto. El artefacto de CI incluye vistas de las cinco pantallas, las tres pestañas estadísticas y la tarjeta en teléfono y tablet. La prueba comprueba el logo SWL decodificado en la tarjeta y los reemplazos visuales cuando la ficha o el equipo carecen de imagen. Las fotos y los logos de equipos reales se verifican en los dispositivos con sesión.
+
+### Revisión de capturas
+
+La prueba visual exporta 16 PNG desde los widgets Flutter. Incluye las cinco pantallas, las tres pestañas de Estadísticas y la tarjeta en 412 × 875 y 850 × 1000 píxeles lógicos. Usa datos de prueba aislados y conserva las fuentes de datos del módulo. Antes de capturar la tarjeta en cada tamaño, espera la decodificación del logotipo SWL y comprueba los píxeles del recurso cargado mediante `RawImage`.
+
+Los iconos Material de navegación se renderizan con la fuente real cuando se exportan las capturas de prueba. El escudo y las iniciales que aparecen cuando falta una imagen son los reemplazos previstos por el módulo. La comprobación física de fotos y logos de cuentas reales se hace por separado.

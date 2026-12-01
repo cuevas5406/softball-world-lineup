@@ -61,3 +61,5 @@ Cambios publicados en Flutter, pendientes de ejecución de CI y nueva APK:
 Pruebas físicas previas reportadas: perfil SWL-0019, filtros, Box Score, equipos, biografía persistente, cambio a Fanático, favoritos persistentes y envío de tarjeta por WhatsApp. La tarjeta anterior no incluía correctamente foto y logo del equipo; repetir exportación con la nueva versión. La administración de roles fue inspeccionada visualmente; transferencia, revocación y expiración físicas quedan pendientes. Solo se dispone de dos cuentas/dispositivos de prueba.
 
 No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos históricos de pruebas no certifican estos commits. Próximo paso: verificar CI, corregir fallos, compilar una sola APK por el usuario y repetir las pruebas físicas afectadas. No declarar V5.8 aprobada hasta obtener evidencia.
+
+- Refinamiento de evidencia visual: rejilla compacta para bateo y pitcheo en móvil y comprobación del logo SWL antes de capturar la tarjeta en ambos tamaños. [Revisión de capturas](SWL-MODULO-PELOTERO.md#revisión-de-capturas).

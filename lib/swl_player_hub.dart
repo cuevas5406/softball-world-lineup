@@ -604,7 +604,7 @@ Widget _statSection(String title, String line) => Column(
   children: [
     _sectionTitle(title),
     if (line == '—') const ListTile(title: Text('Sin datos suficientes para este filtro.'))
-    else _metricGrid([for (final entry in _metrics(line).entries) (entry.key, entry.value)]),
+    else _metricGrid([for (final entry in _metrics(line).entries) (entry.key, entry.value)], compact: true),
   ],
 );
 
@@ -629,9 +629,11 @@ Widget _statusLabel(String label, {Color color = _yellow}) => DecoratedBox(
     ))),
 );
 
-Widget _metricGrid(List<(String, String)> metrics) => LayoutBuilder(
+Widget _metricGrid(List<(String, String)> metrics, {bool compact = false}) => LayoutBuilder(
   builder: (context, constraints) {
-    final columns = constraints.maxWidth < 430 ? 2 : 4;
+    final columns = constraints.maxWidth >= 430 ? 4 :
+        compact && constraints.maxWidth >= 350 &&
+            MediaQuery.textScalerOf(context).scale(26) <= 32 ? 3 : 2;
     final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
     return Wrap(spacing: 8, runSpacing: 8, children: [
       for (final (label, value) in metrics)
