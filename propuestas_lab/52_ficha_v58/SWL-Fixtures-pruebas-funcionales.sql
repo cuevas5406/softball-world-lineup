@@ -1,0 +1,44 @@
+-- Solo en PostgreSQL desechable con SWL-Fixtures-aislados.sql cargado.
+-- Ejecutar DESPUÉS de crear las funciones, ANTES del ROLLBACK.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000099',true);
+DO $tests$
+DECLARE
+  gid uuid := '00000000-0000-0000-0000-000000000021';
+  pid uuid := '00000000-0000-0000-0000-000000000001';
+  result jsonb;
+BEGIN
+  IF (SELECT count(*) FROM public.swl_v58_confirmed_schedule()) <> 1 THEN
+    RAISE EXCEPTION 'AGENDA: accepted unlinked expected 1';
+  END IF;
+  IF EXISTS (SELECT FROM public.swl_v58_confirmed_schedule()
+             WHERE game_id IS NOT NULL OR away_team_id IS NULL) THEN
+    RAISE EXCEPTION 'AGENDA: canceled or incomplete challenge leaked';
+  END IF;
+  result := public.swl_v58_runner_card(gid,7,1);
+  IF result->>'player_id' IS DISTINCT FROM pid::text
+     OR (result->>'game_version')::bigint <> 7 THEN
+    RAISE EXCEPTION 'RUNNER: identity mismatch';
+  END IF;
+  IF public.swl_v58_runner_card(gid,6,1) IS NOT NULL THEN
+    RAISE EXCEPTION 'RUNNER: stale version accepted';
+  END IF;
+  IF public.swl_v58_runner_card(gid,7,2) IS NOT NULL
+     OR public.swl_v58_runner_card(gid,7,0) IS NOT NULL THEN
+    RAISE EXCEPTION 'RUNNER: empty or invalid base accepted';
+  END IF;
+  IF public.swl_v58_runner_card('00000000-0000-0000-0000-000000000022',1,1) IS NOT NULL THEN
+    RAISE EXCEPTION 'RUNNER: canceled game accepted';
+  END IF;
+  BEGIN
+    PERFORM public.swl_v58_public_player_stats_page(pid,NULL,'00000000-0000-0000-0000-000000000021');
+    RAISE EXCEPTION 'STATS: half cursor accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.swl_v58_public_player_stats_page(pid,NULL,NULL,now(),now()-interval '1 day');
+    RAISE EXCEPTION 'STATS: reversed dates accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  RAISE NOTICE 'Synthetic functional checks passed';
+END;
+$tests$;
