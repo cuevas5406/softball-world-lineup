@@ -59,7 +59,7 @@ BEGIN
   second_page := public.swl_v58_public_player_stats_page(
     pid,(cursor->>'date')::timestamptz,(cursor->>'id')::uuid);
   IF jsonb_array_length(second_page->'games') <> 2 OR second_page->'next' IS NOT NULL THEN
-    RAISE EXCEPTION 'STATS: second page must have 2 games and no cursor';
+    RAISE EXCEPTION 'STATS: second page expected 2 games no cursor; got games=%, next=%, cursor=%', jsonb_array_length(second_page->'games'), second_page->'next', cursor;
   END IF;
   IF (first_page->'games'->0->'game'->>'id') IS DISTINCT FROM
        '00000000-0000-0000-0000-000000000107' THEN
