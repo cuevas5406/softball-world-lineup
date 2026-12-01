@@ -2489,6 +2489,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         for (final row in rows)
           ListTile(dense: true,
             title: Text("${row['order']}. ${row['name']}"),
+            onTap: row['id'] is String ? () => _showLivePlayerStats(
+              '#${row['number'] ?? '-'} · ${row['name']}',
+              'Posición: ${row['position'] ?? '—'} · $name',
+              playerId: row['id'] as String) : null,
             subtitle: Text([
               if (row['number'] != null && row['number'] != '-') "#${row['number']}",
               if (row['position'] != null && row['position'] != 'SIN') "${row['position']}"
