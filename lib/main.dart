@@ -6,6 +6,7 @@ import 'swl_player_positions.dart';
 import 'swl_player_invitation.dart';
 import 'swl_roster_repository.dart';
 import 'swl_team_settings.dart';
+import 'swl_team_roles.dart';
 import 'swl_team_lookup.dart';
 import 'swl_live_lobby.dart';
 import 'dart:async';
@@ -1453,15 +1454,39 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
           _ => 'fan',
         });
 
+  Future<void> _openTeamRoles() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SwlTeamRoles(
+        teamId: _activeTeam?['id']?.toString(),
+        teamName: _activeTeam?['name']?.toString(),
+      ),
+    ));
+    if (!mounted) return;
+    try {
+      _applyAuthorizedTeams(await swlAuthorizedTeams());
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudieron actualizar los equipos autorizados.')),
+      );
+    }
+  }
+
   Widget _experienceMenu() => PopupMenuButton<String>(
     icon: const Icon(Icons.manage_accounts, color: Colors.amber),
     tooltip: 'Cambiar experiencia',
     initialValue: _experience,
-    onSelected: (role) => setState(() => _chosenRole = role),
+    onSelected: (role) {
+      if (role == 'team_roles') {
+        _openTeamRoles();
+      } else {
+        setState(() => _chosenRole = role);
+      }
+    },
     itemBuilder: (_) => const [
       PopupMenuItem(value: 'manager', child: Text('Mánager')),
       PopupMenuItem(value: 'player', child: Text('Pelotero')),
       PopupMenuItem(value: 'fan', child: Text('Fanático')),
+      PopupMenuItem(value: 'team_roles', child: Text('Administración de equipos')),
     ],
   );
 
