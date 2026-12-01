@@ -598,6 +598,31 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         List<String>? ids,
       ) async {
         if (ids != null && ids.isEmpty) return [];
+        if (section == 'SCHEDULED') {
+          final schedule = await _client.rpc('swl_v58_confirmed_schedule')
+              .select('game_id,scheduled_at,stadium')
+              .order('scheduled_at').order('game_id')
+              .timeout(const Duration(seconds: 12));
+          final metadata = {for (final row in schedule) row['game_id']: row};
+          if (metadata.isEmpty) return [];
+          final games = <Map<String, dynamic>>[];
+          final keys = metadata.keys.cast<String>().toList();
+          for (var i = 0; i < keys.length; i += 60) {
+            var scheduledQuery = _client.from('swl_live_games')
+                .select('id,home_team_id,away_team_id,status')
+                .eq('status', 'SCHEDULED')
+                .inFilter('id', keys.skip(i).take(60).toList());
+            if (ids != null) {
+              final teams = ids.join(',');
+              scheduledQuery = scheduledQuery.or('home_team_id.in.($teams),away_team_id.in.($teams)');
+            }
+            final rows = await scheduledQuery.timeout(const Duration(seconds: 12));
+            games.addAll(rows.map((row) => {...row, ...metadata[row['id']]!}));
+          }
+          final order = {for (var i = 0; i < keys.length; i++) keys[i]: i};
+          games.sort((a,b) => order[a['id']]!.compareTo(order[b['id']]!));
+          return games.skip(from).take(30).toList();
+        }
         var query = _client
             .from('swl_live_games')
             .select(
@@ -717,6 +742,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           spacing: 8,
           children: [
             for (final (value, label) in [
+              ('SCHEDULED', 'Próximos'),
               ('IN_PROGRESS', 'En vivo'),
               ('OFFICIAL', 'Resultados'),
               ('favorite', 'Favoritos'),
@@ -826,10 +852,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                                 ? 'Todavía no tienes equipos favoritos.'
                                 : _section == 'IN_PROGRESS'
                                     ? 'No hay partidos en vivo de tus equipos favoritos.'
-                                    : 'No hay resultados de tus equipos favoritos.')
+                                    : _section == 'SCHEDULED' ? 'No hay próximos partidos confirmados de tus equipos favoritos.' : 'No hay resultados de tus equipos favoritos.')
                             : _section == 'IN_PROGRESS'
                                 ? 'No hay partidos en vivo.'
-                                : 'Aún no hay resultados oficiales.',
+                                : _section == 'SCHEDULED' ? 'No hay próximos partidos confirmados.' : 'Aún no hay resultados oficiales.',
                       ),
                     ),
                   for (final row in games) _gameTile(row),
@@ -854,6 +880,8 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         _favorites.containsKey('team:${row['home_team_id']}') ||
         _favorites.containsKey('team:${row['away_team_id']}');
     final official = row['status'] == 'OFFICIAL';
+    final scheduled = row['status'] == 'SCHEDULED';
+    final date = DateTime.tryParse(row['scheduled_at']?.toString() ?? '')?.toLocal();
     Widget side(Map<String, dynamic>? team, Object? runs, String label) =>
         Expanded(child: Column(children: [
           SwlTeamBadge(url: swlTeamLogo(team), size: 42),
@@ -870,17 +898,17 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       color: const Color(0xFF16202C),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => _openGame(row['id'] as String),
+        onTap: scheduled ? null : () => _openGame(row['id'] as String),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(children: [
             Row(children: [
-              Text(official ? 'RESULTADO OFICIAL' : 'EN VIVO',
+              Text(scheduled ? 'CONFIRMADO' : official ? 'RESULTADO OFICIAL' : 'EN VIVO',
                 style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w900)),
               const Spacer(),
               if (favored) const Icon(Icons.star, color: Colors.amber, size: 18),
               const SizedBox(width: 6),
-              Text('${row['game_pin']}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              Text(scheduled ? '' : '${row['game_pin']}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
             ]),
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -889,7 +917,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               side(home, row['home_runs'], 'Local'),
             ]),
             const Divider(),
-            Text(official
+            Text(scheduled
+                ? '${date == null ? "Fecha por confirmar" : MaterialLocalizations.of(context).formatFullDate(date) + " · " + MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))} · ${row['stadium'] ?? "Estadio por confirmar"}'
+                : official
                 ? (swlFinishLabelFromGame(row) ?? 'Final')
                 : "${row['is_top'] == true ? 'Alta' : row['is_top'] == false ? 'Baja' : 'Entrada'} ${row['inning']}",
               textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
