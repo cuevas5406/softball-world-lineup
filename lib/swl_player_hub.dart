@@ -669,11 +669,15 @@ class _PlayerIdentity extends StatelessWidget {
           begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: [Color(0xff252e3a), Color(0xff141b25), Color(0xff0e131b)],
         ),
-        border: const Border(left: BorderSide(color: _red, width: 4),
-          top: BorderSide(color: _line), right: BorderSide(color: _line), bottom: BorderSide(color: _line)),
+        border: Border.all(color: _line),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(children: [
+        Container(
+          width: 3, height: 57,
+          decoration: BoxDecoration(color: _red, borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 10),
         Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
