@@ -27,10 +27,12 @@ class SwlPlayerInvitationDialog extends StatefulWidget {
   const SwlPlayerInvitationDialog({
     super.key,
     required this.playerName,
+    required this.playerCode,
     required this.run,
   });
 
   final String playerName;
+  final String playerCode;
   final SwlInvitationAction run;
 
   @override
@@ -42,7 +44,6 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
   final _email = TextEditingController();
   String? _state;
   String? _error;
-  String? _token;
   bool _busy = true;
 
   @override
@@ -61,14 +62,12 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
     setState(() {
       _busy = true;
       _error = null;
-      if (action != 'status') _token = null;
     });
     try {
       final result = await widget.run(action, action == 'issue' ? _email.text.trim() : null);
       if (!mounted) return;
       setState(() {
         _state = result['state'] as String?;
-        _token = result['token'] as String?;
       });
     } catch (error) {
       if (!mounted) return;
@@ -85,18 +84,18 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
     }
   }
 
-  Future<void> _share(String token) async {
+  Future<void> _share() async {
     final uri = Uri.https('wa.me', '/', {
       'text': 'Invitación de Softball World Lineup para ${widget.playerName}. '
           'Inicia sesión con el correo verificado al que está dirigida. '
-          'En Pelotero → Vincular mi ficha pega este token de un solo uso '
-          '(vence en 24 horas): $token',
+          'En Pelotero → Vincular mi ficha introduce el código '
+          '${widget.playerCode}. La autorización vence en 24 horas.',
     });
     var opened = false;
     try {
       opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
-      // El token permanece disponible para volver a intentar el envío.
+      // El código permanece disponible para volver a intentar el envío.
     }
     if (!opened && mounted) {
       setState(() => _error = 'No se pudo abrir WhatsApp.');
@@ -134,9 +133,9 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
             child: Text(_state == 'pending' ? 'Renovar invitación' : 'Emitir invitación'),
           ),
         ],
-        if (_token case final String token)
+        if (_state == 'pending')
           OutlinedButton(
-            onPressed: _busy ? null : () => _share(token),
+            onPressed: _busy ? null : _share,
             child: const Text('Compartir por WhatsApp'),
           ),
         if (_state == 'pending')

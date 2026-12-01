@@ -10,6 +10,7 @@ void main() {
       home: Scaffold(
         body: SwlPlayerInvitationDialog(
           playerName: 'Jugador',
+          playerCode: 'SWL-0019',
           run: (action, email) async {
             calls.add((action, email));
             if (action == 'issue') return {'state': 'pending', 'token': 'test'};
@@ -44,6 +45,7 @@ void main() {
       home: Scaffold(
         body: SwlPlayerInvitationDialog(
           playerName: 'Jugador',
+          playerCode: 'SWL-0019',
           run: (_, _) async => {'state': 'linked'},
         ),
       ),

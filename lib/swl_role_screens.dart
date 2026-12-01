@@ -1,3 +1,4 @@
+import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_finish_label.dart';
 import 'dart:async';
@@ -122,16 +123,42 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   }
 
   Future<void> _claim() async {
-    final token = await _prompt(
-      'Vincular mi ficha',
-      'Invitación verificada',
-      limit: 64,
-      secret: true,
+    var digits = '';
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Vincular mi ficha'),
+          content: TextField(
+            keyboardType: TextInputType.number,
+            inputFormatters: const [SwlCodeInputFormatter()],
+            decoration: const InputDecoration(
+              labelText: 'Código deportivo',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              prefixText: swlCodePrefix,
+              hintText: '0019',
+            ),
+            onChanged: (value) => update(() => digits = value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: digits.length < 4
+                  ? null
+                  : () => Navigator.pop(dialog, swlCode(digits)),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (!mounted || token == null || token.isEmpty) return;
+    if (!mounted || code == null) return;
     await _mutate(
       () async => await _client
-          .rpc('swl_v57_claim_player', params: {'p_token': token})
+          .rpc('swl_v58_claim_player_code', params: {'p_code': code})
           .timeout(const Duration(seconds: 12)),
     );
   }
@@ -378,7 +405,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Para vincular tu ficha, solicita una invitación a un administrador que pueda verificar tu identidad.',
+                'Pide al mánager de tu equipo principal que autorice el correo de tu cuenta. Luego introduce tu código deportivo.',
               ),
               FilledButton(
                 onPressed: _busy ? null : _claim,

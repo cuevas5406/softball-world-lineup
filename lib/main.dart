@@ -559,7 +559,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     ) ?? false;
   }
 
-  Future<void> _register() async {
+  Future<void> _register({bool self = false}) async {
     if (_busy) return;
     if (_pendingRegisteredPlayer != null) {
       setState(() => _notice = 'Ya hay un registro pendiente de confirmar. Reintenta su fichaje antes de crear otro pelotero.');
@@ -583,8 +583,8 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
       setState(() => _notice = 'Selecciona un equipo autorizado antes de registrar y fichar.');
       return;
     }
-    if (!await _confirm('Registrar y fichar',
-        '¿Registrar a $first $last y ficharlo en el equipo seleccionado? Son dos operaciones; si el fichaje falla, conservaremos el ID del pelotero.')) return;
+    if (!await _confirm(self ? 'Registrar mi propia ficha' : 'Registrar y fichar',
+        self ? '¿Crear una ficha nueva para ti y vincularla a esta cuenta? Si ya tienes código SWL, pulsa Cancelar y usa Vincular mi ficha.' : '¿Registrar a $first $last y ficharlo en el equipo seleccionado? Son dos operaciones; si el fichaje falla, conservaremos el ID del pelotero.')) return;
     if (!mounted || _busy || _teamId != team) return;
     setState(() { _busy = true; _notice = null; });
     String? createdId;
@@ -593,6 +593,21 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
       final permitted = await Supabase.instance.client.rpc(
         'swl_can_manage_roster', params: {'p_team_id': team});
       if (permitted != true) throw StateError('No tienes autorización activa para administrar ese roster.');
+      if (self) {
+        final result = await Supabase.instance.client.rpc(
+          'swl_v58_register_my_player',
+          params: {
+            'p_team': team, 'p_first': first, 'p_last': last,
+            'p_jersey': _jersey.text.trim(), 'p_primary': primary,
+            'p_secondary': secondary, 'p_photo': _photo.text.trim(),
+          },
+        );
+        if (!mounted) return;
+        setState(() => _notice =
+            'Ficha vinculada a tu cuenta. Código: ${result['universal_id']}.');
+        _loadRoster();
+        return;
+      }
       final data = await Supabase.instance.client.rpc(
         secondary.isEmpty ? 'swl_register_player' : 'swl_v56_register_player_positions', params: {
         'p_first_name': first,
@@ -817,8 +832,13 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             TextField(controller: _secondaryPosition, textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(labelText: 'Posición secundaria (opcional)', hintText: 'Ej. 1B')),
             TextField(controller: _photo, decoration: const InputDecoration(labelText: 'URL de fotografía (opcional)')),
-            FilledButton.icon(onPressed: (_busy || _pendingRegisteredPlayer != null) ? null : _register,
+            FilledButton.icon(onPressed: (_busy || _pendingRegisteredPlayer != null) ? null : () => _register(),
                 icon: const Icon(Icons.person_add_alt_1), label: const Text('Registrar pelotero en LAB')),
+            OutlinedButton(
+              onPressed: (_busy || _pendingRegisteredPlayer != null)
+                  ? null : () => _register(self: true),
+              child: const Text('Registrar y vincular mi propia ficha'),
+            ),
             if (_pendingRegisteredPlayer != null) ...[
               const SizedBox(height: 8),
               SelectableText('Registro creado: ${_pendingRegisteredPlayer!['first_name']} ${_pendingRegisteredPlayer!['last_name']} · ID: ${_pendingRegisteredPlayer!['player_id']} · Código: ${_pendingRegisteredPlayer!['universal_id']}'),
@@ -2728,6 +2748,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                           context: sheetContext,
                           builder: (_) => SwlPlayerInvitationDialog(
                             playerName: name,
+                            playerCode: field('universal_id'),
                             run: (action, email) => swlRosterInvitation(
                               teamId, playerId, action, email,
                             ),
