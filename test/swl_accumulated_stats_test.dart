@@ -102,4 +102,66 @@ void main() {
       playerId: 'p', filter: all);
     expect(stats.battingLabel, '—');
   });
+  test('conserva mínimos confirmados cuando el abridor no tiene planilla histórica', () {
+    final modern = fixture('000010', 1, 3);
+    final legacy = fixture('000011', 1, 2, month: 10);
+    legacy.pitches.clear();
+    final stats = SwlAccumulatedStats([modern, legacy], playerId: 'p', filter: all);
+    expect(stats.pitchingLabel, contains('IP ≥1.0'));
+    expect(stats.pitchingLabel, contains('BF ≥3'));
+    expect(stats.pitchingLabel, contains('H —'));
+    expect(stats.pitchingLabel, contains('ERA —'));
+    expect(stats.pitchingLabel, contains('WHIP —'));
+
+    final filtered = SwlAccumulatedStats([modern, legacy], playerId: 'p',
+      filter: (from: DateTime.utc(2026, 11), until: DateTime.utc(2026, 12), teamId: 'home'));
+    expect(filtered.pitchingLabel, contains('IP 1.0'));
+    expect(filtered.pitchingLabel, contains('BF 3'));
+    expect(filtered.pitchingLabel, contains('WHIP 0.00'));
+    final rival = SwlAccumulatedStats([modern, legacy], playerId: 'p',
+      filter: (from: null, until: null, teamId: 'away'));
+    expect(rival.history, isEmpty);
+  });
+
+  test('una participación sin lanzar no contamina el acumulado de pitcheo', () {
+    final pitching = fixture('000012', 1, 3);
+    final battingOnly = fixture('000013', 1, 2);
+    battingOnly.lineups.single['defensive_positions'] = {'p': '3B'};
+    for (final row in battingOnly.pitches.where((row) => row['pitcher_id'] == 'p')) {
+      row['pitcher_id'] = 'another-pitcher';
+    }
+    battingOnly.pitches.removeWhere((row) => row['version'] == 11);
+    final stats = SwlAccumulatedStats([pitching, battingOnly], playerId: 'p', filter: all);
+    expect(stats.history, hasLength(2));
+    expect(stats.pitchingLabel, contains('IP 1.0'));
+    expect(stats.pitchingLabel, contains('WHIP 0.00'));
+    expect(SwlAccumulatedStats([battingOnly], playerId: 'p', filter: all).pitchingLabel, '—');
+  });
+
+  test('la carrera heredada sigue a su pitcher y las tasas suman outs y conteos', () {
+    final game = fixture('000014', 1, 3);
+    game.game['away_runs'] = 2;
+    game.events.addAll([
+      {'version': 7, 'inning': 1, 'event_type': 'BALL', 'batting_team_id': 'away',
+        'event_data': {'batter_id': 'runner', 'plate_appearance_completed': true}},
+      {'version': 9, 'inning': 1, 'event_type': 'HIT', 'batting_team_id': 'away',
+        'event_data': {'batter_id': 'homer', 'batter_base': 4,
+          'first_to': 0, 'runs': 2, 'scoring_player_ids': ['runner', 'homer']}},
+    ]);
+    game.events.sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
+    game.pitches.addAll([
+      {'version': 7, 'pitcher_id': 'starter', 'outs': 0,
+        'hits': 0, 'walks': 1, 'strikes_out': 0},
+      {'version': 9, 'pitcher_id': 'p', 'outs': 0,
+        'hits': 1, 'walks': 0, 'strikes_out': 0},
+    ]);
+    game.changes.add({'version': 8, 'team_id': 'home',
+      'old_pitcher_id': 'starter', 'new_pitcher_id': 'p'});
+    final stats = SwlAccumulatedStats([game], playerId: 'p', filter: all);
+    expect(stats.pitchingLabel, contains('IP 1.0 · H 1 · C 1 · CL 1 · BB 0 · K 0 · HR 1'));
+    expect(stats.pitchingLabel, contains('ERA 6.00 · WHIP 1.00 · BF 4'));
+    final starter = SwlAccumulatedStats([game], playerId: 'starter', filter: all);
+    expect(starter.pitchingLabel, contains('IP 0.0 · H 0 · C 1 · CL 1 · BB 1'));
+    expect(starter.pitchingLabel, contains('ERA — · WHIP — · BF 1'));
+  });
 }

@@ -10,7 +10,7 @@
 
 | Orden | Trabajo | Criterio de cierre |
 | --- | --- | --- |
-| 1 | Pitcheo acumulado de SWL-0019 | Partir de los juegos oficiales donde aparece como pitcher. Comparar UUID, representación, eventos y Box Score por partido con lo recibido por el perfil y con el agregador. Cubrir pitchers titulares y relevistas, IP, carreras y CL, carreras heredadas y ausencia real de datos. Registrar los partidos y los totales esperados. Preparar evidencia y pedir autorización específica si la corrección requiere escritura en LAB. |
+| 1 | Validación física del pitcheo acumulado | Contrastar el perfil con la [evidencia por partido de SWL-0019](SWL-EVIDENCIA-PITCHEO-0019.md). Revisar mínimo histórico de 16.0 IP, filtros y guiones de ERA y WHIP cuando falten datos. |
 | 2 | Rediseño del módulo Pelotero | Inicio, Estadísticas, Agenda, Mis equipos y Mi perfil funcionan como pantallas independientes desde la sesión existente. Navegación completa, estados vacíos, logos, historial y filtros que preservan identidad y representación. |
 | 3 | Tarjetas y WhatsApp | Tarjetas de estadísticas y tarjeta deportiva compartible. Verificar el contenido recibido en WhatsApp y el Box Score oficial compartido. |
 | 4 | Pruebas físicas consolidadas | Cerrar la matriz en el teléfono de Los Jodones y la tablet de Los 300 con versión, commit, juego, hora, resultado y evidencia. El propietario realiza la compilación por GitHub Actions. |

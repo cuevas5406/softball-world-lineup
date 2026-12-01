@@ -119,9 +119,9 @@ class SwlAccumulatedStats {
   final batting = List<int>.filled(11, 0);
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
   int _pitchOuts = 0;
+  bool _hasPitchingAppearance = false;
   int _hits = 0, _walks = 0;
   final _pitchColumns = <int, int>{};
-  final _partialPitchColumns = <int>{};
   final _minimumPitchColumns = <int>{};
   int _teamErrors = 0;
   bool _knownTeamErrors = true;
@@ -163,6 +163,18 @@ class SwlAccumulatedStats {
     _runsIncomplete |= box.incompleteRuns.contains(team);
     _rbiIncomplete |= box.incompleteRbi.contains(team);
     final data = box.pitching[team];
+    if (player != null &&
+        data?.containsKey(player) != true &&
+        (box.runCredit.charged[team]?.containsKey(player) != true) &&
+        !row.lineups.any((lineup) => lineup['team_id'] == team &&
+            (lineup['pitcher_id'] == player ||
+             (lineup['defensive_positions'] is Map &&
+              lineup['defensive_positions'][player] == 'P'))) &&
+        !row.changes.any((change) => change['team_id'] == team &&
+            (change['old_pitcher_id'] == player ||
+             change['new_pitcher_id'] == player)) &&
+        box.knownBattersFaced(team, player) == 0) return;
+    _hasPitchingAppearance = true;
     final raw = player == null
         ? SwlGameBoxData.total(data?.values ?? const <List<int>>[], 10)
         : data?[player];
@@ -170,24 +182,32 @@ class SwlAccumulatedStats {
     _hits += raw?[1] ?? 0;
     _walks += raw?[4] ?? 0;
     final line = box.pitchingLine(team, pitcher: player, runsAllowed: allowed is int ? allowed : 0);
-    final incomplete = box.incompletePitching.contains(team);
+    final missingRows = !box.hasCompletePitchRows(team, player);
+    const creditedColumns = {1, 4, 5, 6, 7, 8, 9};
     _outsIncomplete |= !box.hasCompletePitchingOuts(team, player);
     _whipIncomplete |= !box.hasCompleteWhipInputs(team, player);
     for (final i in const [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]) {
       final cell = line[i];
-      final value = int.tryParse(cell.startsWith('≥') ? cell.substring(1) : cell);
-      if (value != null) _pitchColumns.update(i, (n) => n + value, ifAbsent: () => value);
-      if (cell.startsWith('≥')) _minimumPitchColumns.add(i);
-      if (value == null || (i == 2 && player == null && allowed is! int) ||
-          (incomplete && const {1,4,5,6,7,8,9}.contains(i))) {
-        _partialPitchColumns.add(i);
+      final minimum = cell.startsWith('≥');
+      final value = i == 12
+          ? box.knownBattersFaced(team, player)
+          : int.tryParse(minimum ? cell.substring(1) : cell);
+      if (value != null) {
+        _pitchColumns.update(i, (n) => n + value, ifAbsent: () => value);
+      }
+      if (value == null || minimum ||
+          (i == 2 && player == null && allowed is! int) ||
+          (i == 12 && !box.hasCompleteBattersFaced(team, player)) ||
+          (missingRows && creditedColumns.contains(i))) {
+        _minimumPitchColumns.add(i);
       }
     }
   }
 
   String _pitch(int i) {
-    if (ambiguousParticipation || _partialPitchColumns.contains(i)) return '—';
-    return '${_minimumPitchColumns.contains(i) ? '≥' : ''}${_pitchColumns[i] ?? 0}';
+    final value = _pitchColumns[i] ?? 0;
+    if (_minimumPitchColumns.contains(i)) return value > 0 ? '≥$value' : '—';
+    return '$value';
   }
 
   String get battingLabel {
@@ -200,12 +220,13 @@ class SwlAccumulatedStats {
   }
 
   String get pitchingLabel {
-    if (history.isEmpty || ambiguousParticipation) return '—';
+    if (!_hasPitchingAppearance || ambiguousParticipation) return '—';
     final cl = int.tryParse(_pitch(3));
-    final outsKnown = !ambiguousParticipation && !_outsIncomplete;
+    final outsKnown = !_outsIncomplete;
     final hasOuts = outsKnown && _pitchOuts > 0;
     return [
-      'IP ${outsKnown ? SwlGameBoxData.ip(_pitchOuts) : '—'}',
+      'IP ${outsKnown ? SwlGameBoxData.ip(_pitchOuts) :
+          _pitchOuts > 0 ? '≥${SwlGameBoxData.ip(_pitchOuts)}' : '—'}',
       for (final i in const [1,2,3,4,5,6,7,8,9])
         '${SwlGameBoxData.pitchingLabels[i]} ${_pitch(i)}',
       'ERA ${hasOuts && cl != null ? (18 * cl / _pitchOuts).toStringAsFixed(2) : '—'}',

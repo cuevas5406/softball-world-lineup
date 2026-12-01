@@ -14,6 +14,7 @@ class SwlGameBoxData {
   final _teamBattersFaced = <String, int>{};
   final _unassignedBatters = <String>{};
   final _unknownBattersFaced = <String>{};
+  final _unknownPitchRows = <String, Set<String?>>{};
   final _unknownOuts = <String, Set<String?>>{};
   final _unknownBaserunners = <String, Set<String?>>{};
   final Set<String> incompleteRuns = {};
@@ -144,6 +145,8 @@ class SwlGameBoxData {
               const {'BALL', 'STRIKE', 'FOUL'}.contains(type)) &&
           !credits.containsKey(event['version'])) {
         incompletePitching.add(defense);
+        final owner = d['pitcher_id'];
+        (_unknownPitchRows[defense] ??= {}).add(owner is String ? owner : null);
       }
     }
     for (final p in pitches) {
@@ -273,10 +276,9 @@ class SwlGameBoxData {
         ? runCredit.cleanTotal(team)
         : runCredit.cleanRuns(team, pitcher);
     final hasInnings = outs > 0 && hasCompletePitchingOuts(team, pitcher);
-    final bf = _unknownBattersFaced.contains(team) ||
-            (pitcher != null && _unassignedBatters.contains(team))
-        ? '—'
-        : '${pitcher == null ? _teamBattersFaced[team] ?? 0 : _battersFaced[team]?[pitcher] ?? 0}';
+    final bf = hasCompleteBattersFaced(team, pitcher)
+        ? '${knownBattersFaced(team, pitcher)}'
+        : '—';
     return [
       ip(outs),
       '${row[1]}',
@@ -290,6 +292,17 @@ class SwlGameBoxData {
       bf,
     ];
   }
+
+  bool hasCompletePitchRows(String team, String? pitcher) =>
+      !_incomplete(_unknownPitchRows, team, pitcher);
+
+  int knownBattersFaced(String team, String? pitcher) => pitcher == null
+      ? _teamBattersFaced[team] ?? 0
+      : _battersFaced[team]?[pitcher] ?? 0;
+
+  bool hasCompleteBattersFaced(String team, String? pitcher) =>
+      !_unknownBattersFaced.contains(team) &&
+      (pitcher == null || !_unassignedBatters.contains(team));
 
   bool hasCompletePitchingOuts(String team, String? pitcher) =>
       !_incomplete(_unknownOuts, team, pitcher);
