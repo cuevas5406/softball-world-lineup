@@ -1,0 +1,48 @@
+name: SWL V5.8 - SQL aislado (sin LAB)
+on:
+  workflow_dispatch:
+  push:
+    branches: [pruebas-de-V5.8]
+    paths:
+      - '.github/workflows/swl-v58-sql-isolated.yml'
+      - 'propuestas_lab/51_agenda_v58/**'
+      - 'propuestas_lab/52_ficha_v58/**'
+permissions:
+  contents: read
+jobs:
+  sql-isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+          POSTGRES_DB: swl_isolated
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d swl_isolated"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: isolated_test_only
+      PGDATABASE: swl_isolated
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar PostgreSQL ficticio
+        run: psql -v ON_ERROR_STOP=1 -f propuestas_lab/52_ficha_v58/SWL-Fixtures-aislados.sql
+      - name: Ensayar funciones, contratos y casos ficticios con ROLLBACK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('propuestas_lab/52_ficha_v58')
+          bundle = (root/'SWL-Agenda-Fichas-ensayo-conjunto.sql').read_text()
+          checks = (root/'SWL-Fixtures-pruebas-funcionales.sql').read_text()
+          assert bundle.rstrip().endswith('ROLLBACK;')
+          bundle = bundle.rstrip()[:-len('ROLLBACK;')]
+          (root/'_run_isolated.sql').write_text(bundle + '\n' + checks + '\nROLLBACK;\n')
+          PY
+          psql -v ON_ERROR_STOP=1 -f propuestas_lab/52_ficha_v58/_run_isolated.sql
