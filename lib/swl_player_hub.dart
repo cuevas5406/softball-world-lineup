@@ -362,16 +362,26 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     ));
   }
 
+  String _agendaGroup(SwlRow game) {
+    final status = game['status']?.toString() ?? '';
+    if (status != 'SCHEDULED') return status;
+    final date = DateTime.tryParse('${game['scheduled_at']}');
+    if (date == null) return 'UNDATED';
+    return date.isBefore(widget.now ?? DateTime.now()) ? 'PAST_SCHEDULED' : 'SCHEDULED';
+  }
+
   Widget _agenda() => _page('Agenda', [
     _adaptivePair(
     _load(_schedule, (data) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (status, title, empty) in const [
         ('IN_PROGRESS', 'En vivo', 'Sin encuentros activos en tus equipos.'),
-        ('SCHEDULED', 'Próximos', 'Sin próximos encuentros visibles.'),
+        ('SCHEDULED', 'Próximos con fecha', 'Sin próximos encuentros con fecha.'),
+        ('UNDATED', 'Fecha por confirmar', 'Sin encuentros pendientes de fecha.'),
+        ('PAST_SCHEDULED', 'Programados con fecha vencida', 'Sin encuentros programados vencidos.'),
       ]) ...[
         _sectionTitle(title),
-        if (!data.games.any((game) => game['status'] == status)) ListTile(title: Text(empty)),
-        for (final game in data.games.where((game) => game['status'] == status))
+        if (!data.games.any((game) => _agendaGroup(game) == status)) ListTile(title: Text(empty)),
+        for (final game in data.games.where((game) => _agendaGroup(game) == status))
           _match(game, data.teams, boxScore: false),
       ],
     ]), retry: _retrySchedule),
