@@ -19,6 +19,10 @@ BEGIN
      OR (result->>'game_version')::bigint <> 7 THEN
     RAISE EXCEPTION 'RUNNER: identity mismatch';
   END IF;
+  -- El corredor de la base no debe confundirse con el de otra base.
+  IF (result->>'team_id') IS DISTINCT FROM '00000000-0000-0000-0000-000000000012' THEN
+    RAISE EXCEPTION 'RUNNER: batting team mismatch';
+  END IF;
   IF public.swl_v58_runner_card(gid,6,1) IS NOT NULL THEN
     RAISE EXCEPTION 'RUNNER: stale version accepted';
   END IF;
