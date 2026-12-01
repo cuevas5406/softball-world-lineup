@@ -1,0 +1,49 @@
+# Reglas y decisiones de Softball World Lineup
+
+Decisiones vigentes recogidas al cierre del bloque de roles V5.8. El [estado actual](SWL-ESTADO-ACTUAL.md) distingue la implementación de su validación.
+
+## Reglamento deportivo
+
+- Se juegan seis entradas reglamentarias. Con empate se juegan extras. El corredor fantasma parte de segunda y el anotador puede usar el último out o elegir al pelotero.
+- Súper knockout con ventaja de 15 o más en la tercera y knockout con ventaja de 10 o más en la cuarta. El equipo local conserva su turno cuando corresponda. Si el local alcanza el umbral en su turno reglamentario, se aplica el cierre automático.
+- Al terminar la alta de la sexta, si el local va ganando, el juego se cierra automáticamente. El cierre acordado se habilita desde la quinta y requiere confirmación de ambos mánagers.
+- El tercer out cambia la media entrada automáticamente. La anotación distingue sencillo, doble, triple, HR, BB, K, out, DP, sacrificio y error defensivo. Un error se carga a la defensa sin sumar hit. Un corredor retirado, incluido «Out en Home», no anota. Un tercer out forzado anula carreras de la jugada según la regla correspondiente.
+
+## Pizarra, sincronización e historial
+
+- Una pizarra oficial por encuentro. El mánager del equipo al bate anota y ambos dispositivos consultan el mismo estado oficial. El cambio de pitcher se permite al equipo que defiende.
+- El historial muestra jugadas relevantes y agrupa por media entrada. Bolas y strikes del conteo se omiten de esa lista. Al pulsar una base se debe poder identificar al corredor.
+- La actualización de la pizarra es silenciosa. «Actualizar pizarra» reconsulta estado, versión e historial ante una respuesta incierta.
+- El DP ampliado admite seleccionar corredores retirados y validar destinos. Deshacer DP debe recuperar outs, bases, carreras, turno, media entrada, estadísticas e historial.
+- La cancelación conjunta requiere solicitud y aceptación del otro mánager. Preserva el historial, libera participantes al cerrar, bloquea nuevas jugadas y excluye el encuentro de estadísticas oficiales. La vista Fanático refleja la cancelación.
+
+## Alineaciones y sustituciones
+
+- Seleccionar pelotero y después posición. Nueve titulares defensivos y bateadores 12.º y 13.º sin defensa según el formato acordado. P y DH explícitos, con opción de pitcher que batea. Registrar posición principal y secundaria mediante desplegable, incluido DH. El mánager puede asignar una posición defensiva distinta de la habitual.
+- Editar el orden al bate en el flujo de alineación. Guardar borradores automáticamente, recuperar la edición, permitir corregir confirmadas y avisar al descartar. El local puede iniciar con ambas alineaciones confirmadas.
+- Sustituir desde la pizarra en el turno oficial. Excluir por UUID a peloteros alineados. Un pelotero no puede representar a ambos equipos ni disputar dos partidos activos a la vez. Quien sale por sustitución conserva su vínculo con el encuentro hasta el cierre.
+- Identificar conflictos por nombre, dorsal y código SWL. Distinguir rival u otro partido e indicar equipo y código de juego cuando sea visible. «Corregir mi alineación» permite reemplazar solo a los afectados y conserva orden, P y DH.
+- Un pelotero tiene equipo raíz y puede reforzar otros equipos. Las reglas de disponibilidad y simultaneidad se aplican también a refuerzos.
+
+## Identidad, roles y titularidad
+
+- Una cuenta por persona y una ficha deportiva vinculada por cuenta. Identidad deportiva y cuenta tienen UUID propios. El código SWL de pelotero es permanente y consecutivo, con prefijo visible y ceros iniciales. Alta y canje son operaciones distintas. El canje consume la autorización vigente, conserva el código y verifica cuenta, correo confirmado y ficha en el servidor. El usuario introduce el código SWL en el flujo vigente. La compatibilidad con invitaciones anteriores corresponde al flujo legado.
+- Mánager, Pelotero y Fanático son experiencias independientes dentro de la misma sesión. El acceso efectivo de mánager depende del nombramiento activo por equipo. Retirar ese rol conserva ficha, permisos de otros equipos y acceso deportivo legítimo.
+- Máximo de dos mánagers activos por equipo. Se admiten nombramientos permanentes y temporales con vencimiento, invitación y aceptación, renuncia, revocación y transferencia de titularidad. El titular inicial se resuelve entre administradores activos, con prioridad al creador. La transferencia se hace efectiva al aceptar y preserva la autoría histórica.
+- Los relevos de partidos abiertos actualizan la asignación administrativa conservando versión deportiva, tanteo e historial. La caducidad bloquea al temporal y el titular puede recuperar la asignación. Las decisiones deportivas pendientes o conflictos de representación pueden impedir el relevo.
+
+## Estadísticas y experiencia
+
+- Box Score independiente de Alineaciones y actualizado en vivo. Incluye titulares y sustitutos, seis columnas de entrada iniciales más las extras, encabezados fijos y lanzadores en orden de entrada. Distingue evidencia ausente de cero y muestra «Sin receptor asignado» cuando corresponde.
+- Los acumulados usan partidos oficiales, representación histórica y conteos por UUID. Los totales de pitcheo respetan el pitcher responsable de corredores heredados. La captura de posición y errores colectivos es independiente de PO, asistencias y errores defensivos individuales, que requieren evidencia propia.
+- Fanático tiene En vivo, Resultados y Favoritos; la pizarra es de solo lectura e incluye Jugadas, Alineaciones y Estadísticas. Mostrar logos, separar favoritos de equipos y peloteros, priorizar equipos favoritos, permitir filtros y destacar al bateador favorito.
+- «Mi Equipo» y «Mis equipos» se gestionan por separado. Al pulsar el nombre se abre la administración de nombre, colores y logo. El logo admite galería, vista previa, cambio o retiro. Los campos de búsqueda completan el prefijo SWL para que baste ingresar el número.
+- Mantener la identidad visual elegida con amarillo brillante, blanco, base negra o azul oscuro y rayas laterales rojas. Compartir Box Score y tarjeta deportiva por WhatsApp. El módulo Pelotero tendrá Inicio, Estadísticas, Agenda, Mis equipos y Mi perfil como pantallas independientes.
+
+## Seguridad y protocolo de trabajo
+
+- Implementar sobre el Flutter y SQL reales de la rama activa. Preservar V5.7 cerrada y producción. Google AI Studio solo entra en el flujo si el propietario lo solicita.
+- Cambios en Supabase o ejecución SQL de escritura requieren autorización expresa. Verificar destino, rama, commit, archivo y SHA-256 autorizados. Las propuestas individuales que sirven de referencia a un archivo conjunto conservan ese carácter.
+- Una transacción de instalación usa fixtures aislados con SAVEPOINT, controles de integridad antes de COMMIT y verificación posterior. Ante un fallo, ROLLBACK y detener la ejecución. Preservar partidos, estadísticas, identidades, códigos y secuencias. Mantener propietarios y permisos ajenos al cambio y excluir las secuencias internas de Auth del reinicio.
+- Los permisos se aplican en el servidor. Comprobar RLS, permisos efectivos de RPC por rol y auditoría en operaciones de identidad y administración. Mantener datos privados fuera de páginas públicas y secretos fuera del repositorio.
+- Pruebas en repositorio y PostgreSQL aislado según el cambio. Informar qué se ejecutó, qué pasó y qué queda por validar. El propietario compila APK mediante GitHub Actions. La documentación por sí sola no requiere compilación.

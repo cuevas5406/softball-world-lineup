@@ -1,0 +1,45 @@
+# Estado actual de Softball World Lineup
+
+Corte del 30 de noviembre de 2026, hora de República Dominicana. Repositorio `cuevas5406/softball-world-lineup`, rama `pruebas-de-V5.8`, base funcional [d4f1942](https://github.com/cuevas5406/softball-world-lineup/commit/d4f1942fd00b6c738802b6693300b5f4c8f36d69). LAB `wgeziptdoabyicufnrfk`. Véanse las [decisiones](SWL-REGLAS-Y-DECISIONES.md) y la [hoja de ruta](SWL-HOJA-DE-RUTA.md).
+
+## Arquitectura y SWL Core Engine
+
+| Capa | Responsabilidad | Referencias |
+| --- | --- | --- |
+| Flutter y Dart para Android | Sesión, navegación por experiencia, Agenda, equipos, roster, alineaciones, pizarra, Box Score y perfiles | [lib](../../lib) |
+| PostgreSQL en Supabase | Datos persistentes, autorización por equipo, RPC transaccionales, historial, identidades y nombramientos | [Propuestas y pruebas SQL](../../propuestas_lab) |
+| Supabase Auth y Realtime | Identidad de cuenta y avisos de cambios. Flutter vuelve a consultar el estado oficial para sincronizar dispositivos | [Lobby en vivo](../../lib/swl_live_lobby.dart) |
+| GitHub Actions | Pruebas Flutter y contratos Python. Compilación Android por el propietario | [Workflows](../../.github/workflows) |
+
+El SWL Core Engine es el conjunto de RPC deportivas y reglas Flutter que comparten la pizarra, el historial y el Box Score. El servidor valida permisos, versión, turno y estado del partido al aceptar jugadas. Una jugada puede actualizar marcador, bases, outs, turno, media entrada, estadísticas e historial como parte de la misma operación. Flutter prepara la interacción y presenta el estado oficial. Realtime dispara la lectura y un relevo de mánager requiere refrescar permisos incluso si la versión deportiva sigue igual. Las estadísticas acumuladas agregan conteos del Box Score oficial por partido e identidad, con soporte de períodos y representación histórica. [Reglas deportivas](../../lib/swl_play_rules.dart) · [Box Score oficial](../../lib/swl_official_box_score.dart) · [Estadísticas acumuladas](../../lib/swl_accumulated_stats.dart)
+
+## Versiones y funcionalidades
+
+| Versión | Estado y alcance |
+| --- | --- |
+| V5.2 a V5.5 | Iteraciones de anotación, corredores, historial, alineaciones y sincronización. Antecedentes del motor actual. |
+| V5.6 | Pizarra única, permiso del equipo al bate, cambio de mitad automático, doble play y sacrificio, alineaciones con P/DH y posiciones secundarias, inicio de partido y cierres reglamentarios. |
+| V5.7 | Cerrada. Agenda y retos, elegibilidad por UUID, sustituciones en vivo, cambio de pitcher, cancelación conjunta, modo Fanático, Box Score separado, DP ampliado y deshacer, e historial sincronizado. |
+| V5.8 | Rama activa. Flutter incorpora perfiles deportivos, filtros, estadísticas acumuladas, vinculación por código y administración de roles. LAB tiene instalada la transacción conjunta de roles y códigos. El acumulado de pitcheo de SWL-0019 sigue como incidencia abierta. |
+
+Entre las correcciones probadas en etapas anteriores están la columna ambigua del error defensivo, el selector que abría en el turno 1, la RPC faltante de cambio de pitcher, las duplicidades entre alineaciones y la reconstrucción del Box Score para carreras, entradas de pitcheo y orden de lanzadores. Se corrigió la ruta de cierre automático y queda por reproducir el caso físico de súper knockout que falló en 3.ª baja con marcador 16–1.
+
+## Registro de instalaciones y evidencia
+
+| Bloque | Estado | Referencia |
+| --- | --- | --- |
+| Roles y códigos V5.8 | COMMIT confirmado en LAB. Instaladas `swl_v58_claim_player_code`, `swl_v58_register_my_player`, `swl_v58_team_roles`, `swl_v58_change_team_role` y `swl_private.team_owner`. RPC ejecutables por `authenticated` y denegadas a `anon`. | [SQL exacto en d4f1942](https://github.com/cuevas5406/softball-world-lineup/blob/d4f1942fd00b6c738802b6693300b5f4c8f36d69/propuestas_lab/50_roles_v58/SWL-Roles-y-Codigos-transaccion-LAB.sql). SHA-256 `37870566749b75c78f310fb3282eb41c5837bf6b53ea194ab2f51f48bf8d1b74`. |
+| Intento original de roles y códigos | ROLLBACK confirmado por `42501` al intentar reiniciar una secuencia propiedad de Supabase Auth. Reemplazado por el commit anterior. | [SQL original en 3451974](https://github.com/cuevas5406/softball-world-lineup/blob/3451974efe1fd1dd67f598d7c8094533c793da39/propuestas_lab/50_roles_v58/SWL-Roles-y-Codigos-transaccion-LAB.sql). SHA-256 `bea5e84a07ea7fef4b20976e3eb89288ae769b0ee1e0ab983632e568df16da9a`. |
+| Base de vinculación V5.8 | Presencia confirmada por las dependencias verificadas durante el COMMIT conjunto y por la identidad vinculada. Commit exacto y SHA-256 de la ejecución histórica por conciliar. | [Base de vinculación](../../propuestas_lab/48_vinculacion_v58) |
+| RPC deportivas y administración V5.7 | Operación registrada en LAB para cambio de pitcher, cancelación conjunta, Box Score, DP y deshacer. La referencia de archivo instalado, commit y huella requiere evidencia por intervención. | [Historial SQL del repositorio](../../propuestas_lab) |
+| Estadísticas V5.8 | El repositorio documenta prueba en PostgreSQL aislado. Su instalación en LAB no está acreditada por el COMMIT de roles. Confirmar disponibilidad y fuente efectiva durante el diagnóstico de SWL-0019. | [Propuesta y pruebas de estadísticas](../../propuestas_lab/47_estadisticas_v58) |
+
+El archivo conjunto pasó las pruebas de autorización y deporte y los controles de integridad de 29 tablas antes del COMMIT. Revirtió los fixtures con SAVEPOINT y restauró las secuencias de código de pelotero, auditoría de administración y eventos de juego. Las secuencias de Auth quedaron fuera del reinicio. Las huellas de los 18 partidos y del conjunto de identidades deportivas coincidieron antes y después. SWL-0019 sigue vinculado a la cuenta fundadora de Los Jodones.
+
+## Pruebas y continuidad
+
+- Flutter V5.8, último corte funcional reportado: 253 pruebas aprobadas y 40 hallazgos de `flutter analyze`. El conteo de análisis se registra por separado de las pruebas.
+- Python: 79 contratos aprobados durante la corrección de roles y códigos.
+- PostgreSQL aislado: reproducción del 42501 original, COMMIT corregido y ROLLBACK forzado. LAB: pruebas incluidas en el SQL autorizado y verificación posterior de RPC, permisos, titularidad e integridad.
+- Pruebas físicas V5.7: teléfono de Los Jodones y tablet de Los 300 mostraron marcador, conteo, outs y cambio de mitad consistentes. Se confirmó que solo anota el mánager del equipo al bate. Hubo validación reportada del flujo Fanático y del cierre/estadísticas. La confirmación específica del archivo compartido por WhatsApp y los flujos nuevos de roles sigue por registrar.
+- Punto exacto de continuación: diagnosticar por qué SWL-0019 muestra el pitcheo acumulado vacío. Comparar primero evidencia oficial por partido y UUID con la proyección del Box Score y el agregador Flutter. Continuar con el módulo Pelotero y una sesión física consolidada según la [hoja de ruta](SWL-HOJA-DE-RUTA.md).
