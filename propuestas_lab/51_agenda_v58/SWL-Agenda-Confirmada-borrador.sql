@@ -1,15 +1,17 @@
 -- PROPUESTA LAB. No ejecutar sin autorización expresa.
 BEGIN;
 CREATE FUNCTION public.swl_v58_confirmed_schedule()
-RETURNS TABLE(game_id uuid, scheduled_at timestamptz, stadium text)
+RETURNS TABLE(challenge_id uuid, game_id uuid, home_team_id uuid, away_team_id uuid, scheduled_at timestamptz, stadium text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
- SELECT DISTINCT ON (g.id) g.id, c.scheduled_at, c.stadium::text
- FROM public.swl_live_games g
- JOIN public.swl_v56_challenges c ON c.game_id = g.id
+ SELECT c.id, c.game_id, c.home_team_id, c.away_team_id, c.scheduled_at, c.stadium::text
+ FROM public.swl_v56_challenges c
+ LEFT JOIN public.swl_live_games g ON g.id = c.game_id
  WHERE auth.uid() IS NOT NULL
-   AND g.status = 'SCHEDULED' AND c.status = 'ACCEPTED'
- ORDER BY g.id, c.scheduled_at DESC NULLS LAST
+   AND c.status = 'ACCEPTED'
+   AND c.away_team_id IS NOT NULL
+   AND (c.game_id IS NULL OR g.status = 'SCHEDULED')
+ ORDER BY c.scheduled_at, c.id
 $$;
 REVOKE ALL ON FUNCTION public.swl_v58_confirmed_schedule() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.swl_v58_confirmed_schedule() TO authenticated;
