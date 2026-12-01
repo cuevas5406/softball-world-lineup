@@ -56,7 +56,23 @@ class SwlStatsRepository {
         matches.add(SwlOfficialStatsGame.fromJson(SwlRow.from(row)));
       }
       final next = page['next'];
-      if (next is! Map) return SwlStatsProfile(matches, teams, playerId: playerId);
+      if (next is! Map) {
+        final ids = {...teams.keys, ...matches.expand((game) => game.teams)}.toList();
+        try {
+          for (var offset = 0; offset < ids.length; offset += 60) {
+            final rows = await swlQueryTeams((columns) async => await client.from('teams')
+                .select(columns).inFilter('id', ids.skip(offset).take(60).toList())
+                .timeout(const Duration(seconds: 10)));
+            for (final row in rows) {
+              final id = row['id'] as String;
+              teams[id] = {...?teams[id], ...row};
+            }
+          }
+        } catch (_) {
+          // Los datos visuales no deben impedir consultar estadísticas oficiales.
+        }
+        return SwlStatsProfile(matches, teams, playerId: playerId);
+      }
       final nextDate = next['date'] as String;
       final nextId = next['id'] as String;
       if (nextDate == beforeDate && nextId == beforeId) {
