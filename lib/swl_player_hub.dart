@@ -723,6 +723,16 @@ class _SwlSharePlayerCard extends StatefulWidget {
 class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   final _boundary = GlobalKey();
   bool _sharing = false;
+  late bool _pitching = widget.profile['position'] == 'P' ||
+      widget.profile['secondary_position'] == 'P';
+
+  Widget _specialtyMetrics() {
+    final metrics = _metrics(_pitching ? widget.stats.pitchingLabel : widget.stats.battingLabel);
+    final labels = _pitching
+        ? const ['ERA', 'WHIP', 'IP', 'K', 'H', 'BF']
+        : const ['AVE', 'HR', 'H', 'CE', 'CA', 'BB'];
+    return _metricGrid([for (final label in labels) (label, metrics[label] ?? '—')]);
+  }
 
   Future<void> _share(BuildContext buttonContext) async {
     final box = buttonContext.findRenderObject() as RenderBox?;
@@ -766,6 +776,15 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   Widget build(BuildContext context) => Center(child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 482),
     child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
+      SegmentedButton<bool>(
+        segments: const [
+          ButtonSegment(value: false, label: Text('Bateo')),
+          ButtonSegment(value: true, label: Text('Pitcheo')),
+        ],
+        selected: {_pitching},
+        onSelectionChanged: _sharing ? null : (value) => setState(() => _pitching = value.first),
+      ),
+      const SizedBox(height: 12),
       RepaintBoundary(
         key: _boundary,
         child: Material(
@@ -786,7 +805,9 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
               const SizedBox(height: 12),
               Text('Rendimiento oficial · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              _highlightCards(widget.stats),
+              Text(_pitching ? 'PITCHEO' : 'BATEO', style: const TextStyle(color: _yellow, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              _specialtyMetrics(),
               const SizedBox(height: 8),
               const Text('≥ Mínimo confirmado · — Dato insuficiente', style: TextStyle(color: _muted, fontSize: 11)),
               const SizedBox(height: 10),
