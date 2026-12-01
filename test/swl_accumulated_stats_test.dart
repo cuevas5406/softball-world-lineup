@@ -184,4 +184,28 @@ void main() {
     expect(filtered.multiHomeRunGames, 0);
   });
 
+  test('logros de ponches cuentan partidos oficiales sin duplicarlos', () {
+    SwlOfficialStatsGame strikeoutGame(String id, int count, {String status = 'OFFICIAL'}) {
+      final game = fixture(id, 0, 0, status: status);
+      game.events.clear();
+      game.pitches.clear();
+      for (var i = 0; i < count; i++) {
+        game.events.add({'version': i + 1, 'inning': i ~/ 3 + 1,
+          'event_type': 'STRIKE', 'batting_team_id': 'away',
+          'event_data': {'batter_id': 'opponent-$i', 'plate_appearance_completed': true}});
+        game.pitches.add({'version': i + 1, 'pitcher_id': 'p',
+          'outs': 1, 'hits': 0, 'walks': 0, 'strikes_out': 1});
+      }
+      game.game['inning'] = (count + 2) ~/ 3;
+      return game;
+    }
+    final five = strikeoutGame('000030', 5);
+    final ten = strikeoutGame('000031', 10);
+    final stats = SwlAccumulatedStats([five, five, ten,
+      strikeoutGame('000032', 10, status: 'CANCELLED')],
+      playerId: 'p', filter: all);
+    expect(stats.fiveStrikeoutGames, 2);
+    expect(stats.tenStrikeoutGames, 1);
+  });
+
 }
