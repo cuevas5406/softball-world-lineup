@@ -208,6 +208,17 @@ void main() {
     final logo = find.byWidgetPredicate((widget) =>
         widget is Image && widget.image is AssetImage);
     expect(logo, findsOneWidget);
+    // Asset decoding uses real asynchronous I/O even without screenshot export.
+    final logoWidget = tester.widget<Image>(logo);
+    final logoContext = tester.element(logo);
+    await tester.runAsync(() async {
+      Object? decodeError;
+      await precacheImage(logoWidget.image, logoContext,
+        onError: (error, _) => decodeError = error,
+      ).timeout(const Duration(seconds: 10));
+      expect(decodeError, isNull, reason: 'El logo SWL debe decodificarse');
+    });
+    await tester.pumpAndSettle();
     expect(tester.widget<RawImage>(
       find.descendant(of: logo, matching: find.byType(RawImage)),
     ).image, isNotNull);
