@@ -694,8 +694,12 @@ class _PlayerIdentity extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (official?['name'] != null)
-            Text('${official!['name']}'.toUpperCase(),
-              style: const TextStyle(color: _muted, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
+            Row(children: [
+              SwlTeamBadge(url: swlTeamLogo(official), size: 26),
+              const SizedBox(width: 7),
+              Expanded(child: Text('${official!['name']}'.toUpperCase(),
+                style: const TextStyle(color: _muted, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800))),
+            ]),
           Text(name.isEmpty ? 'Pelotero' : name, style: TextStyle(fontSize: card ? 23 : 27,
             height: 1.05, letterSpacing: -.7, fontWeight: FontWeight.w900)),
           const SizedBox(height: 7),
@@ -742,6 +746,14 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
       final photo = widget.profile['photo'];
       if (photo is String) {
         await precacheImage(NetworkImage(photo), context, onError: (_, _) {})
+            .timeout(const Duration(seconds: 5), onTimeout: () {});
+      }
+      if (!mounted) return;
+      final official = swlRows(widget.profile['teams'])
+          .where((team) => team['refuerzo'] != true).firstOrNull;
+      final logo = swlTeamLogo(official);
+      if (logo != null && logo.isNotEmpty) {
+        await precacheImage(NetworkImage(logo), context, onError: (_, _) {})
             .timeout(const Duration(seconds: 5), onTimeout: () {});
       }
       if (!mounted) return;
