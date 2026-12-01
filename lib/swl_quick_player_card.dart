@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'swl_accumulated_stats.dart';
 import 'swl_stats_profiles.dart';
+import 'swl_team_lookup.dart';
 
 Future<void> swlShowQuickPlayerCard(
   BuildContext context, {
@@ -8,18 +9,20 @@ Future<void> swlShowQuickPlayerCard(
   required String matchStats,
   required Future<SwlStatsProfile> Function()? load,
   Future<Map<String, dynamic>?> Function()? loadIdentity,
+  String? teamLogo,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity),
+    builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity, teamLogo: teamLogo),
   );
 }
 
 class _QuickPlayerCard extends StatefulWidget {
-  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity});
+  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo});
   final String name, matchStats;
+  final String? teamLogo;
   final Future<Map<String, dynamic>?> Function()? loadIdentity;
   final Future<SwlStatsProfile> Function()? load;
   @override
@@ -93,7 +96,7 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
         padding: const EdgeInsets.all(20),
         children: [
           Row(children: [
-            const Icon(Icons.sports_baseball, color: Colors.amber),
+            SwlTeamBadge(url: widget.teamLogo, size: 44),
             const SizedBox(width: 10),
             Expanded(child: Text(widget.name, style: Theme.of(context).textTheme.headlineSmall)),
             IconButton(tooltip: 'Cerrar ficha', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
