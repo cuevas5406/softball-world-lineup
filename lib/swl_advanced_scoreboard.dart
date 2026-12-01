@@ -2287,7 +2287,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     child: InkWell(
                       onTap: widget.liveSnapshot == null ? _showBatterDetailsModal : !syncedBatter ? null :
                           () => _showLivePlayerStats(batter.name,
-                            'AB ${batter.ab} · H ${batter.hits} · RBI ${batter.rbi} · SF ${batter.sacrifices} · BB ${batter.bb}', playerId: batter.playerId),
+                            'AB ${batter.ab} · H ${batter.hits} · RBI ${batter.rbi} · SF ${batter.sacrifices} · BB ${batter.bb}', playerId: batter.playerId, teamLogo: isTopInning ? widget.awayLogo : widget.homeLogo),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
@@ -2338,7 +2338,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                           () => _showLivePlayerStats(pitcher.name,
                            _pitchingConfirmed ? '${pitcher.ip} IP · ${pitcher.strikeouts} K · ${pitcher.walks} BB · ${pitcher.hitsAllowed} H\n${pitcher.pitchLine ?? 'Pitcheos sin datos'}' :
                               'Faltan datos de pitcheo de este partido.',
-                           playerId: _lastLineupRefreshVersion == _currentLiveSnapshot?.version ? pitcher.playerId : null),
+                           playerId: _lastLineupRefreshVersion == _currentLiveSnapshot?.version ? pitcher.playerId : null, teamLogo: isTopInning ? widget.homeLogo : widget.awayLogo),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
@@ -2494,7 +2494,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             onTap: row['id'] is String ? () => _showLivePlayerStats(
               '#${row['number'] ?? '-'} · ${row['name']}',
               'Posición: ${row['position'] ?? '—'} · $name',
-              playerId: row['id'] as String) : null,
+              playerId: row['id'] as String, teamLogo: _spectatorHome ? widget.homeLogo : widget.awayLogo) : null,
             subtitle: Text([
               if (row['number'] != null && row['number'] != '-') "#${row['number']}",
               if (row['position'] != null && row['position'] != 'SIN') "${row['position']}"
@@ -3238,8 +3238,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }
   }
 
-  void _showLivePlayerStats(String name, String stats, {String? playerId}) {
-    unawaited(swlShowQuickPlayerCard(context, name: name, matchStats: stats,
+  void _showLivePlayerStats(String name, String stats, {String? playerId, String? teamLogo}) {
+    unawaited(swlShowQuickPlayerCard(context, name: name, matchStats: stats, teamLogo: teamLogo,
       loadIdentity: playerId == null ? null : () async {
         final row = await Supabase.instance.client.from('players')
             .select('universal_id,jersey_number').eq('id', playerId)
