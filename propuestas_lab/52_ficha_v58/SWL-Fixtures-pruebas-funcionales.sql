@@ -163,7 +163,27 @@ BEGIN
     PERFORM public.swl_v58_confirmed_schedule();
   EXCEPTION WHEN insufficient_privilege THEN denied := true;
   END;
+  IF NOT denied THEN
+    EXECUTE 'RESET ROLE';
+    RAISE EXCEPTION 'ROLE: anon executed confirmed schedule';
+  END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.swl_v58_runner_card(
+      '00000000-0000-0000-0000-000000000021',7,1);
+  EXCEPTION WHEN insufficient_privilege THEN denied := true;
+  END;
+  IF NOT denied THEN
+    EXECUTE 'RESET ROLE';
+    RAISE EXCEPTION 'ROLE: anon executed runner card';
+  END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.swl_v58_public_player_stats_page(
+      '00000000-0000-0000-0000-000000000001');
+  EXCEPTION WHEN insufficient_privilege THEN denied := true;
+  END;
   EXECUTE 'RESET ROLE';
-  IF NOT denied THEN RAISE EXCEPTION 'ROLE: anon executed confirmed schedule'; END IF;
+  IF NOT denied THEN RAISE EXCEPTION 'ROLE: anon executed player stats'; END IF;
 END;
 $roles$;
