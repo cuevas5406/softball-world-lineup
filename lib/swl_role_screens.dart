@@ -360,7 +360,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       for (final row in games)
         if (row['status'] == 'SCHEDULED' && row['id'] is String) row['id'] as String,
     ];
-    final dates = <String, String>{};
+    final confirmed = <String, Map<String, dynamic>>{};
     await Future.wait<void>([
       if (rivals.isNotEmpty) () async {
         final ids = rivals.toList();
@@ -377,12 +377,13 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         try {
           for (var offset = 0; offset < scheduled.length; offset += pageSize) {
             final rows = await _client.from('swl_v56_challenges')
-                .select('game_id,scheduled_at')
+                .select('game_id,scheduled_at,stadium')
+                .eq('status', 'ACCEPTED')
                 .inFilter('game_id', scheduled.skip(offset).take(pageSize).toList())
                 .timeout(const Duration(seconds: 8));
             for (final row in rows) {
               if (row['game_id'] case final String id) {
-                if (row['scheduled_at'] case final String date) dates[id] = date;
+                confirmed[id] = row;
               }
             }
           }
@@ -395,7 +396,10 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     ]);
     return (games: [
       for (final game in games)
-        {...game, if (dates.containsKey(game['id'])) 'scheduled_at': dates[game['id']]},
+        if (game['status'] == 'IN_PROGRESS' || confirmed.containsKey(game['id']))
+          {...game, if (confirmed[game['id']] case final metadata?) ...{
+            'scheduled_at': metadata['scheduled_at'], 'stadium': metadata['stadium'],
+          }},
     ], teams: teams);
   }
 
