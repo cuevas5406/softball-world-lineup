@@ -178,7 +178,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   });
 
   Widget _home() => _page('Inicio', [
-    _PlayerIdentity(profile: widget.profile),
+    _load(_teams, (memberships) => _PlayerIdentity(
+        profile: {...widget.profile, 'teams': memberships}),
+        retry: _retryTeams, fallback: _PlayerIdentity(profile: widget.profile)),
     const SizedBox(height: 20),
     _adaptivePair(
       _load(_stats, (source) {
@@ -467,7 +469,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
 
   Widget _profile() => _page('Mi perfil', [
     _adaptivePair(
-      _PlayerIdentity(profile: widget.profile),
+      _load(_teams, (memberships) => _PlayerIdentity(
+        profile: {...widget.profile, 'teams': memberships}),
+        retry: _retryTeams, fallback: _PlayerIdentity(profile: widget.profile)),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if ((widget.profile['bio']?.toString() ?? '').trim().isNotEmpty)
           Card(child: ListTile(title: const Text('Sobre mí'), subtitle: Text(widget.profile['bio'].toString()))),
@@ -490,11 +494,11 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       child: Scaffold(
         backgroundColor: swlPlayerSurface,
         appBar: AppBar(title: const Text('Tarjeta deportiva')),
-        body: _load(_stats, (source) => _SwlSharePlayerCard(
-          profile: widget.profile,
+        body: _load(_stats, (source) => _load(_teams, (memberships) => _SwlSharePlayerCard(
+          profile: {...widget.profile, 'teams': memberships},
           period: _periodCaption(period, filter, date, source.teams),
           stats: _aggregate(source, filter),
-        ), retry: () {
+        ), retry: _retryTeams), retry: () {
           Navigator.of(context).pop();
           _retryStats();
         }),
