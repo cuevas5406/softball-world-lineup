@@ -40,9 +40,10 @@ jobs:
           from pathlib import Path
           root = Path('propuestas_lab/52_ficha_v58')
           bundle = (root/'SWL-Agenda-Fichas-ensayo-conjunto.sql').read_text()
+          security = (root/'SWL-Agenda-Fichas-verificacion.sql').read_text()
           checks = (root/'SWL-Fixtures-pruebas-funcionales.sql').read_text()
           assert bundle.rstrip().endswith('ROLLBACK;')
           bundle = bundle.rstrip()[:-len('ROLLBACK;')]
-          (root/'_run_isolated.sql').write_text(bundle + '\n' + checks + '\nROLLBACK;\n')
+          (root/'_run_isolated.sql').write_text(bundle + '\n' + security + '\n' + checks + '\nROLLBACK;\n')
           PY
           psql -v ON_ERROR_STOP=1 -f propuestas_lab/52_ficha_v58/_run_isolated.sql
