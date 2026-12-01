@@ -24,7 +24,10 @@ class SwlStatsRepository {
   const SwlStatsRepository(this.client);
   final SupabaseClient client;
 
-  Future<SwlStatsProfile> load({String? teamId, SwlStatsFilter? filter}) async {
+  Future<SwlStatsProfile> load({String? teamId, String? publicPlayerId, SwlStatsFilter? filter}) async {
+    if (teamId != null && publicPlayerId != null) {
+      throw ArgumentError('Selecciona equipo o pelotero, no ambos.');
+    }
     final matches = <SwlOfficialStatsGame>[];
     final teams = <String, SwlRow>{};
     String? playerId, beforeId;
@@ -32,8 +35,9 @@ class SwlStatsRepository {
     for (;;) {
       final dynamic data;
       try {
-        data = await client.rpc('swl_v58_stats_page', params: {
-          'p_team_id': teamId,
+        data = await client.rpc(publicPlayerId == null ? 'swl_v58_stats_page' : 'swl_v58_public_player_stats_page', params: {
+          if (publicPlayerId == null) 'p_team_id': teamId,
+          if (publicPlayerId != null) 'p_player_id': publicPlayerId,
           'p_before_date': beforeDate,
           'p_before_id': beforeId,
           'p_from': filter?.from?.toUtc().toIso8601String(),
@@ -49,6 +53,9 @@ class SwlStatsRepository {
       }
       final page = Map<String, dynamic>.from(data as Map);
       playerId = page['player_id'] as String?;
+      if (publicPlayerId != null && playerId != publicPlayerId) {
+        throw StateError('La identidad deportiva devuelta no coincide.');
+      }
       for (final row in (page['teams'] as List).cast<Map>()) {
         teams[row['id'] as String] = SwlRow.from(row);
       }
