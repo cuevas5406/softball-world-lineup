@@ -226,6 +226,11 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         ),
         const SizedBox(height: 8),
         const Text('≥ Mínimo confirmado. — Dato insuficiente o tasa no calculable.'),
+        Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+          onPressed: _openCard,
+          icon: const Icon(Icons.badge_outlined),
+          label: const Text('Tarjeta deportiva'),
+        )),
         if (stats.ambiguousParticipation)
           const ListTile(title: Text('El historial contiene representación ambigua.')),
         _statSection('Bateo', stats.battingLabel),

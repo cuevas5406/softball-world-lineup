@@ -336,7 +336,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       for (final team in memberships)
         if (team['id'] case final String id) id: team,
     };
-    if (teams.isEmpty) return (games: [], teams: teams);
+    if (teams.isEmpty) return (games: <Map<String, dynamic>>[], teams: teams);
     final scope = teams.keys.join(',');
     final games = <Map<String, dynamic>>[];
     const pageSize = 60;
