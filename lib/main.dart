@@ -1528,7 +1528,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       return Scaffold(
         backgroundColor: const Color(0xFF080D14),
         appBar: AppBar(
-          title: Text(experience == 'player' ? 'Mi perfil de pelotero' : 'Fanático'),
+          title: Text(experience == 'player' ? 'Pelotero' : 'Fanático'),
           actions: [
             _experienceMenu(),
             IconButton(icon: const Icon(Icons.logout, color: Colors.redAccent),

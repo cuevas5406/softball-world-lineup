@@ -1,5 +1,7 @@
 import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
+import 'swl_game_detail_page.dart';
+import 'swl_player_hub.dart';
 import 'swl_finish_label.dart';
 import 'dart:async';
 
@@ -29,8 +31,6 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   static const _bucket = 'swl-player-photos';
   late Future<Map<String, dynamic>?> _profile;
   bool _busy = false;
-  Future<SwlStatsProfile>? _officialStats;
-  Future<SwlStatsProfile> _readOfficialStats() => SwlStatsRepository(_client).load(filter: swlStatsCurrentYear());
 
   @override
   void initState() {
@@ -58,7 +58,6 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   }
 
   void _reload() => setState(() {
-    _officialStats = null;
     _profile = _read();
   });
 
@@ -81,7 +80,6 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     } finally {
       if (mounted)
         setState(() {
-          _officialStats = null;
           _profile = _read();
           _busy = false;
         });
@@ -257,7 +255,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         '${total('hr')} HR · ${availableTotal('rbi')} RBI · ${total('bb')} BB · ${total('k')} K';
   }
 
-  Widget _showProfile(Map<String, dynamic> profile) {
+  Widget _legacyStats(Map<String, dynamic> profile) {
     final games = swlRows(profile['games']);
     final pitching = swlRows(profile['pitching']);
     String team(Map<String, dynamic> row) =>
@@ -265,122 +263,173 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     final teams = {
       for (final row in [...games, ...pitching]) row['team_id']: team(row),
     };
-    return RefreshIndicator(
-      onRefresh: () async {
-        _reload();
-        await _profile;
-      },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          ListTile(
-            leading: CircleAvatar(
-              foregroundImage: profile['photo'] is String
-                  ? NetworkImage(profile['photo'] as String)
-                  : null,
-              child: const Icon(Icons.person_outline),
-            ),
-            title: Text(profile['name']?.toString() ?? 'Pelotero'),
-            subtitle: Text(
-              [
-                profile['code'],
-                if (profile['number'] != null) '#${profile['number']}',
-                profile['position'],
-                profile['secondary_position'],
-              ].whereType<String>().join(' · '),
-            ),
+    return Column(children: [
+      const ListTile(title: Text('Estadísticas oficiales acumuladas')),
+      if (games.isEmpty && pitching.isEmpty)
+        const ListTile(
+          title: Text('Aún no hay estadísticas oficiales acreditadas.'),
+        ),
+      if (games.isNotEmpty)
+        ListTile(title: const Text('Bateo'), subtitle: Text(_stats(games))),
+      if (pitching.isNotEmpty)
+        ListTile(
+          title: const Text('Pitcheo'),
+          subtitle: Text(_stats(pitching, pitching: true)),
+        ),
+      for (final entry in teams.entries)
+        ListTile(
+          title: Text(entry.value),
+          subtitle: Text(
+            [
+              if (games.any((row) => row['team_id'] == entry.key))
+                _stats(games.where((row) => row['team_id'] == entry.key)),
+              if (pitching.any((row) => row['team_id'] == entry.key))
+                _stats(
+                  pitching.where((row) => row['team_id'] == entry.key),
+                  pitching: true,
+                ),
+            ].join('\n'),
           ),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: _busy ? null : () => _changePhoto(profile),
-                child: const Text('Cambiar foto'),
-              ),
-              OutlinedButton(
-                onPressed: _busy ? null : () => _changeBio(profile),
-                child: const Text('Editar información'),
-              ),
-            ],
+        ),
+      const ListTile(title: Text('Historial de partidos oficiales')),
+      for (final match in {
+        ...games.map((row) => row['code']),
+        ...pitching.map((row) => row['code']),
+      })
+        ListTile(
+          title: Text(match?.toString() ?? 'Partido'),
+          subtitle: Text(
+            [
+              for (final row in games.where((row) => row['code'] == match))
+                '${team(row)} · ${_stats([row])}',
+              for (final row in pitching.where(
+                (row) => row['code'] == match,
+              ))
+                '${team(row)} · ${_stats([row], pitching: true)}',
+            ].join('\n'),
           ),
-          if (profile['bio'] is String)
-            ListTile(title: Text(profile['bio'] as String)),
-          const ListTile(title: Text('Mis equipos')),
-          for (final roster in swlRows(profile['teams']))
-            ListTile(
-              title: Text(roster['name']?.toString() ?? 'Equipo'),
-              subtitle: Text(
-                roster['refuerzo'] == true ? 'Refuerzo' : 'Principal',
-              ),
-            ),
-          FutureBuilder<SwlStatsProfile>(
-            future: _officialStats ??= _readOfficialStats(),
-            builder: (_, snapshot) {
-              if (snapshot.hasData) return SwlAccumulatedPanel(profile: snapshot.data!, loadFilter: (filter) => SwlStatsRepository(_client).load(filter: filter));
-              if (!snapshot.hasError) return const Center(child: CircularProgressIndicator());
-              return Column(children: [
-                ListTile(title: Text(_missingRpc(snapshot.error!)
-                  ? 'Los filtros y el detalle acumulado requieren habilitación en el servidor.'
-                  : 'No se pudo consultar el detalle acumulado.')),
-                const ListTile(title: Text('Estadísticas oficiales acumuladas')),
-                if (games.isEmpty && pitching.isEmpty)
-                  const ListTile(
-                    title: Text('Aún no hay estadísticas oficiales acreditadas.'),
-                  ),
-                if (games.isNotEmpty)
-                  ListTile(title: const Text('Bateo'), subtitle: Text(_stats(games))),
-                if (pitching.isNotEmpty)
-                  ListTile(
-                    title: const Text('Pitcheo'),
-                    subtitle: Text(_stats(pitching, pitching: true)),
-                  ),
-                for (final entry in teams.entries)
-                  ListTile(
-                    title: Text(entry.value),
-                    subtitle: Text(
-                      [
-                        if (games.any((row) => row['team_id'] == entry.key))
-                          _stats(games.where((row) => row['team_id'] == entry.key)),
-                        if (pitching.any((row) => row['team_id'] == entry.key))
-                          _stats(
-                            pitching.where((row) => row['team_id'] == entry.key),
-                            pitching: true,
-                          ),
-                      ].join('\n'),
-                    ),
-                  ),
-                const ListTile(title: Text('Historial de partidos oficiales')),
-                for (final match in {
-                  ...games.map((row) => row['code']),
-                  ...pitching.map((row) => row['code']),
-                })
-                  ListTile(
-                    title: Text(match?.toString() ?? 'Partido'),
-                    subtitle: Text(
-                      [
-                        for (final row in games.where((row) => row['code'] == match))
-                          '${team(row)} · ${_stats([row])}',
-                        for (final row in pitching.where(
-                          (row) => row['code'] == match,
-                        ))
-                          '${team(row)} · ${_stats([row], pitching: true)}',
-                      ].join('\n'),
-                    ),
-                  ),
-              ]);
-            },
-          ),
-        ],
-      ),
-    );
+        ),
+    ]);
   }
+
+  Future<List<Map<String, dynamic>>> _readTeams(Map<String, dynamic> profile) async {
+    final roster = swlRows(profile['teams']);
+    final names = roster.map((row) => row['name']).whereType<String>().toSet();
+    if (names.isEmpty) return roster;
+    final teams = await swlQueryTeams((columns) async => await _client.from('teams')
+        .select(columns).inFilter('name', names.toList())
+        .timeout(const Duration(seconds: 10)));
+    return [
+      for (final membership in roster)
+        {
+          // La RPC de identidad anterior solo devuelve el nombre y la afiliación.
+          // Con nombres duplicados se conserva la ficha sin atribuir un UUID.
+          if (teams.where((team) => team['name'] == membership['name']).toList()
+              case [final team]) ...team,
+          ...membership,
+        },
+    ];
+  }
+
+  Future<SwlPlayerSchedule> _readSchedule(List<Map<String, dynamic>> memberships) async {
+    final teams = {
+      for (final team in memberships)
+        if (team['id'] case final String id) id: team,
+    };
+    if (teams.isEmpty) return (games: [], teams: teams);
+    final scope = teams.keys.join(',');
+    final games = <Map<String, dynamic>>[];
+    const pageSize = 60;
+    for (var offset = 0;; offset += pageSize) {
+      final page = await _client.from('swl_live_games')
+          .select('id,game_pin,status,home_team_id,away_team_id,home_runs,away_runs,created_at')
+          .or('home_team_id.in.($scope),away_team_id.in.($scope)')
+          .inFilter('status', ['SCHEDULED', 'IN_PROGRESS'])
+          .order('created_at', ascending: false).order('id')
+          .range(offset, offset + pageSize - 1)
+          .timeout(const Duration(seconds: 10));
+      games.addAll(page);
+      if (page.length < pageSize) break;
+    }
+    final rivals = {
+      for (final row in games)
+        for (final side in const ['home_team_id', 'away_team_id'])
+          if (row[side] case final String id when !teams.containsKey(id)) id,
+    };
+    final scheduled = [
+      for (final row in games)
+        if (row['status'] == 'SCHEDULED' && row['id'] is String) row['id'] as String,
+    ];
+    final dates = <String, String>{};
+    await Future.wait<void>([
+      if (rivals.isNotEmpty) () async {
+        final ids = rivals.toList();
+        for (var offset = 0; offset < ids.length; offset += pageSize) {
+          final found = await swlQueryTeams((columns) async => await _client.from('teams')
+            .select(columns).inFilter('id', ids.skip(offset).take(pageSize).toList())
+            .timeout(const Duration(seconds: 10)));
+          for (final row in found) {
+            teams[row['id'] as String] = row;
+          }
+        }
+      }(),
+      if (scheduled.isNotEmpty) () async {
+        try {
+          for (var offset = 0; offset < scheduled.length; offset += pageSize) {
+            final rows = await _client.from('swl_v56_challenges')
+                .select('game_id,scheduled_at')
+                .inFilter('game_id', scheduled.skip(offset).take(pageSize).toList())
+                .timeout(const Duration(seconds: 8));
+            for (final row in rows) {
+              if (row['game_id'] case final String id) {
+                if (row['scheduled_at'] case final String date) dates[id] = date;
+              }
+            }
+          }
+        } on PostgrestException {
+          // La fecha solo se muestra cuando es visible con los permisos vigentes.
+        } on TimeoutException {
+          // Los encuentros siguen visibles mientras su fecha no se puede consultar.
+        }
+      }(),
+    ]);
+    return (games: [
+      for (final game in games)
+        {...game, if (dates.containsKey(game['id'])) 'scheduled_at': dates[game['id']]},
+    ], teams: teams);
+  }
+
+  Widget _showProfile(Map<String, dynamic> profile) => SwlPlayerHub(
+    key: ValueKey(profile['code']),
+    profile: profile,
+    loadStats: () => SwlStatsRepository(_client).load(),
+    loadTeams: () => _readTeams(profile),
+    loadSchedule: _readSchedule,
+    refreshProfile: () async {
+      _reload();
+      await _profile;
+    },
+    changePhoto: _busy ? null : () => _changePhoto(profile),
+    changeBio: _busy ? null : () => _changeBio(profile),
+    legacyStats: _legacyStats(profile),
+    openGame: (id, teams, {required boxScore}) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => boxScore
+        ? SwlGameDetailPage(
+            gameId: id, boxScore: true, spectator: true,
+            teamName: (id) => teams[id]?['name']?.toString() ?? 'Equipo',
+            teamLogo: (id) => swlTeamLogo(teams[id]),
+          )
+        : _SwlFanGame(gameId: id, favorites: const {}, knownTeams: teams,
+            toggleFavorite: null),
+      ));
+    },
+  );
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
     future: _profile,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done)
+      if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData)
         return const Center(child: CircularProgressIndicator());
       if (snapshot.hasError)
         return Center(
@@ -828,7 +877,7 @@ class _SwlFanGame extends StatefulWidget {
   final String gameId;
   final Map<String, String> favorites;
   final Map<String, Map<String, dynamic>> knownTeams;
-  final Future<void> Function(String, String) toggleFavorite;
+  final Future<void> Function(String, String)? toggleFavorite;
 
   @override
   State<_SwlFanGame> createState() => _SwlFanGameState();
@@ -1003,9 +1052,12 @@ class _SwlFanGameState extends State<_SwlFanGame> {
         publicGame: game,
         detailed: _liveDetailsAvailable,
         isFavorite: widget.favorites.containsKey,
-        toggleFavorite: (key, label) async {
-          await widget.toggleFavorite(key, label);
-          if (mounted) setState(() {});
+        toggleFavorite: switch (widget.toggleFavorite) {
+          final toggle? => (key, label) async {
+            await toggle(key, label);
+            if (mounted) setState(() {});
+          },
+          _ => null,
         },
       ),
     );

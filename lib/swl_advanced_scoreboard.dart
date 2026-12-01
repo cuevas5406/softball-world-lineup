@@ -195,7 +195,7 @@ class SwlSpectatorView {
   final Map<String, dynamic> publicGame;
   final bool detailed;
   final bool Function(String) isFavorite;
-  final Future<void> Function(String, String) toggleFavorite;
+  final Future<void> Function(String, String)? toggleFavorite;
 }
 
 class SwlAdvancedScoreboard extends StatefulWidget {
@@ -2435,11 +2435,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
   Widget _spectatorStar(String key, String name) {
     final view = widget.spectator!;
+    final toggle = view.toggleFavorite;
+    if (toggle == null) return const SizedBox.shrink();
     final selected = view.isFavorite(key);
     return IconButton(
       tooltip: selected ? 'Quitar de favoritos' : 'Añadir a favoritos',
       icon: Icon(selected ? Icons.star : Icons.star_border, color: Colors.amber),
-      onPressed: () => view.toggleFavorite(key, name),
+      onPressed: () => toggle(key, name),
     );
   }
 

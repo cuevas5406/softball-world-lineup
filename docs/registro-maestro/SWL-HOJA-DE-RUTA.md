@@ -6,13 +6,15 @@
 - V5.7 cerró el bloque de anotación en vivo, elegibilidad, sustituciones, cambio de pitcher, cancelación conjunta, Fanático y Box Score separado.
 - V5.8 incorporó perfiles y acumulados en Flutter. El COMMIT de LAB de roles y vinculación por código superó los controles de 29 tablas. [Registro de instalación](SWL-ESTADO-ACTUAL.md#registro-de-instalaciones-y-evidencia)
 
+- En Flutter se implementó el rediseño Pelotero y la tarjeta deportiva. [Pantallas y datos](SWL-MODULO-PELOTERO.md)
+
 ## Prioridad inmediata de V5.8
 
 | Orden | Trabajo | Criterio de cierre |
 | --- | --- | --- |
 | 1 | Validación física del pitcheo acumulado | Contrastar el perfil con la [evidencia por partido de SWL-0019](SWL-EVIDENCIA-PITCHEO-0019.md). Revisar mínimo histórico de 16.0 IP, filtros y guiones de ERA y WHIP cuando falten datos. |
-| 2 | Rediseño del módulo Pelotero | Inicio, Estadísticas, Agenda, Mis equipos y Mi perfil funcionan como pantallas independientes desde la sesión existente. Navegación completa, estados vacíos, logos, historial y filtros que preservan identidad y representación. |
-| 3 | Tarjetas y WhatsApp | Tarjetas de estadísticas y tarjeta deportiva compartible. Verificar el contenido recibido en WhatsApp y el Box Score oficial compartido. |
+| 2 | Validación física del módulo Pelotero | Recorrer Inicio, Estadísticas, Agenda, Equipos y Perfil en teléfono y tablet. Revisar logos, historial, Box Score, foto y filtros sin perder la sesión. |
+| 3 | WhatsApp en dispositivo | Compartir la tarjeta deportiva del período y equipo seleccionado. Comprobar el PNG recibido y el Box Score oficial compartido. |
 | 4 | Pruebas físicas consolidadas | Cerrar la matriz en el teléfono de Los Jodones y la tablet de Los 300 con versión, commit, juego, hora, resultado y evidencia. El propietario realiza la compilación por GitHub Actions. |
 
 ## Matriz física pendiente
