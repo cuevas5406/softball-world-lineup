@@ -1402,11 +1402,9 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       final saved = key == null ? null : (await SharedPreferences.getInstance()).getString(key);
       if (!mounted || revision != _roleSelectionRevision) return;
       setState(() {
-        if (saved == 'player' || saved == 'fan' ||
-            (saved == 'manager' && _authorizedTeams.isNotEmpty)) {
+        // La experiencia elegida no concede permisos de administración.
+        if (const ['manager', 'player', 'fan'].contains(saved)) {
           _chosenRole = saved;
-        } else if (saved == 'manager') {
-          _chosenRole = 'fan';
         }
         _restoringRole = false;
       });
@@ -1451,8 +1449,8 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         content: Text('$title: $body'),
         action: SnackBarAction(label: 'AGENDA', onPressed: () {
           if (mounted && _authorizedTeams.isNotEmpty) {
-            // Abrir Agenda no cambia la preferencia elegida por el usuario.
-            setState(() { _currentIndex = 2; _chosenRole = 'manager'; });
+            setState(() => _currentIndex = 2);
+            unawaited(_selectExperience('manager'));
           }
         }),
       ));
