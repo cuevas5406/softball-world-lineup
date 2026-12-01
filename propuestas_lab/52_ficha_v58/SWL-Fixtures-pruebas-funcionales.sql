@@ -73,6 +73,28 @@ BEGIN
       pid,NULL,NULL,NULL,NULL,'00000000-0000-0000-0000-000000000099')->'games') <> 0 THEN
     RAISE EXCEPTION 'STATS: unrelated team must have no games';
   END IF;
+  -- Aislamiento: cambiar identidad del corredor sin tocar el partido debe invalidar la ficha.
+  UPDATE public.swl_v56_runner_identity SET game_version=6 WHERE game_id=gid;
+  IF public.swl_v58_runner_card(gid,7,1) IS NOT NULL THEN
+    RAISE EXCEPTION 'RUNNER: outdated runner identity accepted';
+  END IF;
+  UPDATE public.swl_v56_runner_identity SET game_version=7 WHERE game_id=gid;
+
+  -- Un jugador existente sin participaciones oficiales no debe heredar estadísticas.
+  INSERT INTO public.players(id,universal_id,first_name,last_name,jersey_number)
+  VALUES ('00000000-0000-0000-0000-000000000002','SWL-TEST2','Otro','Pelotero','8');
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+    '00000000-0000-0000-0000-000000000002')->'games') <> 0 THEN
+    RAISE EXCEPTION 'STATS: another player inherited games';
+  END IF;
+  rejected := false;
+  BEGIN
+    PERFORM public.swl_v58_public_player_stats_page(
+      '00000000-0000-0000-0000-000000000099');
+  EXCEPTION WHEN invalid_parameter_value THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'STATS: missing player accepted'; END IF;
+
   RAISE NOTICE 'Synthetic functional checks passed';
 END;
 $tests$;
