@@ -7,18 +7,20 @@ Future<void> swlShowQuickPlayerCard(
   required String name,
   required String matchStats,
   required Future<SwlStatsProfile> Function()? load,
+  Future<Map<String, dynamic>?> Function()? loadIdentity,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load),
+    builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity),
   );
 }
 
 class _QuickPlayerCard extends StatefulWidget {
-  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load});
+  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity});
   final String name, matchStats;
+  final Future<Map<String, dynamic>?> Function()? loadIdentity;
   final Future<SwlStatsProfile> Function()? load;
   @override
   State<_QuickPlayerCard> createState() => _QuickPlayerCardState();
@@ -27,9 +29,11 @@ class _QuickPlayerCard extends StatefulWidget {
 class _QuickPlayerCardState extends State<_QuickPlayerCard> {
   Future<SwlStatsProfile>? _history;
   int _discipline = 0;
+  Future<Map<String, dynamic>?>? _identity;
   @override
   void initState() {
     super.initState();
+    _identity = widget.loadIdentity == null ? null : Future.sync(widget.loadIdentity!);
     _history = widget.load == null ? null : Future.sync(widget.load!);
   }
 
@@ -94,6 +98,19 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
             Expanded(child: Text(widget.name, style: Theme.of(context).textTheme.headlineSmall)),
             IconButton(tooltip: 'Cerrar ficha', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ]),
+          if (_identity != null)
+            FutureBuilder<Map<String, dynamic>?>(
+              future: _identity,
+              builder: (_, snapshot) {
+                final row = snapshot.data;
+                if (row == null) return const SizedBox.shrink();
+                final code = row['universal_id']?.toString();
+                final number = row['jersey_number']?.toString();
+                return Padding(padding: const EdgeInsets.only(bottom: 8),
+                  child: Text([if (number != null) '#$number', if (code != null) code].join(' · '),
+                    style: Theme.of(context).textTheme.titleMedium));
+              },
+            ),
           const Text('FICHA DEPORTIVA · SOLO LECTURA', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           Card(child: ListTile(title: const Text('Este partido'), subtitle: Text(widget.matchStats))),
