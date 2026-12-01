@@ -390,7 +390,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         } on PostgrestException {
           // La fecha solo se muestra cuando es visible con los permisos vigentes.
         } on TimeoutException {
-          // Los encuentros siguen visibles mientras su fecha no se puede consultar.
+          // Sin confirmación verificable, no se publica el encuentro programado.
         }
       }(),
     ]);
@@ -977,8 +977,6 @@ class _SwlFanGameState extends State<_SwlFanGame> {
               'IN_PROGRESS',
               'FINAL',
               'OFFICIAL',
-              'CANCELED',
-              'CANCELLED',
             ])
             .maybeSingle()
             .timeout(const Duration(seconds: 8))
@@ -986,7 +984,7 @@ class _SwlFanGameState extends State<_SwlFanGame> {
       ]);
       final row = reads.last;
       if (!mounted) return;
-      if (reads.first == null && row == null) {
+      if (row == null) {
         throw StateError('Marcador no disponible.');
       }
       final game =
