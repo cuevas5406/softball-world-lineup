@@ -339,7 +339,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     final id = row['id'];
     final scheduled = row['status'] == 'SCHEDULED';
     final live = row['status'] == 'IN_PROGRESS';
-    final status = scheduled ? 'Programado' : live ? 'En juego' : 'Oficial';
+    final status = scheduled ? 'Confirmado' : live ? 'En juego' : 'Oficial';
     final date = DateTime.tryParse('${row[scheduled ? 'scheduled_at' : 'created_at']}')?.toLocal();
     final action = scheduled || id is! String ? null : () => widget.openGame(id, teams, boxScore: boxScore);
     return Card(child: InkWell(
@@ -351,7 +351,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           Row(children: [
             _statusLabel(status, color: live ? _red : _yellow),
             const SizedBox(width: 8),
-            Expanded(child: Text('${row['game_pin'] ?? 'Partido'}',
+            Expanded(child: Text(scheduled ? '' : '${row['game_pin'] ?? 'Partido'}',
               textAlign: TextAlign.end, style: const TextStyle(color: _muted))),
           ]),
           const SizedBox(height: 12),
@@ -373,6 +373,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
             Expanded(child: Text([
               if (date != null) DateFormat(scheduled ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy').format(date),
               if (scheduled && date == null) 'Fecha por confirmar',
+              if (scheduled) row['stadium']?.toString() ?? 'Estadio por confirmar',
               if (represented != null && teams[represented]?['name'] != null)
                 'Representó a ${teams[represented]!['name']}',
             ].join(' · '), style: const TextStyle(color: _muted, fontSize: 12))),
