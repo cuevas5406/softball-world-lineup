@@ -33,6 +33,28 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
     _history = widget.load == null ? null : Future.sync(widget.load!);
   }
 
+  Widget _achievements(SwlAccumulatedStats stats) {
+    final achievements = _discipline == 1
+        ? [('Partidos con 5+ ponches', stats.fiveStrikeoutGames),
+           ('Partidos con 10+ ponches', stats.tenStrikeoutGames)]
+        : [('Ciclo de bateo', stats.battingCycles),
+           ('Partidos con 2+ HR', stats.multiHomeRunGames),
+           ('Partidos con 4+ hits', stats.fourHitGames)];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 16),
+      Text('Logros confirmados', style: Theme.of(context).textTheme.titleMedium),
+      if (!achievements.any((item) => item.$2 > 0))
+        const ListTile(title: Text('Sin logros confirmados para este período.')),
+      for (final (label, count) in achievements)
+        if (count > 0) ListTile(
+          leading: const Icon(Icons.emoji_events_outlined, color: Colors.amber),
+          title: Text(label),
+          trailing: Text('$count', style: const TextStyle(color: Colors.amber,
+            fontSize: 20, fontWeight: FontWeight.bold)),
+        ),
+    ]);
+  }
+
   Widget _metricGrid(String source, List<String> priority) {
     final metrics = <String, String>{};
     for (final part in source.split(' · ')) {
@@ -106,6 +128,7 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                 else
                   _metricGrid(_discipline == 0 ? stats.battingLabel : stats.pitchingLabel,
                     _discipline == 0 ? ['AVE', 'HR', 'CE'] : ['IP', 'ERA', 'WHIP']),
+                if (_discipline != 2) _achievements(stats),
 
               ]);
             },
