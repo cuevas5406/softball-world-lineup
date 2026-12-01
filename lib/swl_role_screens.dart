@@ -344,62 +344,39 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       final page = await _client.from('swl_live_games')
           .select('id,game_pin,status,home_team_id,away_team_id,home_runs,away_runs,created_at')
           .or('home_team_id.in.($scope),away_team_id.in.($scope)')
-          .inFilter('status', ['SCHEDULED', 'IN_PROGRESS'])
+          .eq('status', 'IN_PROGRESS')
           .order('created_at', ascending: false).order('id')
           .range(offset, offset + pageSize - 1)
           .timeout(const Duration(seconds: 10));
       games.addAll(page);
       if (page.length < pageSize) break;
     }
+    final confirmed = <Map<String, dynamic>>[];
+    for (var offset = 0;; offset += pageSize) {
+      final rows = await _client.rpc('swl_v58_confirmed_schedule')
+          .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium')
+          .or('home_team_id.in.($scope),away_team_id.in.($scope)')
+          .order('scheduled_at').order('challenge_id')
+          .range(offset, offset + pageSize - 1)
+          .timeout(const Duration(seconds: 10));
+      confirmed.addAll(rows.map((row) => {...row, 'id': row['challenge_id'], 'status': 'SCHEDULED'}));
+      if (rows.length < pageSize) break;
+    }
+    final visible = [...games.where((game) => game['status'] == 'IN_PROGRESS'), ...confirmed];
     final rivals = {
-      for (final row in games)
+      for (final row in visible)
         for (final side in const ['home_team_id', 'away_team_id'])
           if (row[side] case final String id when !teams.containsKey(id)) id,
-    };
-    final scheduled = [
-      for (final row in games)
-        if (row['status'] == 'SCHEDULED' && row['id'] is String) row['id'] as String,
-    ];
-    final confirmed = <String, Map<String, dynamic>>{};
-    await Future.wait<void>([
-      if (rivals.isNotEmpty) () async {
-        final ids = rivals.toList();
-        for (var offset = 0; offset < ids.length; offset += pageSize) {
-          final found = await swlQueryTeams((columns) async => await _client.from('teams')
-            .select(columns).inFilter('id', ids.skip(offset).take(pageSize).toList())
-            .timeout(const Duration(seconds: 10)));
-          for (final row in found) {
-            teams[row['id'] as String] = row;
-          }
-        }
-      }(),
-      if (scheduled.isNotEmpty) () async {
-        try {
-          for (var offset = 0; offset < scheduled.length; offset += pageSize) {
-            final rows = await _client.rpc('swl_v58_confirmed_schedule')
-                .select('game_id,scheduled_at,stadium')
-                .inFilter('game_id', scheduled.skip(offset).take(pageSize).toList())
-                .timeout(const Duration(seconds: 8));
-            for (final row in rows) {
-              if (row['game_id'] case final String id) {
-                confirmed[id] = row;
-              }
-            }
-          }
-        } on PostgrestException {
-          // La fecha solo se muestra cuando es visible con los permisos vigentes.
-        } on TimeoutException {
-          // Sin confirmación verificable, no se publica el encuentro programado.
-        }
-      }(),
-    ]);
-    return (games: [
-      for (final game in games)
-        if (game['status'] == 'IN_PROGRESS' || confirmed.containsKey(game['id']))
-          {...game, if (confirmed[game['id']] case final metadata?) ...{
-            'scheduled_at': metadata['scheduled_at'], 'stadium': metadata['stadium'],
-          }},
-    ], teams: teams);
+    }.toList();
+    for (var offset = 0; offset < rivals.length; offset += pageSize) {
+      final found = await swlQueryTeams((columns) async => await _client.from('teams')
+          .select(columns).inFilter('id', rivals.skip(offset).take(pageSize).toList())
+          .timeout(const Duration(seconds: 10)));
+      for (final row in found) {
+        teams[row['id'] as String] = row;
+      }
+    }
+    return (games: visible, teams: teams);
   }
 
   Widget _showProfile(Map<String, dynamic> profile) => SwlPlayerHub(
