@@ -2218,6 +2218,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               onPressed: widget.onLiveLineups,
               icon: const Icon(Icons.format_list_numbered, color: Colors.amber),
             ),
+          if (!watching && widget.liveSnapshot != null)
+            IconButton(tooltip: 'Fichas de peloteros',
+              onPressed: _showManagerPlayerDirectory,
+              icon: const Icon(Icons.badge_outlined, color: Colors.amber)),
           if (!watching && widget.onLiveDetails != null)
             IconButton(
               tooltip: 'Box Score',
@@ -2459,6 +2463,39 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       icon: Icon(selected ? Icons.star : Icons.star_border, color: Colors.amber),
       onPressed: () => toggle(key, name),
     );
+  }
+
+  void _showManagerPlayerDirectory() {
+    final live = _currentLiveSnapshot;
+    if (live == null) return;
+    final confirmed = _lastLineupRefreshVersion == live.version;
+    showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      showDragHandle: true, builder: (sheetContext) => SafeArea(
+        child: FractionallySizedBox(heightFactor: .75, child: ListView(
+          padding: const EdgeInsets.all(16), children: [
+            Text('Fichas de peloteros', style: Theme.of(sheetContext).textTheme.titleLarge),
+            if (!confirmed) const ListTile(title: Text('Actualiza la pizarra para confirmar las alineaciones.')),
+            if (confirmed)
+              for (final (name, logo, players) in [
+                (visitorName, widget.awayLogo, visitorLineup),
+                (homeName, widget.homeLogo, homeLineup),
+              ]) ...[
+                ListTile(leading: SwlTeamBadge(url: logo, size: 32), title: Text(name)),
+                for (final player in players)
+                  if (player.playerId != null)
+                    ListTile(title: Text(player.name),
+                      subtitle: Text('Posición: ${player.defensivePosition}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showLivePlayerStats(player.name,
+                          'Posición: ${player.defensivePosition} · $name',
+                          playerId: player.playerId, teamLogo: logo);
+                      }),
+              ],
+          ],
+        )),
+      ));
   }
 
   Widget _spectatorLineups() {
