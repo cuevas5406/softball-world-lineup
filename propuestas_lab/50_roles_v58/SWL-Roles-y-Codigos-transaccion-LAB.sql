@@ -101,11 +101,12 @@ CREATE TEMP TABLE swl_v58_roles_before ON COMMIT DROP AS
 CREATE TEMP TABLE swl_v58_sequences_before (
   seq regclass PRIMARY KEY, last_value bigint NOT NULL, is_called boolean NOT NULL
 ) ON COMMIT DROP;
+-- Las secuencias internas de Auth pueden avanzar por actividad ajena a las pruebas.
 DO $sequences$
 DECLARE s record; last_used bigint; called boolean;
 BEGIN
   FOR s IN SELECT p.seqrelid::regclass AS seq FROM pg_sequence p JOIN pg_class c ON c.oid=p.seqrelid
-    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','swl_private','auth')
+    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','swl_private')
     ORDER BY p.seqrelid
   LOOP
     EXECUTE format('SELECT last_value,is_called FROM %s',s.seq) INTO last_used,called;
@@ -435,12 +436,18 @@ REVOKE EXECUTE ON FUNCTION public.swl_invite_admin(uuid,uuid),public.swl_revoke_
   public.swl_accept_admin(uuid) FROM PUBLIC,anon,authenticated;
 
 SAVEPOINT swl_v58_role_fixtures;
--- RESTART es transaccional. Un nextval directo no se revierte por sí solo.
+-- Solo las RPC de registro, auditoría de roles y anotación consumen estas secuencias.
+-- Las demás inserciones de prueba usan UUID o códigos explícitos cuando corresponde.
+-- RESTART dentro del SAVEPOINT permite revertir los nextval de esas RPC.
 DO $sandbox_sequences$
 DECLARE s record;
 BEGIN
   FOR s IN SELECT b.*,p.seqincrement FROM pg_temp.swl_v58_sequences_before b
-    JOIN pg_sequence p ON p.seqrelid=b.seq ORDER BY b.seq
+    JOIN pg_sequence p ON p.seqrelid=b.seq
+    WHERE b.seq IN ('public.swl_player_code_seq'::regclass,
+                    'public.team_admin_audit_id_seq'::regclass,
+                    'public.swl_game_events_id_seq'::regclass)
+    ORDER BY b.seq
   LOOP
     EXECUTE format('ALTER SEQUENCE %s RESTART WITH %s',s.seq,
       s.last_value + CASE WHEN s.is_called THEN s.seqincrement ELSE 0 END);
