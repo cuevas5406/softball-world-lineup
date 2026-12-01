@@ -31,3 +31,5 @@ El workflow de pruebas sin APK exporta PNG con prefijo `pelotero-` dentro del ar
 La prueba visual exporta 16 PNG desde los widgets Flutter. Incluye las cinco pantallas, las tres pestañas de Estadísticas y la tarjeta en 412 × 875 y 850 × 1000 píxeles lógicos. Usa datos de prueba aislados y conserva las fuentes de datos del módulo. Antes de capturar la tarjeta en cada tamaño, espera la decodificación del logotipo SWL y comprueba los píxeles del recurso cargado mediante `RawImage`.
 
 Los iconos Material de navegación se renderizan con la fuente real cuando se exportan las capturas de prueba. El escudo y las iniciales que aparecen cuando falta una imagen son los reemplazos previstos por el módulo. La comprobación física de fotos y logos de cuentas reales se hace por separado.
+
+En la revisión de los PNG se aisló otro cuadrado en el símbolo «≥». La fuente de texto de las capturas carece de ese glifo. La vista y las capturas cargan el respaldo `SwlMath` a partir de la fuente matemática que ya incluía SWL.

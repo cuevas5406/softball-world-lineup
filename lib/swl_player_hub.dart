@@ -522,6 +522,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
 
   static final _theme = ThemeData(
     brightness: Brightness.dark,
+    fontFamilyFallback: const ['SwlMath'],
     colorScheme: const ColorScheme.dark(
       primary: _yellow, secondary: _yellow, secondaryContainer: _yellow,
       onSecondaryContainer: swlPlayerSurface, surface: _panel,

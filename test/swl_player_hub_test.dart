@@ -43,6 +43,9 @@ Future<void> _loadScreenshotFonts() async {
   final text = FontLoader('Roboto')
     ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
   await text.load();
+  final math = FontLoader('SwlMath')
+    ..addFont(rootBundle.load('assets/fonts/NotoSansMath-Report.ttf'));
+  await math.load();
 
   // flutter_test replaces app fonts with Ahem. Load the same icon face used by
   // the app bundle before exporting any images.

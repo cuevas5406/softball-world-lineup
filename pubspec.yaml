@@ -37,3 +37,6 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSans-Bold.ttf
           weight: 700
+    - family: SwlMath
+      fonts:
+        - asset: assets/fonts/NotoSansMath-Report.ttf
