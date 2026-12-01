@@ -119,6 +119,7 @@ class SwlAccumulatedStats {
   final batting = List<int>.filled(11, 0);
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
   int battingCycles = 0, multiHomeRunGames = 0, fourHitGames = 0;
+  int fiveStrikeoutGames = 0, tenStrikeoutGames = 0;
   int _pitchOuts = 0;
   bool _hasPitchingAppearance = false;
   int _hits = 0, _walks = 0;
@@ -190,6 +191,14 @@ class SwlAccumulatedStats {
     _walks += raw?[4] ?? 0;
     final line = box.pitchingLine(team, pitcher: player, runsAllowed: allowed is int ? allowed : 0);
     final missingRows = !box.hasCompletePitchRows(team, player);
+    if (player != null) {
+      final strikeoutCell = line[5];
+      final strikeouts = int.tryParse(strikeoutCell.replaceFirst('≥', ''));
+      if (strikeouts != null) {
+        if (strikeouts >= 5) fiveStrikeoutGames++;
+        if (strikeouts >= 10) tenStrikeoutGames++;
+      }
+    }
     const creditedColumns = {1, 4, 5, 6, 7, 8, 9};
     _outsIncomplete |= !box.hasCompletePitchingOuts(team, player);
     _whipIncomplete |= !box.hasCompleteWhipInputs(team, player);
