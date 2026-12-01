@@ -2103,6 +2103,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   final _client = Supabase.instance.client;
   List<Map<String, dynamic>> _inbox = [];
+  List<Map<String, dynamic>> _directGames = [];
   Map<String, Map<String, dynamic>> _agendaTeams = {};
   bool _loadingAgenda = false;
   bool _agendaRefreshPending = false;
@@ -2131,6 +2132,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       _loadingAgenda = false;
       _agendaRefreshPending = false;
       _inbox = [];
+      _directGames = [];
       _agendaTeams = {};
       _observedIncoming = null;
       _agendaAvailable = true;
@@ -2161,6 +2163,16 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           .order('scheduled_at', ascending: false).limit(100)
           .timeout(const Duration(seconds: 12));
       final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()}.toList();
+      final directGames = <Map<String, dynamic>>[];
+      for (var offset = 0;; offset += 60) {
+        final page = await _client.from('swl_live_games')
+            .select('id,game_pin,status,home_team_id,away_team_id,created_at')
+            .or('home_team_id.eq.$team,away_team_id.eq.$team')
+            .order('created_at', ascending: false).order('id')
+            .range(offset, offset + 59).timeout(const Duration(seconds: 12));
+        directGames.addAll(page.where((game) => !linkedIds.contains(game['id'])));
+        if (page.length < 60) break;
+      }
       final linkedStates = <String, String>{};
       for (var i = 0; i < linkedIds.length; i += 60) {
         final linked = await _client.from('swl_live_games').select('id,status')
@@ -2171,7 +2183,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         }
       }
       final ids = {
-        for (final row in rows)
+        for (final row in [...rows, ...directGames])
           for (final key in ['home_team_id', 'away_team_id'])
             if (row[key] != null) row[key].toString(),
       };
@@ -2193,6 +2205,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       }
       setState(() {
         _agendaAvailable = true;
+        _directGames = directGames;
         _inbox = [for (final row in rows) {...row, 'linked_game_status': linkedStates[row['game_id']?.toString()]}];
         _agendaTeams = {for (final item in teams) item['id'].toString(): item};
       });
@@ -2454,9 +2467,26 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         children: [
           if (_loadingAgenda) const LinearProgressIndicator(),
           if (_agendaError != null) ListTile(title: Text(_agendaError!)),
-          if (_agendaError == null && teamMatches.isEmpty && _inbox.isEmpty && !_loadingAgenda)
+          if (_agendaError == null && teamMatches.isEmpty && _inbox.isEmpty && _directGames.isEmpty && !_loadingAgenda)
             const ListTile(title: Text('Tu equipo aún no tiene encuentros en la Agenda.')),
           for (final challenge in _inbox) _challengeCard(challenge),
+          if (_directGames.isNotEmpty)
+            const ListTile(title: Text('Otros partidos registrados')),
+          for (final game in _directGames)
+            Card(child: ListTile(
+              leading: SwlTeamBadge(url: swlTeamLogo(_agendaTeams[game['away_team_id']])),
+              title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
+              subtitle: Text('${game['game_pin']} · ${switch (game['status']) {
+                'SCHEDULED' => 'Sin programación confirmada',
+                'IN_PROGRESS' => 'En vivo',
+                'FINAL' => 'Finalizado',
+                'OFFICIAL' => 'Resultado oficial',
+                'CANCELLED' || 'CANCELED' => 'Cancelado',
+                _ => 'Estado pendiente',
+              }}'),
+              onTap: game['game_pin'] is String
+                  ? () => widget.onOpenLinkedGame(game['game_pin'] as String) : null,
+            )),
           for (final m in teamMatches)
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
