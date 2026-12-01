@@ -95,6 +95,22 @@ BEGIN
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'STATS: missing player accepted'; END IF;
 
+  -- Una segunda cuenta autenticada ve el mismo historial deportivo público,
+  -- pero una sesión anónima no recibe información.
+  PERFORM set_config('request.jwt.claim.sub',
+    '00000000-0000-0000-0000-000000000098',true);
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(pid)->'games') <> 5 THEN
+    RAISE EXCEPTION 'STATS: authenticated spectator cannot read public sports data';
+  END IF;
+  IF (SELECT count(*) FROM public.swl_v58_confirmed_schedule()) <> 1 THEN
+    RAISE EXCEPTION 'AGENDA: authenticated spectator cannot see confirmed challenges';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub','',true);
+  IF public.swl_v58_runner_card(gid,7,1) IS NOT NULL THEN
+    RAISE EXCEPTION 'RUNNER: anonymous session received runner identity';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',
+    '00000000-0000-0000-0000-000000000099',true);
   RAISE NOTICE 'Synthetic functional checks passed';
 END;
 $tests$;
