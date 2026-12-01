@@ -166,7 +166,7 @@ void main() {
     expect(find.text('Próximos con fecha'), findsOneWidget);
     expect(find.text('Fecha por confirmar'), findsWidgets);
     expect(find.text('Programados con fecha vencida'), findsOneWidget);
-    expect(find.text('Confirmado'), findsNWidgets(3));
+    expect(find.text('CONFIRMADO'), findsNWidgets(3));
     expect(find.textContaining('La Altagracia'), findsOneWidget);
     expect(find.text('SWL-654322'), findsNothing);
     await capture('agenda');
