@@ -26,6 +26,7 @@ class _QuickPlayerCard extends StatefulWidget {
 
 class _QuickPlayerCardState extends State<_QuickPlayerCard> {
   Future<SwlStatsProfile>? _history;
+  int _discipline = 0;
   @override
   void initState() {
     super.initState();
@@ -65,9 +66,22 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
               }
               final profile = snapshot.data!;
               final stats = SwlAccumulatedStats(profile.games, playerId: profile.playerId, filter: swlStatsCurrentYear());
-              return Column(children: [
-                Card(child: ListTile(title: const Text('Bateo'), subtitle: Text(stats.battingLabel))),
-                Card(child: ListTile(title: const Text('Pitcheo'), subtitle: Text(stats.pitchingLabel))),
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Wrap(spacing: 8, children: [
+                  for (final (index, label) in ['Bateo', 'Pitcheo', 'Defensa'].indexed)
+                    ChoiceChip(label: Text(label), selected: _discipline == index,
+                      selectedColor: Colors.amber,
+                      labelStyle: TextStyle(color: _discipline == index ? Colors.black : null),
+                      onSelected: (_) => setState(() => _discipline = index)),
+                ]),
+                Card(child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(switch (_discipline) {
+                    0 => stats.battingLabel,
+                    1 => stats.pitchingLabel,
+                    _ => 'PO — · A — · E —\nSin estadísticas defensivas individuales verificadas.',
+                  }, style: Theme.of(context).textTheme.titleMedium),
+                )),
               ]);
             },
           ),
