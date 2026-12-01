@@ -2155,7 +2155,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF16202C),
         elevation: 0,
-        title: Text(widget.liveSnapshot == null ? '⚾ PIZARRA · PRUEBA LOCAL' : '⚾ PIZARRA · EN VIVO', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        title: Text(widget.liveSnapshot == null ? '⚾ PIZARRA · PRUEBA LOCAL' :
+            switch (_currentLiveSnapshot?.status ?? widget.liveSnapshot?.status) {
+              'OFFICIAL' => '⚾ RESULTADO OFICIAL',
+              'FINAL' => '⚾ PARTIDO FINALIZADO',
+              'CANCELLED' => '⚾ PARTIDO CANCELADO',
+              'IN_PROGRESS' => '⚾ PIZARRA · EN VIVO',
+              _ => '⚾ PIZARRA DEL PARTIDO',
+            }, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
         actions: [
           if (widget.liveSnapshot != null && !watching)
             IconButton(tooltip: 'Actualizar pizarra', icon: const Icon(Icons.refresh, size: 20),
