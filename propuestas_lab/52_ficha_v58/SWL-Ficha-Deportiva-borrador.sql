@@ -79,4 +79,17 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.swl_v58_public_player_stats_page(uuid,timestamptz,uuid,timestamptz,timestamptz,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.swl_v58_public_player_stats_page(uuid,timestamptz,uuid,timestamptz,timestamptz,uuid) TO authenticated;
+-- Verificación de ACL dentro de la misma transacción de ensayo.
+DO $check$
+DECLARE
+  signature text := 'public.swl_v58_public_player_stats_page(uuid,timestamptz,uuid,timestamptz,timestamptz,uuid)';
+BEGIN
+  IF has_function_privilege('anon', signature, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FICHA_ANON_EXECUTE';
+  END IF;
+  IF NOT has_function_privilege('authenticated', signature, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FICHA_AUTH_EXECUTE_MISSING';
+  END IF;
+END;
+$check$;
 ROLLBACK;
