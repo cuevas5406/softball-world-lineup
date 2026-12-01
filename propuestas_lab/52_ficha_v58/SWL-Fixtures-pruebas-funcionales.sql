@@ -7,6 +7,9 @@ DECLARE
   pid uuid := '00000000-0000-0000-0000-000000000001';
   result jsonb;
   rejected boolean;
+  first_page jsonb;
+  second_page jsonb;
+  cursor jsonb;
 BEGIN
   IF (SELECT count(*) FROM public.swl_v58_confirmed_schedule()) <> 1 THEN
     RAISE EXCEPTION 'AGENDA: accepted unlinked expected 1';
@@ -48,6 +51,28 @@ BEGIN
     rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'STATS: reversed dates accepted'; END IF;
+  first_page := public.swl_v58_public_player_stats_page(pid);
+  IF jsonb_array_length(first_page->'games') <> 5 OR first_page->'next' IS NULL THEN
+    RAISE EXCEPTION 'STATS: first page must have 5 games and cursor';
+  END IF;
+  cursor := first_page->'next';
+  second_page := public.swl_v58_public_player_stats_page(
+    pid,(cursor->>'date')::timestamptz,(cursor->>'id')::uuid);
+  IF jsonb_array_length(second_page->'games') <> 2 OR second_page->'next' IS NOT NULL THEN
+    RAISE EXCEPTION 'STATS: second page must have 2 games and no cursor';
+  END IF;
+  IF (first_page->'games'->0->'game'->>'id') IS DISTINCT FROM
+       '00000000-0000-0000-0000-000000000107' THEN
+    RAISE EXCEPTION 'STATS: wrong newest game';
+  END IF;
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+      pid,NULL,NULL,'2026-01-05 00:00+00','2026-01-07 00:00+00')->'games') <> 2 THEN
+    RAISE EXCEPTION 'STATS: date interval filtering failed';
+  END IF;
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+      pid,NULL,NULL,NULL,NULL,'00000000-0000-0000-0000-000000000099')->'games') <> 0 THEN
+    RAISE EXCEPTION 'STATS: unrelated team must have no games';
+  END IF;
   RAISE NOTICE 'Synthetic functional checks passed';
 END;
 $tests$;
