@@ -850,31 +850,49 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     final favored =
         _favorites.containsKey('team:${row['home_team_id']}') ||
         _favorites.containsKey('team:${row['away_team_id']}');
-    return ListTile(
-      leading: SwlTeamBadge(url: swlTeamLogo(away)),
-      title: Text(
-        "${away?['name'] ?? 'Visitante'} ${row['away_runs']} – ${row['home_runs']} ${home?['name'] ?? 'Local'}",
+    final official = row['status'] == 'OFFICIAL';
+    Widget side(Map<String, dynamic>? team, Object? runs, String label) =>
+        Expanded(child: Column(children: [
+          SwlTeamBadge(url: swlTeamLogo(team), size: 42),
+          const SizedBox(height: 6),
+          Text(team?['name']?.toString() ?? label, textAlign: TextAlign.center,
+            maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(runs?.toString() ?? '—', style: const TextStyle(
+            fontSize: 30, fontWeight: FontWeight.w900, color: Colors.amber)),
+          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ]));
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      color: const Color(0xFF16202C),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openGame(row['id'] as String),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            Row(children: [
+              Text(official ? 'RESULTADO OFICIAL' : 'EN VIVO',
+                style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w900)),
+              const Spacer(),
+              if (favored) const Icon(Icons.star, color: Colors.amber, size: 18),
+              const SizedBox(width: 6),
+              Text('${row['game_pin']}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            ]),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              side(away, row['away_runs'], 'Visitante'),
+              const Padding(padding: EdgeInsets.only(top: 55), child: Text('VS')),
+              side(home, row['home_runs'], 'Local'),
+            ]),
+            const Divider(),
+            Text(official
+                ? (swlFinishLabelFromGame(row) ?? 'Final')
+                : "${row['is_top'] == true ? 'Alta' : row['is_top'] == false ? 'Baja' : 'Entrada'} ${row['inning']}",
+              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+          ]),
+        ),
       ),
-      subtitle: Text(
-        row['status'] == 'OFFICIAL'
-            ? [
-                row['game_pin'], 'Oficial',
-                if (swlFinishLabelFromGame(row) case final String label) label,
-              ].join(' · ')
-            : "${row['game_pin']} · En vivo · ${row['is_top'] == true
-                  ? 'Alta'
-                  : row['is_top'] == false
-                  ? 'Baja'
-                  : 'Entrada'} ${row['inning']}",
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (favored) const Icon(Icons.star, color: Colors.amber, size: 18),
-          SwlTeamBadge(url: swlTeamLogo(home)),
-        ],
-      ),
-      onTap: () => _openGame(row['id'] as String),
     );
   }
 }
