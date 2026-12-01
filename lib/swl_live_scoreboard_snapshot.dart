@@ -30,6 +30,7 @@ class SwlLiveScoreboardSnapshot {
   final int awayHits;
   final int homeErrors;
   final int awayErrors;
+  final List<String?> basePlayerIds;
   final bool firstOccupied;
   final bool secondOccupied;
   final bool thirdOccupied;
@@ -66,6 +67,7 @@ class SwlLiveScoreboardSnapshot {
     required this.awayHits,
     required this.homeErrors,
     required this.awayErrors,
+    this.basePlayerIds = const [],
     required this.firstOccupied,
     required this.secondOccupied,
     required this.thirdOccupied,
@@ -113,6 +115,9 @@ class SwlLiveScoreboardSnapshot {
       awayHits: _number(game['away_hits']),
       homeErrors: _number(game['home_errors']),
       awayErrors: _number(game['away_errors']),
+      basePlayerIds: game['swl_base_players'] is List
+          ? List<String?>.unmodifiable((game['swl_base_players'] as List).map((id) => id is String && id.isNotEmpty ? id : null))
+          : const [],
       firstOccupied: _occupied(baseMap['first']),
       secondOccupied: _occupied(baseMap['second']),
       thirdOccupied: _occupied(baseMap['third']),
@@ -122,6 +127,14 @@ class SwlLiveScoreboardSnapshot {
       homeInnings: _innings(game['home_innings']),
       awayInnings: _innings(game['away_innings']),
     );
+  }
+
+  String? runnerIdAt(int base) {
+    if (base < 1 || base > 3 || basePlayerIds.length != 3) return null;
+    if (![firstOccupied, secondOccupied, thirdOccupied][base - 1]) return null;
+    final id = basePlayerIds[base - 1];
+    if (id == null || basePlayerIds.where((value) => value == id).length != 1) return null;
+    return id;
   }
 
   SwlPlayState get playState => SwlPlayState(
