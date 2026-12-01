@@ -152,3 +152,18 @@ BEGIN
   RAISE NOTICE 'Synthetic functional checks passed';
 END;
 $tests$;
+
+-- Prueba de permisos reales por rol PostgreSQL, no solo simulación de auth.uid().
+DO $roles$
+DECLARE
+  denied boolean := false;
+BEGIN
+  EXECUTE 'SET LOCAL ROLE anon';
+  BEGIN
+    PERFORM public.swl_v58_confirmed_schedule();
+  EXCEPTION WHEN insufficient_privilege THEN denied := true;
+  END;
+  EXECUTE 'RESET ROLE';
+  IF NOT denied THEN RAISE EXCEPTION 'ROLE: anon executed confirmed schedule'; END IF;
+END;
+$roles$;
