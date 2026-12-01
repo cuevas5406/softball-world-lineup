@@ -1,3 +1,5 @@
+import 'swl_quick_player_card.dart';
+import 'swl_stats_profiles.dart';
 import 'swl_finish_label.dart';
 import 'swl_cl_evidence.dart';
 import 'swl_secondary_actions.dart';
@@ -75,6 +77,7 @@ class SwlScorePitcher {
   final String name;
   final String number;
   final String teamName;
+  final String? playerId;
   final String? pitchLine;
   int outsRecorded; // Se guarda en outs y se muestra como IP (ej. 4 outs = 1.1 IP)
   int strikeouts;   // Ponches (K)
@@ -86,6 +89,7 @@ class SwlScorePitcher {
     required this.name,
     required this.number,
     required this.teamName,
+    this.playerId,
     this.pitchLine,
     this.outsRecorded = 0,
     this.strikeouts = 0,
@@ -105,6 +109,7 @@ class SwlScorePitcher {
         name: name,
         number: number,
         teamName: teamName,
+        playerId: playerId,
         pitchLine: pitchLine,
         outsRecorded: outsRecorded,
         strikeouts: strikeouts,
@@ -394,6 +399,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           name: name.isEmpty ? 'Lanzador por confirmar' : name,
           number: player?['jersey_number']?.toString() ?? '-',
           teamName: teamName,
+          playerId: player == null ? null : id,
           pitchLine: totals?.pitchLine,
           outsRecorded: totals?.outs ?? 0,
           strikeouts: totals?.strikeouts ?? 0,
@@ -2281,7 +2287,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     child: InkWell(
                       onTap: widget.liveSnapshot == null ? _showBatterDetailsModal : !syncedBatter ? null :
                           () => _showLivePlayerStats(batter.name,
-                            'AB ${batter.ab} · H ${batter.hits} · RBI ${batter.rbi} · SF ${batter.sacrifices} · BB ${batter.bb}'),
+                            'AB ${batter.ab} · H ${batter.hits} · RBI ${batter.rbi} · SF ${batter.sacrifices} · BB ${batter.bb}', playerId: batter.playerId),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
@@ -2331,7 +2337,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                       onTap: widget.liveSnapshot == null ? _showPitcherDetailsModal :
                           () => _showLivePlayerStats(pitcher.name,
                            _pitchingConfirmed ? '${pitcher.ip} IP · ${pitcher.strikeouts} K · ${pitcher.walks} BB · ${pitcher.hitsAllowed} H\n${pitcher.pitchLine ?? 'Pitcheos sin datos'}' :
-                              'Faltan datos de pitcheo de este partido.'),
+                              'Faltan datos de pitcheo de este partido.',
+                           playerId: _lastLineupRefreshVersion == _currentLiveSnapshot?.version ? pitcher.playerId : null),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
@@ -3225,12 +3232,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }
   }
 
-  void _showLivePlayerStats(String name, String stats) {
-    showDialog<void>(context: context, builder: (dialog) => AlertDialog(
-      title: Text(name),
-      content: Text('Este partido\n$stats\n\nTemporada: acumulados pendientes de una fuente confirmada.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cerrar'))],
-    ));
+  void _showLivePlayerStats(String name, String stats, {String? playerId}) {
+    unawaited(swlShowQuickPlayerCard(context, name: name, matchStats: stats,
+      load: playerId == null ? null : () => SwlStatsRepository(Supabase.instance.client)
+          .load(publicPlayerId: playerId, filter: swlStatsCurrentYear())));
   }
 
   Future<void> _sendMatchDecision(SwlLiveScoreboardSnapshot game, String action) async {
