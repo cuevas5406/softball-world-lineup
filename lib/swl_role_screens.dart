@@ -721,6 +721,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               ChoiceChip(
                 label: Text(label),
                 selected: _section == value,
+                selectedColor: Colors.amber,
+                labelStyle: TextStyle(color: _section == value ? Colors.black : Colors.white),
+                checkmarkColor: Colors.black,
                 onSelected: (_) => _switchSection(value, keepTeam: true),
               ),
           ],
@@ -739,6 +742,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
             FilterChip(
               label: const Text('Solo mis equipos favoritos'),
               selected: _onlyFavorites,
+              selectedColor: Colors.amber,
+              labelStyle: TextStyle(color: _onlyFavorites ? Colors.black : Colors.white),
+              checkmarkColor: Colors.black,
               onSelected: (value) {
                 _onlyFavorites = value;
                 _switchSection(_section);
@@ -812,9 +818,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                   if (_games != null && games.isEmpty)
                     ListTile(
                       title: Text(
-                        _section == 'IN_PROGRESS'
-                            ? 'No hay partidos en vivo.'
-                            : 'Aún no hay resultados oficiales.',
+                        _onlyFavorites && _teamScope == null
+                            ? (_favoriteTeams.isEmpty
+                                ? 'Todavía no tienes equipos favoritos.'
+                                : _section == 'IN_PROGRESS'
+                                    ? 'No hay partidos en vivo de tus equipos favoritos.'
+                                    : 'No hay resultados de tus equipos favoritos.')
+                            : _section == 'IN_PROGRESS'
+                                ? 'No hay partidos en vivo.'
+                                : 'Aún no hay resultados oficiales.',
                       ),
                     ),
                   for (final row in games) _gameTile(row),
