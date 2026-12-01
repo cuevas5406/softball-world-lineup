@@ -268,6 +268,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
               ]),
             },
             if (_discipline != 2) _performance(source, stats),
+            if (_discipline != 2) _achievements(stats),
           ]),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _sectionTitle('Historial oficial'),
@@ -278,6 +279,27 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       ]);
     }, retry: _retryStats, fallback: widget.legacyStats),
   ]);
+
+  Widget _achievements(SwlAccumulatedStats stats) {
+    final achievements = _discipline == 1
+        ? [('Partidos con 5+ ponches', stats.fiveStrikeoutGames),
+           ('Partidos con 10+ ponches', stats.tenStrikeoutGames)]
+        : [('Ciclo de bateo', stats.battingCycles),
+           ('Partidos con 2+ HR', stats.multiHomeRunGames),
+           ('Partidos con 4+ hits', stats.fourHitGames)];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _sectionTitle('Logros confirmados · ${_period.label}'),
+      if (!achievements.any((item) => item.$2 > 0))
+        const ListTile(title: Text('Sin logros confirmados para este filtro.')),
+      for (final (label, count) in achievements)
+        if (count > 0) ListTile(
+          leading: const Icon(Icons.emoji_events_outlined, color: _yellow),
+          title: Text(label),
+          trailing: Text('$count', style: const TextStyle(
+            color: _yellow, fontSize: 20, fontWeight: FontWeight.w900)),
+        ),
+    ]);
+  }
 
   Widget _performance(SwlStatsProfile source, SwlAccumulatedStats stats) {
     final player = source.playerId;
