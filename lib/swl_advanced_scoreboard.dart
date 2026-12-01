@@ -3240,6 +3240,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
   void _showLivePlayerStats(String name, String stats, {String? playerId}) {
     unawaited(swlShowQuickPlayerCard(context, name: name, matchStats: stats,
+      loadIdentity: playerId == null ? null : () async {
+        final row = await Supabase.instance.client.from('players')
+            .select('universal_id,jersey_number').eq('id', playerId)
+            .maybeSingle().timeout(const Duration(seconds: 8));
+        return row;
+      },
       load: playerId == null ? null : () => SwlStatsRepository(Supabase.instance.client)
           .load(publicPlayerId: playerId, filter: swlStatsCurrentYear())));
   }
