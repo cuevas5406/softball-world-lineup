@@ -65,7 +65,26 @@ BEGIN
     WHERE g.status='OFFICIAL'
       AND (p_from IS NULL OR g.created_at >= p_from)
       AND (p_until IS NULL OR g.created_at < p_until)
-      AND (p_represented_team_id IS NULL OR p_represented_team_id IN (g.home_team_id,g.away_team_id))
+      AND (p_represented_team_id IS NULL OR (
+        p_represented_team_id IN (g.home_team_id,g.away_team_id)
+        AND (
+          EXISTS (SELECT FROM public.swl_game_lineups l
+            WHERE l.game_id=g.id AND l.team_id=p_represented_team_id
+              AND (l.pitcher_id=player OR l.defensive_positions ? player::text
+                OR l.lineup @> jsonb_build_array(jsonb_build_object('player_id',player))))
+          OR EXISTS (SELECT FROM public.swl_v56_pitcher_changes c
+            WHERE c.game_id=g.id AND c.team_id=p_represented_team_id
+              AND c.version<=g.version AND player IN(c.old_pitcher_id,c.new_pitcher_id))
+          OR EXISTS (SELECT FROM public.swl_game_events e
+            WHERE e.game_id=g.id AND e.version<=g.version
+              AND e.batting_team_id=p_represented_team_id
+              AND (e.event_data->'scoring_player_ids' ? player::text
+                OR e.event_data->'out_runner_ids' ? player::text
+                OR player::text IN(e.event_data->>'batter_id',
+                  e.event_data->>'runner_id',e.event_data->>'out_runner_id',
+                  e.event_data->>'incoming_player_id',e.event_data->>'outgoing_player_id')))
+        )
+      ))
       AND (p_before_date IS NULL OR (g.created_at,g.id) < (p_before_date,p_before_id))
       AND (
           EXISTS (SELECT FROM public.swl_game_lineups l WHERE l.game_id=g.id AND
