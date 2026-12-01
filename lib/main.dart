@@ -2160,6 +2160,16 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           .or('home_team_id.eq.$team,away_team_id.eq.$team')
           .order('scheduled_at', ascending: false).limit(100)
           .timeout(const Duration(seconds: 12));
+      final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()}.toList();
+      final linkedStates = <String, String>{};
+      for (var i = 0; i < linkedIds.length; i += 60) {
+        final linked = await _client.from('swl_live_games').select('id,status')
+            .inFilter('id', linkedIds.skip(i).take(60).toList())
+            .timeout(const Duration(seconds: 12));
+        for (final game in linked) {
+          linkedStates[game['id'].toString()] = game['status'].toString();
+        }
+      }
       final ids = {
         for (final row in rows)
           for (final key in ['home_team_id', 'away_team_id'])
@@ -2183,7 +2193,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       }
       setState(() {
         _agendaAvailable = true;
-        _inbox = rows;
+        _inbox = [for (final row in rows) {...row, 'linked_game_status': linkedStates[row['game_id']?.toString()]}];
         _agendaTeams = {for (final item in teams) item['id'].toString(): item};
       });
     } on PostgrestException catch (error) {
@@ -2298,13 +2308,20 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final scheduled = DateTime.tryParse(challenge['scheduled_at']?.toString() ?? '')?.toLocal();
     final date = scheduled == null ? '' : '${MaterialLocalizations.of(context).formatShortDate(scheduled)} · '
       '${TimeOfDay.fromDateTime(scheduled).format(context)}';
-    final label = switch (status) {
+    final gameStatus = challenge['linked_game_status'];
+    final label = switch (gameStatus) {
+      'CANCELLED' || 'CANCELED' => 'PARTIDO CANCELADO · RETO ACEPTADO',
+      'IN_PROGRESS' => 'EN VIVO',
+      'FINAL' => 'FINALIZADO',
+      'OFFICIAL' => 'RESULTADO OFICIAL',
+      _ => switch (status) {
       'SENT' => isHome ? 'ENVIADO' : 'RETO RECIBIDO',
       'ACCEPTED' => 'ACEPTADO',
       'REJECTED' => 'RECHAZADO',
       'CANCELLED' => 'CANCELADO',
       'EXTERNAL' => 'PROGRAMADO · RIVAL EXTERNO',
       _ => 'ESTADO PENDIENTE',
+      },
     };
     Widget action(String label, String code) => TextButton(
       onPressed: _changingChallenge ? null : () => _changeChallenge(challenge, code),
