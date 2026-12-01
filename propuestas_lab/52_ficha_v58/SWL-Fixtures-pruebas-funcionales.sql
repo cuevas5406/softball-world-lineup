@@ -58,7 +58,7 @@ BEGIN
   cursor := first_page->'next';
   second_page := public.swl_v58_public_player_stats_page(
     pid,(cursor->>'date')::timestamptz,(cursor->>'id')::uuid);
-  IF jsonb_array_length(second_page->'games') <> 2 OR second_page->'next' IS NOT NULL THEN
+  IF jsonb_array_length(second_page->'games') <> 2 OR second_page->'next' IS DISTINCT FROM 'null'::jsonb THEN
     RAISE EXCEPTION 'STATS: second page expected 2 games no cursor; got games=%, next=%, cursor=%', jsonb_array_length(second_page->'games'), second_page->'next', cursor;
   END IF;
   IF (first_page->'games'->0->'game'->>'id') IS DISTINCT FROM
