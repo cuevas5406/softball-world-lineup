@@ -109,9 +109,19 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                 if (row == null) return const SizedBox.shrink();
                 final code = row['universal_id']?.toString();
                 final number = row['jersey_number']?.toString();
+                final photo = row['photo']?.toString();
+                final uri = Uri.tryParse(photo ?? '');
+                final image = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
+                    ? NetworkImage(uri.toString()) : null;
                 return Padding(padding: const EdgeInsets.only(bottom: 8),
-                  child: Text([if (number != null) '#$number', if (code != null) code].join(' · '),
-                    style: Theme.of(context).textTheme.titleMedium));
+                  child: Row(children: [
+                    CircleAvatar(radius: 32, foregroundImage: image,
+                      onForegroundImageError: image == null ? null : (_, _) {},
+                      child: const Icon(Icons.person, size: 32)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text([if (number != null) '#$number', if (code != null) code].join(' · '),
+                      style: Theme.of(context).textTheme.titleMedium)),
+                  ]));
               },
             ),
           const Text('FICHA DEPORTIVA · SOLO LECTURA', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
