@@ -95,6 +95,16 @@ BEGIN
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'STATS: missing player accepted'; END IF;
 
+  -- El jugador fue alineado por Visitante, no por Local: nunca atribuirlo
+  -- al rival por el simple hecho de que ambos participaron en el partido.
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+    pid,NULL,NULL,NULL,NULL,'00000000-0000-0000-0000-000000000012')->'games') <> 5 THEN
+    RAISE EXCEPTION 'STATS: represented team missing player games';
+  END IF;
+  IF jsonb_array_length(public.swl_v58_public_player_stats_page(
+    pid,NULL,NULL,NULL,NULL,'00000000-0000-0000-0000-000000000011')->'games') <> 0 THEN
+    RAISE EXCEPTION 'STATS: rival team incorrectly credited player';
+  END IF;
   -- Una segunda cuenta autenticada ve el mismo historial deportivo público,
   -- pero una sesión anónima no recibe información.
   PERFORM set_config('request.jwt.claim.sub',
