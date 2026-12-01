@@ -599,29 +599,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       ) async {
         if (ids != null && ids.isEmpty) return [];
         if (section == 'SCHEDULED') {
-          final schedule = await _client.rpc('swl_v58_confirmed_schedule')
-              .select('game_id,scheduled_at,stadium')
-              .order('scheduled_at').order('game_id')
-              .timeout(const Duration(seconds: 12));
-          final metadata = {for (final row in schedule) row['game_id']: row};
-          if (metadata.isEmpty) return [];
-          final games = <Map<String, dynamic>>[];
-          final keys = metadata.keys.cast<String>().toList();
-          for (var i = 0; i < keys.length; i += 60) {
-            var scheduledQuery = _client.from('swl_live_games')
-                .select('id,home_team_id,away_team_id,status')
-                .eq('status', 'SCHEDULED')
-                .inFilter('id', keys.skip(i).take(60).toList());
-            if (ids != null) {
-              final teams = ids.join(',');
-              scheduledQuery = scheduledQuery.or('home_team_id.in.($teams),away_team_id.in.($teams)');
-            }
-            final rows = await scheduledQuery.timeout(const Duration(seconds: 12));
-            games.addAll(rows.map((row) => {...row, ...metadata[row['id']]!}));
+          var query = _client.rpc('swl_v58_confirmed_schedule')
+              .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium');
+          if (ids != null) {
+            final teams = ids.join(',');
+            query = query.or('home_team_id.in.($teams),away_team_id.in.($teams)');
           }
-          final order = {for (var i = 0; i < keys.length; i++) keys[i]: i};
-          games.sort((a,b) => order[a['id']]!.compareTo(order[b['id']]!));
-          return games.skip(from).take(30).toList();
+          final rows = await query.order('scheduled_at').order('challenge_id')
+              .range(from, from + 29).timeout(const Duration(seconds: 12));
+          return [for (final row in rows)
+            {...row, 'id': row['challenge_id'], 'status': 'SCHEDULED'}];
         }
         var query = _client
             .from('swl_live_games')
