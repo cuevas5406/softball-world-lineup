@@ -744,17 +744,33 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
     setState(() => _sharing = true);
     try {
       final photo = widget.profile['photo'];
-      if (photo is String) {
-        await precacheImage(NetworkImage(photo), context, onError: (_, _) {})
-            .timeout(const Duration(seconds: 5), onTimeout: () {});
+      if (photo is String && photo.isNotEmpty) {
+        var photoFailed = false;
+        await precacheImage(NetworkImage(photo), context,
+            onError: (_, _) { photoFailed = true; })
+            .timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        if (photoFailed) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No se pudo cargar tu fotografía. Intenta compartir nuevamente.')));
+          return;
+        }
       }
       if (!mounted) return;
       final official = swlRows(widget.profile['teams'])
           .where((team) => team['refuerzo'] != true).firstOrNull;
       final logo = swlTeamLogo(official);
       if (logo != null && logo.isNotEmpty) {
-        await precacheImage(NetworkImage(logo), context, onError: (_, _) {})
-            .timeout(const Duration(seconds: 5), onTimeout: () {});
+        var logoFailed = false;
+        await precacheImage(NetworkImage(logo), context,
+            onError: (_, _) { logoFailed = true; })
+            .timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        if (logoFailed) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No se pudo cargar el logo del equipo. Intenta nuevamente.')));
+          return;
+        }
       }
       if (!mounted) return;
       await WidgetsBinding.instance.endOfFrame;
