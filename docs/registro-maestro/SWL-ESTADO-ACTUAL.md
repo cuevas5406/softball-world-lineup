@@ -46,3 +46,18 @@ El archivo conjunto pasó las pruebas de autorización y deporte y los controles
 - Módulo Pelotero V5.8: Inicio, Estadísticas, Agenda, Equipos y Perfil funcionan como vistas propias. Comparten la identidad vinculada y el historial oficial paginado. La tarjeta exporta un PNG con los datos del filtro seleccionado mediante el panel de compartir de Android. [Implementación y verificación](SWL-MODULO-PELOTERO.md).
 - Refinamiento visual Pelotero: amarillo SWL, equipos y partidos en tarjetas, gráficos de métricas oficiales exactas y distribución adaptable. [Implementación y verificación](SWL-MODULO-PELOTERO.md#refinamiento-visual).
 - Punto exacto de continuación: validar en teléfono y tablet el perfil vinculado, el historial de SWL-0019, los filtros, el acceso al Box Score y la tarjeta recibida en WhatsApp. Registrar la comprobación en la [hoja de ruta](SWL-HOJA-DE-RUTA.md).
+
+
+## Consolidación V5.8 — 1 de diciembre de 2026
+
+Cambios publicados en Flutter, pendientes de ejecución de CI y nueva APK:
+- Persistencia del último rol por cuenta, incluidos mánager sin equipos y navegación explícita desde notificación: `35af082`.
+- Tarjeta deportiva por especialidad, precarga de foto y logo, aviso ante fallo de imagen: `d8b04f8`, `f6672dc`, `d20a9bd`.
+- Fanático: selección amarilla, mensajes de favoritos y encabezado según estado del partido: `885096a`, `86e0617`.
+- Agenda: separar activos, futuros, sin fecha y vencidos: `55d397c`. Conciliación de datos reales de retos y partidos aún pendiente.
+- Logros de bateo y ponches en perfil y tarjeta, con filtros y partidos oficiales: `337efec`, `f189f9d`, `9a89f25`, `e9f4df6`.
+- Pruebas nuevas de logros y Agenda escritas, no ejecutadas de forma verificada: `432f472`, `55ab321`, `41d907c`.
+
+Pruebas físicas previas reportadas: perfil SWL-0019, filtros, Box Score, equipos, biografía persistente, cambio a Fanático, favoritos persistentes y envío de tarjeta por WhatsApp. La tarjeta anterior no incluía correctamente foto y logo del equipo; repetir exportación con la nueva versión. La administración de roles fue inspeccionada visualmente; transferencia, revocación y expiración físicas quedan pendientes. Solo se dispone de dos cuentas/dispositivos de prueba.
+
+No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos históricos de pruebas no certifican estos commits. Próximo paso: verificar CI, corregir fallos, compilar una sola APK por el usuario y repetir las pruebas físicas afectadas. No declarar V5.8 aprobada hasta obtener evidencia.
