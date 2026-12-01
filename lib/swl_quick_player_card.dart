@@ -33,6 +33,32 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
     _history = widget.load == null ? null : Future.sync(widget.load!);
   }
 
+  Widget _metricGrid(String source, List<String> priority) {
+    final metrics = <String, String>{};
+    for (final part in source.split(' · ')) {
+      final split = part.indexOf(' ');
+      if (split > 0) metrics[part.substring(0, split)] = part.substring(split + 1);
+    }
+    if (metrics.isEmpty) return const ListTile(title: Text('Sin estadísticas verificadas para este período.'));
+    final ordered = [...priority.where(metrics.containsKey), ...metrics.keys.where((key) => !priority.contains(key))];
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = (constraints.maxWidth - 16) / 3;
+      return Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final key in ordered)
+          SizedBox(width: width, child: Card(
+            margin: EdgeInsets.zero,
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+              child: Column(children: [
+                Text(key, style: Theme.of(context).textTheme.labelMedium),
+                const SizedBox(height: 4),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(metrics[key]!,
+                  style: const TextStyle(color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold))),
+              ])),
+          )),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: FractionallySizedBox(
@@ -74,14 +100,13 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                       labelStyle: TextStyle(color: _discipline == index ? Colors.black : null),
                       onSelected: (_) => setState(() => _discipline = index)),
                 ]),
-                Card(child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(switch (_discipline) {
-                    0 => stats.battingLabel,
-                    1 => stats.pitchingLabel,
-                    _ => 'PO — · A — · E —\nSin estadísticas defensivas individuales verificadas.',
-                  }, style: Theme.of(context).textTheme.titleMedium),
-                )),
+                if (_discipline == 2)
+                  const Card(child: ListTile(title: Text('PO — · A — · E —'),
+                    subtitle: Text('Sin estadísticas defensivas individuales verificadas.')))
+                else
+                  _metricGrid(_discipline == 0 ? stats.battingLabel : stats.pitchingLabel,
+                    _discipline == 0 ? ['AVE', 'HR', 'CE'] : ['IP', 'ERA', 'WHIP']),
+
               ]);
             },
           ),
