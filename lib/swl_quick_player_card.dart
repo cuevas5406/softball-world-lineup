@@ -144,6 +144,11 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
               }
               final profile = snapshot.data!;
               final stats = SwlAccumulatedStats(profile.games, playerId: profile.playerId, filter: swlStatsCurrentYear());
+              if (!profile.complete) {
+                return ListTile(title: const Text('Historial incompleto. No se muestran totales parciales como definitivos.'),
+                  trailing: IconButton(tooltip: 'Reintentar historial', icon: const Icon(Icons.refresh),
+                    onPressed: () => setState(() => _history = Future.sync(widget.load!))));
+              }
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Wrap(spacing: 8, children: [
                   for (final (index, label) in ['Bateo', 'Pitcheo', 'Defensa'].indexed)
