@@ -1424,7 +1424,10 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     final key = _rolePreferenceKey;
     if (key == null) return;
     try {
-      await (await SharedPreferences.getInstance()).setString(key, role);
+      final preferences = await SharedPreferences.getInstance();
+      if (!await preferences.setString(key, role)) {
+        throw StateError('No se pudo guardar la preferencia');
+      }
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo guardar el rol seleccionado.')),
@@ -1448,8 +1451,8 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         content: Text('$title: $body'),
         action: SnackBarAction(label: 'AGENDA', onPressed: () {
           if (mounted && _authorizedTeams.isNotEmpty) {
-            setState(() => _currentIndex = 2);
-            unawaited(_selectExperience('manager'));
+            // Abrir Agenda no cambia la preferencia elegida por el usuario.
+            setState(() { _currentIndex = 2; _chosenRole = 'manager'; });
           }
         }),
       ));
