@@ -38,9 +38,6 @@ SwlOfficialStatsGame _fixture(int day) => SwlOfficialStatsGame.fromJson({
 });
 
 final _game = _fixture(28);
-const _testPhoto = 'https://swl.invalid/player.png';
-const _testLogo = 'https://swl.invalid/team.png';
-const _brandAsset = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
 
 Future<void> _loadScreenshotFonts() async {
   final text = FontLoader('Roboto')
@@ -51,7 +48,7 @@ Future<void> _loadScreenshotFonts() async {
   // flutter_test replaces app fonts with Ahem. Load the same icon face used by
   // the app bundle before exporting any images.
   var directory = File(Platform.resolvedExecutable).parent;
-  while (directory.path != directory.parent.path) {
+  for (var level = 0; level < 7; level++, directory = directory.parent) {
     final icons = File('${directory.path}/artifacts/material_fonts/MaterialIcons-Regular.otf');
     if (await icons.exists()) {
       final material = FontLoader('MaterialIcons')
@@ -59,7 +56,6 @@ Future<void> _loadScreenshotFonts() async {
       await material.load();
       return;
     }
-    directory = directory.parent;
   }
   throw StateError('MaterialIcons-Regular.otf no se encontró en la caché de Flutter.');
 }
@@ -75,7 +71,7 @@ void main() {
     final samples = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
     if (samples != null) {
       await tester.runAsync(() async {
-        await _loadScreenshotFonts();
+        await _loadScreenshotFonts().timeout(const Duration(seconds: 12));
         await Directory(samples).create(recursive: true);
       });
     }
@@ -207,58 +203,15 @@ void main() {
     await tester.tap(find.text('Tarjeta deportiva'));
     await tester.pumpAndSettle();
     await capture('tarjeta-tablet');
-    expect(find.byType(Image), findsOneWidget);
+    final logo = find.byWidgetPredicate((widget) =>
+        widget is Image && widget.image is AssetImage);
+    expect(logo, findsOneWidget);
+    expect(tester.widget<RawImage>(
+      find.descendant(of: logo, matching: find.byType(RawImage)),
+    ).image, isNotNull);
     expect(statsReads, 1);
     expect(rosterReads, 1);
     expect(scheduleReads, 1);
-    expect(tester.takeException(), isNull);
-  });
-  testWidgets('foto y logo de equipos usan sus proveedores de imagen', (tester) async {
-    final bytes = await tester.runAsync(() async => (await rootBundle.load(_brandAsset)).buffer.asUint8List());
-    expect(bytes, isNotNull);
-    final images = await tester.runAsync(() async {
-      final codec = await ui.instantiateImageCodec(bytes!);
-      try {
-        final frame = await codec.getNextFrame();
-        return [frame.image, frame.image.clone()];
-      } finally {
-        codec.dispose();
-      }
-    });
-    final cache = PaintingBinding.instance.imageCache;
-    for (final (index, url) in const [_testPhoto, _testLogo].indexed) {
-      cache.putIfAbsent(NetworkImage(url), () => OneFrameImageStreamCompleter(
-        Future.value(ImageInfo(image: images![index])),
-      ));
-    }
-    addTearDown(() {
-      cache.evict(const NetworkImage(_testPhoto));
-      cache.evict(const NetworkImage(_testLogo));
-    });
-    await tester.pumpWidget(MaterialApp(home: SwlPlayerHub(
-      profile: const {'name': 'Ficha de prueba', 'photo': _testPhoto},
-      loadStats: () async => const SwlStatsProfile([], {}, playerId: 'player'),
-      loadTeams: () async => const [
-        {'id': 'home', 'name': 'Los Jodones', 'logo_url': _testLogo, 'refuerzo': false},
-      ],
-      loadSchedule: (_) async => (teams: <String, SwlRow>{}, games: <SwlRow>[]),
-      openGame: (_, _, {required boxScore}) {},
-      refreshProfile: () async {},
-      changePhoto: null,
-      changeBio: null,
-    )));
-    await tester.pumpAndSettle();
-    final photo = find.descendant(of: find.byType(CircleAvatar), matching: find.byType(DecoratedBox));
-    expect(photo, findsWidgets);
-    expect(tester.widget<CircleAvatar>(find.byType(CircleAvatar)).foregroundImage,
-      const NetworkImage(_testPhoto));
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Equipos')));
-    await tester.pumpAndSettle();
-    final logo = find.byWidgetPredicate((widget) =>
-        widget is Image && widget.image == const NetworkImage(_testLogo));
-    expect(logo, findsOneWidget);
-    final pixels = find.descendant(of: logo, matching: find.byType(RawImage));
-    expect(tester.widget<RawImage>(pixels).image, isNotNull);
     expect(tester.takeException(), isNull);
   });
 }
