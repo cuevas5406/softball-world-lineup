@@ -2422,6 +2422,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                               homeLogo: widget.homeLogo,
                               controller: widget.liveSnapshot == null ? null : _historyScroll,
                               favorite: watching ? _isFavoritePlayer : null,
+                              onPlayerTap: widget.liveSnapshot == null ? null : (play) =>
+                                  _showLivePlayerStats(play.batterName, play.description, playerId: play.batterId),
                             ),
                     ),
                   ],
@@ -3740,6 +3742,7 @@ class SwlPlayHistoryList extends StatelessWidget {
     this.homeLogo,
     this.controller,
     this.favorite,
+    this.onPlayerTap,
   });
 
   final List<SwlScorePlayRecord> plays;
@@ -3749,6 +3752,7 @@ class SwlPlayHistoryList extends StatelessWidget {
   final String? homeLogo;
   final ScrollController? controller;
   final bool Function(String)? favorite;
+  final void Function(SwlScorePlayRecord)? onPlayerTap;
 
   @override
   Widget build(BuildContext context) => ListView.builder(
@@ -3797,9 +3801,12 @@ class SwlPlayHistoryList extends StatelessWidget {
               if (favorite case final bool Function(String) isFavorite)
                 if (play.playerIds.any(isFavorite))
                   const Icon(Icons.star, color: Colors.amber, size: 15),
-              Expanded(child: Text(
-                '${play.batterName}: ${play.description}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              Expanded(child: InkWell(
+                onTap: play.batterId == null || onPlayerTap == null ? null : () => onPlayerTap!(play),
+                child: Text(
+                  '${play.batterName}: ${play.description}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
               )),
             ]),
           ),
