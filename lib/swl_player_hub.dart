@@ -846,6 +846,24 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
               Text(_pitching ? 'PITCHEO' : 'BATEO', style: const TextStyle(color: _yellow, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
               _specialtyMetrics(),
+              if (_pitching && widget.stats.fiveStrikeoutGames > 0) ...[
+                const SizedBox(height: 12),
+                const Text('LOGROS CONFIRMADOS', style: TextStyle(
+                  color: _yellow, fontWeight: FontWeight.w900)),
+                for (final (label, count) in [
+                  ('Partidos con 5+ ponches', widget.stats.fiveStrikeoutGames),
+                  ('Partidos con 10+ ponches', widget.stats.tenStrikeoutGames),
+                ])
+                  if (count > 0) Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      const Icon(Icons.emoji_events_outlined, color: _yellow, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(label)),
+                      Text('$count', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+              ],
               if (!_pitching && (widget.stats.battingCycles > 0 ||
                   widget.stats.multiHomeRunGames > 0 || widget.stats.fourHitGames > 0)) ...[
                 const SizedBox(height: 12),
