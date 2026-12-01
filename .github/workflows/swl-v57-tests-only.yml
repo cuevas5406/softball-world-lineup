@@ -9,6 +9,8 @@ on:
       - '.github/workflows/swl-v57-tests-only.yml'
       - 'lib/**'
       - 'test/**'
+      - 'propuestas_lab/51_agenda_v58/**'
+      - 'propuestas_lab/52_ficha_v58/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
 
