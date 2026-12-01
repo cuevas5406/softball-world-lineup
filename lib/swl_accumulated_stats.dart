@@ -118,6 +118,7 @@ class SwlAccumulatedStats {
   final history = <(SwlOfficialStatsGame, String)>[];
   final batting = List<int>.filled(11, 0);
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
+  int battingCycles = 0, multiHomeRunGames = 0, fourHitGames = 0;
   int _pitchOuts = 0;
   bool _hasPitchingAppearance = false;
   int _hits = 0, _walks = 0;
@@ -156,6 +157,12 @@ class SwlAccumulatedStats {
     final allBatting = box.batting[team] ?? {};
     final collective = SwlGameBoxData.total(allBatting.values, 11);
     final values = player == null ? collective : allBatting[player];
+    if (player != null && values != null) {
+      final singles = values[3] - values[4] - values[5] - values[6];
+      if (singles > 0 && values[4] > 0 && values[5] > 0 && values[6] > 0) battingCycles++;
+      if (values[6] >= 2) multiHomeRunGames++;
+      if (values[3] >= 4) fourHitGames++;
+    }
     for (var i = 0; i < batting.length; i++) {
       batting[i] += values?[i] ?? 0;
     }
