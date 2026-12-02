@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode=$1
+baseline=$2
+out=$3
+candidate=${4:-}
+package=com.softballworld.lineup.softball_world_lineup
+activity="$package/.MainActivity"
+mkdir -p "$out"
+
+probe() {
+  local name=$1 result=1
+  adb logcat -c
+  adb shell am force-stop "$package"
+  adb shell am start -W -n "$activity" > "$out/$name-start.txt" 2>&1 || true
+  for i in $(seq 1 12); do
+    if adb shell uiautomator dump /sdcard/swl-startup.xml >/dev/null 2>&1 &&
+       adb shell cat /sdcard/swl-startup.xml > "$out/$name-ui.xml" &&
+       grep -q 'ENTRAR AL TERRENO' "$out/$name-ui.xml"; then
+      result=0
+      break
+    fi
+    adb shell pidof "$package" >/dev/null || break
+    sleep 2
+  done
+  adb logcat -d -v threadtime > "$out/$name-logcat.txt"
+  adb logcat -b crash -d -v threadtime > "$out/$name-crash.txt"
+  adb exec-out screencap -p > "$out/$name.png"
+  printf '%s welcome=%s\n' "$name" "$((1-result))" | tee -a "$out/results.txt"
+  return "$result"
+}
+
+# Every uninstall in this script is confined to a disposable CI emulator.
+adb shell input keyevent 82
+adb install "$baseline" > "$out/baseline-install.txt"
+if [[ $mode == reproduce ]]; then
+  probe baseline || true
+  exit 0
+fi
+adb uninstall "$package" >/dev/null
+
+adb shell svc wifi disable
+adb shell svc data disable
+adb install "$candidate" > "$out/fresh-install.txt"
+probe fresh-offline
+adb uninstall "$package" >/dev/null
+
+# Release builds currently use per-runner debug signing. Normalize only the old
+# test APK to the candidate runner's debug key; the delivered APK is untouched.
+apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+"$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
+  --ks-pass pass:android --key-pass pass:android --out "$out/previous-test.apk" "$baseline"
+adb install "$out/previous-test.apk" > "$out/update-baseline-install.txt"
+rm "$out/previous-test.apk"
+probe update-baseline-offline || true
+adb shell dumpsys package "$package" | grep 'firstInstallTime=' > "$out/install-time-before.txt"
+adb install -r "$candidate" > "$out/update-install.txt"
+adb shell dumpsys package "$package" | grep 'firstInstallTime=' > "$out/install-time-after.txt"
+cmp "$out/install-time-before.txt" "$out/install-time-after.txt"
+probe update-offline

@@ -1,0 +1,47 @@
+name: SWL Android - Logcat de la APK anterior
+on:
+  push:
+    branches: [pruebas-de-V5.8]
+    paths: ['.github/workflows/swl-android-startup-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    if: github.ref == 'refs/heads/pruebas-de-V5.8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: oficial
+            run: 46794412888
+            artifact: Softball-World-Lineup-Instalador
+          - variant: lab
+            run: 46794412956
+            artifact: SWL-V58-LAB-APK
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar la APK exacta de 1e4685d
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ matrix.run }} --name ${{ matrix.artifact }} --dir previous
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/swl_android_startup.sh reproduce previous/app-release.apk startup-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logcat-anterior-${{ matrix.variant }}
+          path: startup-evidence/
