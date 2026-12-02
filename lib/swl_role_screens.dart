@@ -1,3 +1,4 @@
+import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_quick_player_card.dart';
 import 'swl_collapsible_section.dart';
@@ -13,7 +14,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'swl_official_box_score.dart';
 import 'swl_advanced_scoreboard.dart';
@@ -741,18 +741,6 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     if (!restored) unawaited(_refresh());
   }
 
-  Future<void> _sharePublicText(String text) async {
-    final uri = Uri.https('wa.me', '/', {'text': text});
-    try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-    } catch (_) {
-      // Show the same message when the platform cannot open the link.
-    }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No se pudo abrir WhatsApp.')),
-    );
-  }
-
   Future<void> _openTeamProfile(String id, {Map<String, dynamic>? team}) async {
     final profile = team ?? _teams[id];
     final name = profile?['name']?.toString() ?? _favorites['team:$id'] ?? 'Equipo';
@@ -762,13 +750,17 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           title: const Text('Perfil deportivo del equipo'),
           actions: [
             IconButton(
-              tooltip: 'Compartir por WhatsApp',
+              tooltip: 'Compartir equipo',
               icon: const Icon(Icons.share_outlined),
-              onPressed: () => _sharePublicText([
-                name,
-                if (profile?['team_code'] case final String code) code,
-                'Softball World Lineup',
-              ].join(' · ')),
+              onPressed: () => swlShareMessage(
+                page,
+                subject: 'Equipo de Softball World Lineup',
+                message: [
+                  name,
+                  if (profile?['team_code'] case final String code) code,
+                  'Softball World Lineup',
+                ].join(' · '),
+              ),
             ),
           ],
         ),
@@ -1076,6 +1068,25 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                 ? (swlFinishLabelFromGame(row) ?? 'Final')
                 : "${row['is_top'] == true ? 'Alta' : row['is_top'] == false ? 'Baja' : 'Entrada'} ${row['inning']}",
               textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                tooltip: 'Compartir encuentro',
+                icon: const Icon(Icons.share_outlined),
+                onPressed: () => swlShareMessage(
+                  context,
+                  subject: 'Encuentro SWL',
+                  message: [
+                    '${away?['name'] ?? 'Visitante'} vs ${home?['name'] ?? 'Local'}',
+                    if (scheduled && date != null) swlAgendaDate(date),
+                    if (row['stadium'] case final String stadium when scheduled) stadium,
+                    if (!scheduled) '${row['away_runs'] ?? '—'} – ${row['home_runs'] ?? '—'}',
+                    scheduled ? 'Confirmado' : official ? 'Resultado oficial' : 'En vivo',
+                    'Softball World Lineup',
+                  ].join(' · '),
+                ),
+              ),
+            ),
           ]),
         ),
       ),

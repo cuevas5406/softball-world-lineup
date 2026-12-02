@@ -1,3 +1,4 @@
+import 'swl_share_message.dart';
 import 'package:flutter/material.dart';
 import 'swl_accumulated_stats.dart';
 import 'swl_stats_profiles.dart';
@@ -122,6 +123,16 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                     const SizedBox(width: 12),
                     Expanded(child: Text([if (number != null) '#$number', if (code != null) code].join(' · '),
                       style: Theme.of(context).textTheme.titleMedium)),
+                    if (code != null && code.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Compartir código SWL',
+                        icon: const Icon(Icons.share_outlined),
+                        onPressed: () => swlShareMessage(
+                          context,
+                          subject: 'Ficha deportiva SWL',
+                          message: '${widget.name} · $code · Softball World Lineup',
+                        ),
+                      ),
                   ]));
               },
             ),

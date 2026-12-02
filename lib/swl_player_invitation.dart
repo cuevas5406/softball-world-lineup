@@ -1,3 +1,4 @@
+import 'swl_share_message.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -102,6 +103,14 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
     }
   }
 
+  Future<void> _shareOptions() => swlShareMessage(
+    context,
+    subject: 'Invitación de Softball World Lineup',
+    message: 'Hola ${widget.playerName}. Inicia sesión con tu correo verificado '
+        'y vincula tu ficha en Pelotero con el código ${widget.playerCode}. '
+        'La autorización vence en 24 horas.',
+  );
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text('Invitar pelotero · ${widget.playerName}'),
@@ -137,6 +146,11 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
           OutlinedButton(
             onPressed: _busy ? null : _share,
             child: const Text('Compartir por WhatsApp'),
+          ),
+        if (_state == 'pending')
+          TextButton(
+            onPressed: _busy ? null : _shareOptions,
+            child: const Text('Más opciones para compartir'),
           ),
         if (_state == 'pending')
           TextButton(

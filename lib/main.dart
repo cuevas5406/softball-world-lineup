@@ -1,3 +1,4 @@
+import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_lineup_draft.dart' show swlDefensivePositions;
@@ -1604,6 +1605,16 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     }
   }
 
+  Widget _inviteUser() => IconButton(
+    icon: const Icon(Icons.person_add_alt_1),
+    tooltip: 'Invitar a SWL',
+    onPressed: () => swlShareMessage(
+      context,
+      subject: 'Invitación a Softball World Lineup',
+      message: 'Te invito a Softball World Lineup. Crea tu cuenta para seguir los partidos y perfiles deportivos en SWL.',
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (_restoringRole) {
@@ -1616,6 +1627,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         appBar: AppBar(
           title: Text(experience == 'player' ? 'Pelotero' : 'Fanático'),
           actions: [
+            _inviteUser(),
             _experienceMenu(),
             IconButton(icon: const Icon(Icons.logout, color: Colors.redAccent),
               tooltip: 'Cerrar sesión', onPressed: _logout),
@@ -1688,6 +1700,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
           ],
         ),
         actions: [
+          _inviteUser(),
           _experienceMenu(),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.redAccent, size: 20),
