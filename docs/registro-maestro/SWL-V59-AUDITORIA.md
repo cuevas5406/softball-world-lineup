@@ -36,3 +36,9 @@ El corte permanece en desarrollo. No se ejecutó SQL ni se midieron en V5.9 los 
 El workflow V5.9 LAB compara los bytes de la candidata con la APK LAB estable de V5.8. Registra el delta en bytes y porcentaje, el SHA-256 del logo usado en Flutter y el inventario gráfico añadido, cambiado o ausente. El workflow conserva la captura de bienvenida y los certificados impresos por Android Build Tools.
 
 El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Actions. Usa una clave temporal mientras no se configure el almacén LAB. La configuración de Oficial queda independiente y las ramas estables conservan sus workflows. La prueba de actualización utiliza una copia compatible de la APK anterior cuando sus certificados difieren. Esta prueba no acredita una actualización directa sobre instalaciones firmadas con claves históricas diferentes.
+
+## Borrador SQL consolidado
+
+[Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `951e9492a518ac633fbc2be07a94e603affedf66e6f5cccdef571a9386a37cf0`. El archivo termina en `ROLLBACK` y deja las RPC sin permisos de acceso externo. No corresponde a un instalador.
+
+Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. La pantalla de captura, el buscador de peloteros y la administración de campañas aún deben integrarse y validarse.
