@@ -4,7 +4,7 @@ on:
   push:
     branches: [pruebas-de-V5.9]
 concurrency:
-  group: swl-v59-lab
+  group: swl-v59-lab-${{ github.sha }}
   cancel-in-progress: false
 permissions:
   contents: read

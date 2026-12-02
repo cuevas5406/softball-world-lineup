@@ -1,3 +1,4 @@
+import 'swl_fielding_stats.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -223,6 +224,9 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
           for (final team
               in stats?.pitching.values ?? <Map<String, List<int>>>[])
             ...team.keys,
+          if (stats != null)
+            for (final credits in stats.fielding.values)
+              for (final (id, _) in credits.keys) id,
         }.where((id) => !_players.containsKey(id)).toList();
         for (var start = 0; start < ids.length; start += 50) {
           final people = await _client
@@ -574,6 +578,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       SwlGameBoxData.average(row),
     ];
     final positions = lineup['defensive_positions'];
+    final fielding = stats.fielding[team];
     final substitutions = _substitutions(team);
     final entrants = _byId(substitutions, 'incoming_player_id');
     final departed = _byId(substitutions, 'outgoing_player_id');
@@ -605,6 +610,21 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
           ('Total', stats.pitchingLine(team, runsAllowed: runsAllowed)),
         ],
       ),
+      if (fielding != null)
+        (
+          title: 'Créditos defensivos confirmados',
+          labels: const ['POS', 'PO', 'A', 'E', 'DP'],
+          rows: [
+            for (final entry in fielding.entries)
+              (_name(entry.key.$1), [
+                entry.key.$2,
+                SwlFieldingLine.minimumLabel(entry.value.putouts),
+                SwlFieldingLine.minimumLabel(entry.value.assists),
+                SwlFieldingLine.minimumLabel(entry.value.errors),
+                SwlFieldingLine.minimumLabel(entry.value.doublePlays),
+              ]),
+          ],
+        ),
       (
         title: 'Defensa registrada',
         labels: const ['POS', 'Participación'],

@@ -1,3 +1,4 @@
+import 'swl_fielding_stats.dart';
 import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'dart:ui' as ui;
@@ -314,9 +315,25 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
               1 => _statSection('Rendimiento en el círculo', stats.pitchingLabel),
               _ => _metricGrid([
                 ('Partidos con posición', '${stats.fieldingAppearances}'),
-                ('PO', '—'), ('Asistencias', '—'), ('Errores individuales', '—'),
+                ('PO', SwlFieldingLine.minimumLabel(stats.fielding.putouts)),
+                ('Asistencias', SwlFieldingLine.minimumLabel(stats.fielding.assists)),
+                ('Errores individuales', SwlFieldingLine.minimumLabel(stats.fielding.errors)),
+                ('Doble plays', SwlFieldingLine.minimumLabel(stats.fielding.doublePlays)),
               ]),
             },
+            if (_discipline == 2 && stats.fieldingByPosition.isNotEmpty)
+              SwlCollapsibleSection(title: 'Créditos por posición', children: [
+                for (final entry in stats.fieldingByPosition.entries)
+                  ListTile(
+                    title: Text(entry.key),
+                    subtitle: Text([
+                      'PO ${SwlFieldingLine.minimumLabel(entry.value.putouts)}',
+                      'A ${SwlFieldingLine.minimumLabel(entry.value.assists)}',
+                      'E ${SwlFieldingLine.minimumLabel(entry.value.errors)}',
+                      'DP ${SwlFieldingLine.minimumLabel(entry.value.doublePlays)}',
+                    ].join(' · ')),
+                  ),
+              ]),
             if (_discipline != 2) _performance(source, stats),
             if (_discipline != 2) _achievements(stats),
           ]),

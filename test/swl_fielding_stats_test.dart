@@ -1,0 +1,62 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:softball_world_lineup/swl_accumulated_stats.dart';
+import 'package:softball_world_lineup/swl_fielding_stats.dart';
+
+Map<String, dynamic> credit(String id, String position, {
+  int putouts = 0, bool assist = false, int errors = 0,
+}) => {
+  'player_id': id, 'position': position,
+  'putouts': putouts, 'assist': assist, 'errors': errors,
+};
+
+Map<String, dynamic> play(int version, String type, Map<String, dynamic> data) => {
+  'version': version, 'batting_team_id': 'away', 'event_type': type,
+  'event_data': data,
+};
+
+void main() {
+  test('Un doble play acredita a cada defensor una vez y separa posiciones', () {
+    final records = swlFieldingCredits([
+      credit('shortstop', 'SS', assist: true),
+      credit('second', '2B', putouts: 1, assist: true),
+      credit('first', '1B', putouts: 1),
+    ], doublePlay: true);
+    final second = records[('second', '2B')]!;
+    expect((second.putouts, second.assists, second.doublePlays), (1, 1, 1));
+    expect(records[('shortstop', 'SS')]!.doublePlays, 1);
+    expect(swlFieldingCredits([
+      credit('first', '1B', putouts: 1),
+      credit('first', '1B', putouts: 1),
+    ], doublePlay: true), isEmpty);
+  });
+
+  test('El error individual no suma hit y un doble play anulado no suma créditos', () {
+    final game = SwlOfficialStatsGame.fromJson({
+      'game': {
+        'id': 'game', 'home_team_id': 'home', 'away_team_id': 'away',
+        'status': 'OFFICIAL', 'home_errors': 2, 'away_hits': 0,
+      },
+      'events': [
+        play(1, 'ERROR', {'batter_id': 'batter', 'fielding_credits': [
+          credit('defender', 'SS', errors: 1),
+        ]}),
+        play(2, 'ERROR', {'batter_id': 'batter'}),
+        play(3, 'DOUBLE_PLAY', {'fielding_credits': [
+          credit('defender', '2B', putouts: 2),
+        ]}),
+        play(4, 'UNDO_OUT', {'reverts_version': 3}),
+      ],
+    });
+    final value = SwlAccumulatedStats([game], playerId: 'defender',
+        filter: (from: null, until: null, teamId: 'home'));
+    expect(game.box.batting['away']!['batter']![3], 0);
+    expect(value.fieldingByPosition.keys, ['SS']);
+    expect(SwlFieldingLine.minimumLabel(value.fielding.errors), '≥1');
+    expect(SwlFieldingLine.minimumLabel(value.fielding.putouts), '—');
+    expect(value.fielding.doublePlays, 0);
+
+    final team = SwlAccumulatedStats([game], teamId: 'home',
+        filter: (from: null, until: null, teamId: null));
+    expect(team.teamErrors, '2');
+  });
+}

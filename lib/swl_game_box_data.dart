@@ -1,3 +1,4 @@
+import 'swl_fielding_stats.dart';
 import 'swl_pitch_run_credit.dart';
 
 typedef SwlRow = Map<String, dynamic>;
@@ -9,6 +10,7 @@ class SwlGameBoxData {
   final Map<String, Map<String, List<int>>> batting = {};
   final Map<String, Map<String, List<int>>> pitching = {};
   final Map<String, List<int?>> innings = {};
+  final fielding = <String, Map<(String, String), SwlFieldingLine>>{};
   final Set<String> incompletePitching = {};
   final _battersFaced = <String, Map<String, int>>{};
   final _teamBattersFaced = <String, int>{};
@@ -88,6 +90,7 @@ class SwlGameBoxData {
           : inning;
       innings[team] = List<int?>.filled(played < 0 ? 0 : played, 0);
     }
+    final creditedVersions = <int>{};
     for (final event in events) {
       if (undone.contains(event['version'])) continue;
       final team = event['batting_team_id'];
@@ -97,6 +100,18 @@ class SwlGameBoxData {
       final d = event['event_data'];
       _recordAdvancedPitching(defense, type, d, credits[event['version']]);
       if (d is! Map) continue;
+      if (event['version'] case final int version when creditedVersions.add(version)) {
+        final credits = swlFieldingCredits(
+          d['fielding_credits'], doublePlay: type == 'DOUBLE_PLAY',
+        );
+        if (credits.isNotEmpty) {
+          final teamFielding = fielding.putIfAbsent(defense, () => {});
+          for (final entry in credits.entries) {
+            teamFielding.update(entry.key, (line) => line + entry.value,
+                ifAbsent: () => entry.value);
+          }
+        }
+      }
       final complete = d['plate_appearance_completed'] == true;
       final hit = type == 'HIT';
       final walk = type == 'BALL' && complete;

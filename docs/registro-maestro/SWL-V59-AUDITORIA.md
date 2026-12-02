@@ -11,6 +11,12 @@ La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fd
 - El banner acepta contactos por WhatsApp o teléfono sin página web en la configuración existente. Queda pendiente su administración desde Backoffice.
 - Workflow LAB específico de V5.9 con Flutter Analyze, pruebas, ZIP, APK y arranque Android. El ensayo de actualización usa una copia de la APK de origen firmada con la clave del emulador.
 
+## Defensa individual en Flutter
+
+El motor de lectura acepta créditos explícitos de PO, A y E por defensor y posición desde un evento oficial, identifica participación en DP y excluye jugadas anuladas. El mismo cálculo abastece acumulados y Box Score. El historial muestra defensor y posición cuando llegan créditos. Los registros históricos mantienen «—» donde falta evidencia y los créditos demostrados se muestran como mínimos. Se mantiene por separado el total de errores colectivos.
+
+La captura y validación RPC quedan pendientes. LAB aún no publica créditos de V5.9.
+
 ## Diseño y dependencias pendientes
 
 La regla 14 de anotación NCAA Softball distingue el out acreditado, la asistencia, el error individual por jugada y la participación en doble play. Cada asistencia se acredita una vez por defensor en la jugada. Una misma acción puede acreditar dos outs distintos y un único DP a cada defensor acreditado en él. Un error puede mover a varios corredores y seguir siendo un único error. Los errores de equipo y los créditos de un defensor requieren evidencia independiente. [Regla 14](https://ncaaorg.s3.amazonaws.com/championships/sports/softball/rules/PRWSB_RulesBook.pdf#page=157)

@@ -1,3 +1,4 @@
+import 'swl_fielding_stats.dart';
 import 'swl_game_box_data.dart';
 
 typedef SwlStatsFilter = ({
@@ -60,7 +61,8 @@ class SwlOfficialStatsGame {
       final defensive = lineups.any((row) => row['team_id'] == team &&
           (row['pitcher_id'] == id ||
               (row['defensive_positions'] is Map && row['defensive_positions'].containsKey(id))));
-      if (defensive || box.batting[team]?.containsKey(id) == true ||
+      if (defensive || box.fielding[team]?.keys.any((key) => key.$1 == id) == true ||
+          box.batting[team]?.containsKey(id) == true ||
           box.pitching[team]?.containsKey(id) == true ||
           changes.any((row) => row['team_id'] == team &&
             (row['old_pitcher_id'] == id || row['new_pitcher_id'] == id)) ||
@@ -117,6 +119,10 @@ class SwlAccumulatedStats {
 
   final history = <(SwlOfficialStatsGame, String)>[];
   final batting = List<int>.filled(11, 0);
+  final fieldingByPosition = <String, SwlFieldingLine>{};
+  SwlFieldingLine get fielding => fieldingByPosition.values.fold(
+    const SwlFieldingLine(), (total, line) => total + line,
+  );
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
   int battingCycles = 0, multiHomeRunGames = 0, fourHitGames = 0;
   int fiveStrikeoutGames = 0, tenStrikeoutGames = 0;
@@ -154,6 +160,15 @@ class SwlAccumulatedStats {
         (r['pitcher_id'] == player ||
          (r['defensive_positions'] is Map && r['defensive_positions'].containsKey(player))))) {
       fieldingAppearances++;
+    }
+    final credits = box.fielding[team];
+    if (credits != null) {
+      for (final entry in credits.entries) {
+        final (id, position) = entry.key;
+        if (player != null && id != player) continue;
+        fieldingByPosition.update(position, (line) => line + entry.value,
+            ifAbsent: () => entry.value);
+      }
     }
     final allBatting = box.batting[team] ?? {};
     final collective = SwlGameBoxData.total(allBatting.values, 11);

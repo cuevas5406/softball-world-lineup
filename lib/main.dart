@@ -837,6 +837,8 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
           const DropdownMenuItem(value: '', child: Text('Sin posición')),
           for (final position in swlDefensivePositions)
             DropdownMenuItem(value: position, child: Text(position)),
+          if (controller == _position)
+            const DropdownMenuItem(value: 'DH', child: Text('DH · Bateador designado')),
         ],
         onChanged: _busy ? null : (value) => controller.text = value ?? '',
       );

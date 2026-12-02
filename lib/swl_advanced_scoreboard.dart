@@ -1,3 +1,4 @@
+import 'swl_fielding_stats.dart';
 import 'swl_ad_banner.dart';
 import 'swl_quick_player_card.dart';
 import 'swl_stats_profiles.dart';
@@ -587,6 +588,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               if (data[key] case final Object id) id.toString(),
             if (data['out_runner_ids'] case final List retired)
               ...retired.whereType<String>(),
+            for (final (id, _) in swlFieldingCredits(
+              data['fielding_credits'],
+              doublePlay: event['event_type'] == 'DOUBLE_PLAY',
+            ).keys) id,
             for (final key in ['outgoing_player_id', 'incoming_player_id', 'pitcher_id'])
               if (data[key] case final Object id) id.toString(),
           },
@@ -739,12 +744,30 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         final runsDetail = action == 'HIT' && outsAdded > 0 && creditedRuns > 0
             ? ' · $creditedRuns ${creditedRuns == 1 ? 'carrera' : 'carreras'}'
             : '';
+        final defense = [
+          for (final entry in swlFieldingCredits(
+            data['fielding_credits'], doublePlay: action == 'DOUBLE_PLAY',
+          ).entries)
+            () {
+              final (id, position) = entry.key;
+              final player = players[id];
+              final localName = '${player?['first_name'] ?? ''} ${player?['last_name'] ?? ''}'.trim();
+              final defender = localName.isEmpty ? publicNames[id] ?? 'Defensor' : localName;
+              return [
+                '$defender ($position)',
+                if (entry.value.putouts > 0) '${entry.value.putouts} PO',
+                if (entry.value.assists > 0) 'A',
+                if (entry.value.errors > 0) '${entry.value.errors} E',
+              ].join(' ');
+            }(),
+        ];
+        final fieldingDetail = defense.isEmpty ? '' : ' · ${defense.join(' / ')}';
         return SwlScorePlayRecord(
           inning: (event['inning'] as num?)?.toInt() ?? live.inning,
           isTopInning: event['is_top'] == true,
           description: outsAdded > 0 && (action == 'HIT' || action == 'ERROR')
-              ? '$description · $outsAdded out(s)$outDetail$thirdOutDetail$runsDetail$cancellation'
-              : '$description$errorDetail$cancellation',
+              ? '$description · $outsAdded out(s)$outDetail$thirdOutDetail$runsDetail$fieldingDetail$cancellation'
+              : '$description$errorDetail$fieldingDetail$cancellation',
           notation: notation,
           batterName: name.isEmpty ? publicNames[playerId?.toString()] ?? 'Partido' : name,
           batterId: data['batter_id']?.toString(),
