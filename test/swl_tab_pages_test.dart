@@ -24,13 +24,13 @@ void main() {
     })));
     await tester.enterText(find.byKey(const ValueKey('draft')), 'borrador');
     FocusManager.instance.primaryFocus?.unfocus();
-    await tester.drag(find.byType(PageView), const Offset(-610, 0));
+    await tester.dragFrom(const Offset(720, 300), const Offset(-620, 0));
     await tester.pumpAndSettle();
     expect(index, 1);
     await tester.tap(find.text('Primera protegida'));
     await tester.pumpAndSettle();
     expect(find.text('borrador'), findsOneWidget);
-    await tester.drag(find.byType(PageView), const Offset(-610, 0));
+    await tester.dragFrom(const Offset(720, 300), const Offset(-620, 0));
     await tester.pumpAndSettle();
     expect(index, 0);
   });

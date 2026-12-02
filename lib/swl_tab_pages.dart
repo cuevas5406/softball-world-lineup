@@ -39,7 +39,8 @@ class _SwlTabPagesState extends State<SwlTabPages> {
   @override
   Widget build(BuildContext context) => PageView.builder(
     controller: _controller,
-    physics: widget.canSwipe ? null : const NeverScrollableScrollPhysics(),
+    physics: widget.canSwipe && MediaQuery.viewInsetsOf(context).bottom == 0
+        ? null : const NeverScrollableScrollPhysics(),
     itemCount: widget.count,
     onPageChanged: (index) {
       if (index != widget.index) widget.onChanged(index);
