@@ -42,3 +42,11 @@ El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Act
 [Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `a0c60c910417e71d94dd630646c053f219680a914fd69fa14f122b45aeb24ef6`. El borrador guarda los créditos junto al evento oficial y amplía únicamente la proyección de Box Score para compartirlos con resultados y acumulados. Una verificación de huella del cuerpo bloquea la sustitución ante una base distinta. El archivo termina en `ROLLBACK` y deja las RPC nuevas sin permisos de acceso externo. No corresponde a un instalador.
 
 Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. Flutter prepara captura y buscador. Queda pendiente la validación de captura, buscador, consentimiento y campañas con datos de prueba autorizados.
+
+El ensayo sintético está preparado con base vacía dedicada, roles sin acceso, casos de mánager fuera de turno y rollback de jugada, proyección de DP y reversión, consentimiento de ficha, y campaña de WhatsApp sin web. El script que compone el ensayo solo genera el archivo. Los dobles del motor prueban el contrato de integración y deben complementarse con el motor LAB reproducido antes de instalar.
+
+## Evidencia interna registrada
+
+El corte `340ee22` pasó 275 pruebas Flutter y 85 contratos Python. Flutter Analyze reportó 55 hallazgos. En Android 15, la bienvenida abrió sin conexión en instalación limpia y actualización de prueba con firma compatible. La APK LAB pesó 70.908.649 bytes frente a 70.646.445 de V5.8, un aumento de 0,371 %. El inventario de recursos gráficos Flutter conservó el logo y sus huellas. [Ejecución interna](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46978504641)
+
+Esta evidencia corresponde a una compilación interna. La entrega consolidada requiere confirmar el último corte, cerrar la validación SQL autorizada y comprobar los flujos deportivos en los dos dispositivos.

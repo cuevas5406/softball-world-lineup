@@ -1,0 +1,117 @@
+-- Solo para la base sintética. Se añade al borrador antes de su ROLLBACK.
+SAVEPOINT pruebas_v59;
+DO $test$
+DECLARE
+  home uuid := '10000000-0000-0000-0000-000000000001';
+  away uuid := '10000000-0000-0000-0000-000000000002';
+  manager uuid := '20000000-0000-0000-0000-000000000001';
+  other_manager uuid := '20000000-0000-0000-0000-000000000002';
+  owner uuid := '20000000-0000-0000-0000-000000000003';
+  shortstop uuid := '30000000-0000-0000-0000-000000000001';
+  first_base uuid := '30000000-0000-0000-0000-000000000002';
+  batter uuid := '30000000-0000-0000-0000-000000000003';
+  game uuid := '40000000-0000-0000-0000-000000000001';
+  result jsonb;
+  campaign jsonb;
+BEGIN
+  IF current_database() <> 'swl_v59_isolated' THEN RAISE EXCEPTION 'Base de ensayo inválida'; END IF;
+  IF has_function_privilege('anon','public.swl_v59_public_players(text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.swl_v59_manage_sponsor(uuid,integer,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.swl_v59_record_fielding_play(uuid,bigint,text,uuid,jsonb,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'El borrador no debe conceder acceso externo';
+  END IF;
+  INSERT INTO auth.users VALUES (manager),(other_manager),(owner);
+  INSERT INTO public.teams VALUES(home,'Local sintético'),(away,'Visitante sintético');
+  INSERT INTO public.players VALUES
+    (shortstop,'Defensor','Sintético','7','SWL-9991','SS','2B',NULL),
+    (first_base,'Primera','Sintético','3','SWL-9992','1B',NULL,NULL),
+    (batter,'Bateador','Sintético','9','SWL-9993','RF',NULL,NULL);
+  INSERT INTO swl_private.player_identity VALUES (shortstop,owner);
+  INSERT INTO public.swl_live_games VALUES (
+    game,'SWL-999999','IN_PROGRESS',now(),0,1,true,NULL,6,false,
+    home,away,other_manager,manager,0,0,0,0,0,0,'[]','[]'
+  );
+  INSERT INTO public.swl_game_lineups VALUES
+    (game,home,NULL,jsonb_build_object(shortstop::text,'SS',first_base::text,'1B'),
+        NULL,jsonb_build_array(jsonb_build_object('player_id',shortstop))),
+    (game,away,NULL,'{}',NULL,jsonb_build_array(jsonb_build_object('player_id',batter)));
+
+  PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
+  BEGIN
+    PERFORM public.swl_v59_record_fielding_play(game,0,'OUT',batter,'{}',
+      jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
+    RAISE EXCEPTION 'Se aceptó al mánager fuera de turno';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claim.sub',manager::text,true);
+  BEGIN
+    PERFORM public.swl_v59_record_fielding_play(game,0,'OUT',batter,'{}',
+      jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',2,'assist',false,'errors',0)));
+    RAISE EXCEPTION 'Se aceptaron más créditos que outs';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  IF (SELECT version FROM public.swl_live_games WHERE id=game) <> 0 OR
+     EXISTS(SELECT FROM public.swl_game_events WHERE game_id=game) THEN
+    RAISE EXCEPTION 'El fallo debía revertir también la jugada';
+  END IF;
+
+  result := public.swl_v59_record_fielding_play(game,0,'ERROR',batter,'{}',
+    jsonb_build_array(jsonb_build_object('player_id',shortstop,'position','SS','putouts',0,'assist',false,'errors',1)));
+  IF result->>'version' <> '1' OR (SELECT home_errors FROM public.swl_live_games WHERE id=game) <> 1 OR
+    NOT EXISTS (SELECT FROM public.swl_game_events e WHERE e.game_id=game AND e.event_type='ERROR'
+      AND e.event_data->'fielding_credits' @> jsonb_build_array(jsonb_build_object('player_id',shortstop,'errors',1))) THEN
+    RAISE EXCEPTION 'El error individual y colectivo deben quedar acreditados juntos';
+  END IF;
+
+  PERFORM public.swl_v59_record_fielding_play(game,1,'DOUBLE_PLAY',batter,'{"source":1}',
+    jsonb_build_array(
+      jsonb_build_object('player_id',shortstop,'position','SS','putouts',1,'assist',true,'errors',0),
+      jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)
+    )
+  );
+  INSERT INTO public.swl_game_events(game_id,version,actor_id,batting_team_id,inning,is_top,event_type,event_data)
+    VALUES(game,3,manager,away,1,true,'UNDO_OUT','{"reverts_version":2}');
+  UPDATE public.swl_live_games SET version=3,status='OFFICIAL' WHERE id=game;
+  result := public.swl_v57_spectator_box_source(game);
+  IF NOT (result->'events' @> '[{"event_type":"DOUBLE_PLAY","event_data":{"fielding_credits":[{"position":"SS"}]}}]'
+    AND result->'events' @> '[{"event_type":"UNDO_OUT","event_data":{"reverts_version":2}}]') THEN
+    RAISE EXCEPTION 'El Box Score necesita el DP y su reversión';
+  END IF;
+
+  IF EXISTS(SELECT FROM public.swl_v59_public_players('SWL-9991',NULL)) THEN
+    RAISE EXCEPTION 'La ficha se publicó por defecto';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',owner::text,true);
+  PERFORM public.swl_v59_set_public_player(true);
+  IF NOT EXISTS(SELECT FROM public.swl_v59_public_players('SWL-9991',NULL) WHERE id=shortstop) THEN
+    RAISE EXCEPTION 'El buscador no devuelve la ficha publicada';
+  END IF;
+  result := public.swl_v59_public_player_stats_page(shortstop);
+  IF jsonb_array_length(result->'games') <> 1 THEN
+    RAISE EXCEPTION 'La ficha publicada no muestra el partido oficial';
+  END IF;
+  PERFORM public.swl_v59_set_public_player(false);
+  IF EXISTS(SELECT FROM public.swl_v59_public_players(NULL,shortstop)) THEN
+    RAISE EXCEPTION 'La ficha oculta quedó accesible por UUID';
+  END IF;
+  BEGIN
+    PERFORM public.swl_v59_manage_sponsor();
+    RAISE EXCEPTION 'Una cuenta ajena accedió al Backoffice';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  INSERT INTO swl_private.v59_ad_admin VALUES (owner);
+  campaign := public.swl_v59_manage_sponsor(NULL,NULL,
+    jsonb_build_object('name','Anuncio sintético','image_url','https://example.invalid/a.png',
+      'whatsapp','18095550100','enabled',true,'starts_at',now()-interval '1 day','ends_at',now()+interval '1 day'));
+  IF NOT EXISTS(SELECT FROM public.swl_v59_sponsor_campaigns(ARRAY[]::uuid[])
+      WHERE whatsapp='18095550100' AND website IS NULL) THEN
+    RAISE EXCEPTION 'No se publicó campaña de WhatsApp sin web';
+  END IF;
+  PERFORM public.swl_v59_manage_sponsor((campaign->>'id')::uuid,0,
+    campaign || '{"enabled":false}');
+  IF EXISTS(SELECT FROM public.swl_v59_sponsor_campaigns(ARRAY[]::uuid[])) THEN
+    RAISE EXCEPTION 'Se publicó una campaña desactivada';
+  END IF;
+END;
+$test$;
+ROLLBACK TO SAVEPOINT pruebas_v59;
