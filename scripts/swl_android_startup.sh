@@ -54,6 +54,15 @@ for kind in baseline candidate; do
   grep -Fq 'ca-app-pub-3940256099942544~3347511713' "$out/$kind-manifest.xml"
 done
 
+baseline_cert=$(grep 'certificate SHA-256 digest:' "$out/baseline-certificates.txt")
+candidate_cert=$(grep 'certificate SHA-256 digest:' "$out/candidate-certificates.txt")
+if [[ "$baseline_cert" == "$candidate_cert" ]]; then
+  printf 'original_signature_compatible=yes\n' > "$out/signature-compatibility.txt"
+  compatible_baseline=$baseline
+else
+  printf 'original_signature_compatible=no\n' > "$out/signature-compatibility.txt"
+fi
+
 adb shell svc wifi disable
 adb shell svc data disable
 adb install "$candidate" > "$out/fresh-install.txt"

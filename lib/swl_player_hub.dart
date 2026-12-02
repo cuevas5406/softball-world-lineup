@@ -313,12 +313,14 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
             switch (_discipline) {
               0 => _statSection('Rendimiento al bate', stats.battingLabel),
               1 => _statSection('Rendimiento en el círculo', stats.pitchingLabel),
-              _ => _metricGrid([
-                ('Partidos con posición', '${stats.fieldingAppearances}'),
-                ('PO', SwlFieldingLine.minimumLabel(stats.fielding.putouts)),
-                ('Asistencias', SwlFieldingLine.minimumLabel(stats.fielding.assists)),
-                ('Errores individuales', SwlFieldingLine.minimumLabel(stats.fielding.errors)),
-                ('Doble plays', SwlFieldingLine.minimumLabel(stats.fielding.doublePlays)),
+              _ => SwlCollapsibleSection(title: 'Créditos individuales', initiallyExpanded: true, children: [
+                _metricGrid([
+                  ('Partidos con posición', '${stats.fieldingAppearances}'),
+                  ('PO', SwlFieldingLine.minimumLabel(stats.fielding.putouts)),
+                  ('Asistencias', SwlFieldingLine.minimumLabel(stats.fielding.assists)),
+                  ('Errores individuales', SwlFieldingLine.minimumLabel(stats.fielding.errors)),
+                  ('Doble plays', SwlFieldingLine.minimumLabel(stats.fielding.doublePlays)),
+                ]),
               ]),
             },
             if (_discipline == 2 && stats.fieldingByPosition.isNotEmpty)
@@ -337,8 +339,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
             if (_discipline != 2) _performance(source, stats),
             if (_discipline != 2) _achievements(stats),
           ]),
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _sectionTitle('Historial oficial'),
+          SwlCollapsibleSection(title: 'Historial oficial', initiallyExpanded: true, children: [
             if (stats.history.isEmpty) const ListTile(title: Text('Sin partidos oficiales para este filtro.')),
             for (final (game, team) in stats.history) _officialMatch(game, source.teams, represented: team),
           ]),
@@ -684,10 +685,10 @@ Widget _highlightCards(SwlAccumulatedStats stats) {
   ]);
 }
 
-Widget _statSection(String title, String line) => Column(
-  crossAxisAlignment: CrossAxisAlignment.stretch,
+Widget _statSection(String title, String line) => SwlCollapsibleSection(
+  title: title,
+  initiallyExpanded: true,
   children: [
-    _sectionTitle(title),
     if (line == '—') const ListTile(title: Text('Sin datos suficientes para este filtro.'))
     else _metricGrid([for (final entry in _metrics(line).entries) (entry.key, entry.value)], compact: true),
   ],
