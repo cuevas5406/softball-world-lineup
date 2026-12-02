@@ -14,39 +14,40 @@ class SwlStartupGate extends StatefulWidget {
 }
 
 class _SwlStartupGateState extends State<SwlStartupGate> {
-  Future<void>? _startup;
+  bool _ready = false;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      setState(() {
-        _startup = Future<void>.sync(widget.initialize).timeout(widget.deadline);
-      });
+      Future<void>.sync(widget.initialize).timeout(widget.deadline).then<void>(
+        (_) {
+          if (mounted) setState(() => _ready = true);
+        },
+        onError: (Object _, StackTrace _) {
+          if (mounted) setState(() => _failed = true);
+        },
+      );
     });
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<void>(
-    future: _startup,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError) {
-        return widget.ready;
-      }
-      return Scaffold(body: SafeArea(child: Center(child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!snapshot.hasError) const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(
-            snapshot.hasError
-                ? 'No se pudo iniciar la conexión con LAB. Comprueba la conexión y vuelve a abrir SWL.'
-                : 'Iniciando Softball World Lineup…',
-            textAlign: TextAlign.center,
-          ),
-        ]),
-      ))));
-    },
-  );
+  Widget build(BuildContext context) {
+    if (_ready) return widget.ready;
+    return Scaffold(body: SafeArea(child: Center(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (!_failed) const CircularProgressIndicator(),
+        const SizedBox(height: 16),
+        Text(
+          _failed
+              ? 'No se pudo iniciar la conexión con LAB. Comprueba la conexión y vuelve a abrir SWL.'
+              : 'Iniciando Softball World Lineup…',
+          textAlign: TextAlign.center,
+        ),
+      ]),
+    ))));
+  }
 }
