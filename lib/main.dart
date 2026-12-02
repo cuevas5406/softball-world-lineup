@@ -1,3 +1,4 @@
+import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_code_input.dart';
@@ -46,20 +47,20 @@ Future<void> main() async {
     return;
   }
 
-  try {
-    await Supabase.initialize(
-      url: kSupabaseUrl,
-      publishableKey: kSupabaseAnonKey,
-    );
-    await SwlPushNotifications.instance.initialize();
-    runApp(const SoftballWorldApp());
-  } catch (e) {
-    runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('No se pudo iniciar la conexión con LAB.')))));
-  }
+  runApp(SoftballWorldApp(home: SwlStartupGate(
+    initialize: () async {
+      debugPrint('SWL_BOOT: restaurando sesión');
+      await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabaseAnonKey);
+      debugPrint('SWL_BOOT: sesión disponible');
+    },
+    ready: const AuthTestGate(),
+  )));
 }
 
 class SoftballWorldApp extends StatelessWidget {
-  const SoftballWorldApp({super.key});
+  const SoftballWorldApp({super.key, this.home = const AuthTestGate()});
+
+  final Widget home;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +75,7 @@ class SoftballWorldApp extends StatelessWidget {
           surface: Color(0xFF16202C),
         ),
       ),
-      home: const AuthTestGate(),
+      home: home,
     );
   }
 }
@@ -135,14 +136,15 @@ class _AuthTestGateState extends State<AuthTestGate> {
           .from('profiles')
           .select('id, full_name, email, player_id, role')
           .eq('id', id)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 12));
     }
   }
 
   Future<List<Map<String, dynamic>>> _teamsForUser(String userId) {
     if (_authorizedTeamsUserId != userId || _authorizedTeamsLookup == null) {
       _authorizedTeamsUserId = userId;
-      _authorizedTeamsLookup = swlAuthorizedTeams();
+      _authorizedTeamsLookup = swlAuthorizedTeams().timeout(const Duration(seconds: 12));
     }
     return _authorizedTeamsLookup!;
   }
@@ -1400,7 +1402,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     final revision = _roleSelectionRevision;
     try {
       final key = _rolePreferenceKey;
-      final saved = key == null ? null : (await SharedPreferences.getInstance()).getString(key);
+      final saved = key == null ? null : (await SharedPreferences.getInstance().timeout(const Duration(seconds: 5))).getString(key);
       if (!mounted || revision != _roleSelectionRevision) return;
       setState(() {
         // La experiencia elegida no concede permisos de administración.
@@ -1462,12 +1464,20 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await SwlPushNotifications.instance.requestPermission();
-      await SwlPushNotifications.instance.registerCurrentDevice();
-      final initial = await SwlPushNotifications.instance.initialMessage();
-      if (mounted && initial != null &&
-          (initial.data['type'] == 'challenge' || initial.data['screen'] == 'agenda')) {
-        setState(() => _currentIndex = 2);
+      final push = SwlPushNotifications.instance;
+      try {
+        await push.initialize().timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        final initial = await push.initialMessage().timeout(const Duration(seconds: 5));
+        if (mounted && initial != null &&
+            (initial.data['type'] == 'challenge' || initial.data['screen'] == 'agenda')) {
+          setState(() => _currentIndex = 2);
+        }
+        if (!mounted) return;
+        await push.requestPermission();
+        if (mounted) unawaited(push.registerCurrentDevice());
+      } catch (_) {
+        debugPrint('SWL_BOOT: notificaciones no disponibles');
       }
     });
   }

@@ -6,10 +6,14 @@ on:
     paths:
       - '.github/workflows/swl-v58-lab-apk.yml'
       - 'pubspec.lock'
+      - 'lib/main.dart'
+      - 'lib/swl_startup_gate.dart'
+      - 'scripts/swl_android_startup.sh'
       - 'lib/swl_advanced_scoreboard.dart'
       - 'test/swl_official_scoreboard_test.dart'
 permissions:
   contents: read
+  actions: read
 jobs:
   lab:
     if: github.ref == 'refs/heads/pruebas-de-V5.8'
@@ -60,6 +64,30 @@ jobs:
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true
+      - name: Preparar prueba de arranque Android
+        if: github.ref == 'refs/heads/pruebas-de-V5.8'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46794412956 --name SWL-V58-LAB-APK --dir previous
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Arranque limpio y actualización en Android
+        if: github.ref == 'refs/heads/pruebas-de-V5.8'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/swl_android_startup.sh verify previous/app-release.apk startup-evidence build/app/outputs/flutter-apk/app-release.apk
+      - name: Guardar Logcat y capturas de arranque
+        if: always() && github.ref == 'refs/heads/pruebas-de-V5.8'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SWL-V58-arranque-Android
+          path: startup-evidence/
       - uses: actions/upload-artifact@v4
         with:
           name: SWL-V58-LAB-APK

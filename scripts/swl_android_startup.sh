@@ -24,6 +24,10 @@ probe() {
     adb shell pidof "$package" >/dev/null || break
     sleep 2
   done
+  if [[ $result == 0 ]]; then
+    sleep 2
+    adb shell pidof "$package" >/dev/null || result=1
+  fi
   adb logcat -d -v threadtime > "$out/$name-logcat.txt"
   adb logcat -b crash -d -v threadtime > "$out/$name-crash.txt"
   adb exec-out screencap -p > "$out/$name.png"
@@ -39,6 +43,13 @@ if [[ $mode == reproduce ]]; then
   exit 0
 fi
 adb uninstall "$package" >/dev/null
+apkanalyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
+for kind in baseline candidate; do
+  apk=$baseline
+  if [[ $kind == candidate ]]; then apk=$candidate; fi
+  "$apkanalyzer" manifest print "$apk" > "$out/$kind-manifest.xml"
+  grep -Fq 'ca-app-pub-3940256099942544~3347511713' "$out/$kind-manifest.xml"
+done
 
 adb shell svc wifi disable
 adb shell svc data disable

@@ -93,3 +93,12 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 - Se mantiene intacta la prueba original y se añade una regresión para móvil pequeño, móvil grande y tablet. Los workflows LAB y oficial verifican la rama V5.8 con Flutter 3.50.0 y Java 21.
 - La reejecución oficial del commit anterior reprodujo el fallo con la misma huella de 15 px y 11 px de exceso. En la nueva matriz, el fallo de historial se simula con una respuesta sin reintentos de transporte, para comprobar el aviso de UI y el desplazamiento sin dejar temporizadores simulados activos al desmontar.
 - El reloj de entrada dispone de un ancho flexible entre indicadores y diamante para pantallas estrechas. Los controles conservan sus dimensiones y el texto de entrada puede envolver.
+
+## Incidente de arranque Android tras 1e4685d
+
+- La captura física muestra el aviso de cierre repetido de Android. Las APK exactas Oficial y LAB del mismo commit reprodujeron el cierre en Android API 35. [Logcat de reproducción](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46799511236).
+- La excepción fatal nace en `androidx.startup.InitializationProvider` al ejecutar `WorkManagerInitializer`. La excepción interna indica que no puede instanciar `androidx.work.impl.WorkDatabase`. Esto ocurre antes de Flutter, Supabase y el consentimiento de anuncios.
+- `main.dart` y la inicialización de notificaciones coincidían byte por byte con `e9e6e70`. La integración añadió el SDK publicitario y su configuración nativa. El identificador de aplicación AdMob sigue siendo el de muestra para ambas compilaciones.
+- Las reglas R8 de release conservan la clase Room de WorkManager y su implementación generada que se resuelve por reflexión. Se mantiene la optimización del resto del APK. [Incidencia upstream](https://github.com/googleads/googleads-mobile-flutter/issues/1444).
+- Flutter presenta el primer fotograma antes de restaurar Supabase. Firebase y registro FCM se inician desde el hub y quedan fuera de la bienvenida. Se conserva el espacio bajo Jugadas y el flujo de consentimiento de AdMob.
+- Ambos workflows de V5.8 verifican la bienvenida real sin red en Android API 35, en instalación nueva y tras `adb install -r`. El emulador normaliza solo la firma de la APK anterior de prueba para poder ensayar la actualización con la misma identidad. Las APK entregadas conservan la firma generada por su compilación.

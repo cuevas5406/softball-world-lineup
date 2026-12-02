@@ -25,7 +25,11 @@ class SwlPushNotifications {
   StreamSubscription<String>? _tokenRefresh;
   StreamSubscription<AuthState>? _authChanges;
 
-  Future<void> initialize() async {
+  Future<void>? _initializing;
+
+  Future<void> initialize() => _initializing ??= _initialize();
+
+  Future<void> _initialize() async {
     if (_initialized) return;
     try {
       await Firebase.initializeApp();
@@ -39,7 +43,7 @@ class SwlPushNotifications {
       _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
         registerCurrentDevice();
       });
-      await registerCurrentDevice();
+
     } catch (error) {
       debugPrint('FCM no disponible: $error');
     }
