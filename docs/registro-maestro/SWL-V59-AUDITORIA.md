@@ -22,3 +22,9 @@ El perfil público de pelotero y la búsqueda de peloteros requieren una proyecc
 Las APK anteriores usan certificados de depuración propios del runner. Las pruebas de reemplazo en el emulador acreditan una actualización con clave compatible. La actualización de instalaciones anteriores sin pérdida de datos necesita su clave original. Falta configurar una clave persistente de LAB y otra de Oficial en canales seguros, probar versión y certificado y acordar la transición para APK antiguas.
 
 El corte permanece en desarrollo. No se ejecutó SQL ni se midieron en V5.9 los flujos físicos de anotación, sincronización, sustituciones, cierre, exportación o tablet.
+
+## Control de binarios
+
+El workflow V5.9 LAB compara los bytes de la candidata con la APK LAB estable de V5.8. Registra el delta en bytes y porcentaje, el SHA-256 del logo usado en Flutter y el inventario gráfico añadido, cambiado o ausente. El workflow conserva la captura de bienvenida y los certificados impresos por Android Build Tools.
+
+El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Actions. Usa una clave temporal mientras no se configure el almacén LAB. La configuración de Oficial queda independiente y las ramas estables conservan sus workflows. La prueba de actualización utiliza una copia compatible de la APK anterior cuando sus certificados difieren. Esta prueba no acredita una actualización directa sobre instalaciones firmadas con claves históricas diferentes.

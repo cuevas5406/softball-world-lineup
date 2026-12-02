@@ -5,6 +5,7 @@ mode=$1
 baseline=$2
 out=$3
 candidate=${4:-}
+compatible_baseline=${5:-}
 package=com.softballworld.lineup.softball_world_lineup
 activity="$package/.MainActivity"
 mkdir -p "$out"
@@ -44,10 +45,12 @@ if [[ $mode == reproduce ]]; then
 fi
 adb uninstall "$package" >/dev/null
 apkanalyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
+apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
 for kind in baseline candidate; do
   apk=$baseline
   if [[ $kind == candidate ]]; then apk=$candidate; fi
   "$apkanalyzer" manifest print "$apk" > "$out/$kind-manifest.xml"
+  "$apksigner" verify --print-certs "$apk" > "$out/$kind-certificates.txt"
   grep -Fq 'ca-app-pub-3940256099942544~3347511713' "$out/$kind-manifest.xml"
 done
 
@@ -57,13 +60,15 @@ adb install "$candidate" > "$out/fresh-install.txt"
 probe fresh-offline
 adb uninstall "$package" >/dev/null
 
-# Release builds currently use per-runner debug signing. Normalize only the old
-# test APK to the candidate runner's debug key; the delivered APK is untouched.
-apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-"$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
-  --ks-pass pass:android --key-pass pass:android --out "$out/previous-test.apk" "$baseline"
-adb install "$out/previous-test.apk" > "$out/update-baseline-install.txt"
-rm "$out/previous-test.apk"
+# Normalize only the previous test APK when configured keys differ.
+if [[ -n $compatible_baseline && -f $compatible_baseline ]]; then
+  adb install "$compatible_baseline" > "$out/update-baseline-install.txt"
+else
+  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
+    --ks-pass pass:android --key-pass pass:android --out "$out/previous-test.apk" "$baseline"
+  adb install "$out/previous-test.apk" > "$out/update-baseline-install.txt"
+  rm "$out/previous-test.apk"
+fi
 probe update-baseline-offline || true
 adb shell dumpsys package "$package" | grep 'firstInstallTime=' > "$out/install-time-before.txt"
 adb install -r "$candidate" > "$out/update-install.txt"

@@ -5,6 +5,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val labSigningStore = providers.environmentVariable("SWL_LAB_SIGNING_STORE").orNull
+
 android {
     namespace = "com.softballworld.lineup.softball_world_lineup"
     compileSdk = flutter.compileSdkVersion
@@ -30,12 +32,21 @@ android {
         versionName = flutter.versionName
     }
 
+    if (labSigningStore != null) {
+        signingConfigs.create("swlLab") {
+            storeFile = file(labSigningStore)
+            storePassword = providers.environmentVariable("SWL_LAB_SIGNING_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("SWL_LAB_SIGNING_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("SWL_LAB_SIGNING_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
             proguardFiles("proguard-rules.pro")
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (labSigningStore == null) "debug" else "swlLab"
+            )
         }
     }
 }
