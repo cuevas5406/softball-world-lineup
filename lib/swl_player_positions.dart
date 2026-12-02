@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'swl_lineup_draft.dart';
 
 String swlPositionLabel(Object? primary, Object? secondary) => [
@@ -15,4 +17,41 @@ String? swlValidatePlayerPositions(String primary, String secondary) {
     return 'La posición secundaria debe ser diferente de la principal.';
   }
   return null;
+}
+
+class SwlPositionDropdown extends StatelessWidget {
+  const SwlPositionDropdown({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onChanged,
+    this.allowDesignatedHitter = false,
+  });
+
+  final String label, selected;
+  final ValueChanged<String>? onChanged;
+  final bool allowDesignatedHitter;
+
+  @override
+  Widget build(BuildContext context) {
+    final positions = {
+      ...swlDefensivePositions,
+      if (allowDesignatedHitter) 'DH',
+      if (selected.isNotEmpty) selected,
+    };
+    return DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: selected,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        const DropdownMenuItem(value: '', child: Text('Sin posición')),
+        for (final position in positions)
+          DropdownMenuItem(value: position, child: Text(
+            position == 'DH' ? 'DH · Bateador designado' : position,
+            overflow: TextOverflow.ellipsis,
+          )),
+      ],
+      onChanged: onChanged == null ? null : (value) => onChanged!(value ?? ''),
+    );
+  }
 }

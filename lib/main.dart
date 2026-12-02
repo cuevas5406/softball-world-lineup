@@ -1,7 +1,6 @@
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
-import 'swl_lineup_draft.dart' show swlDefensivePositions;
 import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
@@ -798,7 +797,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     future: _teams,
     builder: (context, snapshot) {
       if (snapshot.hasError) return SelectableText('Error al verificar equipos autorizados: ${snapshot.error}');
-      if (!snapshot.hasData) return const LinearProgressIndicator();
+      if (!snapshot.hasData) return const Text("Consultando equipos autorizados…");
       final teams = snapshot.data!;
       if (teams.isEmpty) return const Text('No tienes equipos con autorización activa para fichar.');
       if (teams.length == 1) return Text('Equipo autorizado: ${teams.first['name']} (selección automática)');
@@ -831,17 +830,11 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   }
 
   Widget _positionSelector(TextEditingController controller, String label) =>
-      DropdownButtonFormField<String>(
-        initialValue: controller.text,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          const DropdownMenuItem(value: '', child: Text('Sin posición')),
-          for (final position in swlDefensivePositions)
-            DropdownMenuItem(value: position, child: Text(position)),
-          if (controller == _position)
-            const DropdownMenuItem(value: 'DH', child: Text('DH · Bateador designado')),
-        ],
-        onChanged: _busy ? null : (value) => controller.text = value ?? '',
+      SwlPositionDropdown(
+        label: label,
+        selected: controller.text,
+        allowDesignatedHitter: controller == _position,
+        onChanged: _busy ? null : (value) => controller.text = value,
       );
 
   @override
@@ -960,7 +953,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             future: _roster,
             builder: (context, snapshot) {
               if (snapshot.hasError) return SelectableText('Error de roster: ${snapshot.error}');
-              if (!snapshot.hasData) return const LinearProgressIndicator();
+              if (!snapshot.hasData) return const Text("Consultando roster…");
               if (snapshot.data!.isEmpty) return const Text('Este equipo no tiene peloteros visibles.');
               return Column(children: snapshot.data!.map((p) => ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -2875,16 +2868,16 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
             title: const Text('Editar posiciones del pelotero'),
             scrollable: true,
             content: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextFormField(
-                initialValue: primary, enabled: !saving,
-                decoration: const InputDecoration(labelText: 'Posición principal'),
-                onChanged: (value) => primary = value,
+              SwlPositionDropdown(
+                label: 'Posición principal',
+                selected: primary,
+                allowDesignatedHitter: true,
+                onChanged: saving ? null : (value) => primary = value,
               ),
-              TextFormField(
-                initialValue: secondary, enabled: !saving,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Posición secundaria (opcional)'),
-                onChanged: (value) => secondary = value,
+              SwlPositionDropdown(
+                label: 'Posición secundaria (opcional)',
+                selected: secondary,
+                onChanged: saving ? null : (value) => secondary = value,
               ),
               if (error != null) Text(error!),
             ]),

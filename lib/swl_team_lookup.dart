@@ -229,7 +229,7 @@ class _SwlTeamLookupState extends State<SwlTeamLookup> {
               : 'Nombre o código SWL del equipo',
         ),
       ),
-      if (_loading) const LinearProgressIndicator(),
+      if (_loading && _matches.isEmpty) const Text('Buscando equipos…'),
       if (_error != null) Text(_error!),
       if (_external)
         const ListTile(

@@ -6,10 +6,11 @@ La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fd
 
 - Agenda de Mánager y Pelotero con agrupaciones desplegables de acceso directo. Mánager confirma antes de cancelar un encuentro. Próximos confirmados y externos de Mánager se ordenan por hora programada. Las tarjetas de Agenda muestran el día en español y la hora local del dispositivo. Se mantienen las funciones y permisos vigentes de retos y cancelación.
 - Fanático conserva el filtro de favoritos y añade búsqueda de equipos y una ficha con datos de equipo, acceso a estadísticas oficiales y opción de compartir el código público por WhatsApp. Los peloteros favoritos abren la ficha deportiva de solo lectura mediante el componente existente.
-- Alta de peloteros con selectores de posición, cierre al confirmar el alta y el fichaje, y validación existente. Se conservan las RPC de identidad y la secuencia SWL.
+- Alta y edición de peloteros con selectores de posición, cierre al confirmar el alta y el fichaje, y validación existente. Se conservan las RPC de identidad y la secuencia SWL.
 - Colores de equipo con nombres legibles y valores hexadecimales conservados.
 - Invitaciones de usuario, invitaciones de pelotero, códigos públicos y encuentros compartibles mediante WhatsApp o correo desde el selector de canal. El envío se confirma en la aplicación elegida.
 - El banner acepta contactos por WhatsApp o teléfono sin página web en la configuración existente. Queda pendiente su administración desde Backoffice.
+- Las búsquedas de equipo y las pantallas de roster, invitaciones y administración reemplazan las barras repetitivas por estados discretos. El progreso de estadísticas permanece como visualización de datos.
 - Workflow LAB específico de V5.9 con Flutter Analyze, pruebas, ZIP, APK y arranque Android. El ensayo de actualización usa una copia de la APK de origen firmada con la clave del emulador.
 
 ## Defensa individual en Flutter

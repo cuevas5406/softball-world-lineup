@@ -98,7 +98,6 @@ class _SwlTeamRolesState extends State<SwlTeamRoles> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (_busy) const LinearProgressIndicator(),
             if (widget.teamName != null) Text(widget.teamName!,
               style: Theme.of(context).textTheme.titleLarge),
             for (final m in data['members'] as List)

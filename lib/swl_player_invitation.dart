@@ -119,7 +119,7 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy && _state == null) const Text('Consultando invitación…'),
         if (_state != null)
           Text(switch (_state) {
             'linked' => 'Vinculado',

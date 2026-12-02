@@ -2197,7 +2197,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
               _searchTeams(term);
             },
           ),
-          if (_searching) const LinearProgressIndicator(),
+          if (_searching && _matches.isEmpty) const Text('Buscando equipos…'),
           if (_matches.isNotEmpty) ...[
             const SizedBox(height: 6),
             ..._matches.map((t) => ListTile(
