@@ -50,3 +50,9 @@ El ensayo sintético está preparado con base vacía dedicada, roles sin acceso,
 El corte `340ee22` pasó 275 pruebas Flutter y 85 contratos Python. Flutter Analyze reportó 55 hallazgos. En Android 15, la bienvenida abrió sin conexión en instalación limpia y actualización de prueba con firma compatible. La APK LAB pesó 70.908.649 bytes frente a 70.646.445 de V5.8, un aumento de 0,371 %. El inventario de recursos gráficos Flutter conservó el logo y sus huellas. [Ejecución interna](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46978504641)
 
 Esta evidencia corresponde a una compilación interna. La entrega consolidada requiere confirmar el último corte, cerrar la validación SQL autorizada y comprobar los flujos deportivos en los dos dispositivos.
+
+El corte de código `9222f33` pasó 276 pruebas Flutter y 85 contratos Python. Flutter Analyze registró 58 hallazgos sin errores bloqueantes. Android 15 abrió la bienvenida con el logo en una instalación nueva y en una actualización de ensayo, ambas sin conexión. El reemplazo conservó `firstInstallTime` con una copia de V5.8 firmada para el emulador. Los certificados de las APK originales son distintos. La clave persistente de LAB permanece sin configurar.
+
+La APK LAB de ese corte pesó 71.023.497 bytes, 377.052 más que la APK LAB de V5.8, un aumento de 0,534 %. El inventario de recursos gráficos de Flutter coincide. El ZIP de fuentes superó la verificación de integridad. [Pruebas y compilación](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46979900455) · [Capturas, Logcat y comparación de binarios](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46979900455/artifacts/15660244122)
+
+La captura defensiva, la publicación de fichas y el Backoffice permanecen desactivados hasta la validación y autorización SQL. Queda pendiente la prueba con cuenta y equipos de ensayo en el teléfono y la tablet. La compilación interna no es la entrega consolidada.
