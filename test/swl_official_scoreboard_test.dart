@@ -739,10 +739,16 @@ void main() {
       await tester.tap(find.text('ABRIR CONFIGURACIÓN'));
       await tester.pumpAndSettle();
       expect(find.text('Los 300'), findsOneWidget);
+      await tester.tap(find.text('Color principal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elegir color personalizado'));
+      await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Color principal (#RRGGBB)'),
+        find.widgetWithText(TextFormField, 'Código de color'),
         '#00aaff',
       );
+      await tester.tap(find.text('Aplicar color'));
+      await tester.pumpAndSettle();
       final save = find.text('GUARDAR CONFIGURACIÓN');
       await tester.ensureVisible(save);
       await tester.tap(save);

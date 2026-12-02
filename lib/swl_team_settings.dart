@@ -128,8 +128,38 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
   static String _colorName(String code) =>
       code.isEmpty ? 'Sin color' : _colors[code.toUpperCase()] ?? 'Color personalizado';
 
+  Future<String?> _customColor() async {
+    var value = '';
+    final form = GlobalKey<FormState>();
+    return showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Color personalizado'),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            maxLength: 7,
+            decoration: const InputDecoration(labelText: 'Código de color'),
+            onChanged: (input) => value = input.trim().toUpperCase(),
+            validator: (_) => RegExp(r'^#[0-9A-F]{6}$').hasMatch(value)
+                ? null : 'Indica un color válido, por ejemplo #FACC15.',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Volver')),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(dialog, value);
+            },
+            child: const Text('Aplicar color'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _pickColor(String field) async {
-    final selected = await showDialog<String>(
+    var selected = await showDialog<String>(
       context: context,
       builder: (dialog) => SimpleDialog(
         title: Text(_fields[field]!.$1),
@@ -149,10 +179,13 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
               ],
             ),
           ),
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialog, ''), child: const Text('Sin color')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialog, 'custom'), child: const Text('Elegir color personalizado')),
         ],
       ),
     );
-    if (mounted && selected != null) setState(() => _controllers[field]!.text = selected);
+    if (mounted && selected == 'custom') selected = await _customColor();
+    if (mounted && selected != null) setState(() => _controllers[field]!.text = selected!);
   }
 
   @override
