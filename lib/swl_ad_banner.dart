@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+const swlSponsorBackofficeEnabled = bool.fromEnvironment('SWL_V59_BACKOFFICE_ENABLED');
 
 class SwlSponsor {
   const SwlSponsor({required this.name, required this.image, required this.destination,
@@ -49,27 +52,52 @@ class SwlSponsor {
           !uri.hasFragment && RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(uri.path));
 
 
-  static List<SwlSponsor> _read(String raw) {
-    if (raw.isEmpty) return const [];
+  static final _campaignCache = <String, (DateTime, Future<List<SwlSponsor>>)>{};
+
+  static void invalidateRemoteCampaigns() => _campaignCache.clear();
+
+  static Future<List<SwlSponsor>> remoteCampaigns(Set<String> ids) {
+    final client = Supabase.instance.client;
+    final teams = ids.toList()..sort();
+    final key = '${client.auth.currentUser?.id}:${teams.join(",")}';
+    final now = DateTime.now();
+    _campaignCache.removeWhere((_, value) => now.difference(value.$1) > const Duration(minutes: 2));
+    return _campaignCache.putIfAbsent(key, () => (now, _fetch(client, teams))).$2;
+  }
+
+  static Future<List<SwlSponsor>> _fetch(SupabaseClient client, List<String> teams) async {
     try {
-      final list = jsonDecode(raw) as List;
-      return [
-        for (final row in list.whereType<Map>())
-          if (DateTime.tryParse('${row['starts']}') case final DateTime starts)
-            if (DateTime.tryParse('${row['ends']}') case final DateTime ends)
-              if (Uri.tryParse('${row['image']}') case final Uri image)
-                if (contactDestination(row) case final Uri destination)
-                  SwlSponsor(name: '${row['name'] ?? ''}', image: image,
-                    destination: destination, starts: starts, ends: ends,
-                    enabled: row['enabled'] == true, scope: '${row['scope'] ?? 'general'}',
-                    target: row['target']?.toString()),
-      ];
-    } on FormatException {
-      return const [];
-    } on TypeError {
+      final value = await client.rpc('swl_v59_sponsor_campaigns', params: {'p_teams': teams})
+          .timeout(const Duration(seconds: 6));
+      return value is List ? _parse(value) : const [];
+    } catch (_) {
+      // A campaign outage leaves the normal ad priority and game controls usable.
       return const [];
     }
   }
+
+  static List<SwlSponsor> _read(String raw) {
+    if (raw.isEmpty) return const [];
+    try {
+      final value = jsonDecode(raw);
+      return value is List ? _parse(value) : const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  static List<SwlSponsor> _parse(List<dynamic> rows) => [
+    for (final row in rows.whereType<Map>())
+      if (DateTime.tryParse('${row['starts']}') case final DateTime starts)
+        if (DateTime.tryParse('${row['ends']}') case final DateTime ends)
+          if (Uri.tryParse('${row['image']}') case final Uri image)
+            if (contactDestination(row) case final Uri destination)
+              SwlSponsor(name: '${row['name'] ?? ''}', image: image,
+                destination: destination, starts: starts, ends: ends,
+                enabled: row['enabled'] == true, scope: '${row['scope'] ?? 'general'}',
+                target: row['target']?.toString()),
+  ];
+
 }
 
 class SwlAdBanner extends StatelessWidget {
@@ -86,9 +114,20 @@ class SwlAdBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!swlSponsorBackofficeEnabled || sponsors != null) {
+      return _banner(sponsors ?? SwlSponsor.configured);
+    }
+    return FutureBuilder<List<SwlSponsor>>(
+      future: SwlSponsor.remoteCampaigns(scopes['team'] ?? const {}),
+      builder: (_, snapshot) => _banner([
+        ...?snapshot.data, ...SwlSponsor.configured,
+      ]),
+    );
+  }
+
+  Widget _banner(List<SwlSponsor> active) {
     final date = now ?? DateTime.now();
-    final available = (sponsors ?? SwlSponsor.configured)
-        .where((item) => item.isAvailable(date, scopes)).firstOrNull;
+    final available = active.where((item) => item.isAvailable(date, scopes)).firstOrNull;
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
       final networkAllowed = readOnly && constraints.maxWidth >= 320;

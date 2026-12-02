@@ -185,11 +185,79 @@ CREATE TABLE swl_private.v59_sponsor_campaign (
   starts_at timestamptz NOT NULL,
   ends_at timestamptz NOT NULL CHECK (ends_at > starts_at),
   team_id uuid REFERENCES public.teams(id),
+  revision integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
   CHECK (num_nonnulls(website, contact_url, whatsapp, phone) > 0)
 );
 
 ALTER TABLE swl_private.v59_sponsor_campaign ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE swl_private.v59_sponsor_campaign FROM PUBLIC, anon, authenticated;
+
+CREATE TABLE swl_private.v59_ad_admin (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE
+);
+ALTER TABLE swl_private.v59_ad_admin ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE swl_private.v59_ad_admin FROM PUBLIC, anon, authenticated;
+
+CREATE FUNCTION public.swl_v59_sponsor_campaigns(p_teams uuid[] DEFAULT '{}')
+RETURNS TABLE (name text, image text, destination text, website text, whatsapp text,
+  phone text, starts timestamptz, ends timestamptz, enabled boolean, scope text, target uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $function$
+  SELECT c.name, c.image_url, c.contact_url, c.website, c.whatsapp, c.phone,
+    c.starts_at, c.ends_at, c.enabled,
+    CASE WHEN c.team_id IS NULL THEN 'general' ELSE 'team' END, c.team_id
+  FROM swl_private.v59_sponsor_campaign c
+  WHERE auth.uid() IS NOT NULL AND c.enabled
+    AND c.starts_at <= now() AND c.ends_at > now()
+    AND (c.team_id IS NULL OR (cardinality(p_teams) <= 2 AND c.team_id = ANY(p_teams)))
+  ORDER BY (c.team_id IS NOT NULL) DESC, c.starts_at DESC, c.id
+  LIMIT 10
+$function$;
+
+CREATE FUNCTION public.swl_v59_manage_sponsor(
+  p_id uuid DEFAULT NULL, p_revision integer DEFAULT NULL, p_data jsonb DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+  campaign swl_private.v59_sponsor_campaign%ROWTYPE;
+BEGIN
+  IF NOT EXISTS (SELECT FROM swl_private.v59_ad_admin a WHERE a.user_id=auth.uid()) THEN
+    RAISE EXCEPTION 'SWL_V59_BACKOFFICE_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_data IS NULL THEN
+    RETURN coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.starts_at DESC, c.id)
+      FROM swl_private.v59_sponsor_campaign c),'[]'::jsonb);
+  END IF;
+  IF jsonb_typeof(p_data) <> 'object' OR jsonb_typeof(p_data->'enabled') IS DISTINCT FROM 'boolean' THEN
+    RAISE EXCEPTION 'SWL_V59_CAMPAIGN_INVALID' USING ERRCODE = '22023';
+  END IF;
+  IF p_id IS NOT NULL THEN
+    SELECT c.* INTO STRICT campaign FROM swl_private.v59_sponsor_campaign c WHERE c.id=p_id FOR UPDATE;
+    IF campaign.revision IS DISTINCT FROM p_revision THEN
+      RAISE EXCEPTION 'SWL_V59_CAMPAIGN_CHANGED' USING ERRCODE = '40001';
+    END IF;
+  END IF;
+  INSERT INTO swl_private.v59_sponsor_campaign
+    (id,name,image_url,website,contact_url,whatsapp,phone,enabled,starts_at,ends_at,team_id,revision)
+  VALUES (coalesce(p_id,gen_random_uuid()),btrim(p_data->>'name'),btrim(p_data->>'image_url'),
+    nullif(btrim(p_data->>'website'),''),nullif(btrim(p_data->>'contact_url'),''),
+    nullif(btrim(p_data->>'whatsapp'),''),nullif(btrim(p_data->>'phone'),''),
+    (p_data->>'enabled')::boolean,(p_data->>'starts_at')::timestamptz,
+    (p_data->>'ends_at')::timestamptz,nullif(p_data->>'team_id','')::uuid,
+    CASE WHEN p_id IS NULL THEN 0 ELSE campaign.revision+1 END)
+  ON CONFLICT (id) DO UPDATE SET
+    name=excluded.name,image_url=excluded.image_url,website=excluded.website,
+    contact_url=excluded.contact_url,whatsapp=excluded.whatsapp,phone=excluded.phone,
+    enabled=excluded.enabled,starts_at=excluded.starts_at,ends_at=excluded.ends_at,
+    team_id=excluded.team_id,revision=excluded.revision
+  RETURNING * INTO campaign;
+  RETURN to_jsonb(campaign);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.swl_v59_sponsor_campaigns(uuid[]),
+  public.swl_v59_manage_sponsor(uuid,integer,jsonb) FROM PUBLIC, anon, authenticated;
 
 -- El borrador termina en ROLLBACK y deja las RPC sin acceso externo.
 -- Antes de activar: componer la vista con la RPC autorizada de Box Score,

@@ -424,6 +424,29 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     return (games: visible, teams: teams);
   }
 
+  Future<void> _changeVisibility() async {
+    if (_busy) return;
+    final listed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Visibilidad deportiva'),
+      content: const Text('Si publicas tu ficha, otras cuentas de SWL podrán encontrar '
+        'tu nombre deportivo, código, dorsal, posiciones y foto pública. '
+        'Puedes retirarla del buscador cuando quieras.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Volver')),
+        OutlinedButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Ocultar ficha')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Publicar ficha')),
+      ],
+    ));
+    if (!mounted || listed == null || _busy) return;
+    await _mutate(() async {
+      await _client.rpc('swl_v59_set_public_player', params: {'p_listed': listed})
+          .timeout(const Duration(seconds: 12));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(listed ? 'Ficha deportiva publicada.' : 'Ficha retirada del buscador.')),
+      );
+    });
+  }
+
   Widget _showProfile(Map<String, dynamic> profile) => SwlPlayerHub(
     key: ValueKey(profile['code']),
     profile: profile,
@@ -439,6 +462,8 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     },
     changePhoto: _busy ? null : () => _changePhoto(profile),
     changeBio: _busy ? null : () => _changeBio(profile),
+    changeVisibility: const bool.fromEnvironment('SWL_V59_PUBLIC_DIRECTORY_ENABLED') && !_busy
+        ? _changeVisibility : null,
     legacyStats: _legacyStats(profile),
     openGame: (id, teams, {required boxScore}) {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => boxScore

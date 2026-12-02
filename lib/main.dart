@@ -1,3 +1,5 @@
+import 'swl_ad_banner.dart' show swlSponsorBackofficeEnabled;
+import 'swl_sponsor_backoffice.dart';
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
@@ -1555,6 +1557,10 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     onSelected: (role) {
       if (role == 'team_roles') {
         _openTeamRoles();
+      } else if (role == 'ad_backoffice') {
+        unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const SwlSponsorBackoffice(),
+        )));
       } else {
         unawaited(_selectExperience(role));
       }
@@ -1564,6 +1570,8 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       PopupMenuItem(value: 'player', child: Text('Pelotero')),
       PopupMenuItem(value: 'fan', child: Text('Fanático')),
       PopupMenuItem(value: 'team_roles', child: Text('Administración de equipos')),
+      if (swlSponsorBackofficeEnabled)
+        PopupMenuItem(value: 'ad_backoffice', child: Text('Campañas publicitarias')),
     ],
   );
 

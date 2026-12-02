@@ -9,7 +9,7 @@ La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fd
 - Alta y edición de peloteros con selectores de posición, cierre al confirmar el alta y el fichaje, y validación existente. Se conservan las RPC de identidad y la secuencia SWL.
 - Colores de equipo con nombres legibles y valores hexadecimales conservados.
 - Invitaciones de usuario, invitaciones de pelotero, códigos públicos y encuentros compartibles mediante WhatsApp o correo desde el selector de canal. El envío se confirma en la aplicación elegida.
-- El banner acepta contactos por WhatsApp o teléfono sin página web en la configuración existente. Queda pendiente su administración desde Backoffice.
+- El banner acepta contactos por WhatsApp o teléfono sin página web en la configuración existente. Se añadió la pantalla de administración de campañas y lectura de campañas vigentes. Las dos funciones dependen de la autorización del servidor y quedan desactivadas en la compilación LAB actual.
 - Las búsquedas de equipo y las pantallas de roster, invitaciones y administración reemplazan las barras repetitivas por estados discretos. El progreso de estadísticas permanece como visualización de datos.
 - Workflow LAB específico de V5.9 con Flutter Analyze, pruebas, ZIP, APK y arranque Android. El ensayo de actualización usa una copia de la APK de origen firmada con la clave del emulador.
 
@@ -39,6 +39,6 @@ El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Act
 
 ## Borrador SQL consolidado
 
-[Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `951e9492a518ac633fbc2be07a94e603affedf66e6f5cccdef571a9386a37cf0`. El archivo termina en `ROLLBACK` y deja las RPC sin permisos de acceso externo. No corresponde a un instalador.
+[Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `c80cd5c4546ba4f3899cda1734aff45cbc1f5f3c74c59a71b78864996d029ebc`. El archivo termina en `ROLLBACK` y deja las RPC sin permisos de acceso externo. No corresponde a un instalador.
 
-Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. Flutter prepara captura y buscador. Quedan pendientes la validación con datos de prueba autorizados y la integración de administración de campañas.
+Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. Flutter prepara captura y buscador. Queda pendiente la validación de captura, buscador, consentimiento y campañas con datos de prueba autorizados.
