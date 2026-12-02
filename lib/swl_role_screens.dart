@@ -20,6 +20,28 @@ bool _missingRpc(Object error) =>
     error is PostgrestException &&
     (error.code == 'PGRST202' || error.code == '42883');
 
+Future<List<Map<String, dynamic>>> _confirmedSchedulePage(
+  SupabaseClient client, int offset, int size, Iterable<String>? teams,
+) async {
+  try {
+    var query = client.rpc('swl_v58_confirmed_schedule');
+    if (teams != null) {
+      final scope = teams.join(',');
+      query = query.or('home_team_id.in.($scope),away_team_id.in.($scope)');
+    }
+    final rows = await query
+        .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium')
+        .order('scheduled_at').order('challenge_id')
+        .range(offset, offset + size - 1)
+        .timeout(const Duration(seconds: 12));
+    return [for (final row in rows)
+      {...row, 'id': row['challenge_id'], 'status': 'SCHEDULED'}];
+  } on PostgrestException catch (error) {
+    if (_missingRpc(error)) throw const SwlConfirmedScheduleUnavailable();
+    rethrow;
+  }
+}
+
 class SwlPlayerScreen extends StatefulWidget {
   const SwlPlayerScreen({super.key});
 
@@ -377,13 +399,8 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     }
     final confirmed = <Map<String, dynamic>>[];
     for (var offset = 0; confirmedOnly; offset += pageSize) {
-      final rows = await _client.rpc('swl_v58_confirmed_schedule')
-          .or('home_team_id.in.($scope),away_team_id.in.($scope)')
-          .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium')
-          .order('scheduled_at').order('challenge_id')
-          .range(offset, offset + pageSize - 1)
-          .timeout(const Duration(seconds: 10));
-      confirmed.addAll(rows.map((row) => {...row, 'id': row['challenge_id'], 'status': 'SCHEDULED'}));
+      final rows = await _confirmedSchedulePage(_client, offset, pageSize, teams.keys);
+      confirmed.addAll(rows);
       if (rows.length < pageSize) break;
     }
     final visible = [...games.where((game) => game['status'] == 'IN_PROGRESS'), ...confirmed];
@@ -494,6 +511,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   bool _loading = false;
   bool _queued = false;
   bool _error = false;
+  bool _confirmedUnavailable = false;
   bool _favoritesReady = false;
   bool _more = true;
   int _offset = 0;
@@ -606,15 +624,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       ) async {
         if (ids != null && ids.isEmpty) return [];
         if (section == 'SCHEDULED') {
-          var query = _client.rpc('swl_v58_confirmed_schedule');
-          if (ids != null) {
-            final teams = ids.join(',');
-            query = query.or('home_team_id.in.($teams),away_team_id.in.($teams)');
-          }
-          final rows = await query.select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium').order('scheduled_at').order('challenge_id')
-              .range(from, from + 29).timeout(const Duration(seconds: 12));
-          return [for (final row in rows)
-            {...row, 'id': row['challenge_id'], 'status': 'SCHEDULED'}];
+          return _confirmedSchedulePage(_client, from, 30, ids);
         }
         var query = _client
             .from('swl_live_games')
@@ -682,10 +692,14 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         _offset = offset + page.length;
         _more = page.length == 30;
         _error = false;
+        _confirmedUnavailable = false;
         _sectionCache[(section, scope, restricted && scope == null)] = (_games!, _offset, _more);
       });
-    } catch (_) {
-      if (mounted && revision == _revision) setState(() => _error = true);
+    } catch (error) {
+      if (mounted && revision == _revision) setState(() {
+        _error = true;
+        _confirmedUnavailable = error is SwlConfirmedScheduleUnavailable;
+      });
     } finally {
       _loading = false;
       if (_queued && mounted) {
@@ -708,6 +722,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       _offset = cached?.$2 ?? 0;
       _more = cached?.$3 ?? true;
       _error = false;
+      _confirmedUnavailable = false;
     });
     if (!restored) unawaited(_refresh());
   }
@@ -848,7 +863,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                 ] else ...[
                   if (_error)
                     ListTile(
-                      title: const Text('No se pudo actualizar el marcador.'),
+                      title: Text(_confirmedUnavailable
+                          ? swlConfirmedScheduleUnavailable
+                          : 'No se pudo cargar esta información.'),
                       trailing: IconButton(
                         onPressed: _refresh,
                         icon: const Icon(Icons.refresh),

@@ -36,3 +36,7 @@
 - **Preparación del lanzamiento.** Pruebas en diciembre y publicación prevista a partir de enero, sujeta a cierre de validaciones y preparación de Google Play. Cualquier limpieza de datos de prueba requiere autorización explícita y debe preservar los datos oficiales.
 
 Para retomar en otra conversación, leer primero el [estado actual](SWL-ESTADO-ACTUAL.md) y las [reglas y decisiones](SWL-REGLAS-Y-DECISIONES.md). Verificar la punta de la rama y registrar el nuevo resultado aquí al cerrar cada bloque.
+
+## Puerta de entrada a las pruebas generales
+
+La última corrección se validó en Android según confirmó el propietario. Para el corte de estabilización queda autorizar por separado la propuesta de Agenda, contrastar confirmados reales con los tres roles y registrar la recepción del PNG/PDF en WhatsApp. [Casos y evidencia disponibles](SWL-ESTABILIZACION-V58.md).

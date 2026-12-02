@@ -72,3 +72,9 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 - La tarjeta puede exportarse con iniciales cuando falla la foto. El período, el equipo y la fecha del filtro se guardan localmente por cuenta. La edición de biografía sigue usando la ruta existente y se debe comprobar tras reiniciar Android.
 - [Auditoría de CL de SWL-0019](SWL-AUDITORIA-CL-0019.md). El mínimo histórico de 19 es compatible con el mínimo reconstruido de 20. Los totales desconocidos conservan su indicador.
 - Pendiente en Android: pulsar estadísticas de Los Jodones y salir sin reiniciar, probar los tres hubs por gesto, comprobar Agenda cuando falta su RPC, reiniciar tras editar «Sobre mí» y recibir en WhatsApp la tarjeta con y sin foto.
+
+## Estabilización para pruebas generales de diciembre
+
+- El propietario confirmó en Android la última corrección de V5.8. Esa confirmación corresponde al corte anterior y no sustituye la validación física del nuevo corte.
+- Pelotero y Fanático comparten la lectura paginada de confirmados. Si falta la RPC, se indica que los próximos confirmados aún no están disponibles y se conservan En vivo, Resultados y el reintento. [Propuesta de Agenda y plan de verificación](SWL-ESTABILIZACION-V58.md).
+- Los cambios de este corte usan el motor estadístico vigente. Se contrastaron crédito individual, pitcheo y posición acreditada con la fuente compartida por el Box Score en pruebas. Para SWL-0019, la comparación histórica mantiene sus límites de evidencia.

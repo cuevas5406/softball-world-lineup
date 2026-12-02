@@ -20,6 +20,12 @@ const _yellow = Color(0xffffd83e);
 const _red = Color(0xffff555f);
 const _brand = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
 
+const swlConfirmedScheduleUnavailable = 'Los próximos confirmados aún no están disponibles en este entorno.';
+
+class SwlConfirmedScheduleUnavailable implements Exception {
+  const SwlConfirmedScheduleUnavailable();
+}
+
 typedef SwlPlayerSchedule = ({List<SwlRow> games, Map<String, SwlRow> teams});
 typedef SwlOpenPlayerGame = void Function(String id, Map<String, SwlRow> teams,
     {required bool boxScore});
@@ -185,7 +191,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       if (snapshot.hasError) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ListTile(
-            title: Text(failure ?? 'No se pudo cargar esta información.'),
+            title: Text(snapshot.error is SwlConfirmedScheduleUnavailable
+                ? swlConfirmedScheduleUnavailable
+                : failure ?? 'No se pudo cargar esta información.'),
             trailing: TextButton(onPressed: retry, child: const Text('Reintentar')),
           ),
           if (fallback != null) fallback,

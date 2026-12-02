@@ -40,6 +40,28 @@ SwlOfficialStatsGame fixture(String id, int hits, int outs, {
 const all = (from: null, until: null, teamId: null);
 
 void main() {
+  test('perfil y Box Score coinciden en un oficial con defensa acreditada', () {
+    final game = fixture('000101', 2, 3);
+    final player = SwlAccumulatedStats([game], playerId: 'p', filter: all);
+    final team = SwlAccumulatedStats([game], teamId: 'home', filter: all);
+    expect(player.batting, game.box.batting['home']!['p']);
+    expect(player.battingLabel, contains('AVE 0.667'));
+    final line = game.box.pitchingLine('home', pitcher: 'p', runsAllowed: 0);
+    expect(line[0], '1.0');
+    expect(player.pitchingLabel, contains('IP ${line[0]}'));
+    expect(player.pitchingLabel, contains('ERA ${line[10]}'));
+    expect(player.pitchingLabel, contains('WHIP ${line[11]}'));
+    expect(player.pitchingLabel, contains('BF ${line[12]}'));
+    expect(player.fieldingAppearances, 1);
+    expect(team.teamErrors, '${game.game['home_errors']}');
+
+    final other = SwlAccumulatedStats([game], playerId: 'sin-participación', filter: all);
+    expect(other.history, isEmpty);
+    expect(other.battingLabel, '—');
+    expect(other.pitchingLabel, '—');
+    expect(other.fieldingAppearances, 0);
+  });
+
   test('acumula solo oficiales, deduplica y calcula AVE desde H/VB', () {
     final a = fixture('000001', 1, 1);
     final b = fixture('000002', 2, 2, team: 'refuerzo');

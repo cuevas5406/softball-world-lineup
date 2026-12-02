@@ -101,7 +101,7 @@ void main() {
           ]);
         },
         loadConfirmed: (_) async {
-          if (++confirmedReads == 1) throw StateError('RPC de agenda no disponible');
+          if (++confirmedReads == 1) throw const SwlConfirmedScheduleUnavailable();
           return (teams: _teams, games: <SwlRow>[
             {..._game.game, 'status': 'SCHEDULED', 'id': 'scheduled', 'game_pin': 'SWL-654321'},
             {..._game.game, 'status': 'SCHEDULED', 'id': 'future', 'game_pin': 'SWL-654322', 'scheduled_at': '2026-12-02T17:00:00', 'stadium': 'La Altagracia', 'challenge_id': 'future', 'game_id': null},
@@ -192,7 +192,7 @@ void main() {
     expect(opened, ('game-28', true));
 
     await navigate('Agenda');
-    expect(find.text('No se pudieron cargar los próximos encuentros confirmados.'), findsOneWidget);
+    expect(find.text(swlConfirmedScheduleUnavailable), findsOneWidget);
     expect(find.text('Resultados oficiales'), findsOneWidget);
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
