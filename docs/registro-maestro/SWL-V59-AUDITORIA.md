@@ -39,6 +39,6 @@ El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Act
 
 ## Borrador SQL consolidado
 
-[Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `c80cd5c4546ba4f3899cda1734aff45cbc1f5f3c74c59a71b78864996d029ebc`. El archivo termina en `ROLLBACK` y deja las RPC sin permisos de acceso externo. No corresponde a un instalador.
+[Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `a0c60c910417e71d94dd630646c053f219680a914fd69fa14f122b45aeb24ef6`. El borrador guarda los créditos junto al evento oficial y amplía únicamente la proyección de Box Score para compartirlos con resultados y acumulados. Una verificación de huella del cuerpo bloquea la sustitución ante una base distinta. El archivo termina en `ROLLBACK` y deja las RPC nuevas sin permisos de acceso externo. No corresponde a un instalador.
 
 Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. Flutter prepara captura y buscador. Queda pendiente la validación de captura, buscador, consentimiento y campañas con datos de prueba autorizados.

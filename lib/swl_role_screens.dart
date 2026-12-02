@@ -840,7 +840,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       load: () async {
         if (await loadIdentity() == null) throw StateError('La ficha no está publicada.');
         return SwlStatsRepository(_client)
-            .load(publicPlayerId: id, filter: swlStatsCurrentYear());
+            .load(publicPlayerId: id, filter: swlStatsCurrentYear(), requirePublicListing: true);
       },
     );
   }

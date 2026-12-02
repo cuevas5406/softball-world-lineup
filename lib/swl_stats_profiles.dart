@@ -25,7 +25,8 @@ class SwlStatsRepository {
   const SwlStatsRepository(this.client);
   final SupabaseClient client;
 
-  Future<SwlStatsProfile> load({String? teamId, String? publicPlayerId, SwlStatsFilter? filter}) async {
+  Future<SwlStatsProfile> load({String? teamId, String? publicPlayerId, SwlStatsFilter? filter,
+      bool requirePublicListing = false}) async {
     if (teamId != null && publicPlayerId != null) {
       throw ArgumentError('Selecciona equipo o pelotero, no ambos.');
     }
@@ -36,7 +37,10 @@ class SwlStatsRepository {
     for (;;) {
       final dynamic data;
       try {
-        data = await client.rpc(publicPlayerId == null ? 'swl_v58_stats_page' : 'swl_v58_public_player_stats_page', params: {
+        final rpc = publicPlayerId == null
+            ? 'swl_v58_stats_page'
+            : requirePublicListing ? 'swl_v59_public_player_stats_page' : 'swl_v58_public_player_stats_page';
+        data = await client.rpc(rpc, params: {
           if (publicPlayerId == null) 'p_team_id': teamId,
           if (publicPlayerId != null) 'p_player_id': publicPlayerId,
           'p_before_date': beforeDate,
