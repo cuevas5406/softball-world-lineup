@@ -16,7 +16,7 @@ void main() {
           canSwipe: !locked,
           onChanged: (value) => update(() => index = value),
           buildPage: (_, page) => page == 0
-              ? const TextField(key: ValueKey('draft'))
+              ? const Column(children: [TextField(key: ValueKey('draft'))])
               : const Center(child: Text('Segunda pestaña')),
         ),
         bottomNavigationBar: Row(children: [
