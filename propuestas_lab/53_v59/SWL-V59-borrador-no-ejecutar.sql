@@ -16,6 +16,7 @@ DECLARE
   player_id uuid;
   position text;
   seen uuid[] := ARRAY[]::uuid[];
+  canonical jsonb := '[]'::jsonb;
   putouts integer := 0;
   errors integer := 0;
   actual_outs integer;
@@ -27,7 +28,7 @@ BEGIN
   END IF;
   IF p_action IS NULL OR p_action NOT IN (
     'OUT', 'DOUBLE_PLAY', 'ERROR', 'HIT_WITH_OUT', 'RUNNER_OUT', 'SACRIFICE_FLY'
-  ) OR jsonb_typeof(p_data) IS DISTINCT FROM 'object' OR
+  ) OR jsonb_typeof(p_data) IS DISTINCT FROM 'object' OR p_data ? 'fielding_credits' OR
      jsonb_typeof(p_credits) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'SWL_V59_FIELDING_INVALID' USING ERRCODE = '22023';
   END IF;
@@ -65,6 +66,10 @@ BEGIN
     seen := array_append(seen, player_id);
     putouts := putouts + (credit->>'putouts')::integer;
     errors := errors + (credit->>'errors')::integer;
+    canonical := canonical || jsonb_build_array(jsonb_build_object(
+      'player_id',player_id,'position',position,'putouts',(credit->>'putouts')::integer,
+      'assist',(credit->>'assist')::boolean,'errors',(credit->>'errors')::integer
+    ));
     IF (credit->>'assist')::boolean AND p_action = 'ERROR'
        AND coalesce(credit->>'putouts','0') = '0'
        AND (credit->>'errors')::integer > 0 THEN
@@ -116,7 +121,7 @@ BEGIN
   END IF;
 
   UPDATE public.swl_game_events e
-    SET event_data = e.event_data || jsonb_build_object('fielding_credits', p_credits)
+    SET event_data = e.event_data || jsonb_build_object('fielding_credits', canonical)
     WHERE e.id=event.id;
   RETURN jsonb_build_object('game_id',g.id,'version',event.version);
 END;
