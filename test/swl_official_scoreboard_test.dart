@@ -74,6 +74,10 @@ void main() {
     }
     await tester.pumpWidget(RepaintBoundary(key: frame, child: MaterialApp(
       debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorScheme: const ColorScheme.dark(
+        primary: Colors.tealAccent, surface: Color(0xFF16202C),
+        secondaryContainer: Color(0xff00695c),
+      )),
       home: SwlAdvancedScoreboard(
         gamePin: 'SWL-PRUEBA', homeTeam: 'Los Jodones', awayTeam: 'Los 300',
         liveSnapshot: SwlLiveScoreboardSnapshot.fromGame({

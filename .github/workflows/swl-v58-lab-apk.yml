@@ -25,7 +25,7 @@ jobs:
           channel: stable
           cache: true
       - name: Resolver dependencias
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Verificar Flutter y contratos
         env:
           SWL_EXPORT_SAMPLE_DIR: ${{ github.workspace }}/muestras-exportacion
@@ -37,7 +37,6 @@ jobs:
         run: |
           mkdir -p entrega
           git archive --format=zip --output=entrega/Softball-World-Lineup-V5.8-fuentes.zip HEAD
-          zip -q entrega/Softball-World-Lineup-V5.8-fuentes.zip pubspec.lock
           cp pubspec.lock entrega/
       - uses: actions/upload-artifact@v4
         with:

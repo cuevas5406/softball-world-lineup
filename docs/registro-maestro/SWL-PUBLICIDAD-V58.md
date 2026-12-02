@@ -9,3 +9,5 @@ El APK LAB habilita `SWL_ADMOB_TEST_ENABLED=true`. El manifiesto y el banner usa
 Una futura administración remota puede suministrar la misma lista al widget desde Backoffice. Este corte requiere configuración de compilación para cambiar campañas y carece de métricas de clic propias. El almacenamiento y los permisos de publicación remota requerirán una propuesta por separado cuando se defina ese flujo.
 
 Fuentes: [SDK de Flutter](https://developers.google.com/admob/flutter/quick-start) · [Consentimiento UMP](https://developers.google.com/admob/flutter/privacy) · [Ubicación de banners](https://support.google.com/admob/answer/6275335)
+
+El workflow `SWL V5.8 LAB - ZIP y APK` construye exclusivamente en la rama de pruebas. El ZIP de fuentes incluye las dependencias fijadas. Las muestras incluyen el PNG de la pizarra con el espacio debajo del historial.
