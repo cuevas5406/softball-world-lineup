@@ -856,7 +856,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     return Column(
       children: [
         ListTile(
-          leading: const Icon(Icons.sports_softball, color: Colors.amber),
+          leading: const Icon(Icons.sports_baseball, color: Colors.amber),
           title: const Text('Agenda deportiva', style: TextStyle(fontWeight: FontWeight.w900)),
           trailing: IconButton(
             tooltip: 'Buscar equipos',
