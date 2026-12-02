@@ -1109,7 +1109,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
 }
 
 Future<List<Map<String, dynamic>>> _publicFanPlayers(
-  SupabaseClient client, {String? term, String? playerId},
+  SupabaseClient client, {String? term, String? playerId}
 ) async {
   final rows = await client.rpc('swl_v59_public_players', params: {
     if (term != null) 'p_term': term,
