@@ -4,6 +4,8 @@ import 'package:softball_world_lineup/swl_tab_pages.dart';
 
 void main() {
   testWidgets('Las pestañas siguen el gesto y preservan su estado', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 875));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     var index = 0;
     var locked = false;
     await tester.pumpWidget(MaterialApp(home: StatefulBuilder(builder: (context, update) {
@@ -24,13 +26,14 @@ void main() {
     })));
     await tester.enterText(find.byKey(const ValueKey('draft')), 'borrador');
     FocusManager.instance.primaryFocus?.unfocus();
-    await tester.dragFrom(const Offset(720, 300), const Offset(-620, 0));
+    await tester.pumpAndSettle();
+    await tester.flingFrom(const Offset(310, 315), const Offset(-280, 0), 1100);
     await tester.pumpAndSettle();
     expect(index, 1);
     await tester.tap(find.text('Primera protegida'));
     await tester.pumpAndSettle();
     expect(find.text('borrador'), findsOneWidget);
-    await tester.dragFrom(const Offset(720, 300), const Offset(-620, 0));
+    await tester.flingFrom(const Offset(310, 315), const Offset(-280, 0), 1100);
     await tester.pumpAndSettle();
     expect(index, 0);
   });
