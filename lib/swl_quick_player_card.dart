@@ -6,7 +6,7 @@ import 'swl_team_lookup.dart';
 Future<void> swlShowQuickPlayerCard(
   BuildContext context, {
   required String name,
-  required String matchStats,
+  String? matchStats,
   required Future<SwlStatsProfile> Function()? load,
   Future<Map<String, dynamic>?> Function()? loadIdentity,
   String? teamLogo,
@@ -21,7 +21,8 @@ Future<void> swlShowQuickPlayerCard(
 
 class _QuickPlayerCard extends StatefulWidget {
   const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo});
-  final String name, matchStats;
+  final String name;
+  final String? matchStats;
   final String? teamLogo;
   final Future<Map<String, dynamic>?> Function()? loadIdentity;
   final Future<SwlStatsProfile> Function()? load;
@@ -126,7 +127,8 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
             ),
           const Text('FICHA DEPORTIVA · SOLO LECTURA', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
-          Card(child: ListTile(title: const Text('Este partido'), subtitle: Text(widget.matchStats))),
+          if (widget.matchStats case final String stats)
+            Card(child: ListTile(title: const Text('Este partido'), subtitle: Text(stats))),
           const SizedBox(height: 12),
           Text('Temporada ${DateTime.now().year} · partidos oficiales', style: Theme.of(context).textTheme.titleMedium),
           if (_history == null)

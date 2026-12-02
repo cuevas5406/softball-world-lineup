@@ -5,7 +5,7 @@ La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fd
 ## Cambios de este corte de desarrollo
 
 - Agenda de Mánager y Pelotero con agrupaciones desplegables de acceso directo. Mánager confirma antes de cancelar un encuentro. Se mantienen las funciones y permisos vigentes de retos y cancelación.
-- Fanático conserva el filtro de favoritos y añade búsqueda de equipos y una ficha con datos de equipo y accesos a los encuentros correspondientes.
+- Fanático conserva el filtro de favoritos y añade búsqueda de equipos y una ficha con datos de equipo, acceso a estadísticas oficiales y opción de compartir el código público por WhatsApp. Los peloteros favoritos abren la ficha deportiva de solo lectura mediante el componente existente.
 - Alta de peloteros con selectores de posición, cierre al confirmar el alta y el fichaje, y validación existente. Se conservan las RPC de identidad y la secuencia SWL.
 - Colores de equipo con nombres legibles y valores hexadecimales conservados.
 - El banner acepta contactos por WhatsApp o teléfono sin página web en la configuración existente. Queda pendiente su administración desde Backoffice.
@@ -17,7 +17,7 @@ La regla 14 de anotación NCAA Softball distingue el out acreditado, la asistenc
 
 La incorporación de crédito individual requiere captura opcional rápida, jugador y posición activos en el momento de la jugada, validación de equipo, turno y versión por servidor, y un vínculo transaccional con el evento oficial. El historial y el Box Score deben compartir esos datos con los acumulados. La reversión debe anular el crédito con la misma operación que restaura la jugada. Un partido anterior sin créditos fiables conserva sus valores desconocidos y los errores colectivos registrados. Antes de proponer instalación falta integrar y ensayar el contrato completo en una base aislada.
 
-El perfil público de pelotero y la búsqueda de peloteros requieren una proyección explícita de campos deportivos permitidos, con visibilidad verificable y sin datos de contacto, cuentas ni PIN. La ficha inicial de equipo debe ampliarse con resultados, historial y acumulados. Quedan pendientes la política de carga global, los grupos restantes, la comprobación de persistencia y fichajes en Android, el contacto por WhatsApp y la configuración de patrocinadores.
+El perfil público de pelotero y la búsqueda de peloteros requieren una proyección explícita de campos deportivos permitidos, con visibilidad verificable y sin datos de contacto, cuentas ni PIN. La ficha de equipo reutiliza el panel de resultados, historial y acumulados, con el roster administrativo fuera de la vista Fanático. Quedan pendientes la política de carga global, los grupos restantes, la comprobación de persistencia y fichajes en Android, el contacto por WhatsApp y la configuración de patrocinadores.
 
 Las APK anteriores usan certificados de depuración propios del runner. Las pruebas de reemplazo en el emulador acreditan una actualización con clave compatible. La actualización de instalaciones anteriores sin pérdida de datos necesita su clave original. Falta configurar una clave persistente de LAB y otra de Oficial en canales seguros, probar versión y certificado y acordar la transición para APK antiguas.
 

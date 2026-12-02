@@ -1,3 +1,4 @@
+import 'swl_quick_player_card.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'swl_official_box_score.dart';
 import 'swl_advanced_scoreboard.dart';
@@ -738,12 +740,37 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     if (!restored) unawaited(_refresh());
   }
 
+  Future<void> _sharePublicText(String text) async {
+    final uri = Uri.https('wa.me', '/', {'text': text});
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Show the same message when the platform cannot open the link.
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir WhatsApp.')),
+    );
+  }
+
   Future<void> _openTeamProfile(String id, {Map<String, dynamic>? team}) async {
     final profile = team ?? _teams[id];
     final name = profile?['name']?.toString() ?? _favorites['team:$id'] ?? 'Equipo';
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (page) => Scaffold(
-        appBar: AppBar(title: const Text('Perfil deportivo del equipo')),
+        appBar: AppBar(
+          title: const Text('Perfil deportivo del equipo'),
+          actions: [
+            IconButton(
+              tooltip: 'Compartir por WhatsApp',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => _sharePublicText([
+                name,
+                if (profile?['team_code'] case final String code) code,
+                'Softball World Lineup',
+              ].join(' · ')),
+            ),
+          ],
+        ),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           ListTile(
             leading: SwlTeamBadge(url: swlTeamLogo(profile), size: 48),
@@ -752,6 +779,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               if (profile?['province'] case final String province) province,
               if (profile?['team_code'] case final String code) code,
             ].join(' · ')),
+          ),
+          ListTile(
+            title: const Text('Estadísticas e historial oficial'),
+            trailing: const Icon(Icons.insights_outlined),
+            onTap: () => Navigator.of(page).push(MaterialPageRoute<void>(
+              builder: (_) => SwlTeamStatsScreen(
+                team: {...?profile, 'id': id, 'name': name},
+                publicView: true,
+              ),
+            )),
           ),
           SwlCollapsibleSection(title: 'Agenda del equipo', initiallyExpanded: true, children: [
             for (final (section, label) in const [
@@ -772,6 +809,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       ),
     ));
   }
+
+  Future<void> _openFavoritePlayer(String id, String name) => swlShowQuickPlayerCard(
+    context,
+    name: name,
+    loadIdentity: () async => await _client.from('players')
+        .select('universal_id,jersey_number').eq('id', id)
+        .maybeSingle().timeout(const Duration(seconds: 8)),
+    load: () => SwlStatsRepository(_client)
+        .load(publicPlayerId: id, filter: swlStatsCurrentYear()),
+  );
 
   Future<void> _searchPublicTeams() async {
     final team = await showSearch<Map<String, dynamic>?>(
@@ -918,6 +965,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                     ListTile(
                       leading: const Icon(Icons.person_outline),
                       title: Text(item.value),
+                      onTap: () => _openFavoritePlayer(item.key.substring(7), item.value),
                       trailing: IconButton(
                         icon: const Icon(Icons.star, color: Colors.amber),
                         tooltip: 'Quitar pelotero favorito',

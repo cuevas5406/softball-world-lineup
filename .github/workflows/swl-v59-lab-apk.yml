@@ -55,7 +55,7 @@ jobs:
             exit 1
           }
           chmod +x android/gradlew
-          flutter build apk --no-pub --release \
+          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=3 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true

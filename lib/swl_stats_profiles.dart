@@ -1,3 +1,4 @@
+import 'swl_collapsible_section.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -121,8 +122,9 @@ class SwlStatsRepository {
 }
 
 class SwlTeamStatsScreen extends StatefulWidget {
-  const SwlTeamStatsScreen({super.key, required this.team});
+  const SwlTeamStatsScreen({super.key, required this.team, this.publicView = false});
   final SwlRow team;
+  final bool publicView;
 
   @override
   State<SwlTeamStatsScreen> createState() => _SwlTeamStatsScreenState();
@@ -151,7 +153,7 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
           future: _history,
           builder: (_, snapshot) {
             if (snapshot.hasError) return const ListTile(title: Text('No se pudo consultar el historial oficial.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            if (!snapshot.hasData) return const ListTile(subtitle: Text('Consultando historial oficial…'));
             return SwlAccumulatedPanel(profile: snapshot.data!, teamId: widget.team['id'] as String,
               loadFilter: snapshot.data!.complete ? (filter) =>
                 SwlStatsRepository(_client).load(teamId: widget.team['id'] as String, filter: filter)
@@ -159,7 +161,8 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
             );
           },
         ),
-        const ListTile(title: Text('Roster activo')),
+        if (!widget.publicView)
+          SwlCollapsibleSection(title: 'Roster activo', initiallyExpanded: true, children: [
         FutureBuilder<List<SwlRosterPlayer>>(
           future: _roster,
           builder: (_, snapshot) {
@@ -175,6 +178,7 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
             ]);
           },
         ),
+        ]),
       ],
     ),
   );
@@ -298,17 +302,24 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
         if (stats.ambiguousParticipation)
           const ListTile(title: Text('Hay partidos con representación ambigua. Las estadísticas afectadas quedan indeterminadas.')),
         if (widget.teamId != null)
-          ListTile(title: const Text('Resultados oficiales'),
-            subtitle: Text('${stats.wins} V · ${stats.losses} D · ${stats.ties} E · ${stats.winRate} de victorias')),
+          SwlCollapsibleSection(title: 'Resultados oficiales', initiallyExpanded: true, children: [
+            ListTile(subtitle: Text('${stats.wins} V · ${stats.losses} D · ${stats.ties} E · ${stats.winRate} de victorias')),
+          ]),
         if (profile.complete) ...[
-          ListTile(title: const Text('Bateo'), subtitle: Text(stats.battingLabel)),
-          ListTile(title: const Text('Pitcheo'), subtitle: Text(stats.pitchingLabel)),
+          SwlCollapsibleSection(title: 'Bateo', initiallyExpanded: true, children: [
+            ListTile(subtitle: Text(stats.battingLabel)),
+          ]),
+          SwlCollapsibleSection(title: 'Pitcheo', initiallyExpanded: true, children: [
+            ListTile(subtitle: Text(stats.pitchingLabel)),
+          ]),
         ] else
           const ListTile(title: Text('El detalle acumulado requiere habilitación en el servidor.')),
-        ListTile(title: const Text('Defensa'), subtitle: Text(widget.teamId == null
-          ? '${stats.fieldingAppearances} partidos con posición registrada · PO, A y E: —'
-          : '${stats.teamErrors} errores oficiales · PO y A: —')),
-        const ListTile(title: Text('Historial de partidos oficiales')),
+        SwlCollapsibleSection(title: 'Defensa', initiallyExpanded: true, children: [
+          ListTile(subtitle: Text(widget.teamId == null
+            ? '${stats.fieldingAppearances} partidos con posición registrada · PO, A y E: —'
+            : '${stats.teamErrors} errores oficiales · PO y A: —')),
+        ]),
+        SwlCollapsibleSection(title: 'Historial de partidos oficiales', initiallyExpanded: true, children: [
         if (stats.history.isEmpty) const ListTile(subtitle: Text('Sin partidos oficiales para este filtro.')),
         for (final (game, representedTeam) in stats.history)
           ListTile(
@@ -319,6 +330,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
               if (game.date case final DateTime date) DateFormat('dd/MM/yyyy').format(date.toLocal()),
             ].join('\n')),
           ),
+        ]),
     ]);
   }
 
