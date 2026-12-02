@@ -2,7 +2,7 @@ name: Compilar APK Android - Softball World Lineup
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, pruebas-de-V5.8]
   workflow_dispatch:
 
 jobs:

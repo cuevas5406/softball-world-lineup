@@ -608,6 +608,35 @@ void main() {
     },
   );
 
+  testWidgets('Historial y banner caben en móviles y tablet durante sincronización', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final size in [const Size(320, 568), const Size(430, 932), const Size(900, 1200)]) {
+      await tester.binding.setSurfaceSize(size);
+      respond = (request) async => request.url.path.endsWith('/swl_game_events')
+          ? jsonResponse({'code': 'PGRST000', 'message': 'Historial temporalmente pendiente'}, 503)
+          : jsonResponse([]);
+      final live = SwlLiveScoreboardSnapshot.fromGame({
+        'id': 'historial-compacto', 'home_team_id': 'home', 'away_team_id': 'away',
+        'inning': 1, 'is_top': true, 'version': 1, 'status': 'IN_PROGRESS',
+      });
+      await tester.pumpWidget(MaterialApp(home: SwlAdvancedScoreboard(
+        key: ValueKey(size), gamePin: 'SWL-123456', homeTeam: 'Local', awayTeam: 'Visitante',
+        liveSnapshot: live,
+      )));
+      await tester.pumpAndSettle();
+      final history = find.text('HISTORIAL JUGADA A JUGADA:');
+      final banner = find.text('Publicidad');
+      expect(history, findsOneWidget);
+      expect(banner, findsOneWidget);
+      expect(tester.getTopLeft(banner).dy, greaterThan(tester.getBottomLeft(history).dy));
+      await tester.ensureVisible(banner);
+      await tester.pumpAndSettle();
+      expect(banner.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets(
     'La pizarra ofrece sustitución y actualización manual sin barra',
     (tester) async {

@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/swl-v58-lab-apk.yml'
       - 'pubspec.lock'
+      - 'lib/swl_advanced_scoreboard.dart'
+      - 'test/swl_official_scoreboard_test.dart'
 permissions:
   contents: read
 jobs:

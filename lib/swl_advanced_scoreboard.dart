@@ -2261,8 +2261,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
+        child: CustomScrollView(
+          key: const ValueKey('swl-scoreboard-scroll'),
+          primary: false,
+          slivers: [
+            SliverToBoxAdapter(child: Column(children: [
             Padding(
               padding: const EdgeInsets.all(6),
               child: Text(widget.liveSnapshot == null ? 'PIN: ${widget.gamePin} · SOLO DEMOSTRACIÓN LOCAL · SIN SINCRONIZACIÓN' : 'PIN: ${widget.gamePin} · ${watching || widget.onLiveAction == null ? 'SOLO LECTURA' : 'ANOTACIÓN POR EQUIPO'}',
@@ -2398,10 +2401,19 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
             const SizedBox(height: 4),
 
-            Expanded(
-              child: watching && _spectatorSection != 0
-                ? (_spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
-                : LayoutBuilder(builder: (context, constraints) => Column(children: [
+            ])),
+            SliverLayoutBuilder(builder: (context, constraints) {
+              // Reserve room for the history header, a scrollable viewport and
+              // the banner. If controls use more space, scroll the scoreboard
+              // rather than compressing this panel below its usable height.
+              final remaining = constraints.viewportMainAxisExtent -
+                  constraints.precedingScrollExtent;
+              final minimum = MediaQuery.textScalerOf(context).scale(230);
+              return SliverToBoxAdapter(child: SizedBox(
+                height: remaining >= minimum ? remaining : minimum,
+                child: watching && _spectatorSection != 0
+                  ? (_spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
+                  : Column(children: [
                   Expanded(child: Container(
                 margin: const EdgeInsets.all(10),
                 padding: const EdgeInsets.all(10),
@@ -2435,13 +2447,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   ],
                 ),
               )),
-              if (widget.liveSnapshot case final snapshot? when constraints.maxHeight >= 130)
+              if (widget.liveSnapshot case final snapshot?)
                 SwlAdBanner(
                   readOnly: watching && snapshot.status == 'OFFICIAL',
                   scopes: {'team': {snapshot.homeTeamId, snapshot.awayTeamId}},
                 ),
-              ])),
-            ),
+                  ]),
+              ));
+            }),
           ],
         ),
       ),
@@ -3845,6 +3858,7 @@ class SwlPlayHistoryList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView.builder(
     controller: controller,
+    primary: false,
     itemCount: plays.length,
     itemBuilder: (context, index) {
       final play = plays[index];

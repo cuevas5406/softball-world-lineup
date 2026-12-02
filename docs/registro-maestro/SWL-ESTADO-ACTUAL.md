@@ -84,3 +84,10 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 - Agenda: ejecutado únicamente el archivo autorizado de `e9e6e70`, huella `e55a6bb75a703d5bc00c729ec57637f59c66d8b10097f72404af095242418343`, en `wgeziptdoabyicufnrfk`. El lote confirmó COMMIT después de los controles integrados de permisos. Solo crea la RPC de lectura y sus permisos. Falta confirmar en Android un próximo aceptado con cada rol.
 - Publicidad: un espacio debajo de Jugadas. Patrocinador elegible, AdMob de prueba en lectura oficial cuando se permite y promoción SWL de respaldo. [Operación y privacidad](SWL-PUBLICIDAD-V58.md).
 - Revisión del análisis anterior: 41 indicaciones de deprecación y 9 avisos. Se simplificaron cuatro comprobaciones redundantes de nulidad en la pizarra de solo lectura. Las cuatro referencias de suscripciones push y el aviso de una variable de prueba quedan como mantenimiento independiente.
+
+## Corrección de altura en la pizarra V5.8
+
+- La ejecución oficial `46792892362` registró 265 pruebas aprobadas y un desbordamiento en «Desbloquea al aplicar la versión oficial con historial pendiente». Flutter 3.50.0 reportó 15 px disponibles y un exceso de 11 px en la columna de historial. Antes de publicidad el historial recibía todo el remanente. El banner competía con él y su condición se evaluaba antes de descontar su alto y los márgenes.
+- El encabezado, el aviso de sincronización y el historial conservan su contenido. La pizarra deja un mínimo para este panel y permite desplazar el conjunto en pantallas cortas. El banner mantiene su posición debajo de Jugadas. El historial conserva su desplazamiento propio y el controlador de actualización.
+- El diagnóstico de ancestro desactivado aparece en el inspector al preparar el informe del RenderFlex ya desmontado. El registro no muestra una llamada de SWL a un ancestro después del desmontaje.
+- Se mantiene intacta la prueba original y se añade una regresión para móvil pequeño, móvil grande y tablet. Los workflows LAB y oficial verifican la rama V5.8 con Flutter 3.50.0 y Java 21.
