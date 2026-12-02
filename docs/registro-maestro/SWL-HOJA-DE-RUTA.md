@@ -46,3 +46,7 @@ La última corrección se validó en Android según confirmó el propietario. Pa
 - Contrastar en Android confirmados de LAB, con y sin partido preparado, mediante los tres roles.
 - Revisar el espacio publicitario en teléfono y tablet bajo Jugadas. Confirmar que los controles deportivos y sus gestos conservan su área y que Agenda, Alineaciones y Box Score continúan operables.
 - Probar el consentimiento en un dispositivo de prueba y observar AdMob únicamente en lectura oficial. La activación comercial y Backoffice permanecen como entregas posteriores.
+
+## V5.9 en desarrollo
+
+La rama `pruebas-de-V5.9` continúa desde `c8d205d`. [Auditoría, cambios y pendientes de V5.9](SWL-V59-AUDITORIA.md).

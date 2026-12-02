@@ -1,3 +1,4 @@
+import 'swl_collapsible_section.dart';
 import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_tab_pages.dart';
@@ -727,6 +728,50 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     if (!restored) unawaited(_refresh());
   }
 
+  Future<void> _openTeamProfile(String id, {Map<String, dynamic>? team}) async {
+    final profile = team ?? _teams[id];
+    final name = profile?['name']?.toString() ?? _favorites['team:$id'] ?? 'Equipo';
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (page) => Scaffold(
+        appBar: AppBar(title: const Text('Perfil deportivo del equipo')),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          ListTile(
+            leading: SwlTeamBadge(url: swlTeamLogo(profile), size: 48),
+            title: Text(name),
+            subtitle: Text([
+              if (profile?['province'] case final String province) province,
+              if (profile?['team_code'] case final String code) code,
+            ].join(' · ')),
+          ),
+          SwlCollapsibleSection(title: 'Agenda del equipo', initiallyExpanded: true, children: [
+            for (final (section, label) in const [
+              ('SCHEDULED', 'Próximos confirmados'),
+              ('IN_PROGRESS', 'En vivo'),
+              ('OFFICIAL', 'Resultados oficiales'),
+            ])
+              ListTile(
+                title: Text(label),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.pop(page);
+                  _switchSection(section, team: id);
+                },
+              ),
+          ]),
+        ]),
+      ),
+    ));
+  }
+
+  Future<void> _searchPublicTeams() async {
+    final team = await showSearch<Map<String, dynamic>?>(
+      context: context,
+      delegate: _SwlFanTeamSearch(_client),
+    );
+    if (!mounted || team == null || team['id'] is! String) return;
+    await _openTeamProfile(team['id'] as String, team: team);
+  }
+
   Future<void> _openGame(String id) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -752,6 +797,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     final games = _games ?? [];
     return Column(
       children: [
+        ListTile(
+          leading: const Icon(Icons.sports_softball, color: Colors.amber),
+          title: const Text('Agenda deportiva', style: TextStyle(fontWeight: FontWeight.w900)),
+          trailing: IconButton(
+            tooltip: 'Buscar equipos',
+            icon: const Icon(Icons.search),
+            onPressed: _searchPublicTeams,
+          ),
+        ),
         Wrap(
           spacing: 8,
           children: [
@@ -831,7 +885,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                         _teams[id]?['name']?.toString() ??
                             _favorites['team:$id']!,
                       ),
-                      onTap: () => _switchSection('IN_PROGRESS', team: id),
+                      onTap: () => _openTeamProfile(id),
                       trailing: IconButton(
                         icon: const Icon(Icons.star, color: Colors.amber),
                         tooltip: 'Quitar equipo favorito',
@@ -872,7 +926,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                       ),
                     ),
                   if (_games == null && !_error)
-                    const Center(child: CircularProgressIndicator()),
+                    const ListTile(subtitle: Text('Consultando encuentros…')),
                   if (_games != null && games.isEmpty)
                     ListTile(
                       title: Text(
@@ -887,7 +941,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                                 : _section == 'SCHEDULED' ? 'No hay próximos partidos confirmados.' : 'Aún no hay resultados oficiales.',
                       ),
                     ),
-                  for (final row in games) _gameTile(row),
+                  if (games.isNotEmpty)
+                    SwlCollapsibleSection(
+                      title: switch (_section) {
+                        'SCHEDULED' => 'Próximos confirmados',
+                        'OFFICIAL' => 'Resultados oficiales',
+                        _ => 'Partidos en vivo',
+                      },
+                      initiallyExpanded: true,
+                      children: [for (final row in games) _gameTile(row)],
+                    ),
                   if (games.isNotEmpty && _more)
                     TextButton(
                       onPressed: () => _refresh(append: true),
@@ -957,6 +1020,55 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+class _SwlFanTeamSearch extends SearchDelegate<Map<String, dynamic>?> {
+  _SwlFanTeamSearch(this.client) : super(searchFieldLabel: 'Nombre o código de equipo');
+
+  final SupabaseClient client;
+  Future<List<Map<String, dynamic>>>? _results;
+  String? _term;
+
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+    IconButton(tooltip: 'Borrar búsqueda', onPressed: () => query = '', icon: const Icon(Icons.clear)),
+  ];
+
+  @override
+  Widget buildLeading(BuildContext context) => BackButton(onPressed: () => close(context, null));
+
+  @override
+  Widget buildSuggestions(BuildContext context) => const Center(child: Text('Escribe un nombre o código y pulsa Buscar.'));
+
+  @override
+  Widget buildResults(BuildContext context) {
+    final term = query.trim();
+    if (term.isEmpty) return buildSuggestions(context);
+    if (_term != term) {
+      _term = term;
+      _results = swlSearchTeams(client, term);
+    }
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _results,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: Text('Buscando equipos…'));
+        }
+        if (snapshot.hasError) return const Center(child: Text('No se pudo consultar el buscador.'));
+        final rows = snapshot.data ?? [];
+        if (rows.isEmpty) return const Center(child: Text('No se encontraron equipos.'));
+        return ListView(children: [
+          for (final team in rows)
+            ListTile(
+              leading: SwlTeamBadge(url: swlTeamLogo(team)),
+              title: Text(team['name']?.toString() ?? 'Equipo'),
+              subtitle: Text(team['team_code']?.toString() ?? ''),
+              onTap: () => close(context, team),
+            ),
+        ]);
+      },
     );
   }
 }

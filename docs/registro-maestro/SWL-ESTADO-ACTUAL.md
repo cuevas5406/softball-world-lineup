@@ -103,3 +103,7 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 - Flutter presenta el primer fotograma antes de restaurar Supabase. Firebase y registro FCM se inician desde el hub y quedan fuera de la bienvenida. Se conserva el espacio bajo Jugadas y el flujo de consentimiento de AdMob.
 - Ambos workflows de V5.8 verifican la bienvenida real sin red en Android API 35, en instalación nueva y tras `adb install -r`. El emulador normaliza solo la firma de la APK anterior de prueba para poder ensayar la actualización con la misma identidad. Las APK entregadas conservan la firma generada por su compilación.
 - La APK anterior contenía ambas clases DEX, pero `WorkDatabase_Impl` carecía de `<init>`. Los certificados de las dos APK anteriores eran distintos, así que para actualizar un dispositivo existente Android exige la clave de la APK que quedó instalada. La prueba con firma común comprueba la actualización sin borrado en el emulador y no acredita la compatibilidad entre certificados distintos.
+
+## V5.9 en desarrollo
+
+La rama `pruebas-de-V5.9` continúa desde `c8d205d`. [Auditoría, cambios y pendientes de V5.9](SWL-V59-AUDITORIA.md).

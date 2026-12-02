@@ -1,3 +1,5 @@
+import 'swl_collapsible_section.dart';
+import 'swl_lineup_draft.dart' show swlDefensivePositions;
 import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
@@ -816,6 +818,18 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     super.dispose();
   }
 
+  Widget _positionSelector(TextEditingController controller, String label) =>
+      DropdownButtonFormField<String>(
+        initialValue: controller.text,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Sin posición')),
+          for (final position in swlDefensivePositions)
+            DropdownMenuItem(value: position, child: Text(position)),
+        ],
+        onChanged: _busy ? null : (value) => controller.text = value ?? '',
+      );
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -833,9 +847,8 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             TextField(controller: _first, maxLength: 100, decoration: const InputDecoration(labelText: 'Nombre *')),
             TextField(controller: _last, maxLength: 100, decoration: const InputDecoration(labelText: 'Apellido *')),
             TextField(controller: _jersey, decoration: const InputDecoration(labelText: 'Número de camiseta (opcional)')),
-            TextField(controller: _position, decoration: const InputDecoration(labelText: 'Posición principal (opcional)')),
-            TextField(controller: _secondaryPosition, textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Posición secundaria (opcional)', hintText: 'Ej. 1B')),
+            _positionSelector(_position, 'Posición principal (opcional)'),
+            _positionSelector(_secondaryPosition, 'Posición secundaria (opcional)'),
             TextField(controller: _photo, decoration: const InputDecoration(labelText: 'URL de fotografía (opcional)')),
             FilledButton.icon(onPressed: (_busy || _pendingRegisteredPlayer != null) ? null : () => _register(),
                 icon: const Icon(Icons.person_add_alt_1), label: const Text('Registrar pelotero en LAB')),
@@ -2279,8 +2292,26 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   Future<void> _changeChallenge(Map<String, dynamic> challenge, String action) async {
     if (_changingChallenge) return;
-    setState(() => _changingChallenge = true);
     final team = widget.teamId;
+    setState(() => _changingChallenge = true);
+    if (action == 'CANCEL') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Cancelar encuentro'),
+          content: const Text('¿Confirmas que deseas cancelar este encuentro?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Volver')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Confirmar cancelación')),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (confirmed != true || widget.teamId != team) {
+        setState(() => _changingChallenge = false);
+        return;
+      }
+    }
     // A successful PREPARE creates the game server-side. If fetching its PIN
     // fails, never resend PREPARE automatically: refresh the challenge instead.
     var preparedOnServer = false;
@@ -2481,13 +2512,17 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          if (_loadingAgenda) const LinearProgressIndicator(),
+          if (_loadingAgenda && teamMatches.isEmpty && _inbox.isEmpty && _directGames.isEmpty)
+            const ListTile(subtitle: Text('Consultando agenda…')),
           if (_agendaError != null) ListTile(title: Text(_agendaError!)),
           if (_agendaError == null && teamMatches.isEmpty && _inbox.isEmpty && _directGames.isEmpty && !_loadingAgenda)
             const ListTile(title: Text('Tu equipo aún no tiene encuentros en la Agenda.')),
-          for (final challenge in _inbox) _challengeCard(challenge),
+          if (_inbox.isNotEmpty)
+            SwlCollapsibleSection(title: 'Retos y confirmados', initiallyExpanded: true, children: [
+              for (final challenge in _inbox) _challengeCard(challenge),
+            ]),
           if (_directGames.isNotEmpty)
-            const ListTile(title: Text('Otros partidos registrados')),
+            SwlCollapsibleSection(title: 'Otros partidos registrados', children: [
           for (final game in _directGames)
             Card(child: ListTile(
               leading: SwlTeamBadge(url: swlTeamLogo(_agendaTeams[game['away_team_id']])),
@@ -2503,6 +2538,9 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
               onTap: game['game_pin'] is String
                   ? () => widget.onOpenLinkedGame(game['game_pin'] as String) : null,
             )),
+            ]),
+          if (teamMatches.isNotEmpty)
+            SwlCollapsibleSection(title: 'Borradores', children: [
           for (final m in teamMatches)
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
@@ -2544,6 +2582,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                     ],
                   ),
                 ),
+            ]),
         ],
       ),
     );

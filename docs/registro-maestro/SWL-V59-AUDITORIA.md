@@ -1,0 +1,22 @@
+# Auditoría de base V5.9
+
+La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fdfa`. De ese commit parte `pruebas-de-V5.9`. La referencia de V5.8 supera 269 pruebas Flutter, 85 contratos Python y arranque sin red en Android 15 para LAB y Oficial. El propietario confirmó arranque, inicio de sesión y recepción por WhatsApp de imagen y PDF. La validación V5.9 se contabiliza por separado.
+
+## Cambios de este corte de desarrollo
+
+- Agenda de Mánager y Pelotero con agrupaciones desplegables de acceso directo. Mánager confirma antes de cancelar un encuentro. Se mantienen las funciones y permisos vigentes de retos y cancelación.
+- Fanático conserva el filtro de favoritos y añade búsqueda de equipos y una ficha con datos de equipo y accesos a los encuentros correspondientes.
+- Alta de peloteros con selectores de posición y validación existente. Se conservan las RPC de identidad y la secuencia SWL.
+- Workflow LAB específico de V5.9 con Flutter Analyze, pruebas, ZIP, APK y arranque Android. El ensayo de actualización usa una copia de la APK de origen firmada con la clave del emulador.
+
+## Diseño y dependencias pendientes
+
+La regla 14 de anotación NCAA Softball distingue el out acreditado, la asistencia, el error individual por jugada y la participación en doble play. Cada asistencia se acredita una vez por defensor en la jugada. Una misma acción puede acreditar dos outs distintos y un único DP a cada defensor acreditado en él. Un error puede mover a varios corredores y seguir siendo un único error. Los errores de equipo y los créditos de un defensor requieren evidencia independiente. [Regla 14](https://ncaaorg.s3.amazonaws.com/championships/sports/softball/rules/PRWSB_RulesBook.pdf#page=157)
+
+La incorporación de crédito individual requiere captura opcional rápida, jugador y posición activos en el momento de la jugada, validación de equipo, turno y versión por servidor, y un vínculo transaccional con el evento oficial. El historial y el Box Score deben compartir esos datos con los acumulados. La reversión debe anular el crédito con la misma operación que restaura la jugada. Un partido anterior sin créditos fiables conserva sus valores desconocidos y los errores colectivos registrados. Antes de proponer instalación falta integrar y ensayar el contrato completo en una base aislada.
+
+El perfil público de pelotero y la búsqueda de peloteros requieren una proyección explícita de campos deportivos permitidos, con visibilidad verificable y sin datos de contacto, cuentas ni PIN. La ficha inicial de equipo debe ampliarse con resultados, historial y acumulados. Quedan pendientes la política de carga global, los grupos restantes, la comprobación de persistencia y fichajes en Android, el contacto por WhatsApp y la configuración de patrocinadores.
+
+Las APK anteriores usan certificados de depuración propios del runner. Las pruebas de reemplazo en el emulador acreditan una actualización con clave compatible. La actualización de instalaciones anteriores sin pérdida de datos necesita su clave original. Falta configurar una clave persistente de LAB y otra de Oficial en canales seguros, probar versión y certificado y acordar la transición para APK antiguas.
+
+El corte permanece en desarrollo. No se ejecutó SQL ni se midieron en V5.9 los flujos físicos de anotación, sincronización, sustituciones, cierre, exportación o tablet.

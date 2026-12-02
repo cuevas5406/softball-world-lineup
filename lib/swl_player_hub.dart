@@ -1,3 +1,4 @@
+import 'swl_collapsible_section.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -212,10 +213,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           );
         }
       }
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const ListTile(subtitle: Text('Consultando información…'));
     },
   );
 
@@ -458,7 +456,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           }), failure: 'No se pudieron cargar los próximos encuentros confirmados.'),
     ]),
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    _sectionTitle('Resultados oficiales'),
+    SwlCollapsibleSection(title: 'Resultados oficiales', initiallyExpanded: true, children: [
     _load(_stats, (source) {
       final history = _aggregate(source, (from: null, until: null, teamId: null)).history;
       return Column(children: [
@@ -466,6 +464,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         for (final (game, team) in history) _officialMatch(game, source.teams, represented: team),
       ]);
     }, retry: _retryStats),
+    ]),
     ])),
   ]);
 
@@ -477,13 +476,13 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         ('UNDATED', 'Fecha por confirmar', 'Sin encuentros pendientes de fecha.'),
         ('PAST_SCHEDULED', 'Programados con fecha vencida', 'Sin encuentros programados vencidos.'),
       ])
-        if (status == 'IN_PROGRESS' ? live : confirmed) ...[
-          _sectionTitle(title),
+        if (status == 'IN_PROGRESS' ? live : confirmed)
+          SwlCollapsibleSection(title: title, initiallyExpanded: true, children: [
           if (!data.games.any((game) => _agendaGroup(game) == status))
             ListTile(title: Text(empty)),
           for (final game in data.games.where((game) => _agendaGroup(game) == status))
             _match(game, data.teams, boxScore: false),
-        ],
+        ]),
     ]);
 
   Widget _myTeams() => _page('Mis equipos', [

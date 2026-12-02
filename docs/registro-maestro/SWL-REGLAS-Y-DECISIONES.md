@@ -61,3 +61,7 @@ Decisiones vigentes recogidas al cierre del bloque de roles V5.8. El [estado act
 
 - Un solo espacio bajo el historial de Jugadas, rotulado «Publicidad», con referencia 320 × 50 dp. Prioridad: patrocinador contratado y vigente, AdMob de prueba cuando la lectura oficial y el consentimiento lo permitan, promoción SWL como respaldo.
 - Mientras el partido está en juego o permite anotación, el contenido del espacio es pasivo. Los enlaces de patrocinador y AdMob quedan limitados a resultados oficiales en lectura. Alineaciones, Box Score y paneles de control conservan su espacio.
+
+## V5.9 en desarrollo
+
+La rama `pruebas-de-V5.9` continúa desde `c8d205d`. [Auditoría, cambios y pendientes de V5.9](SWL-V59-AUDITORIA.md).
