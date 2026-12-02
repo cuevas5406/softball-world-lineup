@@ -56,3 +56,8 @@ Decisiones vigentes recogidas al cierre del bloque de roles V5.8. El [estado act
 - Conservar turquesa de pestañas de pizarra según decisión del usuario.
 - Agenda: mánager ve todos sus encuentros y retos; pelotero y fanático solo confirmados (incluso sin partido preparado), activos y resultados; excluir cancelados. No publicar PIN en próximos.
 - Estado: ficha aprobada, no implementada; agenda en validación, SQL no instalado.
+
+## Publicidad V5.8
+
+- Un solo espacio bajo el historial de Jugadas, rotulado «Publicidad», con referencia 320 × 50 dp. Prioridad: patrocinador contratado y vigente, AdMob de prueba cuando la lectura oficial y el consentimiento lo permitan, promoción SWL como respaldo.
+- Mientras el partido está en juego o permite anotación, el contenido del espacio es pasivo. Los enlaces de patrocinador y AdMob quedan limitados a resultados oficiales en lectura. Alineaciones, Box Score y paneles de control conservan su espacio.

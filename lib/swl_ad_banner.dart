@@ -1,0 +1,247 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class SwlSponsor {
+  const SwlSponsor({required this.name, required this.image, required this.destination,
+    required this.starts, required this.ends, this.enabled = true, this.scope = 'general',
+    this.target});
+
+  final String name, scope;
+  final String? target;
+  final Uri image, destination;
+  final DateTime starts, ends;
+  final bool enabled;
+
+  bool isAvailable(DateTime now, Map<String, Set<String>> scopes) =>
+      enabled && name.trim().isNotEmpty && !now.isBefore(starts) && now.isBefore(ends) &&
+      _web(image) && _web(destination) &&
+      (scope == 'general' || (target != null && scopes[scope]?.contains(target) == true));
+
+  static bool _web(Uri uri) =>
+      uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
+
+  static final configured = _read(const String.fromEnvironment('SWL_SPONSOR_CAMPAIGNS'));
+
+  static List<SwlSponsor> _read(String raw) {
+    if (raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return [
+        for (final row in list.whereType<Map>())
+          if (DateTime.tryParse('${row['starts']}') case final DateTime starts)
+            if (DateTime.tryParse('${row['ends']}') case final DateTime ends)
+              if (Uri.tryParse('${row['image']}') case final Uri image)
+                if (Uri.tryParse('${row['destination']}') case final Uri destination)
+                  SwlSponsor(name: '${row['name'] ?? ''}', image: image,
+                    destination: destination, starts: starts, ends: ends,
+                    enabled: row['enabled'] == true, scope: '${row['scope'] ?? 'general'}',
+                    target: row['target']?.toString()),
+      ];
+    } on FormatException {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
+  }
+}
+
+class SwlAdBanner extends StatelessWidget {
+  const SwlAdBanner({super.key, required this.readOnly, this.sponsors,
+    this.scopes = const {}, this.now, this.networkBanner});
+
+  final bool readOnly;
+  final List<SwlSponsor>? sponsors;
+  final Map<String, Set<String>> scopes;
+  final DateTime? now;
+  final Widget Function(Widget fallback)? networkBanner;
+
+  static const _testEnabled = bool.fromEnvironment('SWL_ADMOB_TEST_ENABLED');
+
+  @override
+  Widget build(BuildContext context) {
+    final date = now ?? DateTime.now();
+    final available = (sponsors ?? SwlSponsor.configured)
+        .where((item) => item.isAvailable(date, scopes)).firstOrNull;
+    return LayoutBuilder(builder: (context, constraints) {
+      const fallback = _Promotion();
+      final networkAllowed = readOnly && constraints.maxWidth >= 320;
+      Widget withoutSponsor() => networkAllowed && networkBanner != null
+          ? networkBanner!(fallback)
+          : networkAllowed && _testEnabled && !kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.android
+          ? const _AdMobBanner(fallback: fallback)
+          : fallback;
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Publicidad', style: TextStyle(color: Color(0xffb8c2d0), fontSize: 10)),
+          const SizedBox(height: 3),
+          if (available == null)
+            withoutSponsor()
+          else
+            Image.network(available.image.toString(),
+                width: 320, height: 50, fit: BoxFit.contain,
+                frameBuilder: (_, image, frame, synchronous) {
+                  if (!synchronous && frame == null) return fallback;
+                  return Semantics(
+                    label: available.name,
+                    child: InkWell(
+                      onTap: readOnly ? () async {
+                        try {
+                          await launchUrl(available.destination, mode: LaunchMode.externalApplication);
+                        } catch (_) {
+                          // An advertiser link can fail without affecting the game.
+                        }
+                      } : null,
+                      child: image,
+                    ),
+                  );
+                },
+                errorBuilder: (_, _, _) => withoutSponsor(),
+            ),
+        ]),
+      );
+    });
+  }
+}
+
+class _Promotion extends StatelessWidget {
+  const _Promotion();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 320, height: 50,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    decoration: BoxDecoration(
+      color: const Color(0xff111a25),
+      border: Border.all(color: const Color(0xff394353)),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: const Row(children: [
+      Icon(Icons.sports_baseball_outlined, color: Colors.amber, size: 20),
+      SizedBox(width: 8),
+      Expanded(child: Text('Softball World Lineup', maxLines: 1,
+        overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+    ]),
+  );
+}
+
+class _AdMobBanner extends StatefulWidget {
+  const _AdMobBanner({required this.fallback});
+  final Widget fallback;
+
+  @override
+  State<_AdMobBanner> createState() => _AdMobBannerState();
+}
+
+class _AdMobBannerState extends State<_AdMobBanner> {
+  // Production IDs require a separate configuration review.
+  static const _testUnit = 'ca-app-pub-3940256099942544/6300978111';
+  static Future<void>? _initialize;
+  BannerAd? _pending, _shown;
+  bool _privacyRequired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_request());
+    });
+  }
+
+  Future<void> _request() async {
+    try {
+      final update = Completer<bool>();
+      ConsentInformation.instance.requestConsentInfoUpdate(
+        ConsentRequestParameters(),
+        () { if (!update.isCompleted) update.complete(true); },
+        (_) { if (!update.isCompleted) update.complete(false); },
+      );
+      if (!await update.future.timeout(const Duration(seconds: 12)) || !mounted) return;
+      final form = Completer<bool>();
+      ConsentForm.loadAndShowConsentFormIfRequired((error) {
+        if (!form.isCompleted) form.complete(error == null);
+      });
+      final collected = await form.future.timeout(const Duration(seconds: 90));
+      final privacy = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus()
+          .timeout(const Duration(seconds: 5));
+      if (!mounted) return;
+      setState(() => _privacyRequired = privacy == PrivacyOptionsRequirementStatus.required);
+      if (collected) await _load();
+    } catch (_) {
+      // Fail closed. The SWL promotion occupies the same slot.
+    }
+  }
+
+  Future<void> _load() async {
+    final allowed = await ConsentInformation.instance.canRequestAds()
+        .timeout(const Duration(seconds: 5));
+    if (!mounted || !allowed) return;
+    await (_initialize ??= MobileAds.instance.initialize().then<void>((_) {}))
+        .timeout(const Duration(seconds: 12));
+    if (!mounted) return;
+    final ad = BannerAd(adUnitId: _testUnit, size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (loaded) {
+          if (!mounted || !identical(loaded, _pending)) return;
+          _pending = null;
+          setState(() => _shown = loaded as BannerAd);
+        },
+        onAdFailedToLoad: (failed, _) {
+          if (!identical(failed, _pending)) return;
+          _pending = null;
+          unawaited(failed.dispose());
+        },
+      ));
+    _pending = ad;
+    try {
+      await ad.load().timeout(const Duration(seconds: 12));
+    } catch (_) {
+      if (identical(ad, _pending)) {
+        _pending = null;
+        unawaited(ad.dispose());
+      }
+    }
+  }
+
+  void _privacy() {
+    final shown = _shown;
+    final pending = _pending;
+    setState(() { _shown = null; _pending = null; });
+    if (pending != null) unawaited(pending.dispose());
+    if (shown != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(shown.dispose()));
+    }
+    ConsentForm.showPrivacyOptionsForm((error) {
+      if (mounted && error == null) {
+        unawaited(_load().catchError((Object _) {}));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_pending case final pending?) unawaited(pending.dispose());
+    if (_shown case final shown?) unawaited(shown.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+    if (_shown case final ad?)
+      SizedBox(width: 320, height: 50, child: AdWidget(ad: ad))
+    else
+      widget.fallback,
+    if (_privacyRequired)
+      Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(
+        onPressed: _privacy, child: const Text('Privacidad publicitaria'),
+      )),
+  ]);
+}

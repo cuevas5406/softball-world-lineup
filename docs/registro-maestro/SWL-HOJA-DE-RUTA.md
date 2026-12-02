@@ -40,3 +40,9 @@ Para retomar en otra conversación, leer primero el [estado actual](SWL-ESTADO-A
 ## Puerta de entrada a las pruebas generales
 
 La última corrección se validó en Android según confirmó el propietario. Para el corte de estabilización queda autorizar por separado la propuesta de Agenda, contrastar confirmados reales con los tres roles y registrar la recepción del PNG/PDF en WhatsApp. [Casos y evidencia disponibles](SWL-ESTABILIZACION-V58.md).
+
+## Validación de Agenda y publicidad
+
+- Contrastar en Android confirmados de LAB, con y sin partido preparado, mediante los tres roles.
+- Revisar el espacio publicitario en teléfono y tablet bajo Jugadas. Confirmar que los controles deportivos y sus gestos conservan su área y que Agenda, Alineaciones y Box Score continúan operables.
+- Probar el consentimiento en un dispositivo de prueba y observar AdMob únicamente en lectura oficial. La activación comercial y Backoffice permanecen como entregas posteriores.

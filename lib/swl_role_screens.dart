@@ -1051,9 +1051,9 @@ class _SwlFanGameState extends State<_SwlFanGame> {
           reads.first ??
           _game ??
           <String, dynamic>{
-            'code': row?['game_pin'],
+            'code': row['game_pin'],
             for (final side in ['home', 'away'])
-              side: widget.knownTeams[row?['${side}_team_id']],
+              side: widget.knownTeams[row['${side}_team_id']],
           };
       final publicState = <String, dynamic>{
         'id': widget.gameId,
@@ -1070,11 +1070,9 @@ class _SwlFanGameState extends State<_SwlFanGame> {
               '${side}_$field': team[field],
           },
       };
-      final direct = row == null
-          ? null
-          : SwlLiveScoreboardSnapshot.fromGame(row);
+      final direct = SwlLiveScoreboardSnapshot.fromGame(row);
       final reduced = SwlLiveScoreboardSnapshot.fromGame(publicState);
-      final detailed = direct != null && direct.version >= reduced.version;
+      final detailed = direct.version >= reduced.version;
       final incoming = detailed ? direct : reduced;
       final current = _snapshot;
       if (current != null &&

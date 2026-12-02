@@ -78,3 +78,9 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 - El propietario confirmó en Android la última corrección de V5.8. Esa confirmación corresponde al corte anterior y no sustituye la validación física del nuevo corte.
 - Pelotero y Fanático comparten la lectura paginada de confirmados. Si falta la RPC, se indica que los próximos confirmados aún no están disponibles y se conservan En vivo, Resultados y el reintento. [Propuesta de Agenda y plan de verificación](SWL-ESTABILIZACION-V58.md).
 - Los cambios de este corte usan el motor estadístico vigente. Se contrastaron crédito individual, pitcheo y posición acreditada con la fuente compartida por el Box Score en pruebas. Para SWL-0019, la comparación histórica mantiene sus límites de evidencia.
+
+## Agenda LAB y publicidad de prueba
+
+- Agenda: ejecutado únicamente el archivo autorizado de `e9e6e70`, huella `e55a6bb75a703d5bc00c729ec57637f59c66d8b10097f72404af095242418343`, en `wgeziptdoabyicufnrfk`. El lote confirmó COMMIT después de los controles integrados de permisos. Solo crea la RPC de lectura y sus permisos. Falta confirmar en Android un próximo aceptado con cada rol.
+- Publicidad: un espacio debajo de Jugadas. Patrocinador elegible, AdMob de prueba en lectura oficial cuando se permite y promoción SWL de respaldo. [Operación y privacidad](SWL-PUBLICIDAD-V58.md).
+- Revisión del análisis anterior: 41 indicaciones de deprecación y 9 avisos. Se simplificaron cuatro comprobaciones redundantes de nulidad en la pizarra de solo lectura. Las cuatro referencias de suscripciones push y el aviso de una variable de prueba quedan como mantenimiento independiente.

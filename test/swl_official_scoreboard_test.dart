@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,6 +52,62 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  testWidgets('Banner único debajo del historial en la pizarra oficial', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 875));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final frame = GlobalKey();
+    final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
+    if (folder != null) {
+      await tester.runAsync(() async {
+        final fonts = FontLoader('Roboto')
+          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
+        await fonts.load();
+        final executable = File(Platform.resolvedExecutable);
+        final iconFont = File('${executable.parent.parent.parent.path}/material_fonts/MaterialIcons-Regular.otf');
+        if (await iconFont.exists()) {
+          final icons = FontLoader('MaterialIcons')
+            ..addFont(iconFont.readAsBytes().then(ByteData.sublistView));
+          await icons.load();
+        }
+      });
+    }
+    await tester.pumpWidget(RepaintBoundary(key: frame, child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: SwlAdvancedScoreboard(
+        gamePin: 'SWL-PRUEBA', homeTeam: 'Los Jodones', awayTeam: 'Los 300',
+        liveSnapshot: SwlLiveScoreboardSnapshot.fromGame({
+          'id': 'prueba-publicidad', 'home_team_id': 'local',
+          'away_team_id': 'visitante', 'status': 'OFFICIAL',
+          'inning': 6, 'version': 1, 'home_runs': 7, 'away_runs': 4,
+        }),
+        spectator: SwlSpectatorView(publicGame: const {}, detailed: false,
+          isFavorite: (_) => false, toggleFavorite: null),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    final ad = find.text('Publicidad');
+    expect(ad, findsOneWidget);
+    expect(tester.getTopLeft(ad).dy,
+      greaterThan(tester.getBottomLeft(find.text('Esperando primera jugada...')).dy));
+    if (folder != null) {
+      await tester.runAsync(() async {
+        await Directory(folder).create(recursive: true);
+        final boundary = frame.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 1.5);
+        try {
+          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('$folder/pizarra-publicidad.png').writeAsBytes(
+            png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+        } finally {
+          image.dispose();
+        }
+      });
+    }
+    await tester.tap(find.text('Alineaciones'));
+    await tester.pumpAndSettle();
+    expect(ad, findsNothing);
+  });
 
   testWidgets('Box Score mantiene nombres y encabezado al desplazar', (
     tester,

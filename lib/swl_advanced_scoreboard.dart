@@ -1,3 +1,4 @@
+import 'swl_ad_banner.dart';
 import 'swl_quick_player_card.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_finish_label.dart';
@@ -2399,8 +2400,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
             Expanded(
               child: watching && _spectatorSection != 0
-                  ? (_spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
-                  : Container(
+                ? (_spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
+                : LayoutBuilder(builder: (context, constraints) => Column(children: [
+                  Expanded(child: Container(
                 margin: const EdgeInsets.all(10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -2432,7 +2434,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     ),
                   ],
                 ),
-              ),
+              )),
+              if (widget.liveSnapshot case final snapshot? when constraints.maxHeight >= 130)
+                SwlAdBanner(
+                  readOnly: watching && snapshot.status == 'OFFICIAL',
+                  scopes: {'team': {snapshot.homeTeamId, snapshot.awayTeamId}},
+                ),
+              ])),
             ),
           ],
         ),
