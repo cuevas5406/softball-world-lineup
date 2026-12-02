@@ -92,3 +92,4 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 - El diagnóstico de ancestro desactivado aparece en el inspector al preparar el informe del RenderFlex ya desmontado. El registro no muestra una llamada de SWL a un ancestro después del desmontaje.
 - Se mantiene intacta la prueba original y se añade una regresión para móvil pequeño, móvil grande y tablet. Los workflows LAB y oficial verifican la rama V5.8 con Flutter 3.50.0 y Java 21.
 - La reejecución oficial del commit anterior reprodujo el fallo con la misma huella de 15 px y 11 px de exceso. En la nueva matriz, el fallo de historial se simula con una respuesta sin reintentos de transporte, para comprobar el aviso de UI y el desplazamiento sin dejar temporizadores simulados activos al desmontar.
+- El reloj de entrada dispone de un ancho flexible entre indicadores y diamante para pantallas estrechas. Los controles conservan sus dimensiones y el texto de entrada puede envolver.

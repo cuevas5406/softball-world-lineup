@@ -2748,7 +2748,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               _buildIndicator("O", outs, 2, Colors.amberAccent),
             ],
           ),
-          Container(
+          Flexible(child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: const Color(0xFF0B1118),
@@ -2756,15 +2756,16 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               border: Border.all(color: inning > (_currentLiveSnapshot?.regulationInnings ?? 6) ? Colors.orangeAccent : Colors.amber.shade700),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(isTopInning ? Icons.arrow_drop_up : Icons.arrow_drop_down, color: Colors.amber, size: 26),
-                Text(
+                Flexible(child: Text(
                   "${inning}ra ${inning > (_currentLiveSnapshot?.regulationInnings ?? 6) ? 'EXTRA' : (isTopInning ? 'ALTA' : 'BAJA')}",
                   style: TextStyle(color: inning > (_currentLiveSnapshot?.regulationInnings ?? 6) ? Colors.orangeAccent : Colors.amber, fontWeight: FontWeight.w900, fontSize: 13),
-                ),
+                )),
               ],
             ),
-          ),
+          )),
           _buildDiamond(),
         ],
       ),

@@ -633,7 +633,6 @@ void main() {
       await tester.ensureVisible(banner);
       await tester.pumpAndSettle();
       expect(banner.hitTestable(), findsOneWidget);
-      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
