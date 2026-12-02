@@ -54,8 +54,8 @@ for kind in baseline candidate; do
   grep -Fq 'ca-app-pub-3940256099942544~3347511713' "$out/$kind-manifest.xml"
 done
 
-baseline_cert=$(grep 'certificate SHA-256 digest:' "$out/baseline-certificates.txt")
-candidate_cert=$(grep 'certificate SHA-256 digest:' "$out/candidate-certificates.txt")
+baseline_cert=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$out/baseline-certificates.txt" | sort -u)
+candidate_cert=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$out/candidate-certificates.txt" | sort -u)
 if [[ "$baseline_cert" == "$candidate_cert" ]]; then
   printf 'original_signature_compatible=yes\n' > "$out/signature-compatibility.txt"
   compatible_baseline=$baseline
@@ -73,6 +73,10 @@ adb uninstall "$package" >/dev/null
 if [[ -n $compatible_baseline && -f $compatible_baseline ]]; then
   adb install "$compatible_baseline" > "$out/update-baseline-install.txt"
 else
+  if [[ $mode == verify-persistent ]]; then
+    echo 'Falta una APK anterior compatible con la firma persistente LAB.' >&2
+    exit 1
+  fi
   "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
     --ks-pass pass:android --key-pass pass:android --out "$out/previous-test.apk" "$baseline"
   adb install "$out/previous-test.apk" > "$out/update-baseline-install.txt"

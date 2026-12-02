@@ -53,6 +53,8 @@ jobs:
       - name: Compilar APK LAB con anuncios de prueba
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SWL_LAB_PUBLISHABLE_KEY }}
+          SWL_REQUIRE_LAB_SIGNING: 'true'
+          SWL_LAB_SIGNING_CERT_SHA256: ${{ vars.SWL_LAB_SIGNING_CERT_SHA256 }}
           LAB_KEYSTORE_BASE64: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
           SWL_LAB_SIGNING_STORE_PASSWORD: ${{ secrets.SWL_LAB_SIGNING_STORE_PASSWORD }}
           SWL_LAB_SIGNING_KEY_ALIAS: ${{ secrets.SWL_LAB_SIGNING_KEY_ALIAS }}
@@ -62,29 +64,31 @@ jobs:
             echo "Falta SWL_LAB_PUBLISHABLE_KEY"
             exit 1
           }
-          if [[ -n "$LAB_KEYSTORE_BASE64" ]]; then
-            : "${SWL_LAB_SIGNING_STORE_PASSWORD:?Falta la contraseña de la firma LAB}"
-            : "${SWL_LAB_SIGNING_KEY_ALIAS:?Falta el alias de la firma LAB}"
-            : "${SWL_LAB_SIGNING_KEY_PASSWORD:?Falta la contraseña de la clave LAB}"
-            umask 077
-            export SWL_LAB_SIGNING_STORE="$RUNNER_TEMP/swl-lab.keystore"
-            trap 'rm -f "$SWL_LAB_SIGNING_STORE"' EXIT
-            printf '%s' "$LAB_KEYSTORE_BASE64" | base64 --decode > "$SWL_LAB_SIGNING_STORE"
-            unset LAB_KEYSTORE_BASE64
-            apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-            "$apksigner" sign --ks "$SWL_LAB_SIGNING_STORE" \
-              --ks-key-alias "$SWL_LAB_SIGNING_KEY_ALIAS" \
-              --ks-pass env:SWL_LAB_SIGNING_STORE_PASSWORD \
-              --key-pass env:SWL_LAB_SIGNING_KEY_PASSWORD \
-              --out previous/compatible.apk previous/app-release.apk
-          else
-            echo "Firma temporal de CI; actualizaciones sobre la APK de origen no garantizadas."
-          fi
+          : "${LAB_KEYSTORE_BASE64:?Falta el almacén persistente de firma LAB}"
+          : "${SWL_LAB_SIGNING_STORE_PASSWORD:?Falta la contraseña de la firma LAB}"
+          : "${SWL_LAB_SIGNING_KEY_ALIAS:?Falta el alias de la firma LAB}"
+          : "${SWL_LAB_SIGNING_KEY_PASSWORD:?Falta la contraseña de la clave LAB}"
+          : "${SWL_LAB_SIGNING_CERT_SHA256:?Falta la huella pública del certificado LAB}"
+          umask 077
+          export SWL_LAB_SIGNING_STORE="$RUNNER_TEMP/swl-lab.keystore"
+          trap 'rm -f "$SWL_LAB_SIGNING_STORE"' EXIT
+          printf '%s' "$LAB_KEYSTORE_BASE64" | base64 --decode > "$SWL_LAB_SIGNING_STORE"
+          unset LAB_KEYSTORE_BASE64
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$apksigner" sign --ks "$SWL_LAB_SIGNING_STORE" \
+            --ks-key-alias "$SWL_LAB_SIGNING_KEY_ALIAS" \
+            --ks-pass env:SWL_LAB_SIGNING_STORE_PASSWORD \
+            --key-pass env:SWL_LAB_SIGNING_KEY_PASSWORD \
+            --out previous/compatible.apk previous/app-release.apk
+          bash scripts/swl_verify_lab_signature.sh previous/compatible.apk "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner"
           chmod +x android/gradlew
           flutter build apk --no-pub --release --build-name=5.9.0 --build-number=3 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true
+          mkdir -p startup-evidence
+          bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
+            "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" > startup-evidence/lab-signing-sha256.txt
       - name: Preparar prueba de arranque Android
         if: github.ref == 'refs/heads/pruebas-de-V5.9'
         run: |
@@ -104,7 +108,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/swl_android_startup.sh verify previous/app-release.apk startup-evidence build/app/outputs/flutter-apk/app-release.apk previous/compatible.apk
+          script: bash scripts/swl_android_startup.sh verify-persistent previous/app-release.apk startup-evidence build/app/outputs/flutter-apk/app-release.apk previous/compatible.apk
       - name: Guardar Logcat y capturas de arranque
         if: always() && github.ref == 'refs/heads/pruebas-de-V5.9'
         uses: actions/upload-artifact@v4

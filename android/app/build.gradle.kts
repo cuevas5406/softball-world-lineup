@@ -7,6 +7,10 @@ plugins {
 
 val labSigningStore = providers.environmentVariable("SWL_LAB_SIGNING_STORE").orNull
 
+if (providers.environmentVariable("SWL_REQUIRE_LAB_SIGNING").orNull == "true") {
+    check(!labSigningStore.isNullOrBlank()) { "Falta el almacén persistente de firma LAB." }
+}
+
 android {
     namespace = "com.softballworld.lineup.softball_world_lineup"
     compileSdk = flutter.compileSdkVersion

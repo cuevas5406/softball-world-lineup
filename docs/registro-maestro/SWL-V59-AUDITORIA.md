@@ -35,7 +35,7 @@ El corte permanece en desarrollo. No se ejecutó SQL ni se midieron en V5.9 los 
 
 El workflow V5.9 LAB compara los bytes de la candidata con la APK LAB estable de V5.8. Registra el delta en bytes y porcentaje, el SHA-256 del logo usado en Flutter y el inventario gráfico añadido, cambiado o ausente. El workflow conserva la captura de bienvenida y los certificados impresos por Android Build Tools.
 
-El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Actions. Usa una clave temporal mientras no se configure el almacén LAB. La configuración de Oficial queda independiente y las ramas estables conservan sus workflows. La prueba de actualización utiliza una copia compatible de la APK anterior cuando sus certificados difieren. Esta prueba no acredita una actualización directa sobre instalaciones firmadas con claves históricas diferentes.
+El primer flujo interno admitía una firma persistente y recurría a una clave temporal en ausencia del almacén. La sección de firma obligatoria documenta el cambio posterior. La configuración de Oficial queda independiente y las ramas estables conservan sus workflows. La prueba de actualización utiliza una copia compatible de la APK anterior cuando sus certificados difieren. Esta prueba no acredita una actualización directa sobre instalaciones firmadas con claves históricas diferentes.
 
 ## Borrador SQL consolidado
 
@@ -56,3 +56,9 @@ El corte de código `9222f33` pasó 276 pruebas Flutter y 85 contratos Python. F
 La APK LAB de ese corte pesó 71.023.497 bytes, 377.052 más que la APK LAB de V5.8, un aumento de 0,534 %. El inventario de recursos gráficos de Flutter coincide. El ZIP de fuentes superó la verificación de integridad. [Pruebas y compilación](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46979900455) · [Capturas, Logcat y comparación de binarios](https://github.com/cuevas5406/softball-world-lineup/actions/runs/46979900455/artifacts/15660244122)
 
 La captura defensiva, la publicación de fichas y el Backoffice permanecen desactivados hasta la validación y autorización SQL. Queda pendiente la prueba con cuenta y equipos de ensayo en el teléfono y la tablet. La compilación interna no es la entrega consolidada.
+
+## Firma persistente obligatoria de LAB
+
+El workflow de V5.9 LAB exige la misma clave privada para todas sus APK y comprueba la huella pública del certificado antes de publicar el instalador. Si faltan credenciales o la huella no coincide, falla. Se conserva la firma local de desarrollo fuera de ese workflow y no se modifica la firma de Oficial.
+
+Configurar una sola vez en GitHub Actions los secretos `SWL_LAB_SIGNING_KEYSTORE_BASE64`, `SWL_LAB_SIGNING_STORE_PASSWORD`, `SWL_LAB_SIGNING_KEY_ALIAS` y `SWL_LAB_SIGNING_KEY_PASSWORD`, y la variable `SWL_LAB_SIGNING_CERT_SHA256` con la huella pública del certificado. Guardar una copia segura del almacén y las contraseñas. Si se dispone de la clave privada que firmó V5.8 LAB, reutilizarla permite comprobar la actualización directa desde esa APK. Con una clave nueva, el ensayo refirma únicamente una copia de V5.8 para el emulador. Las instalaciones antiguas conservan su requisito de firma original.
