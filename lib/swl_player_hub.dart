@@ -1,3 +1,4 @@
+import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'dart:ui' as ui;
 
@@ -418,7 +419,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           const Divider(height: 10),
           Row(children: [
             Expanded(child: Text([
-              if (date != null) DateFormat(scheduled ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy').format(date),
+              if (date != null) swlAgendaDate(date, withTime: scheduled),
               if (scheduled && date == null) 'Fecha por confirmar',
               if (scheduled) row['stadium']?.toString() ?? 'Estadio por confirmar',
               if (represented != null && teams[represented]?['name'] != null)

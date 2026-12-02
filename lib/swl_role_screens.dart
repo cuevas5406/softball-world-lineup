@@ -1,3 +1,4 @@
+import 'swl_agenda_date.dart';
 import 'swl_quick_player_card.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_code_input.dart';
@@ -1070,7 +1071,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
             ]),
             const Divider(),
             Text(scheduled
-                ? '${date == null ? "Fecha por confirmar" : MaterialLocalizations.of(context).formatFullDate(date) + " · " + MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))} · ${row['stadium'] ?? "Estadio por confirmar"}'
+                ? '${date == null ? "Fecha por confirmar" : swlAgendaDate(date)} · ${row['stadium'] ?? "Estadio por confirmar"}'
                 : official
                 ? (swlFinishLabelFromGame(row) ?? 'Final')
                 : "${row['is_top'] == true ? 'Alta' : row['is_top'] == false ? 'Baja' : 'Entrada'} ${row['inning']}",

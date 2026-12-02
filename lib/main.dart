@@ -1,3 +1,4 @@
+import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_lineup_draft.dart' show swlDefensivePositions;
 import 'swl_startup_gate.dart';
@@ -2376,8 +2377,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final awayTeam = _agendaTeams[challenge['away_team_id']];
     final away = awayTeam?['name'] ?? challenge['external_team_name'] ?? 'Visitante';
     final scheduled = DateTime.tryParse(challenge['scheduled_at']?.toString() ?? '')?.toLocal();
-    final date = scheduled == null ? '' : '${MaterialLocalizations.of(context).formatShortDate(scheduled)} · '
-      '${TimeOfDay.fromDateTime(scheduled).format(context)}';
+    final date = scheduled == null ? '' : swlAgendaDate(scheduled);
     final gameStatus = challenge['linked_game_status'];
     final label = switch (gameStatus) {
       'CANCELLED' || 'CANCELED' => 'PARTIDO CANCELADO · RETO ACEPTADO',
@@ -2503,6 +2503,31 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
   @override
   Widget build(BuildContext context) {
     final teamMatches = matches.where((row) => row['homeId'] == widget.teamId).toList();
+    final upcoming = <Map<String, dynamic>>[];
+    final challenges = <Map<String, dynamic>>[];
+    final results = <Map<String, dynamic>>[];
+    final external = <Map<String, dynamic>>[];
+    for (final item in _inbox) {
+      final linked = item['linked_game_status'];
+      if (linked == 'OFFICIAL' || linked == 'FINAL') {
+        results.add(item);
+      } else if (item['status'] == 'EXTERNAL') {
+        external.add(item);
+      } else if (item['status'] == 'ACCEPTED' &&
+          (linked == null || linked == 'SCHEDULED')) {
+        upcoming.add(item);
+      } else {
+        challenges.add(item);
+      }
+    }
+    int byScheduled(Map<String, dynamic> left, Map<String, dynamic> right) {
+      final a = DateTime.tryParse('${left['scheduled_at']}');
+      final b = DateTime.tryParse('${right['scheduled_at']}');
+      if (a == null) return b == null ? 0 : 1;
+      return b == null ? -1 : a.compareTo(b);
+    }
+    upcoming.sort(byScheduled);
+    external.sort(byScheduled);
     return Scaffold(
       backgroundColor: const Color(0xFF080D14),
       appBar: AppBar(
@@ -2527,10 +2552,16 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           if (_agendaError != null) ListTile(title: Text(_agendaError!)),
           if (_agendaError == null && teamMatches.isEmpty && _inbox.isEmpty && _directGames.isEmpty && !_loadingAgenda)
             const ListTile(title: Text('Tu equipo aún no tiene encuentros en la Agenda.')),
-          if (_inbox.isNotEmpty)
-            SwlCollapsibleSection(title: 'Retos y confirmados', initiallyExpanded: true, children: [
-              for (final challenge in _inbox) _challengeCard(challenge),
-            ]),
+          for (final (title, rows) in [
+            ('Próximos confirmados', upcoming),
+            ('Retos y otros estados', challenges),
+            ('Encuentros externos', external),
+            ('Resultados', results),
+          ])
+            if (rows.isNotEmpty)
+              SwlCollapsibleSection(title: title, initiallyExpanded: true, children: [
+                for (final challenge in rows) _challengeCard(challenge),
+              ]),
           if (_directGames.isNotEmpty)
             SwlCollapsibleSection(title: 'Otros partidos registrados', children: [
           for (final game in _directGames)

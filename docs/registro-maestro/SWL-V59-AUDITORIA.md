@@ -4,7 +4,7 @@ La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fd
 
 ## Cambios de este corte de desarrollo
 
-- Agenda de Mánager y Pelotero con agrupaciones desplegables de acceso directo. Mánager confirma antes de cancelar un encuentro. Se mantienen las funciones y permisos vigentes de retos y cancelación.
+- Agenda de Mánager y Pelotero con agrupaciones desplegables de acceso directo. Mánager confirma antes de cancelar un encuentro. Próximos confirmados y externos de Mánager se ordenan por hora programada. Las tarjetas de Agenda muestran el día en español y la hora local del dispositivo. Se mantienen las funciones y permisos vigentes de retos y cancelación.
 - Fanático conserva el filtro de favoritos y añade búsqueda de equipos y una ficha con datos de equipo, acceso a estadísticas oficiales y opción de compartir el código público por WhatsApp. Los peloteros favoritos abren la ficha deportiva de solo lectura mediante el componente existente.
 - Alta de peloteros con selectores de posición, cierre al confirmar el alta y el fichaje, y validación existente. Se conservan las RPC de identidad y la secuencia SWL.
 - Colores de equipo con nombres legibles y valores hexadecimales conservados.
