@@ -22,7 +22,7 @@ class SwlFieldingLine {
 }
 
 Map<(String, String), SwlFieldingLine> swlFieldingCredits(
-  Object? data, {required bool doublePlay},
+  Object? data, {required bool doublePlay}
 ) {
   if (data is! List) return const {};
   final result = <(String, String), SwlFieldingLine>{};
