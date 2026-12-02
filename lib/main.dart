@@ -478,7 +478,8 @@ Future<List<Map<String, dynamic>>> swlAuthorizedTeams() async {
 class SwlPlayersLabPanel extends StatefulWidget {
   final bool registerMode;
   final String? initialTeamId;
-  const SwlPlayersLabPanel({super.key, required this.registerMode, this.initialTeamId});
+  final ValueChanged<String>? onRegistered;
+  const SwlPlayersLabPanel({super.key, required this.registerMode, this.initialTeamId, this.onRegistered});
   @override
   State<SwlPlayersLabPanel> createState() => _SwlPlayersLabPanelState();
 }
@@ -610,8 +611,12 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
           },
         );
         if (!mounted) return;
-        setState(() => _notice =
-            'Ficha vinculada a tu cuenta. Código: ${result['universal_id']}.');
+        final notice = 'Ficha vinculada a tu cuenta. Código: ${result['universal_id']}.';
+        if (widget.onRegistered case final callback?) {
+          callback(notice);
+          return;
+        }
+        setState(() => _notice = notice);
         _loadRoster();
         return;
       }
@@ -644,11 +649,16 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         'p_is_refuerzo': false,
       });
       if (!mounted) return;
+      final notice = 'Pelotero registrado y fichado. Código: ${createdCode ?? "no disponible"}. Roster: $rosterId';
       setState(() {
         _pendingRegisteredPlayer = null;
         _pendingTeamId = null;
-        _notice = 'Pelotero registrado y fichado. Código: ${createdCode ?? "no disponible"}. Roster: $rosterId';
+        _notice = notice;
       });
+      if (widget.onRegistered case final callback?) {
+        callback(notice);
+        return;
+      }
       _loadRoster();
     } catch (e) {
       if (!mounted) return;
@@ -2983,18 +2993,23 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
   }
 
   Future<void> _openPlayerAction(bool registerMode) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
+    final notice = await Navigator.of(context).push(MaterialPageRoute<String>(
+      builder: (page) => Scaffold(
         backgroundColor: const Color(0xFF080D14),
         appBar: AppBar(title: Text(registerMode ? 'Registrar pelotero' : 'Buscar y fichar pelotero'),
           backgroundColor: const Color(0xFF0F1722)),
         body: SafeArea(child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
           child: SwlPlayersLabPanel(registerMode: registerMode,
-              initialTeamId: _selectedTeamId))),
+              initialTeamId: _selectedTeamId,
+              onRegistered: (notice) => Navigator.pop(page, notice)))),
       ),
     ));
-    if (mounted) _refreshRoster();
+    if (!mounted) return;
+    if (notice != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+    }
+    _refreshRoster();
   }
 
   Future<void> _openMyTeams() async {

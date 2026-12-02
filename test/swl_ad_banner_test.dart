@@ -8,6 +8,13 @@ void main() {
   final image = Uri.parse('https://example.invalid/banner.png');
   final link = Uri.parse('https://wa.me/18095550100');
 
+  test('Acepta WhatsApp y teléfono sin página web', () {
+    expect(SwlSponsor.contactDestination({'whatsapp': '+1 (809) 555-0100'}), link);
+    expect(SwlSponsor.contactDestination({'phone': '+1 809 555-0100'}),
+        Uri.parse('tel:+18095550100'));
+    expect(SwlSponsor.contactDestination({'website': 'http://example.invalid', 'phone': '911'}), isNull);
+  });
+
   test('Filtra vigencia, activación, HTTPS y equipo representado', () {
     final scoped = SwlSponsor(name: 'Equipo', image: image, destination: link,
       starts: start, ends: end, scope: 'team', target: 'away');

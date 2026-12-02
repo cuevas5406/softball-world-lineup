@@ -687,6 +687,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           ...merged.where(_favored),
           ...merged.where((row) => !_favored(row)),
         ];
+        if (section == 'SCHEDULED') {
+          _games!.sort((left, right) {
+            final a = DateTime.tryParse('${left['scheduled_at']}');
+            final b = DateTime.tryParse('${right['scheduled_at']}');
+            if (a == null && b != null) return 1;
+            if (b == null && a != null) return -1;
+            final byDate = a == null ? 0 : a.compareTo(b!);
+            return byDate != 0 ? byDate : '${left['id']}'.compareTo('${right['id']}');
+          });
+        }
         _teams.addEntries(
           teams.map((team) => MapEntry(team['id'].toString(), team)),
         );

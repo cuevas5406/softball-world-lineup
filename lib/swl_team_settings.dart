@@ -23,8 +23,8 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
   static const _fields = <String, (String, int)>{
     'name': ('Nombre del equipo', 100),
     'province': ('Localidad', 100),
-    'primary_color': ('Color principal (#RRGGBB)', 7),
-    'secondary_color': ('Color secundario (#RRGGBB)', 7),
+    'primary_color': ('Color principal', 7),
+    'secondary_color': ('Color secundario', 7),
     'delegate': ('Delegado o representante', 100),
     'contact': ('Contacto administrativo', 150),
   };
@@ -112,11 +112,23 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
     }
   }
 
+  static const _colors = {
+    '#FACC15': 'Amarillo',
+    '#F97316': 'Naranja',
+    '#DC2626': 'Rojo',
+    '#DB2777': 'Rosa',
+    '#9333EA': 'Morado',
+    '#2563EB': 'Azul',
+    '#0891B2': 'Turquesa',
+    '#16A34A': 'Verde',
+    '#FFFFFF': 'Blanco',
+    '#111827': 'Azul noche',
+  };
+
+  static String _colorName(String code) =>
+      code.isEmpty ? 'Sin color' : _colors[code.toUpperCase()] ?? 'Color personalizado';
+
   Future<void> _pickColor(String field) async {
-    const colors = [
-      '#FACC15', '#F97316', '#DC2626', '#DB2777', '#9333EA',
-      '#2563EB', '#0891B2', '#16A34A', '#FFFFFF', '#111827',
-    ];
     final selected = await showDialog<String>(
       context: context,
       builder: (dialog) => SimpleDialog(
@@ -127,9 +139,9 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
             child: Wrap(
               spacing: 8,
               children: [
-                for (final color in colors)
+                for (final color in _colors.keys)
                   IconButton(
-                    tooltip: color,
+                    tooltip: _colors[color],
                     color: Color(int.parse('FF${color.substring(1)}', radix: 16)),
                     icon: const Icon(Icons.circle, size: 32),
                     onPressed: () => Navigator.pop(dialog, color),
@@ -140,7 +152,7 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
         ],
       ),
     );
-    if (mounted && selected != null) _controllers[field]!.text = selected;
+    if (mounted && selected != null) setState(() => _controllers[field]!.text = selected);
   }
 
   @override
@@ -177,29 +189,27 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
               SwlTeamLogoEditor(teamId: widget.teamId),
               const SizedBox(height: 16),
               for (final entry in _fields.entries)
+                if (entry.key.endsWith('_color'))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.value.$1),
+                    subtitle: Text(_colorName(_controllers[entry.key]!.text)),
+                    trailing: const Icon(Icons.palette_outlined),
+                    enabled: _revision != null && !_saving,
+                    onTap: () => _pickColor(entry.key),
+                  )
+                else
                 TextFormField(
                   controller: _controllers[entry.key],
                   enabled: _revision != null && !_saving,
                   maxLength: entry.value.$2,
                   decoration: InputDecoration(
                     labelText: entry.value.$1,
-                    suffixIcon: entry.key.endsWith('_color')
-                        ? IconButton(
-                            tooltip: 'Elegir color',
-                            onPressed: _revision == null || _saving
-                                ? null : () => _pickColor(entry.key),
-                            icon: const Icon(Icons.palette_outlined),
-                          )
-                        : null,
                   ),
                   validator: (raw) {
                     final value = raw?.trim() ?? '';
                     if (entry.key == 'name' && value.isEmpty)
                       return 'Indica el nombre del equipo.';
-                    if (entry.key.endsWith('_color') &&
-                        value.isNotEmpty &&
-                        !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value))
-                      return 'Usa el formato #RRGGBB.';
                     return null;
                   },
                 ),

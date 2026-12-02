@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [pruebas-de-V5.9]
+concurrency:
+  group: swl-v59-lab
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read

@@ -19,13 +19,35 @@ class SwlSponsor {
 
   bool isAvailable(DateTime now, Map<String, Set<String>> scopes) =>
       enabled && name.trim().isNotEmpty && !now.isBefore(starts) && now.isBefore(ends) &&
-      _web(image) && _web(destination) &&
+      _web(image) && _contact(destination) &&
       (scope == 'general' || (target != null && scopes[scope]?.contains(target) == true));
 
   static bool _web(Uri uri) =>
       uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
 
   static final configured = _read(const String.fromEnvironment('SWL_SPONSOR_CAMPAIGNS'));
+
+  static Uri? contactDestination(Map<dynamic, dynamic> row) {
+    for (final field in ['destination', 'contact_url', 'website']) {
+      final uri = Uri.tryParse(row[field]?.toString().trim() ?? '');
+      if (uri != null && _web(uri)) return uri;
+    }
+    for (final (field, scheme) in [('whatsapp', 'https'), ('phone', 'tel')]) {
+      final value = row[field]?.toString().trim() ?? '';
+      if (!RegExp(r'^\+?[0-9 ().-]+$').hasMatch(value)) continue;
+      final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+      if (!RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(digits)) continue;
+      return scheme == 'https'
+          ? Uri.https('wa.me', '/$digits')
+          : Uri(scheme: 'tel', path: '+$digits');
+    }
+    return null;
+  }
+
+  static bool _contact(Uri uri) => _web(uri) ||
+      (uri.scheme == 'tel' && !uri.hasAuthority && !uri.hasQuery &&
+          !uri.hasFragment && RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(uri.path));
+
 
   static List<SwlSponsor> _read(String raw) {
     if (raw.isEmpty) return const [];
@@ -36,7 +58,7 @@ class SwlSponsor {
           if (DateTime.tryParse('${row['starts']}') case final DateTime starts)
             if (DateTime.tryParse('${row['ends']}') case final DateTime ends)
               if (Uri.tryParse('${row['image']}') case final Uri image)
-                if (Uri.tryParse('${row['destination']}') case final Uri destination)
+                if (contactDestination(row) case final Uri destination)
                   SwlSponsor(name: '${row['name'] ?? ''}', image: image,
                     destination: destination, starts: starts, ends: ends,
                     enabled: row['enabled'] == true, scope: '${row['scope'] ?? 'general'}',
