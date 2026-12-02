@@ -1,5 +1,6 @@
 import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
+import 'swl_tab_pages.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_player_hub.dart';
 import 'swl_finish_label.dart';
@@ -28,6 +29,20 @@ class SwlPlayerScreen extends StatefulWidget {
 
 class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   final _client = Supabase.instance.client;
+  final _filterPrefs = SharedPreferencesAsync();
+  late final _filterKey = 'swl.player.stats.${_client.auth.currentUser?.id}';
+  Future<void> _filterWrite = Future<void>.value();
+
+  void _saveFilter(String period, String? team, DateTime? date) {
+    _filterWrite = _filterWrite.then((_) async {
+      try {
+        await _filterPrefs.setStringList(_filterKey, [period, team ?? '', date?.toIso8601String() ?? '']);
+      } catch (_) {
+        // El filtro sigue activo en esta sesión si falla la preferencia local.
+      }
+    });
+  }
+
   static const _bucket = 'swl-player-photos';
   late Future<Map<String, dynamic>?> _profile;
   bool _busy = false;
@@ -44,6 +59,15 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         .timeout(const Duration(seconds: 12));
     if (row == null) return null;
     final profile = Map<String, dynamic>.from(row as Map);
+    try {
+      final saved = await _filterPrefs.getStringList(_filterKey);
+      if (saved != null && saved.length == 3) {
+        profile['stats_filter'] = (period: saved[0], team: saved[1].isEmpty ? null : saved[1],
+          date: DateTime.tryParse(saved[2]));
+      }
+    } catch (_) {
+      // El perfil usa el período predeterminado si no hay preferencia local.
+    }
     if (profile['photo_path'] case final String path) {
       try {
         profile['photo'] = await _client.storage
@@ -331,7 +355,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     ];
   }
 
-  Future<SwlPlayerSchedule> _readSchedule(List<Map<String, dynamic>> memberships) async {
+  Future<SwlPlayerSchedule> _readSchedule(List<Map<String, dynamic>> memberships, {bool confirmedOnly = false}) async {
     final teams = {
       for (final team in memberships)
         if (team['id'] case final String id) id: team,
@@ -340,7 +364,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     final scope = teams.keys.join(',');
     final games = <Map<String, dynamic>>[];
     const pageSize = 60;
-    for (var offset = 0;; offset += pageSize) {
+    for (var offset = 0; !confirmedOnly; offset += pageSize) {
       final page = await _client.from('swl_live_games')
           .select('id,game_pin,status,home_team_id,away_team_id,home_runs,away_runs,created_at')
           .or('home_team_id.in.($scope),away_team_id.in.($scope)')
@@ -352,7 +376,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       if (page.length < pageSize) break;
     }
     final confirmed = <Map<String, dynamic>>[];
-    for (var offset = 0;; offset += pageSize) {
+    for (var offset = 0; confirmedOnly; offset += pageSize) {
       final rows = await _client.rpc('swl_v58_confirmed_schedule')
           .or('home_team_id.in.($scope),away_team_id.in.($scope)')
           .select('challenge_id,game_id,home_team_id,away_team_id,scheduled_at,stadium')
@@ -382,9 +406,12 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   Widget _showProfile(Map<String, dynamic> profile) => SwlPlayerHub(
     key: ValueKey(profile['code']),
     profile: profile,
+    savedFilter: profile['stats_filter'] as ({String period, String? team, DateTime? date})?,
+    saveFilter: _saveFilter,
     loadStats: () => SwlStatsRepository(_client).load(),
     loadTeams: () => _readTeams(profile),
     loadSchedule: _readSchedule,
+    loadConfirmed: (memberships) => _readSchedule(memberships, confirmedOnly: true),
     refreshProfile: () async {
       _reload();
       await _profile;
@@ -472,6 +499,8 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   int _offset = 0;
   bool _onlyFavorites = false;
   String? _teamScope;
+  static const _sections = ['SCHEDULED', 'IN_PROGRESS', 'OFFICIAL', 'favorite'];
+  final _sectionCache = <(String, String?, bool), (List<Map<String, dynamic>>, int, bool)>{};
   String _section = 'IN_PROGRESS';
   int _revision = 0;
   late final String _key;
@@ -534,6 +563,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         setState(() {
           _favorites.clear();
           _favorites.addAll(next);
+          _sectionCache.clear();
           _revision++;
         });
       if (mounted) unawaited(_refresh());
@@ -652,6 +682,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         _offset = offset + page.length;
         _more = page.length == 30;
         _error = false;
+        _sectionCache[(section, scope, restricted && scope == null)] = (_games!, _offset, _more);
       });
     } catch (_) {
       if (mounted && revision == _revision) setState(() => _error = true);
@@ -664,16 +695,21 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     }
   }
 
-  void _switchSection(String value, {String? team, bool keepTeam = false}) {
+  void _switchSection(String value, {String? team, bool keepTeam = false, bool reuse = false}) {
+    if (reuse && value == _section) return;
+    var restored = false;
     setState(() {
       _section = value;
       if (!keepTeam || value == 'favorite') _teamScope = team;
       _revision++;
-      _games = null;
-      _offset = 0;
+      final cached = reuse ? _sectionCache[(value, _teamScope, _teamScope == null && _onlyFavorites)] : null;
+      restored = cached != null;
+      _games = cached?.$1;
+      _offset = cached?.$2 ?? 0;
+      _more = cached?.$3 ?? true;
       _error = false;
     });
-    unawaited(_refresh());
+    if (!restored) unawaited(_refresh());
   }
 
   Future<void> _openGame(String id) async {
@@ -743,9 +779,22 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               },
             ),
         Expanded(
-          child: RefreshIndicator(
+          child: SwlTabPages(
+            index: _sections.indexOf(_section), count: _sections.length,
+            onChanged: (index) => _switchSection(_sections[index], keepTeam: true, reuse: true),
+            buildPage: (_, index) {
+              final section = _sections[index];
+              if (section != _section) {
+                final cached = _sectionCache[(section, _teamScope, _teamScope == null && _onlyFavorites)];
+                return ListView(
+                  key: PageStorageKey('fan-$section'),
+                  children: [for (final row in cached?.$1 ?? const <Map<String, dynamic>>[]) _gameTile(row)],
+                );
+              }
+              return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
+              key: PageStorageKey('fan-$section'),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (_section == 'favorite') ...[
@@ -830,6 +879,8 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                 ],
               ],
             ),
+              );
+            },
           ),
         ),
       ],

@@ -1,0 +1,37 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:softball_world_lineup/swl_tab_pages.dart';
+
+void main() {
+  testWidgets('Las pestañas siguen el gesto y preservan su estado', (tester) async {
+    var index = 0;
+    var locked = false;
+    await tester.pumpWidget(MaterialApp(home: StatefulBuilder(builder: (context, update) {
+      return Scaffold(
+        body: SwlTabPages(
+          index: index,
+          count: 2,
+          canSwipe: !locked,
+          onChanged: (value) => update(() => index = value),
+          buildPage: (_, page) => page == 0
+              ? const TextField(key: ValueKey('draft'))
+              : const Center(child: Text('Segunda pestaña')),
+        ),
+        bottomNavigationBar: Row(children: [
+          TextButton(onPressed: () => update(() { index = 0; locked = true; }), child: const Text('Primera protegida')),
+        ]),
+      );
+    })));
+    await tester.enterText(find.byKey(const ValueKey('draft')), 'borrador');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.drag(find.byType(PageView), const Offset(-610, 0));
+    await tester.pumpAndSettle();
+    expect(index, 1);
+    await tester.tap(find.text('Primera protegida'));
+    await tester.pumpAndSettle();
+    expect(find.text('borrador'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-610, 0));
+    await tester.pumpAndSettle();
+    expect(index, 0);
+  });
+}

@@ -9,6 +9,7 @@ import 'swl_accumulated_stats.dart';
 import 'swl_game_box_data.dart';
 import 'swl_official_box_score.dart';
 import 'swl_stats_profiles.dart';
+import 'swl_tab_pages.dart';
 import 'swl_team_lookup.dart';
 
 const swlPlayerSurface = Color(0xff080d14);
@@ -30,23 +31,29 @@ class SwlPlayerHub extends StatefulWidget {
     required this.loadStats,
     required this.loadTeams,
     required this.loadSchedule,
+    this.loadConfirmed,
     required this.openGame,
     required this.refreshProfile,
     required this.changePhoto,
     required this.changeBio,
     this.legacyStats,
     this.now,
+    this.savedFilter,
+    this.saveFilter,
   });
 
   final SwlRow profile;
   final Future<SwlStatsProfile> Function() loadStats;
   final Future<List<SwlRow>> Function() loadTeams;
   final Future<SwlPlayerSchedule> Function(List<SwlRow>) loadSchedule;
+  final Future<SwlPlayerSchedule> Function(List<SwlRow>)? loadConfirmed;
   final SwlOpenPlayerGame openGame;
   final Future<void> Function() refreshProfile;
   final VoidCallback? changePhoto, changeBio;
   final Widget? legacyStats;
   final DateTime? now;
+  final ({String period, String? team, DateTime? date})? savedFilter;
+  final void Function(String period, String? team, DateTime? date)? saveFilter;
 
   @override
   State<SwlPlayerHub> createState() => _SwlPlayerHubState();
@@ -65,18 +72,35 @@ enum _Period {
 class _SwlPlayerHubState extends State<SwlPlayerHub> {
   int _tab = 0;
   int _discipline = 0;
-  _Period _period = _Period.year;
-  DateTime? _reference;
-  String? _team;
+  late _Period _period = _Period.values
+      .where((period) => period.name == widget.savedFilter?.period)
+      .firstOrNull ?? _Period.year;
+  late DateTime? _reference = widget.savedFilter?.date;
+  late String? _team = widget.savedFilter?.team;
+  void _rememberFilter() => widget.saveFilter?.call(_period.name, _team, _reference);
   Future<SwlStatsProfile>? _statsFuture;
   Future<List<SwlRow>>? _teamsFuture;
-  Future<SwlPlayerSchedule>? _scheduleFuture;
+  Future<SwlPlayerSchedule>? _scheduleFuture, _confirmedFuture;
   SwlStatsProfile? _statsSource;
   final _aggregates = <SwlStatsFilter, SwlAccumulatedStats>{};
 
   DateTime get _date => _reference ?? widget.now ?? DateTime.now();
   Future<SwlStatsProfile> get _stats => _statsFuture ??= widget.loadStats();
-  Future<List<SwlRow>> get _teams => _teamsFuture ??= widget.loadTeams();
+  bool _teamsFailed = false;
+  Future<List<SwlRow>> get _teams => _teamsFuture ??= _loadMemberships();
+  Future<List<SwlRow>> _loadMemberships() async {
+    _teamsFailed = false;
+    try {
+      return await widget.loadTeams();
+    } catch (_) {
+      _teamsFailed = true;
+      rethrow;
+    }
+  }
+
+  Future<SwlPlayerSchedule> _confirmed(
+      Future<SwlPlayerSchedule> Function(List<SwlRow>) loader) =>
+      _confirmedFuture ??= _teams.then(loader);
   Future<SwlPlayerSchedule> get _schedule =>
       _scheduleFuture ??= _teams.then(widget.loadSchedule);
 
@@ -99,6 +123,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     if (oldRoster.toString() != newRoster.toString()) {
       _teamsFuture = null;
       _scheduleFuture = null;
+      _confirmedFuture = null;
     }
   }
 
@@ -114,7 +139,10 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
 
   void _select(int index, {String? teamId}) => setState(() {
     _tab = index;
-    if (teamId != null) _team = teamId;
+    if (teamId != null) {
+      _team = teamId.isEmpty ? null : teamId;
+      _rememberFilter();
+    }
   });
 
   Future<void> _refresh() async {
@@ -122,6 +150,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       _statsFuture = null;
       _teamsFuture = null;
       _scheduleFuture = null;
+      _confirmedFuture = null;
     });
     try {
       await widget.refreshProfile();
@@ -133,7 +162,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   Widget _page(String title, List<Widget> children) => RefreshIndicator(
     onRefresh: _refresh,
     child: LayoutBuilder(builder: (context, constraints) => ListView(
-      key: PageStorageKey(title == 'Estadísticas' ? (title, _team) : title),
+      key: PageStorageKey(title),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         constraints.maxWidth > 1180 ? (constraints.maxWidth - 1120) / 2 : 16,
@@ -150,19 +179,31 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   );
 
   Widget _load<T>(Future<T> future, Widget Function(T) content,
-      {required VoidCallback retry, Widget? fallback}) => FutureBuilder<T>(
+      {required VoidCallback retry, Widget? fallback, String? failure}) => FutureBuilder<T>(
     future: future,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ListTile(
-            title: const Text('No se pudo cargar esta información.'),
+            title: Text(failure ?? 'No se pudo cargar esta información.'),
             trailing: TextButton(onPressed: retry, child: const Text('Reintentar')),
           ),
           if (fallback != null) fallback,
         ]);
       }
-      if (snapshot.hasData) return content(snapshot.data as T);
+      if (snapshot.hasData) {
+        try {
+          return content(snapshot.data as T);
+        } catch (error, stack) {
+          FlutterError.reportError(FlutterErrorDetails(
+            exception: error, stack: stack, library: 'SWL Pelotero',
+          ));
+          return ListTile(
+            title: const Text('No se pudo presentar esta información.'),
+            trailing: TextButton(onPressed: retry, child: const Text('Reintentar')),
+          );
+        }
+      }
       return const Padding(
         padding: EdgeInsets.all(24),
         child: Center(child: CircularProgressIndicator()),
@@ -173,7 +214,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   void _retryStats() => setState(() => _statsFuture = null);
   void _retryTeams() => setState(() => _teamsFuture = null);
   void _retrySchedule() => setState(() {
-    _teamsFuture = null;
+    if (_teamsFailed) _teamsFuture = null;
     _scheduleFuture = null;
   });
 
@@ -210,27 +251,27 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     _load(_stats, (source) {
       final stats = _aggregate(source, _filter);
       final all = _aggregate(source, (from: null, until: null, teamId: null));
-      final represented = {for (final (_, team) in all.history) team};
-      if (_team case final String team) represented.add(team);
+      final represented = {for (final (_, team) in all.history) if (team.isNotEmpty) team};
+      if (_team case final String team when team.isNotEmpty) represented.add(team);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final period in _Period.values)
             ChoiceChip(label: Text(period.label, style: TextStyle(color: _period == period ? swlPlayerSurface : _muted)), selected: _period == period,
-              onSelected: (_) => setState(() => _period = period)),
+              onSelected: (_) => setState(() { _period = period; _rememberFilter(); })),
           if (_period != _Period.all)
             OutlinedButton.icon(onPressed: _chooseDate, icon: const Icon(Icons.event),
               label: Text(DateFormat('dd/MM/yyyy').format(_date))),
         ]),
         const SizedBox(height: 12),
         DropdownButton<String>(
-          value: _team ?? '',
+          value: represented.contains(_team) ? _team : '',
           isExpanded: true,
           items: [
             const DropdownMenuItem(value: '', child: Text('Todos los equipos representados')),
             for (final id in represented)
               DropdownMenuItem(value: id, child: Text(source.teams[id]?['name']?.toString() ?? 'Equipo seleccionado')),
           ],
-          onChanged: (id) => setState(() => _team = id == '' ? null : id),
+          onChanged: (id) => setState(() { _team = id == '' ? null : id; _rememberFilter(); }),
         ),
         const SizedBox(height: 8),
         const Text('≥ Mínimo confirmado. — Dato insuficiente o tasa no calculable.'),
@@ -328,7 +369,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     final value = await showDatePicker(
       context: context, initialDate: _date, firstDate: DateTime(2000), lastDate: DateTime(2100),
     );
-    if (mounted && value != null) setState(() => _reference = value);
+    if (mounted && value != null) setState(() { _reference = value; _rememberFilter(); });
   }
 
   Widget _officialMatch(SwlOfficialStatsGame game, Map<String, SwlRow> teams,
@@ -397,19 +438,17 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
 
   Widget _agenda() => _page('Agenda', [
     _adaptivePair(
-    _load(_schedule, (data) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (status, title, empty) in const [
-        ('IN_PROGRESS', 'En vivo', 'Sin encuentros activos en tus equipos.'),
-        ('SCHEDULED', 'Próximos con fecha', 'Sin próximos encuentros con fecha.'),
-        ('UNDATED', 'Fecha por confirmar', 'Sin encuentros pendientes de fecha.'),
-        ('PAST_SCHEDULED', 'Programados con fecha vencida', 'Sin encuentros programados vencidos.'),
-      ]) ...[
-        _sectionTitle(title),
-        if (!data.games.any((game) => _agendaGroup(game) == status)) ListTile(title: Text(empty)),
-        for (final game in data.games.where((game) => _agendaGroup(game) == status))
-          _match(game, data.teams, boxScore: false),
-      ],
-    ]), retry: _retrySchedule),
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _load(_schedule, (data) => _scheduleGroups(data, live: true,
+        confirmed: widget.loadConfirmed == null),
+        retry: _retrySchedule, failure: 'No se pudieron cargar los encuentros en vivo.'),
+      if (widget.loadConfirmed case final loader?)
+        _load(_confirmed(loader), (data) => _scheduleGroups(data, live: false),
+          retry: () => setState(() {
+            if (_teamsFailed) _teamsFuture = null;
+            _confirmedFuture = null;
+          }), failure: 'No se pudieron cargar los próximos encuentros confirmados.'),
+    ]),
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _sectionTitle('Resultados oficiales'),
     _load(_stats, (source) {
@@ -421,6 +460,23 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     }, retry: _retryStats),
     ])),
   ]);
+
+  Widget _scheduleGroups(SwlPlayerSchedule data, {required bool live, bool confirmed = true}) =>
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (status, title, empty) in const [
+        ('IN_PROGRESS', 'En vivo', 'Sin encuentros activos en tus equipos.'),
+        ('SCHEDULED', 'Próximos con fecha', 'Sin próximos encuentros con fecha.'),
+        ('UNDATED', 'Fecha por confirmar', 'Sin encuentros pendientes de fecha.'),
+        ('PAST_SCHEDULED', 'Programados con fecha vencida', 'Sin encuentros programados vencidos.'),
+      ])
+        if (status == 'IN_PROGRESS' ? live : confirmed) ...[
+          _sectionTitle(title),
+          if (!data.games.any((game) => _agendaGroup(game) == status))
+            ListTile(title: Text(empty)),
+          for (final game in data.games.where((game) => _agendaGroup(game) == status))
+            _match(game, data.teams, boxScore: false),
+        ],
+    ]);
 
   Widget _myTeams() => _page('Mis equipos', [
     _adaptivePair(
@@ -557,13 +613,16 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   Widget build(BuildContext context) => Theme(
     data: _theme,
     child: Scaffold(
-      body: SafeArea(top: false, bottom: false, child: switch (_tab) {
-        1 => _statistics(),
-        2 => _agenda(),
-        3 => _myTeams(),
-        4 => _profile(),
-        _ => _home(),
-      }),
+      body: SafeArea(top: false, bottom: false, child: SwlTabPages(
+        index: _tab, count: 5, onChanged: _select,
+        buildPage: (_, index) => switch (index) {
+          1 => _statistics(),
+          2 => _agenda(),
+          3 => _myTeams(),
+          4 => _profile(),
+          _ => _home(),
+        },
+      )),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) => _select(index),
@@ -767,6 +826,7 @@ class _SwlSharePlayerCard extends StatefulWidget {
 class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   final _boundary = GlobalKey();
   bool _sharing = false;
+  bool _useInitials = false;
   late bool _pitching = widget.profile['position'] == 'P' ||
       widget.profile['secondary_position'] == 'P';
 
@@ -778,40 +838,34 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
     return _metricGrid([for (final label in labels) (label, metrics[label] ?? '—')]);
   }
 
+  Future<bool> _prepareImage(String url) async {
+    var decoded = true;
+    try {
+      await precacheImage(NetworkImage(url), context,
+        onError: (_, _) => decoded = false,
+      ).timeout(const Duration(seconds: 5));
+      return decoded;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _share(BuildContext buttonContext) async {
     final box = buttonContext.findRenderObject() as RenderBox?;
     final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
     setState(() => _sharing = true);
     try {
       final photo = widget.profile['photo'];
-      if (photo is String && photo.isNotEmpty) {
-        var photoFailed = false;
-        await precacheImage(NetworkImage(photo), context,
-            onError: (_, _) { photoFailed = true; })
-            .timeout(const Duration(seconds: 10));
+      if (photo is String && photo.isNotEmpty && !_useInitials) {
+        final loaded = await _prepareImage(photo);
         if (!mounted) return;
-        if (photoFailed) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('No se pudo cargar tu fotografía. Intenta compartir nuevamente.')));
-          return;
-        }
+        if (!loaded) setState(() => _useInitials = true);
       }
       if (!mounted) return;
       final official = swlRows(widget.profile['teams'])
           .where((team) => team['refuerzo'] != true).firstOrNull;
       final logo = swlTeamLogo(official);
-      if (logo != null && logo.isNotEmpty) {
-        var logoFailed = false;
-        await precacheImage(NetworkImage(logo), context,
-            onError: (_, _) { logoFailed = true; })
-            .timeout(const Duration(seconds: 10));
-        if (!mounted) return;
-        if (logoFailed) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('No se pudo cargar el logo del equipo. Intenta nuevamente.')));
-          return;
-        }
-      }
+      if (logo != null && logo.isNotEmpty) await _prepareImage(logo);
       if (!mounted) return;
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
@@ -869,7 +923,7 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
                   style: TextStyle(color: _yellow, fontSize: 13, letterSpacing: 1.4, fontWeight: FontWeight.w900))),
               ]),
               const SizedBox(height: 12),
-              _PlayerIdentity(profile: widget.profile, card: true),
+              _PlayerIdentity(profile: _useInitials ? {...widget.profile, 'photo': null} : widget.profile, card: true),
               const SizedBox(height: 12),
               Text('Rendimiento oficial · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),

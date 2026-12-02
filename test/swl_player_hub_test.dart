@@ -68,7 +68,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(412, 875));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final boundary = GlobalKey();
-    var statsReads = 0, rosterReads = 0, scheduleReads = 0;
+    var statsReads = 0, rosterReads = 0, scheduleReads = 0, confirmedReads = 0;
     (String, bool)? opened;
     final samples = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
     if (samples != null) {
@@ -97,8 +97,13 @@ void main() {
         loadSchedule: (_) async {
           scheduleReads++;
           return (teams: _teams, games: <SwlRow>[
-            {..._game.game, 'status': 'SCHEDULED', 'id': 'scheduled', 'game_pin': 'SWL-654321'},
             {..._game.game, 'status': 'IN_PROGRESS', 'id': 'live', 'game_pin': 'SWL-123123'},
+          ]);
+        },
+        loadConfirmed: (_) async {
+          if (++confirmedReads == 1) throw StateError('RPC de agenda no disponible');
+          return (teams: _teams, games: <SwlRow>[
+            {..._game.game, 'status': 'SCHEDULED', 'id': 'scheduled', 'game_pin': 'SWL-654321'},
             {..._game.game, 'status': 'SCHEDULED', 'id': 'future', 'game_pin': 'SWL-654322', 'scheduled_at': '2026-12-02T17:00:00', 'stadium': 'La Altagracia', 'challenge_id': 'future', 'game_id': null},
             {..._game.game, 'status': 'SCHEDULED', 'id': 'past', 'game_pin': 'SWL-654323', 'scheduled_at': '2026-11-29T17:00:00'},
           ]);
@@ -159,7 +164,9 @@ void main() {
     expect(scheduleReads, 0);
     await capture('inicio');
 
-    await navigate('Estadísticas');
+    await tester.dragFrom(const Offset(305, 215), const Offset(-280, 0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
     expect(find.text('Bateo'), findsOneWidget);
     expect(find.text('AVE por partido'), findsOneWidget);
     await capture('estadisticas-bateo');
@@ -185,6 +192,12 @@ void main() {
     expect(opened, ('game-28', true));
 
     await navigate('Agenda');
+    expect(find.text('No se pudieron cargar los próximos encuentros confirmados.'), findsOneWidget);
+    expect(find.text('Resultados oficiales'), findsOneWidget);
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(confirmedReads, 2);
+    expect(scheduleReads, 1);
     expect(find.text('En vivo'), findsOneWidget);
     expect(find.text('Próximos con fecha'), findsOneWidget);
     expect(find.text('Fecha por confirmar'), findsWidgets);
@@ -207,8 +220,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sin datos suficientes para este filtro.'), findsOneWidget);
     await navigate('Equipos');
-    await tester.tap(find.text('SWL-100001'));
+    await tester.tap(find.widgetWithText(ListTile, 'SWL-100001'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+    expect(find.text('Los Jodones'), findsWidgets);
 
     await navigate('Perfil');
     expect(find.text('Perfil de prueba'), findsOneWidget);

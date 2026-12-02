@@ -63,3 +63,12 @@ Pruebas físicas previas reportadas: perfil SWL-0019, filtros, Box Score, equipo
 No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos históricos de pruebas no certifican estos commits. Próximo paso: verificar CI, corregir fallos, compilar una sola APK por el usuario y repetir las pruebas físicas afectadas. No declarar V5.8 aprobada hasta obtener evidencia.
 
 - Refinamiento de evidencia visual: rejilla compacta para bateo y pitcheo en móvil y comprobación del logo SWL antes de capturar la tarjeta en ambos tamaños. [Revisión de capturas](SWL-MODULO-PELOTERO.md#revisión-de-capturas).
+
+## Correcciones funcionales y navegación V5.8
+
+- Pelotero mantiene la navegación mientras presenta errores locales y normaliza identificadores vacíos del filtro de equipo. La causa exacta del gris en la APK anterior queda pendiente de confirmar con el registro de Android.
+- Agenda aísla carga y reintento de En vivo, Confirmados y Resultados. El Registro Maestro vigente marca el SQL de agenda confirmada como pendiente de instalación. Flutter conserva el fallo explícito de esa fuente cuando no responde.
+- Los módulos usan páginas deslizables en los hubs. La anotación, las alineaciones, el Box Score, los calendarios y los formularios de detalle conservan su propia ruta y sus gestos.
+- La tarjeta puede exportarse con iniciales cuando falla la foto. El período, el equipo y la fecha del filtro se guardan localmente por cuenta. La edición de biografía sigue usando la ruta existente y se debe comprobar tras reiniciar Android.
+- [Auditoría de CL de SWL-0019](SWL-AUDITORIA-CL-0019.md). El mínimo histórico de 19 es compatible con el mínimo reconstruido de 20. Los totales desconocidos conservan su indicador.
+- Pendiente en Android: pulsar estadísticas de Los Jodones y salir sin reiniciar, probar los tres hubs por gesto, comprobar Agenda cuando falta su RPC, reiniciar tras editar «Sobre mí» y recibir en WhatsApp la tarjeta con y sin foto.

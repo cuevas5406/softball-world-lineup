@@ -1,3 +1,4 @@
+import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_code_input.dart';
 import 'swl_role_screens.dart';
@@ -1660,7 +1661,12 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
           const SizedBox(width: 4),
         ],
       ),
-      body: IndexedStack(index: _currentIndex, children: screens),
+      body: SwlTabPages(
+        index: _currentIndex,
+        count: screens.length,
+        buildPage: (_, index) => screens[index],
+        onChanged: (index) => setState(() => _currentIndex = index),
+      ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: const Color(0xFF0F1722),
         indicatorColor: Colors.amber,
