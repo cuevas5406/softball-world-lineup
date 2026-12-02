@@ -613,7 +613,7 @@ void main() {
     for (final size in [const Size(320, 568), const Size(430, 932), const Size(900, 1200)]) {
       await tester.binding.setSurfaceSize(size);
       respond = (request) async => request.url.path.endsWith('/swl_game_events')
-          ? jsonResponse({'code': 'PGRST000', 'message': 'Historial temporalmente pendiente'}, 503)
+          ? jsonResponse({'code': 'PGRST100', 'message': 'Historial temporalmente pendiente'}, 400)
           : jsonResponse([]);
       final live = SwlLiveScoreboardSnapshot.fromGame({
         'id': 'historial-compacto', 'home_team_id': 'home', 'away_team_id': 'away',
@@ -627,6 +627,7 @@ void main() {
       final history = find.text('HISTORIAL JUGADA A JUGADA:');
       final banner = find.text('Publicidad');
       expect(history, findsOneWidget);
+      expect(find.textContaining('No se pudo actualizar el historial'), findsOneWidget);
       expect(banner, findsOneWidget);
       expect(tester.getTopLeft(banner).dy, greaterThan(tester.getBottomLeft(history).dy));
       await tester.ensureVisible(banner);
