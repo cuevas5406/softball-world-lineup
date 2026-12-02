@@ -17,7 +17,7 @@ La punta estable de `pruebas-de-V5.8` es `c8d205d2c6e25524a795de0564a51988c449fd
 
 El motor de lectura acepta créditos explícitos de PO, A y E por defensor y posición desde un evento oficial, identifica participación en DP y excluye jugadas anuladas. El mismo cálculo abastece acumulados y Box Score. El historial muestra defensor y posición cuando llegan créditos. Los registros históricos mantienen «—» donde falta evidencia y los créditos demostrados se muestran como mínimos. Se mantiene por separado el total de errores colectivos.
 
-La captura y validación RPC quedan pendientes. LAB aún no publica créditos de V5.9.
+La captura Flutter ofrece elegir defensores activos y registrar solo la jugada cuando no se conocen los responsables. Queda desactivada en LAB hasta validar y autorizar la RPC transaccional. LAB aún no publica créditos de V5.9.
 
 ## Diseño y dependencias pendientes
 
@@ -25,7 +25,7 @@ La regla 14 de anotación NCAA Softball distingue el out acreditado, la asistenc
 
 La incorporación de crédito individual requiere captura opcional rápida, jugador y posición activos en el momento de la jugada, validación de equipo, turno y versión por servidor, y un vínculo transaccional con el evento oficial. El historial y el Box Score deben compartir esos datos con los acumulados. La reversión debe anular el crédito con la misma operación que restaura la jugada. Un partido anterior sin créditos fiables conserva sus valores desconocidos y los errores colectivos registrados. Antes de proponer instalación falta integrar y ensayar el contrato completo en una base aislada.
 
-El perfil público de pelotero y la búsqueda de peloteros requieren una proyección explícita de campos deportivos permitidos, con visibilidad verificable y sin datos de contacto, cuentas ni PIN. La ficha de equipo reutiliza el panel de resultados, historial y acumulados, con el roster administrativo fuera de la vista Fanático. Quedan pendientes la política de carga global, los grupos restantes, la comprobación de persistencia, fichajes y exportaciones en Android, y la administración de campañas desde Backoffice.
+Flutter consulta una proyección dedicada para el perfil público y el buscador de peloteros. Su disponibilidad depende de autorizar en LAB esa proyección explícita de campos deportivos permitidos, con visibilidad verificable y sin datos de contacto, cuentas ni PIN. La ficha de equipo reutiliza el panel de resultados, historial y acumulados, con el roster administrativo fuera de la vista Fanático. Quedan pendientes la política de carga global, los grupos restantes, la comprobación de persistencia, fichajes y exportaciones en Android, y la administración de campañas desde Backoffice.
 
 Las APK anteriores usan certificados de depuración propios del runner. Las pruebas de reemplazo en el emulador acreditan una actualización con clave compatible. La actualización de instalaciones anteriores sin pérdida de datos necesita su clave original. Falta configurar una clave persistente de LAB y otra de Oficial en canales seguros, probar versión y certificado y acordar la transición para APK antiguas.
 
@@ -41,4 +41,4 @@ El flujo LAB admite una firma persistente mediante cuatro secretos de GitHub Act
 
 [Defensa, visibilidad de fichas y campañas](../../propuestas_lab/53_v59/SWL-V59-borrador-no-ejecutar.sql). Huella SHA-256 `951e9492a518ac633fbc2be07a94e603affedf66e6f5cccdef571a9386a37cf0`. El archivo termina en `ROLLBACK` y deja las RPC sin permisos de acceso externo. No corresponde a un instalador.
 
-Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. La pantalla de captura, el buscador de peloteros y la administración de campañas aún deben integrarse y validarse.
+Para preparar la instalación: contrastar firmas y permisos efectivos del motor en LAB, ensayar en PostgreSQL aislado errores y DP con sustituciones, créditos ajenos al turno y al equipo, la relación con deshacer y la publicación de fichas solo con consentimiento. El ensayo debe comprobar que fallos de crédito revierten toda la jugada, que no cambia la secuencia SWL y que se conservan partidos, datos de cuenta y eventos de referencia. Flutter prepara captura y buscador. Quedan pendientes la validación con datos de prueba autorizados y la integración de administración de campañas.

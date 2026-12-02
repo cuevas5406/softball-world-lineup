@@ -1,3 +1,4 @@
+import 'swl_fielding_capture.dart';
 import 'swl_fielding_stats.dart';
 import 'swl_ad_banner.dart';
 import 'swl_quick_player_card.dart';
@@ -247,6 +248,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   int _lastLineupRefreshVersion = -1;
   int _livePollCount = 0;
   String? _lineupLoadError;
+  List<SwlActiveFielder> _activeFielders = const [];
   Map<String, Map<String, int>> _spectatorBatting = {};
   Map<String, SwlPitchingTotals> _spectatorPitching = {};
   Map<String, String> _spectatorNames = {};
@@ -409,7 +411,23 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           hitsAllowed: totals?.hits ?? 0,
         );
       }
+      final defendingTeam = live.isTop ? live.homeTeamId : live.awayTeamId;
+      final defendingLineup = rawLineups.where((row) => row['team_id'] == defendingTeam).firstOrNull;
+      final rawPositions = defendingLineup?['defensive_positions'];
+      final positions = <String, String>{
+        if (rawPositions is Map)
+          for (final entry in rawPositions.entries)
+            if (entry.key is String && entry.value is String && entry.value != 'P')
+              entry.key as String: entry.value as String,
+        if (defendingLineup?['pitcher_id'] case final String id) id: 'P',
+      };
       setState(() {
+        _activeFielders = [
+          for (final entry in positions.entries)
+            if (const {'P','C','1B','2B','3B','SS','LF','CF','RF'}.contains(entry.value))
+              (id: entry.key, position: entry.value,
+               name: '${players[entry.key]?['first_name'] ?? ''} ${players[entry.key]?['last_name'] ?? ''}'.trim()),
+        ];
         if (widget.spectator != null) {
           _spectatorBatting = batterStats;
           _spectatorPitching = pitching ?? {};
@@ -2835,6 +2853,29 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     });
   }
 
+  Future<Map<String, dynamic>?> _fieldingData(
+    SwlLiveScoreboardSnapshot game, String action, Map<String, dynamic>? data,
+  ) async {
+    final payload = data ?? <String, dynamic>{};
+    if (!swlFieldingCaptureEnabled || _activeFielders.isEmpty ||
+        _lastLineupRefreshVersion != game.version) return payload;
+    final runnerOuts = [
+      for (final key in ['p_first_to', 'p_second_to', 'p_third_to'])
+        if (payload[key] case final int destination when destination < 0) destination,
+    ].length;
+    final outs = switch (action) {
+      'DOUBLE_PLAY' => 2,
+      'OUT' || 'RUNNER_OUT' || 'SACRIFICE_FLY' => 1,
+      'HIT_WITH_OUT' || 'ERROR' => runnerOuts,
+      _ => 0,
+    };
+    if (outs == 0 && action != 'ERROR') return payload;
+    final credits = await swlChooseFieldingCredits(context,
+      fielders: _activeFielders, outs: outs, canChargeError: action == 'ERROR');
+    if (!mounted || credits == null) return null;
+    return {...payload, if (credits.isNotEmpty) swlFieldingPayloadKey: credits};
+  }
+
   Future<void> _sendSpecial(String action, Map<String, dynamic> data) async {
     final game = _currentLiveSnapshot;
     final user = Supabase.instance.client.auth.currentUser?.id;
@@ -2847,7 +2888,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         regulationInnings: game.regulationInnings);
       // Todas las jugadas pasan por el controlador del partido, que
       // reconcilia respuestas inciertas y comprueba permisos y versión.
-      await widget.onLiveAction!(game.version, action, data);
+      final payload = await _fieldingData(game, action, data);
+      if (!mounted || payload == null) return;
+      await widget.onLiveAction!(game.version, action, payload);
       await _completeLiveAction(game);
     } catch (error) {
       if (mounted) setState(() => _liveActionError = error.toString());
@@ -3346,8 +3389,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       // Enviar tanto hits como errores por el controlador transaccional
       // del lobby. La RPC ERROR dedicada se elige allí, sin perder
       // reconciliación de versiones ni validación del mánager.
-      await widget.onLiveAction!(snapshot!.version,
-        action == 'HIT' ? 'HIT_WITH_OUT' : action, hitParams);
+      final resolved = action == 'HIT' ? 'HIT_WITH_OUT' : action;
+      final payload = await _fieldingData(snapshot!, resolved, hitParams);
+      if (!mounted || payload == null) return;
+      await widget.onLiveAction!(snapshot.version, resolved,
+        payload.isEmpty && hitParams == null ? null : payload);
       await _completeLiveAction(snapshot);
     } catch (error) {
       if (mounted) setState(() => _liveActionError =

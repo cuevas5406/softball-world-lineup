@@ -1,3 +1,4 @@
+import 'swl_fielding_capture.dart' show swlFieldingPayloadKey;
 import 'swl_match_preparation.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_lineup_draft.dart';
@@ -751,19 +752,40 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       } : params;
       sent = true;
       timing.instant('SWL envío RPC');
+      final fielding = hitParams?[swlFieldingPayloadKey];
       try {
-        await _client.rpc(action == 'DOUBLE_PLAY'
-            ? (rpcParams.containsKey('p_advances') ? 'swl_v57_double_play_advanced' : 'swl_v57_double_play') :
-            action == 'FOUL' ? 'swl_v56_record_foul' : special ? (extendedBall
-              ? (action == 'ERROR' ? (hitParams?['cl_evidence'] == null
-                  ? 'swl_v57_defensive_error' : 'swl_v57_defensive_error_with_cl')
-                  : 'swl_v57_batted_ball')
-              : (action == 'RUNNER_MOVE' && hitParams?['advance_cause'] == 'PASSED_BALL' &&
-                    game['swl_cl_capture_enabled'] == true
-                  ? 'swl_v57_passed_ball_with_cl' : 'swl_v56_special_play')) : isHit ? 'swl_v56_apply_hit' :
-            'swl_v56_record_plate_action', params: rpcParams)
-            .timeout(const Duration(seconds: 12));
+        if (fielding is List && fielding.isNotEmpty) {
+          final data = <String, dynamic>{...?hitParams}..remove(swlFieldingPayloadKey);
+          if (extendedBall) data['p_batter_id'] = plateBatterId;
+          await _client.rpc('swl_v59_record_fielding_play', params: {
+            'p_game_id': gameId,
+            'p_expected_version': expectedVersion,
+            'p_action': action,
+            'p_batter_id': plateBatterId,
+            'p_data': data,
+            'p_credits': fielding,
+          }).timeout(const Duration(seconds: 12));
+        } else {
+          await _client.rpc(action == 'DOUBLE_PLAY'
+              ? (rpcParams.containsKey('p_advances') ? 'swl_v57_double_play_advanced' : 'swl_v57_double_play') :
+              action == 'FOUL' ? 'swl_v56_record_foul' : special ? (extendedBall
+                ? (action == 'ERROR' ? (hitParams?['cl_evidence'] == null
+                    ? 'swl_v57_defensive_error' : 'swl_v57_defensive_error_with_cl')
+                    : 'swl_v57_batted_ball')
+                : (action == 'RUNNER_MOVE' && hitParams?['advance_cause'] == 'PASSED_BALL' &&
+                      game['swl_cl_capture_enabled'] == true
+                    ? 'swl_v57_passed_ball_with_cl' : 'swl_v56_special_play')) : isHit ? 'swl_v56_apply_hit' :
+              'swl_v56_record_plate_action', params: rpcParams)
+              .timeout(const Duration(seconds: 12));
+        }
       } on PostgrestException catch (error) {
+        if (fielding is List && fielding.isNotEmpty) {
+          if (error.code == 'PGRST202' || error.code == '42883') {
+            sent = false;
+            throw StateError('La captura defensiva aún no está habilitada en LAB.');
+          }
+          rethrow;
+        }
         if (action == 'ERROR' && error.message == 'V57_ERROR_OUT_NOT_ENABLED') {
           sent = false;
           throw StateError('Los outs en errores defensivos requieren habilitación en LAB.');

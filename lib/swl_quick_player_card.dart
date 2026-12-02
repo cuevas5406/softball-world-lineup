@@ -109,9 +109,9 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
               builder: (_, snapshot) {
                 final row = snapshot.data;
                 if (row == null) return const SizedBox.shrink();
-                final code = row['universal_id']?.toString();
-                final number = row['jersey_number']?.toString();
-                final photo = row['photo']?.toString();
+                final code = (row['code'] ?? row['universal_id'])?.toString();
+                final number = (row['number'] ?? row['jersey_number'])?.toString();
+                final photo = (row['photo_url'] ?? row['photo'])?.toString();
                 final uri = Uri.tryParse(photo ?? '');
                 final image = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
                     ? NetworkImage(uri.toString()) : null;
@@ -121,8 +121,12 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                       onForegroundImageError: image == null ? null : (_, _) {},
                       child: const Icon(Icons.person, size: 32)),
                     const SizedBox(width: 12),
-                    Expanded(child: Text([if (number != null) '#$number', if (code != null) code].join(' · '),
-                      style: Theme.of(context).textTheme.titleMedium)),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text([if (number != null) '#$number', if (code != null) code].join(' · '),
+                        style: Theme.of(context).textTheme.titleMedium),
+                      if (row['primary_position'] case final String primary)
+                        Text([primary, if (row['secondary_position'] case final String secondary) secondary].join(' / ')),
+                    ])),
                     if (code != null && code.isNotEmpty)
                       IconButton(
                         tooltip: 'Compartir código SWL',

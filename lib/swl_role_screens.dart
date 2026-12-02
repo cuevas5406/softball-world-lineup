@@ -803,23 +803,37 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     ));
   }
 
-  Future<void> _openFavoritePlayer(String id, String name) => swlShowQuickPlayerCard(
-    context,
-    name: name,
-    loadIdentity: () async => await _client.from('players')
-        .select('universal_id,jersey_number').eq('id', id)
-        .maybeSingle().timeout(const Duration(seconds: 8)),
-    load: () => SwlStatsRepository(_client)
-        .load(publicPlayerId: id, filter: swlStatsCurrentYear()),
-  );
-
-  Future<void> _searchPublicTeams() async {
-    final team = await showSearch<Map<String, dynamic>?>(
-      context: context,
-      delegate: _SwlFanTeamSearch(_client),
+  Future<void> _openFavoritePlayer(String id, String name) {
+    Future<Map<String, dynamic>?>? identity;
+    Future<Map<String, dynamic>?> loadIdentity() =>
+        identity ??= _publicFanPlayers(_client, playerId: id)
+            .then((rows) => rows.firstOrNull);
+    return swlShowQuickPlayerCard(
+      context,
+      name: name,
+      loadIdentity: loadIdentity,
+      load: () async {
+        if (await loadIdentity() == null) throw StateError('La ficha no está publicada.');
+        return SwlStatsRepository(_client)
+            .load(publicPlayerId: id, filter: swlStatsCurrentYear());
+      },
     );
-    if (!mounted || team == null || team['id'] is! String) return;
-    await _openTeamProfile(team['id'] as String, team: team);
+  }
+
+  Future<void> _searchDirectory() async {
+    final result = await showSearch<(bool, Map<String, dynamic>)?>(
+      context: context,
+      delegate: _SwlFanDirectorySearch(_client),
+    );
+    if (!mounted || result == null) return;
+    final (isPlayer, row) = result;
+    final id = row['id'];
+    if (id is! String) return;
+    if (isPlayer) {
+      await _openFavoritePlayer(id, row['name']?.toString() ?? 'Pelotero');
+    } else {
+      await _openTeamProfile(id, team: row);
+    }
   }
 
   Future<void> _openGame(String id) async {
@@ -851,9 +865,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           leading: const Icon(Icons.sports_baseball, color: Colors.amber),
           title: const Text('Agenda deportiva', style: TextStyle(fontWeight: FontWeight.w900)),
           trailing: IconButton(
-            tooltip: 'Buscar equipos',
+            tooltip: 'Buscar equipos y peloteros',
             icon: const Icon(Icons.search),
-            onPressed: _searchPublicTeams,
+            onPressed: _searchDirectory,
           ),
         ),
         Wrap(
@@ -1094,11 +1108,23 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 }
 
-class _SwlFanTeamSearch extends SearchDelegate<Map<String, dynamic>?> {
-  _SwlFanTeamSearch(this.client) : super(searchFieldLabel: 'Nombre o código de equipo');
+Future<List<Map<String, dynamic>>> _publicFanPlayers(
+  SupabaseClient client, {String? term, String? playerId},
+) async {
+  final rows = await client.rpc('swl_v59_public_players', params: {
+    if (term != null) 'p_term': term,
+    if (playerId != null) 'p_player_id': playerId,
+  }).timeout(const Duration(seconds: 12));
+  return swlRows(rows);
+}
+
+class _SwlFanDirectorySearch
+    extends SearchDelegate<(bool, Map<String, dynamic>)?> {
+  _SwlFanDirectorySearch(this.client) : super(searchFieldLabel: 'Nombre o código SWL');
 
   final SupabaseClient client;
-  Future<List<Map<String, dynamic>>>? _results;
+  Future<List<Map<String, dynamic>>>? _teams;
+  Future<List<Map<String, dynamic>>>? _players;
   String? _term;
 
   @override
@@ -1110,37 +1136,57 @@ class _SwlFanTeamSearch extends SearchDelegate<Map<String, dynamic>?> {
   Widget buildLeading(BuildContext context) => BackButton(onPressed: () => close(context, null));
 
   @override
-  Widget buildSuggestions(BuildContext context) => const Center(child: Text('Escribe un nombre o código y pulsa Buscar.'));
+  Widget buildSuggestions(BuildContext context) =>
+      const Center(child: Text('Escribe dos caracteres o más y pulsa Buscar.'));
 
   @override
   Widget buildResults(BuildContext context) {
     final term = query.trim();
-    if (term.isEmpty) return buildSuggestions(context);
+    if (term.length < 2) return buildSuggestions(context);
     if (_term != term) {
       _term = term;
-      _results = swlSearchTeams(client, term);
+      _teams = swlSearchTeams(client, term);
+      _players = _publicFanPlayers(client, term: term);
     }
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _results,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: Text('Buscando equipos…'));
-        }
-        if (snapshot.hasError) return const Center(child: Text('No se pudo consultar el buscador.'));
-        final rows = snapshot.data ?? [];
-        if (rows.isEmpty) return const Center(child: Text('No se encontraron equipos.'));
-        return ListView(children: [
-          for (final team in rows)
-            ListTile(
-              leading: SwlTeamBadge(url: swlTeamLogo(team)),
-              title: Text(team['name']?.toString() ?? 'Equipo'),
-              subtitle: Text(team['team_code']?.toString() ?? ''),
-              onTap: () => close(context, team),
-            ),
-        ]);
-      },
-    );
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      SwlCollapsibleSection(
+        title: 'Equipos', initiallyExpanded: true,
+        children: [_results(context, _teams!, isPlayer: false)],
+      ),
+      SwlCollapsibleSection(
+        title: 'Peloteros', initiallyExpanded: true,
+        children: [_results(context, _players!, isPlayer: true)],
+      ),
+    ]);
   }
+
+  Widget _results(BuildContext context, Future<List<Map<String, dynamic>>> future,
+      {required bool isPlayer}) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: future,
+    builder: (_, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const ListTile(subtitle: Text('Consultando…'));
+      }
+      if (snapshot.hasError) {
+        return ListTile(subtitle: Text(isPlayer && _missingRpc(snapshot.error!)
+            ? 'El directorio de peloteros aún no está habilitado en LAB.'
+            : 'No se pudo completar esta búsqueda.'));
+      }
+      final rows = snapshot.data ?? [];
+      if (rows.isEmpty) return const ListTile(subtitle: Text('Sin coincidencias publicadas.'));
+      return Column(children: [
+        for (final row in rows)
+          ListTile(
+            leading: isPlayer
+                ? const Icon(Icons.person_outline)
+                : SwlTeamBadge(url: swlTeamLogo(row)),
+            title: Text(row['name']?.toString() ?? (isPlayer ? 'Pelotero' : 'Equipo')),
+            subtitle: Text(row[isPlayer ? 'code' : 'team_code']?.toString() ?? ''),
+            onTap: () => close(context, (isPlayer, row)),
+          ),
+      ]);
+    },
+  );
 }
 
 class _SwlFanGame extends StatefulWidget {
