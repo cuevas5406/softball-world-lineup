@@ -34,6 +34,11 @@ jobs:
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
           flutter test --no-pub --reporter expanded
           python3 -m unittest discover -s test -p 'test_*.py'
+      - name: Compilar bundle interno sin firma
+        run: |
+          flutter build bundle --release --no-pub
+          logo=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cmp "$logo" "build/flutter_assets/$logo"
       - name: Empaquetar fuentes y evidencia
         run: |
           mkdir -p entrega

@@ -1032,7 +1032,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                   onPressed: _read,
                   child: const Text('Reintentar la consulta'),
                 )
-              : const CircularProgressIndicator(),
+              : Text('Consultando $title…'),
         ),
       );
     }

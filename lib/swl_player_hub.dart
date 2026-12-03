@@ -524,15 +524,16 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       return Column(children: [
         if (represented.isEmpty) const ListTile(title: Text('Sin participación oficial registrada.')),
         for (final id in represented)
-          Card(child: ExpansionTile(
-            title: Text(source.teams[id]?['name']?.toString() ?? 'Equipo'),
+          SwlCollapsibleSection(
+            storageId: 'represented-team-$id',
+            title: source.teams[id]?['name']?.toString() ?? 'Equipo',
             subtitle: Text('${history.where((entry) => entry.$2 == id).length} partidos oficiales'),
             children: [
               TextButton(onPressed: () => _select(1, teamId: id), child: const Text('Ver estadísticas del equipo representado')),
               for (final (game, team) in history.where((entry) => entry.$2 == id))
                 _officialMatch(game, source.teams, represented: team),
             ],
-          )),
+          ),
       ]);
     }, retry: _retryStats),
     ])),

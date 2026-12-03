@@ -152,7 +152,7 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
             future: _history,
             builder: (_, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+                return const ListTile(subtitle: Text('Consultando estadísticas acumuladas…'));
               }
               if (snapshot.hasError || !snapshot.hasData) {
                 return ListTile(title: const Text('Estadísticas acumuladas no disponibles.'),

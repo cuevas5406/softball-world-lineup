@@ -5,17 +5,22 @@ class SwlCollapsibleSection extends StatelessWidget {
     super.key,
     required this.title,
     required this.children,
+    this.subtitle,
+    this.storageId,
     this.initiallyExpanded = false,
   });
 
   final String title;
+  final Widget? subtitle;
+  final String? storageId;
   final List<Widget> children;
   final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) => Card(
     child: ExpansionTile(
-      key: PageStorageKey(title),
+      key: PageStorageKey(storageId ?? title),
+      subtitle: subtitle,
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       textColor: Colors.amber,
       iconColor: Colors.amber,
