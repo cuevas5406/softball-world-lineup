@@ -2076,7 +2076,7 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
           future: _games,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: Text('Consultando partidos…'));
             }
             if (snapshot.hasError) {
               return Center(child: Column(mainAxisSize: MainAxisSize.min,
@@ -3067,7 +3067,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
           future: _teams,
           builder: (context, snapshot) {
             if (snapshot.hasError) return const Center(child: Text('No se pudieron consultar los equipos.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            if (!snapshot.hasData) return const Center(child: Text('Consultando equipos…'));
             return ListView(children: [
               if (snapshot.data!.isEmpty)
                 const ListTile(title: Text('Aún no tienes equipos administrados.')),

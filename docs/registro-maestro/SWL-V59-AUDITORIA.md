@@ -172,3 +172,11 @@ Proyecto `wgeziptdoabyicufnrfk`. Se consultó exclusivamente el catálogo en tra
 | Firma y APK | Check de huella, firma LAB separada de Oficial | Arranque de una compilación interna anterior con firma compatible de ensayo | Provisión de firma LAB y compilación consolidada |
 | Regresión deportiva | Flujos existentes conservados | Suite Flutter y ensayos sintéticos | Dos dispositivos, sincronización, juego completo y exportaciones |
 | Entrega | Registro Maestro, workflow y fuente versionada | Bundle previo y logo oficial verificados | APK LAB consolidada, ZIP final y balance de cierre |
+
+## Créditos privados y preparación del piloto
+
+El corte `a7f5c2e` mueve los créditos a una tabla privada de eventos bigint. Flutter conserva la lectura pública existente y mezcla créditos por versión desde la proyección autenticada. Se conserva la RPC V5.7 de Box Score. La proyección V5.9 aplica consentimiento, identidad o mánager del encuentro y excluye créditos revertidos. Los históricos siguen sin datos individuales donde no se registraron.
+
+El ensayo desechable [47025551722](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47025551722) aprobó en PostgreSQL 17.11. Verificó permisos de tabla y RPC, lectura de mánager y pelotero, consentimiento y revocación ante Fanático, ausencia de créditos en el JSON público, DP y Deshacer, campañas y rollback. También verificó por separado la propagación de un error real de PostgreSQL a través de `tee`.
+
+El motor de juegos del fixture sigue siendo sintético. La equivalencia con los triggers completos de LAB, el piloto físico y la validación de la APK firmada siguen pendientes. El candidato y la reversión están en [paquete SQL](../../propuestas_lab/54_v59_privada/README.md). El [protocolo de equipos reales](SWL-V59-PILOTO-EQUIPOS.md) incluye la estructura del manual que llevará capturas de la APK aprobada.

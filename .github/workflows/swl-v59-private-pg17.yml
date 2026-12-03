@@ -43,6 +43,7 @@ jobs:
           grep -Fq 'division by zero' evidencia/propagacion.txt
           psql_local < evidencia/ensayo.sql 2>&1 | tee evidencia/resultado.txt
           grep -Fxq 'SWL_V59_PRIVATE_ROLLBACK_VERIFIED' evidencia/resultado.txt
+          bash propuestas_lab/54_v59_privada/concurrencia.sh "$FIXTURE_CONTAINER" evidencia
       - uses: actions/upload-artifact@v4
         if: always()
         with:
