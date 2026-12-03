@@ -80,3 +80,12 @@ for role in anon authenticated; do
   fi
   grep -Fq 'permission denied' "$evidence/privacidad-$role.txt"
 done
+
+psql_local < "$folder/SWL-V59-reversion-LAB.sql" | tee "$evidence/reversion-posterior.txt"
+psql_local -c "SELECT concat_ws(':',
+  to_regprocedure('public.swl_v59_event_fielding(uuid,bigint)') IS NULL,
+  to_regprocedure('public.swl_v57_spectator_box_source(uuid)') IS NOT NULL,
+  (SELECT count(*) FROM public.swl_game_events),
+  (SELECT count(*) FROM swl_private.v59_fielding_event),
+  has_table_privilege('authenticated','swl_private.v59_fielding_event','SELECT'));"   | tee -a "$evidence/reversion-posterior.txt"
+grep -Fxq 't:t:1:1:f' "$evidence/reversion-posterior.txt"
