@@ -2536,14 +2536,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         challenges.add(item);
       }
     }
-    int byScheduled(Map<String, dynamic> left, Map<String, dynamic> right) {
-      final a = DateTime.tryParse('${left['scheduled_at']}');
-      final b = DateTime.tryParse('${right['scheduled_at']}');
-      if (a == null) return b == null ? 0 : 1;
-      return b == null ? -1 : a.compareTo(b);
-    }
-    upcoming.sort(byScheduled);
-    external.sort(byScheduled);
+    upcoming.sort(swlCompareScheduled);
+    external.sort(swlCompareScheduled);
     return Scaffold(
       backgroundColor: const Color(0xFF080D14),
       appBar: AppBar(
