@@ -32,13 +32,19 @@ BEGIN
     (reserve,'Reserva','Sintético','8','SWL-9994','CF',NULL,NULL);
   INSERT INTO swl_private.player_identity VALUES (shortstop,owner);
   INSERT INTO public.swl_live_games VALUES (
-    game,'SWL-999999','IN_PROGRESS',now(),0,1,true,NULL,6,false,
+    game,'SWL-999999','SCHEDULED',now(),0,1,true,NULL,6,false,
     home,away,other_manager,manager,0,0,0,0,0,0,'[]','[]',NULL
   );
   INSERT INTO public.swl_game_lineups VALUES
     (game,home,NULL,jsonb_build_object(shortstop::text,'SS',first_base::text,'1B'),
         NULL,jsonb_build_array(jsonb_build_object('player_id',shortstop))),
     (game,away,NULL,'{}',NULL,jsonb_build_array(jsonb_build_object('player_id',batter)));
+
+  UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=game;
+  IF NOT EXISTS (SELECT FROM swl_private.v57_participation p
+    WHERE p.game_id=game AND p.team_id=home AND p.player_id=shortstop) THEN
+    RAISE EXCEPTION 'El inicio no creó la participación defensiva';
+  END IF;
 
   PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
   BEGIN
@@ -133,6 +139,13 @@ BEGIN
       jsonb_build_array(jsonb_build_object('player_id',batter,'position','CF','putouts',1,'assist',false,'errors',0)));
     RAISE EXCEPTION 'Se admitió una posición que no estaba activa';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    UPDATE public.swl_game_lineups SET defensive_positions=jsonb_build_object(first_base::text,'CF')
+      WHERE game_id=game AND team_id=away;
+    RAISE EXCEPTION 'Se admitió un pelotero del equipo contrario';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'PELOTERO_EN_AMBOS_EQUIPOS' THEN RAISE; END IF;
   END;
   UPDATE public.swl_game_lineups
     SET defensive_positions=jsonb_build_object(reserve::text,'CF')

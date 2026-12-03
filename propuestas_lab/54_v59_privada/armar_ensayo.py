@@ -14,6 +14,10 @@ def trigger_block(path, function, trigger):
     return source[start:end + 1]
 
 
+participation = (folder.parent / "31_sustituciones_lab" / "migracion_y_pruebas.sql").read_text(encoding="utf-8")
+participation = participation[participation.index("CREATE TABLE swl_private.v57_participation_gate"):
+                              participation.index("create function public.swl_v56_change_pitcher")]
+
 guards = [
     trigger_block("39_estabilizacion/SWL-Estabilizacion-transaccion-LAB.sql",
                   "swl_private.v57_guard_knockout_pending", "swl_private.v57_guard_knockout_pending"),
@@ -28,6 +32,7 @@ sys.stdout.write("\n".join([
     "DO $$BEGIN IF current_setting('server_version_num')::integer / 10000 <> 17 THEN RAISE EXCEPTION 'Se requiere PostgreSQL 17'; END IF; END$$;",
     (folder / "fixture.sql").read_text(encoding="utf-8"),
     baseline[start:end],
+    participation,
     *guards,
     (previous / "SWL-V59-integridad-antes.sql").read_text(encoding="utf-8"),
     candidate[:-len("COMMIT;")],
