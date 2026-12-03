@@ -77,10 +77,12 @@ DECLARE g public.swl_live_games%ROWTYPE;
 BEGIN
   g := public.swl_v56_lock_batting_turn(p_game_id,p_version);
   UPDATE public.swl_live_games
-  SET version=g.version+1, home_errors=home_errors+CASE WHEN p_action='ERROR' THEN 1 ELSE 0 END
+  SET version=g.version+1,
+      home_errors=home_errors+CASE WHEN p_action='ERROR' AND g.is_top THEN 1 ELSE 0 END,
+      away_errors=away_errors+CASE WHEN p_action='ERROR' AND NOT g.is_top THEN 1 ELSE 0 END
   WHERE id=g.id;
   INSERT INTO public.swl_game_events(game_id,version,actor_id,batting_team_id,inning,is_top,event_type,event_data)
-  VALUES(g.id,g.version+1,auth.uid(),g.away_team_id,g.inning,g.is_top,
+  VALUES(g.id,g.version+1,auth.uid(),CASE WHEN g.is_top THEN g.away_team_id ELSE g.home_team_id END,g.inning,g.is_top,
     CASE WHEN p_action='HIT_WITH_OUT' THEN 'HIT' ELSE p_action END,
     jsonb_build_object('outs_added',p_outs));
 END;

@@ -10,6 +10,7 @@ DECLARE
   shortstop uuid := '30000000-0000-0000-0000-000000000001';
   first_base uuid := '30000000-0000-0000-0000-000000000002';
   batter uuid := '30000000-0000-0000-0000-000000000003';
+  reserve uuid := '30000000-0000-0000-0000-000000000004';
   game uuid := '40000000-0000-0000-0000-000000000001';
   result jsonb;
   campaign jsonb;
@@ -27,7 +28,8 @@ BEGIN
   INSERT INTO public.players VALUES
     (shortstop,'Defensor','Sintético','7','SWL-9991','SS','2B',NULL),
     (first_base,'Primera','Sintético','3','SWL-9992','1B',NULL,NULL),
-    (batter,'Bateador','Sintético','9','SWL-9993','RF',NULL,NULL);
+    (batter,'Bateador','Sintético','9','SWL-9993','RF',NULL,NULL),
+    (reserve,'Reserva','Sintético','8','SWL-9994','CF',NULL,NULL);
   INSERT INTO swl_private.player_identity VALUES (shortstop,owner);
   INSERT INTO public.swl_live_games VALUES (
     game,'SWL-999999','IN_PROGRESS',now(),0,1,true,NULL,6,false,
@@ -98,7 +100,34 @@ BEGIN
   END;
   INSERT INTO public.swl_game_events(game_id,version,actor_id,batting_team_id,inning,is_top,event_type,event_data)
     VALUES(game,3,manager,away,1,true,'UNDO_OUT','{"reverts_version":2}');
-  UPDATE public.swl_live_games SET version=3,status='OFFICIAL' WHERE id=game;
+  UPDATE public.swl_live_games SET version=3,is_top=false WHERE id=game;
+  UPDATE public.swl_game_lineups
+    SET defensive_positions=jsonb_build_object(batter::text,'RF')
+    WHERE game_id=game AND team_id=away;
+  PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
+  BEGIN
+    PERFORM public.swl_v59_record_fielding_play(game,3,'OUT',shortstop,'{}',
+      jsonb_build_array(jsonb_build_object('player_id',batter,'position','CF','putouts',1,'assist',false,'errors',0)));
+    RAISE EXCEPTION 'Se admitió una posición que no estaba activa';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  UPDATE public.swl_game_lineups
+    SET defensive_positions=jsonb_build_object(reserve::text,'CF')
+    WHERE game_id=game AND team_id=away;
+  BEGIN
+    PERFORM public.swl_v59_record_fielding_play(game,3,'OUT',shortstop,'{}',
+      jsonb_build_array(jsonb_build_object('player_id',batter,'position','RF','putouts',1,'assist',false,'errors',0)));
+    RAISE EXCEPTION 'Se admitió al defensor retirado';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  PERFORM public.swl_v59_record_fielding_play(game,3,'OUT',shortstop,'{}',
+    jsonb_build_array(jsonb_build_object('player_id',reserve,'position','CF','putouts',1,'assist',false,'errors',0)));
+  IF NOT EXISTS (SELECT FROM public.swl_game_events e JOIN swl_private.v59_fielding_event f ON f.event_id=e.id
+    WHERE e.game_id=game AND NOT e.is_top AND e.batting_team_id=home AND e.version=4
+      AND f.credits @> jsonb_build_array(jsonb_build_object('position','CF','player_id',reserve))) THEN
+    RAISE EXCEPTION 'El crédito no siguió al equipo y posición vigentes tras la sustitución';
+  END IF;
+  UPDATE public.swl_live_games SET status='OFFICIAL' WHERE id=game;
   result := public.swl_v59_spectator_box_source(game);
   IF NOT (result->'events' @> '[{"event_type":"DOUBLE_PLAY","event_data":{"fielding_credits":[]}}]'
     AND result->'events' @> '[{"event_type":"UNDO_OUT","event_data":{"reverts_version":2}}]') THEN

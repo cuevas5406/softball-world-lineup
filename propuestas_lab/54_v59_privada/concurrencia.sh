@@ -69,3 +69,14 @@ trap - EXIT
 grep -Fxq COMMIT "$evidence/escritor-1.txt"
 psql_local -c "SELECT concat_ws(':',g.version,(SELECT count(*) FROM public.swl_game_events),(SELECT count(*) FROM swl_private.v59_fielding_event)) FROM public.swl_live_games g;"   | tee "$evidence/concurrencia.txt"
 grep -Fxq '1:1:1' "$evidence/concurrencia.txt"
+
+# Ejercer ACL reales, además de los chequeos de catálogo del ensayo.
+psql_local -c "SET ROLE anon; SELECT count(*) AS jugadas_publicas FROM public.swl_game_events WHERE NOT (event_data ? 'fielding_credits');"   | tee "$evidence/anon-publico.txt"
+grep -Fxq '1' "$evidence/anon-publico.txt"
+for role in anon authenticated; do
+  if psql_local -c "SET ROLE $role; SELECT credits FROM swl_private.v59_fielding_event;" > "$evidence/privacidad-$role.txt" 2>&1; then
+    echo 'La tabla privada permitió lectura directa' >&2
+    exit 1
+  fi
+  grep -Fq 'permission denied' "$evidence/privacidad-$role.txt"
+done
