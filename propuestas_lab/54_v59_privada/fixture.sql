@@ -109,3 +109,12 @@ ALTER TABLE public.swl_game_events ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.swl_game_events TO anon, authenticated;
 CREATE POLICY fixture_public_events ON public.swl_game_events
   FOR SELECT TO anon, authenticated USING (true);
+
+-- Dependencias mínimas para ejecutar dos triggers versionados sin LAB.
+ALTER TABLE public.swl_live_games ADD COLUMN swl_knockout_pending jsonb;
+CREATE TABLE public.team_admins (team_id uuid NOT NULL, user_id uuid NOT NULL, active boolean NOT NULL);
+CREATE TABLE public.team_managers (team_id uuid NOT NULL, user_id uuid NOT NULL);
+CREATE FUNCTION public.swl_can_manage_roster(p_team uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $fixture$
+  SELECT EXISTS (SELECT FROM public.team_admins WHERE team_id=p_team AND user_id=auth.uid() AND active)
+$fixture$;

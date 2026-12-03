@@ -33,7 +33,7 @@ BEGIN
   INSERT INTO swl_private.player_identity VALUES (shortstop,owner);
   INSERT INTO public.swl_live_games VALUES (
     game,'SWL-999999','IN_PROGRESS',now(),0,1,true,NULL,6,false,
-    home,away,other_manager,manager,0,0,0,0,0,0,'[]','[]'
+    home,away,other_manager,manager,0,0,0,0,0,0,'[]','[]',NULL
   );
   INSERT INTO public.swl_game_lineups VALUES
     (game,home,NULL,jsonb_build_object(shortstop::text,'SS',first_base::text,'1B'),
@@ -57,6 +57,29 @@ BEGIN
   IF (SELECT version FROM public.swl_live_games WHERE id=game) <> 0 OR
      EXISTS(SELECT FROM public.swl_game_events WHERE game_id=game) THEN
     RAISE EXCEPTION 'El fallo debía revertir también la jugada';
+  END IF;
+
+  INSERT INTO public.team_admins VALUES (away,manager,false);
+  BEGIN
+    PERFORM public.swl_v59_record_fielding_play(game,0,'OUT',batter,'{}',
+      jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
+    RAISE EXCEPTION 'La RPC ignoró un rol de mánager revocado';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  DELETE FROM public.team_admins WHERE team_id=away AND user_id=manager;
+  UPDATE public.swl_live_games SET swl_knockout_pending='{"fixture":true}' WHERE id=game;
+  BEGIN
+    PERFORM public.swl_v59_record_fielding_play(game,0,'OUT',batter,'{}',
+      jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
+    RAISE EXCEPTION 'La RPC ignoró un knockout pendiente';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'KNOCKOUT_DECISION_PENDING' THEN RAISE; END IF;
+  END;
+  UPDATE public.swl_live_games SET swl_knockout_pending=NULL WHERE id=game;
+  IF (SELECT version FROM public.swl_live_games WHERE id=game) <> 0
+     OR EXISTS (SELECT FROM public.swl_game_events WHERE game_id=game)
+     OR EXISTS (SELECT FROM swl_private.v59_fielding_event) THEN
+    RAISE EXCEPTION 'Un bloqueo del motor dejó cambios deportivos';
   END IF;
 
   result := public.swl_v59_record_fielding_play(game,0,'ERROR',batter,'{}',
