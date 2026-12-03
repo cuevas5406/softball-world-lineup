@@ -107,3 +107,12 @@ No se ejecutó SQL ni se generó APK durante esta consolidación. Los conteos hi
 ## V5.9 en desarrollo
 
 La rama `pruebas-de-V5.9` continúa desde `c8d205d`. [Auditoría, cambios y pendientes de V5.9](SWL-V59-AUDITORIA.md).
+
+## V5.9 LAB — entrega firmada del 3 de diciembre de 2026
+
+La ejecución [55 de GitHub Actions](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47165467380) del commit `c4647a575de6278b252941f602fd47ba4e76215d` terminó correctamente. Pasaron 278 pruebas Flutter y 88 contratos Python. Analyze informó 53 avisos informativos de deprecación. El workflow validó el almacén LAB, firmó la APK y comprobó su certificado SHA-256 contra la variable de GitHub. El logo se conservó y la comparación no encontró gráficos cambiados ni faltantes.
+
+- [APK LAB 5.9.0 (versionCode 3)](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47165467380/artifacts/15757410380) y [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47165467380/artifacts/15754403597).
+- La APK pasó de 70.646.445 bytes en V5.8 a 71.121.801 bytes en V5.9. El aumento es de 475.356 bytes (0,673 %).
+- En Android 15, la bienvenida abrió sin red en instalación limpia y tras actualizar desde una copia de V5.8 firmada para el ensayo con el certificado LAB permanente. La APK original de V5.8 usa otro certificado. La actualización sobre una instalación existente depende del certificado instalado. [Comparación, capturas y Logcat](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47165467380/artifacts/15757060696).
+- La instalación de la migración y la conservación de los datos históricos constan en [Validación del motor](SWL-V59-VALIDACION-MOTOR.md). Quedan pendientes las pruebas físicas en teléfono y tablet, incluidas sincronización, anotación, permisos por rol, cierre y exportaciones, antes de iniciar el [piloto con equipos reales](SWL-V59-PILOTO-EQUIPOS.md).
