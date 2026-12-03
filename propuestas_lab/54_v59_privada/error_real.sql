@@ -34,7 +34,7 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   IF (SELECT version FROM public.swl_live_games WHERE id=game) <> 0
-    OR EXISTS (SELECT FROM public.swl_game_events)
+    OR EXISTS (SELECT FROM public.swl_game_events WHERE game_id=game)
     OR EXISTS (SELECT FROM public.swl_v56_pitching_events)
     OR EXISTS (SELECT FROM swl_private.v59_fielding_event) THEN
     RAISE EXCEPTION 'La anotación real dejó efectos parciales';
