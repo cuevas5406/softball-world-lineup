@@ -51,14 +51,42 @@ BEGIN
       AND f.credits @> jsonb_build_array(jsonb_build_object('player_id',shortstop,'assist',true))) THEN
     RAISE EXCEPTION 'El out en home no produjo el out y la asistencia esperados';
   END IF;
+  UPDATE public.swl_game_batting_turns SET next_order=1 WHERE game_id=game AND team_id=away;
+  UPDATE public.swl_live_games SET bases_state='{"first":true,"second":false,"third":false}',
+    swl_base_players=ARRAY[runner,NULL,NULL]::uuid[] WHERE id=game;
+  INSERT INTO public.swl_v56_runner_identity(game_id,game_version,first_player_id) VALUES(game,3,runner);
+  PERFORM public.swl_v59_record_fielding_play(game,3,'DOUBLE_PLAY',batter,
+    '{"source":1}',jsonb_build_array(
+      jsonb_build_object('player_id',shortstop,'position','SS','putouts',1,'assist',true,'errors',0),
+      jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=4 AND NOT is_top AND outs=0)
+    OR NOT EXISTS (SELECT FROM public.swl_v56_pitching_events WHERE game_id=game AND version=4
+      AND pitcher_id=shortstop AND outs=2)
+    OR NOT EXISTS (SELECT FROM swl_private.v57_dp_undo_state WHERE game_id=game AND version=4)
+    OR jsonb_array_length(swl_private.v59_visible_fielding(
+      (SELECT id FROM public.swl_game_events WHERE game_id=game AND version=4),game)) <> 2 THEN
+    RAISE EXCEPTION 'El doble play no cerró la media entrada con los outs y el snapshot esperados';
+  END IF;
+  PERFORM public.swl_v57_undo_last_out(game,4);
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=5
+      AND is_top AND outs=1 AND swl_base_players[1]=runner)
+    OR EXISTS (SELECT FROM public.swl_v56_pitching_events WHERE game_id=game AND version=4)
+    OR NOT EXISTS (SELECT FROM public.swl_v56_runner_identity WHERE game_id=game AND game_version=5 AND first_player_id=runner)
+    OR NOT EXISTS (SELECT FROM public.swl_game_events WHERE game_id=game AND version=5
+      AND event_type='UNDO_OUT' AND event_data->>'reverts_version'='4')
+    OR swl_private.v59_visible_fielding(
+      (SELECT id FROM public.swl_game_events WHERE game_id=game AND version=4),game) <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'Deshacer no restauró el estado previo o siguió proyectando el crédito del doble play';
+  END IF;
+
   -- El cierre se origina en una jugada real de la baja, no en una llamada directa al cierre.
   PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
   UPDATE public.swl_live_games SET inning=6,is_top=false,outs=0,home_runs=1,
     home_innings='[1,0,0,0,0]',away_innings='[1,0,0,0,0,0]',
     bases_state='{"first":false,"second":false,"third":true}',
     swl_base_players=ARRAY[NULL,NULL,runner]::uuid[] WHERE id=game;
-  PERFORM public.swl_v56_special_play(game,3,'RUNNER_MOVE',NULL,'{"source":3,"destination":0}');
-  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND home_team_id=home AND version=4
+  PERFORM public.swl_v56_special_play(game,5,'RUNNER_MOVE',NULL,'{"source":3,"destination":0}');
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND home_team_id=home AND version=6
     AND home_runs=2 AND home_innings='[1,0,0,0,0,1]' AND status='FINAL'
     AND swl_finish_reason='Final reglamentario') THEN
     RAISE EXCEPTION 'La carrera de la victoria no cerró el juego';

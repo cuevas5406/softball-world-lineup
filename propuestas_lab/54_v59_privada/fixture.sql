@@ -98,9 +98,9 @@ CREATE POLICY fixture_public_events ON public.swl_game_events
 ALTER TABLE public.swl_live_games ADD COLUMN swl_knockout_pending jsonb;
 CREATE TABLE public.team_admins (team_id uuid NOT NULL, user_id uuid NOT NULL, active boolean NOT NULL);
 CREATE TABLE public.team_managers (team_id uuid NOT NULL, user_id uuid NOT NULL);
-CREATE FUNCTION public.swl_can_manage_roster(p_team uuid) RETURNS boolean
+CREATE FUNCTION public.swl_can_manage_roster(p_team_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path='' AS $fixture$
-  SELECT EXISTS (SELECT FROM public.team_admins WHERE team_id=p_team AND user_id=auth.uid() AND active)
+  SELECT EXISTS (SELECT FROM public.team_admins WHERE team_id=p_team_id AND user_id=auth.uid() AND active)
 $fixture$;
 
 ALTER TABLE public.swl_live_games ADD COLUMN bases_state jsonb;
