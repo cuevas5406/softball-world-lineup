@@ -88,6 +88,7 @@ real_error = [
     "ALTER TABLE public.swl_v56_runner_identity ENABLE ROW LEVEL SECURITY;",
     (folder / "corredores_real.sql").read_text(encoding="utf-8"),
     "ROLLBACK TO SAVEPOINT swl_real_runner;",
+    (folder / "cierre_por_jugada.sql").read_text(encoding="utf-8"),
     (folder / "error_real.sql").read_text(encoding="utf-8"),
     "ROLLBACK TO SAVEPOINT swl_versioned_error;",
 ]
