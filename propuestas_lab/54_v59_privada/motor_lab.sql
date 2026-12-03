@@ -488,7 +488,7 @@ BEGIN
  END IF;
 END $function$;
 
--- LAB PostgreSQL 17.11 | trigger de identidad | md5(prosrc) c367c92c1b2b82c2d4986fb23bb8f891
+-- LAB PostgreSQL 17.11 | swl_v56_sync_runner_identity_version() | md5(prosrc) c367c92c1b2b82c2d4986fb23bb8f891
 CREATE OR REPLACE FUNCTION public.swl_v56_sync_runner_identity_version()
  RETURNS trigger
  LANGUAGE plpgsql

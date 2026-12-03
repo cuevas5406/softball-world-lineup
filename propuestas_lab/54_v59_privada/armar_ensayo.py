@@ -45,6 +45,15 @@ def versioned_function(relative, name, expected_md5=None):
 regression = (folder / "regresion.sql").read_text(encoding="utf-8")
 declarations = regression.split("DECLARE\n", 1)[1].split("BEGIN\n", 1)[0]
 seed_rows = regression.split("  INSERT INTO auth.users", 1)[1].split("  PERFORM set_config", 1)[0]
+lab_functions = (folder / "motor_lab.sql").read_text(encoding="utf-8")
+lab_fingerprints = re.findall(
+    r"^-- LAB PostgreSQL 17\.11 \| ([a-z0-9_.]+\([^)]*\)) \| md5\(prosrc\) ([0-9a-f]{32})$",
+    lab_functions, re.MULTILINE)
+lab_checks = "\n".join(
+    f"IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('{signature}')) "
+    f"IS DISTINCT FROM '{digest}' THEN RAISE EXCEPTION 'Huella distinta: {signature}'; END IF;"
+    for signature, digest in lab_fingerprints
+)
 real_error = [
     "SAVEPOINT swl_versioned_error;",
     "ALTER TABLE public.swl_live_games ADD COLUMN outs integer DEFAULT 0, ADD COLUMN balls integer DEFAULT 0, ADD COLUMN strikes integer DEFAULT 0, ADD COLUMN swl_base_players uuid[], ADD COLUMN swl_ghost_player uuid, ADD COLUMN updated_at timestamptz, ADD COLUMN swl_super_margin integer DEFAULT 15, ADD COLUMN swl_knockout_margin integer DEFAULT 10, ADD COLUMN swl_knockout_mode text DEFAULT 'AUTO', ADD COLUMN swl_knockout_waived_through integer DEFAULT 0, ADD COLUMN swl_finish_requested_by uuid, ADD COLUMN swl_final_half_completed boolean;",
@@ -63,7 +72,8 @@ real_error = [
     "CREATE TABLE public.rosters(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid NOT NULL REFERENCES public.teams(id), player_id uuid NOT NULL REFERENCES public.players(id), removed_at timestamptz);",
     "ALTER TABLE public.swl_v56_pitcher_changes ADD COLUMN innings_number integer, ADD COLUMN actor_id uuid, ADD COLUMN created_at timestamptz DEFAULT now();",
     "DROP FUNCTION public.swl_v57_double_play(uuid,bigint,integer);",
-    (folder / "motor_lab.sql").read_text(encoding="utf-8"),
+    lab_functions,
+    f"DO $hashes$ BEGIN {lab_checks} END; $hashes$;",
     "DO $seed$\nDECLARE\n" + declarations + "BEGIN\n  INSERT INTO auth.users" + seed_rows + "END;\n$seed$;",
     "SAVEPOINT swl_real_runner;",
     "DROP TABLE public.swl_v56_runner_identity;",

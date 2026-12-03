@@ -10,6 +10,7 @@ DECLARE
   batter uuid := '30000000-0000-0000-0000-000000000003';
   shortstop uuid := '30000000-0000-0000-0000-000000000001';
   reserve uuid := '60000000-0000-0000-0000-000000000008';
+  box_score jsonb;
   first_base uuid := '30000000-0000-0000-0000-000000000002';
 BEGIN
   INSERT INTO public.players(id,first_name,last_name)
@@ -119,6 +120,18 @@ BEGIN
     AND home_runs=2 AND home_innings='[1,0,0,0,0,1]' AND status='FINAL'
     AND swl_finish_reason='Final reglamentario') THEN
     RAISE EXCEPTION 'La carrera de la victoria no cerró el juego';
+  END IF;
+  box_score := public.swl_v59_spectator_box_source(game);
+  IF box_score IS NULL
+    OR NOT (box_score->'events' @> '[
+      {"version":2,"event_type":"ERROR","event_data":{"runs":1}},
+      {"version":4,"event_type":"DOUBLE_PLAY","event_data":{"fielding_credits":[]}},
+      {"version":5,"event_type":"UNDO_OUT","event_data":{"reverts_version":4}},
+      {"version":6,"event_type":"SUBSTITUTION"},
+      {"version":8,"event_type":"RUNNER_MOVE","event_data":{"runs":1}}]')
+    OR NOT (box_score->'changes' @> jsonb_build_array(jsonb_build_object('version',7,'new_pitcher_id',first_base)))
+    OR box_score->'pitches' @> '[{"version":4}]' THEN
+    RAISE EXCEPTION 'El Box Score no concuerda con las jugadas, el relevo y la reversión';
   END IF;
 END;
 $runner_play$;
