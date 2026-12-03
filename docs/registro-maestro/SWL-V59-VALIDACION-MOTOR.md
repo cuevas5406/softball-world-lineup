@@ -52,3 +52,64 @@ La instalación en LAB y la disponibilidad de sus RPC siguen sujetas a autorizac
 El ensayo final del commit `bfb67e0` añadió el doble play avanzado por tiempo con carrera, la reversión de esa carrera y el hit con out de corredor. GitHub Actions verificó esos casos, el bloqueo concurrente (una versión, una jugada y un crédito) y la reversión posterior con el evento y el crédito privado conservados. [Evidencia final](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47094686060/artifacts/15712786891). El [paquete de instalación](../../propuestas_lab/54_v59_privada/README.md) contiene la solicitud única, el plan de control, la reversión y los riesgos residuales.
 
 [ZIP del corte verificado en Flutter](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47094686242/artifacts/15713305683).
+
+## Instalación controlada en LAB
+
+El 3 de diciembre de 2026 se instaló el candidato autorizado del commit `bfb67e0d68f28d13f4d1f087186b558599c0df74` en `wgeziptdoabyicufnrfk`, PostgreSQL 17.11. SHA-256 comprobado contra el archivo de GitHub: `371fe498b510f127b973b45daac5d8c8658513089e654c33a263638f59811835`.
+
+- Los cuerpos de las 19 funciones contrastadas y de los cuatro guardas adicionales coincidieron con el ensayo. Se registraron la definición, propietario y ACL de 22 funciones existentes y el inventario del esquema, restricciones, triggers, ACL y políticas de las 36 tablas de la línea base. La huella de ese inventario fue `237c0e7059a9c78765dd5d258dbe83eb` antes y después.
+- Se ejecutó el cuerpo autorizado dentro de su transacción, con controles automáticos antes de la primera modificación y antes del `COMMIT`. El resultado fue `SWL_V59_CONTROLES_PRE_COMMIT_APROBADOS`. Una transacción de solo lectura posterior confirmó la persistencia de las funciones y tablas nuevas. El instalador de reversión posterior sigue disponible y su ejecución requiere autorización independiente.
+- Se verificaron las ocho RPC públicas V5.9 (`swl_v59_event_fielding`, `swl_v59_spectator_box_source`, `swl_v59_record_fielding_play`, `swl_v59_set_public_player`, `swl_v59_public_players`, `swl_v59_public_player_stats_page`, `swl_v59_sponsor_campaigns`, `swl_v59_manage_sponsor`). Tienen EXECUTE para `authenticated`, con los controles de identidad y permisos de cada función. `anon` y `service_role` carecen de EXECUTE. Los dos auxiliares privados carecen de EXECUTE directo para los tres roles.
+- Las cuatro tablas V5.9 tienen RLS activo, ninguna política de acceso directo y ACL exclusiva del propietario. Quedaron vacías. Se comprobó adicionalmente con rol `authenticated` sin identidad que las proyecciones devolvieron cero perfiles y campañas, ningún Box Score y ningún crédito. Consentimiento, revocación y campañas con identidad fueron ejercitados en el ensayo aislado. Queda pendiente su verificación funcional con las cuentas del piloto.
+
+### Recuentos agregados de LAB
+
+| Tabla de la línea base | Antes | Después |
+| --- | ---: | ---: |
+| `auth.identities` | 3 | 3 |
+| `auth.sessions` | 103 | 103 |
+| `auth.users` | 3 | 3 |
+| `public.players` | 33 | 33 |
+| `public.profiles` | 3 | 3 |
+| `public.rosters` | 35 | 35 |
+| `public.swl_game_batting_turns` | 18 | 18 |
+| `public.swl_game_events` | 489 | 489 |
+| `public.swl_game_lineups` | 20 | 20 |
+| `public.swl_live_games` | 18 | 18 |
+| `public.swl_player_code_aliases` | 3 | 3 |
+| `public.swl_push_devices` | 2 | 2 |
+| `public.swl_push_outbox` | 9 | 9 |
+| `public.swl_roster_history` | 19 | 19 |
+| `public.swl_v56_challenges` | 6 | 6 |
+| `public.swl_v56_match_decisions` | 23 | 23 |
+| `public.swl_v56_pitcher_changes` | 3 | 3 |
+| `public.swl_v56_pitching_events` | 264 | 264 |
+| `public.swl_v56_runner_identity` | 0 | 0 |
+| `public.swl_v57_cancel_decisions` | 4 | 4 |
+| `public.swl_v57_team_settings_data` | 1 | 1 |
+| `public.team_admin_audit` | 2 | 2 |
+| `public.team_admin_requests` | 0 | 0 |
+| `public.team_admins` | 2 | 2 |
+| `public.team_managers` | 0 | 0 |
+| `public.teams` | 2 | 2 |
+| `swl_private.player_identity` | 1 | 1 |
+| `swl_private.player_invitation` | 0 | 0 |
+| `swl_private.player_link_audit` | 1 | 1 |
+| `swl_private.team_owner` | 0 | 0 |
+| `swl_private.v57_cl_capture` | 3 | 3 |
+| `swl_private.v57_cl_destinations` | 0 | 0 |
+| `swl_private.v57_dp_undo_state` | 5 | 5 |
+| `swl_private.v57_knockout_audit` | 6 | 6 |
+| `swl_private.v57_participation` | 88 | 88 |
+| `swl_private.v57_participation_gate` | 1 | 1 |
+
+| Secuencia | Antes | Después |
+| --- | ---: | ---: |
+| `auth.refresh_tokens_id_seq` | 272 | 272 |
+| `public.swl_game_events_id_seq` | 784 | 784 |
+| `public.swl_player_code_seq` | 33 | 33 |
+| `public.swl_v56_match_decisions_id_seq` | 55 | 55 |
+| `public.swl_v57_team_code_seq` | 100001 | 100001 |
+| `public.team_admin_audit_id_seq` | 2 | 2 |
+
+Flutter conserva el corte `bfb67e0`: 278 pruebas Flutter y 88 contratos Python aprobados en CI, con 53 hallazgos de Analyze. Se volvieron a ejecutar los 88 contratos y se comparó byte por byte el logo con V5.8. El bundle interno y el ZIP están disponibles. Para la APK consolidada quedan la firma permanente LAB y la comprobación física de arranque, instalación, actualización y tamaño. El piloto cubrirá sincronización entre dispositivos, firma del acta y permisos por rol.
