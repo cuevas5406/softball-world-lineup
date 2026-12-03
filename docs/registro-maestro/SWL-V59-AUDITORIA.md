@@ -96,3 +96,18 @@ El resultado de 746e3e0 contenía 53 avisos de deprecación y 5 advertencias. Se
 Se extendieron los estados discretos de carga al perfil vinculado, marcador de Fanático, roster activo y filtros de estadísticas. Se mantienen los controles de reintento y se evita presentar resultados parciales bajo un filtro nuevo.
 
 La ejecución [47006819035](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47006819035) de `c641950` aprobó 276 pruebas Flutter y 88 contratos Python. Analyze bajó de 58 a 53 avisos, todos de deprecación. El ZIP interno pasó la verificación de integridad. La compilación APK se detuvo por ausencia de `SWL_LAB_SIGNING_KEYSTORE_BASE64`. El asistente se probó con una clave desechable, GitHub simulado y dos invocaciones. Confirmó huella idéntica y respaldo byte a byte. La provisión real y el ensayo SQL siguen pendientes.
+
+## Ejecución del ensayo aislado y autorización LAB
+
+La ejecución [47011284997](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47011284997) verificó la huella autorizada y llegó al punto de retorno. PostgreSQL 16 rechazó la referencia ambigua a `event_type` en la RPC defensiva. `ON_ERROR_STOP` detuvo el ensayo y el cierre de conexión revirtió la transacción. No se ejecutaron los controles explícitos posteriores al rollback. La interfaz de Actions mostró éxito porque `tee` ocultó el código de PostgreSQL. La corrección usa Bash con `pipefail`, captura stderr y exige el marcador de integridad al final. El borrador corregido y el nuevo ensamblado deben volver a autorizarse antes de ejecutarlos.
+
+Se preparó una [consulta LAB de solo lectura](../../propuestas_lab/53_v59/SWL-V59-preflight-LAB-solo-lectura.sql) para contrastar firmas, tipos, ACL, ausencia de objetos nuevos y la huella de Box Score. Su ejecución queda pendiente del ensayo corregido y de autorización separada. Cualquier instalación se presentará en un archivo nuevo con SHA-256 y reversión. Ninguna consulta fue ejecutada contra Supabase.
+
+### Aprovisionamiento LAB desde Windows
+
+1. Abrir Ubuntu en WSL con Java (keytool), Git, GitHub CLI y las utilidades GNU. Autenticarse con `gh auth login` con la cuenta que administra el repositorio.
+2. Crear un directorio privado fuera del repositorio y otro en una unidad cifrada de respaldo. Usar la ruta real montada en WSL para el segundo.
+3. Desde esos archivos de trabajo o una copia del repositorio, ejecutar `bash scripts/swl_provision_lab_signing.sh "$HOME/.swl-lab" "/mnt/e/SWL-LAB-respaldo"`, ajustando el segundo argumento. Introducir la contraseña solo en la consola cuando el asistente la solicite. Conservarla en el gestor de contraseñas.
+4. El asistente comprueba la copia, carga cuatro secretos LAB y fija la huella pública. En GitHub Actions, volver a ejecutar el último workflow de la rama `pruebas-de-V5.9`. No cambiar la firma Oficial.
+
+Huellas del corte corregido pendiente de autorización. Borrador `68c62ee5a6e779568d70dda567227b1754ebd6046b63c7baa3436f11c830dbed`. Ensayo sintético completo `7ddcbfc920376fddb45ebf4e1b6544c7c1b886e180be92b32f65dba6cd75c0f9`. Consulta LAB de solo lectura `8ed165621623e5702a0b2417632b20ca247dcdb57dea1acb9b786bb920f5325d`.

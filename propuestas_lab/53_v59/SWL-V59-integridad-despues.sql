@@ -18,3 +18,5 @@ BEGIN
   END IF;
 END;
 $integrity$;
+
+SELECT 'SWL_V59_ROLLBACK_VERIFIED';

@@ -20,7 +20,7 @@ DECLARE
   putouts integer := 0;
   errors integer := 0;
   actual_outs integer;
-  event_type text := p_action;
+  expected_event_type text := p_action;
   actor uuid := auth.uid();
 BEGIN
   IF actor IS NULL THEN
@@ -99,7 +99,7 @@ BEGIN
         PERFORM public.swl_v57_defensive_error(g.id,g.version,p_action,p_batter_id,p_data);
       END IF;
     WHEN 'HIT_WITH_OUT' THEN
-      event_type := 'HIT';
+      expected_event_type := 'HIT';
       PERFORM public.swl_v57_batted_ball(g.id,g.version,p_action,p_batter_id,p_data);
     ELSE
       PERFORM public.swl_v56_special_play(g.id,g.version,p_action,p_batter_id,p_data);
@@ -107,10 +107,10 @@ BEGIN
 
   SELECT e.* INTO STRICT event FROM public.swl_game_events e
     WHERE e.game_id=g.id AND e.version=g.version+1 AND e.actor_id=actor
-      AND e.event_type::text=event_type FOR UPDATE;
+      AND e.event_type::text=expected_event_type FOR UPDATE;
   actual_outs := coalesce((event.event_data->>'outs_added')::integer,
     (event.event_data->>'outs')::integer,
-    CASE event_type WHEN 'DOUBLE_PLAY' THEN 2 WHEN 'OUT' THEN 1
+    CASE expected_event_type WHEN 'DOUBLE_PLAY' THEN 2 WHEN 'OUT' THEN 1
       WHEN 'RUNNER_OUT' THEN 1 WHEN 'SACRIFICE_FLY' THEN 1 ELSE 0 END);
   IF putouts > actual_outs OR
     (actual_outs = 0 AND EXISTS (

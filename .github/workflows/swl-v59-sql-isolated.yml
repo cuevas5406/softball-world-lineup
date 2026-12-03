@@ -1,9 +1,6 @@
 name: SWL V5.9 - contrato SQL sintético
 on:
-  push:
-    branches: [pruebas-de-V5.9]
-    paths:
-      - '.github/workflows/swl-v59-sql-isolated.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -23,15 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Comprobar transacción en PostgreSQL sintético
+        shell: bash
         env:
           FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           mkdir -p evidencia-sql
           python3 propuestas_lab/53_v59/armar_ensayo.py > evidencia-sql/ensayo.sql
           sha256sum propuestas_lab/53_v59/*.sql | tee evidencia-sql/sha256.txt
-          printf '%s  %s\n' cc92fa918da2147ce3dd12186a2906b1238fff4eae6f75f6edfd53a8806870d8 evidencia-sql/ensayo.sql | sha256sum -c -
-          docker exec -i "$FIXTURE_CONTAINER" psql --no-psqlrc --username=postgres --dbname=swl_v59_isolated \
-            < evidencia-sql/ensayo.sql | tee evidencia-sql/resultado.txt
+          printf '%s  %s\n' 7ddcbfc920376fddb45ebf4e1b6544c7c1b886e180be92b32f65dba6cd75c0f9 evidencia-sql/ensayo.sql | sha256sum -c -
+          docker exec -i "$FIXTURE_CONTAINER" psql -At --no-psqlrc --username=postgres --dbname=swl_v59_isolated \
+            < evidencia-sql/ensayo.sql 2>&1 | tee evidencia-sql/resultado.txt
+          grep -Fxq 'SWL_V59_ROLLBACK_VERIFIED' evidencia-sql/resultado.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
