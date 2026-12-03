@@ -46,6 +46,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 46800153479 --name SWL-V58-LAB-APK --dir previous
+      - name: Registrar certificado y tamaño de la APK LAB V5.8
+        run: |
+          mkdir -p entrega
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$apksigner" verify --print-certs previous/app-release.apk > entrega/certificado-lab-v58.txt
+          stat -c %s previous/app-release.apk > entrega/tamano-lab-v58-bytes.txt
       - name: Comparar recursos del bundle interno con V5.8
         run: |
           mkdir -p entrega
@@ -104,12 +110,18 @@ jobs:
           printf '%s' "$LAB_KEYSTORE_BASE64" | base64 --decode > "$SWL_LAB_SIGNING_STORE"
           unset LAB_KEYSTORE_BASE64
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$apksigner" sign --ks "$SWL_LAB_SIGNING_STORE" \
-            --ks-key-alias "$SWL_LAB_SIGNING_KEY_ALIAS" \
-            --ks-pass env:SWL_LAB_SIGNING_STORE_PASSWORD \
-            --key-pass env:SWL_LAB_SIGNING_KEY_PASSWORD \
-            --out previous/compatible.apk previous/app-release.apk
-          bash scripts/swl_verify_lab_signature.sh previous/compatible.apk "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner"
+          expected=${SWL_LAB_SIGNING_CERT_SHA256,,}
+          expected=${expected//:/}
+          original=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' entrega/certificado-lab-v58.txt | sort -u)
+          if [[ "$original" != "$expected" ]]; then
+            # Only prepare an emulator fixture when the original certificate differs.
+            "$apksigner" sign --ks "$SWL_LAB_SIGNING_STORE" \
+              --ks-key-alias "$SWL_LAB_SIGNING_KEY_ALIAS" \
+              --ks-pass env:SWL_LAB_SIGNING_STORE_PASSWORD \
+              --key-pass env:SWL_LAB_SIGNING_KEY_PASSWORD \
+              --out previous/compatible.apk previous/app-release.apk
+            bash scripts/swl_verify_lab_signature.sh previous/compatible.apk "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner"
+          fi
           chmod +x android/gradlew
           flutter build apk --no-pub --release --build-name=5.9.0 --build-number=3 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
