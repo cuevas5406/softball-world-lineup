@@ -11,6 +11,7 @@ DECLARE
   shortstop uuid := '30000000-0000-0000-0000-000000000001';
   reserve uuid := '60000000-0000-0000-0000-000000000008';
   box_score jsonb;
+  stats_page jsonb;
   first_base uuid := '30000000-0000-0000-0000-000000000002';
 BEGIN
   INSERT INTO public.players(id,first_name,last_name)
@@ -132,6 +133,19 @@ BEGIN
     OR NOT (box_score->'changes' @> jsonb_build_array(jsonb_build_object('version',7,'new_pitcher_id',first_base)))
     OR box_score->'pitches' @> '[{"version":4}]' THEN
     RAISE EXCEPTION 'El Box Score no concuerda con las jugadas, el relevo y la reversión';
+  END IF;
+
+  -- Seed approval as an official result. This does not exercise the signing RPC.
+  UPDATE public.swl_live_games SET status='OFFICIAL' WHERE id=game;
+  PERFORM set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',true);
+  PERFORM public.swl_v59_set_public_player(true);
+  PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
+  stats_page := public.swl_v59_public_player_stats_page(shortstop,p_represented_team_id=>home);
+  IF NOT (stats_page->'games' @> jsonb_build_array(jsonb_build_object(
+      'game',jsonb_build_object('id',game), 'pitches','[{"version":3,"outs":1}]'::jsonb,
+      'events','[{"version":3,"event_data":{"fielding_credits":[{"assist":true}]}}]'::jsonb)))
+    OR public.swl_v59_public_player_stats_page(shortstop,p_represented_team_id=>away)->'games' <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'El historial estadístico no conservó el crédito válido o mezcló equipos';
   END IF;
 END;
 $runner_play$;
