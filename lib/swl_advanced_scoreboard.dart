@@ -500,11 +500,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               .order('version', ascending: true).order('id', ascending: true).range(offset, offset + size - 1)
               .timeout(const Duration(seconds: 8));
           events.addAll(page);
-          if (page.length < size || !mounted) {
-            return await swlReadPrivateFielding(
-              Supabase.instance.client, live.gameId, live.version, events,
-            );
-          }
+          if (page.length < size || !mounted) return events;
         }
       } catch (_) {
         _eventReads.remove(key);
@@ -528,7 +524,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     _historyLoading = true;
     try {
       final client = Supabase.instance.client;
-      final events = (await _readLiveEvents(live)).where(swlIsHistoryPlay).toList();
+      final publicEvents = await _readLiveEvents(live);
+      if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
+      // Consent can change without a new game version. Only cache public rows.
+      final events = (await swlReadPrivateFielding(
+        client, live.gameId, live.version, publicEvents,
+      )).where(swlIsHistoryPlay).toList();
       const size = 250;
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // La RPC de pitcheo registra su bitácora aparte del historial de bateo.

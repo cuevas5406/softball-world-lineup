@@ -17,7 +17,12 @@ Future<List<Map<String, dynamic>>> swlReadPrivateFielding(
       // The public play history is still useful when the credit projection is unavailable.
     }
   }
-  return [
+  return swlMergePrivateFielding(events, credits);
+}
+
+List<Map<String, dynamic>> swlMergePrivateFielding(
+  List<Map<String, dynamic>> events, Map<dynamic, dynamic> credits,
+) => [
     for (final event in events)
       if (event['event_data'] case final Map data)
         {
@@ -32,4 +37,3 @@ Future<List<Map<String, dynamic>>> swlReadPrivateFielding(
       else
         event,
   ];
-}
