@@ -41,6 +41,8 @@ BEGIN
     (game,away,NULL,'{}',NULL,jsonb_build_array(jsonb_build_object('player_id',batter)));
 
   UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=game;
+  INSERT INTO public.team_admins VALUES (away,manager,true),(home,other_manager,true);
+  INSERT INTO public.swl_v56_runner_identity VALUES (game,1,0);
   IF NOT EXISTS (SELECT FROM swl_private.v57_participation p
     WHERE p.game_id=game AND p.team_id=home AND p.player_id=shortstop) THEN
     RAISE EXCEPTION 'El inicio no creó la participación defensiva';
@@ -65,14 +67,14 @@ BEGIN
     RAISE EXCEPTION 'El fallo debía revertir también la jugada';
   END IF;
 
-  INSERT INTO public.team_admins VALUES (away,manager,false);
+  UPDATE public.team_admins SET active=false WHERE team_id=away AND user_id=manager;
   BEGIN
     PERFORM public.swl_v59_record_fielding_play(game,0,'OUT',batter,'{}',
       jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
     RAISE EXCEPTION 'La RPC ignoró un rol de mánager revocado';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  DELETE FROM public.team_admins WHERE team_id=away AND user_id=manager;
+  UPDATE public.team_admins SET active=true WHERE team_id=away AND user_id=manager;
   UPDATE public.swl_live_games SET swl_knockout_pending='{"fixture":true}' WHERE id=game;
   BEGIN
     PERFORM public.swl_v59_record_fielding_play(game,0,'OUT',batter,'{}',
@@ -125,11 +127,19 @@ BEGIN
     PERFORM public.swl_v59_record_fielding_play(game,1,'OUT',batter,'{}',
       jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
     RAISE EXCEPTION 'El segundo dispositivo pudo reutilizar una versión anterior';
-  EXCEPTION WHEN serialization_failure THEN NULL;
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'El partido o la versión cambió antes de anotar.' THEN RAISE; END IF;
   END;
   INSERT INTO public.swl_game_events(game_id,version,actor_id,batting_team_id,inning,is_top,event_type,event_data)
     VALUES(game,3,manager,away,1,true,'UNDO_OUT','{"reverts_version":2}');
+  IF NOT EXISTS (SELECT FROM public.swl_v56_runner_identity r
+    WHERE r.game_id=game AND r.base=1 AND r.game_version=2) THEN
+    RAISE EXCEPTION 'El trigger no sincronizó el corredor con la jugada';
+  END IF;
   UPDATE public.swl_live_games SET version=3,is_top=false WHERE id=game;
+  IF EXISTS (SELECT FROM public.swl_v56_runner_identity r WHERE r.game_id=game) THEN
+    RAISE EXCEPTION 'El trigger conservó un corredor tras el cambio de mitad';
+  END IF;
   UPDATE public.swl_game_lineups
     SET defensive_positions=jsonb_build_object(batter::text,'RF')
     WHERE game_id=game AND team_id=away;

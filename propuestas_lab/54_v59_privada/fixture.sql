@@ -53,22 +53,6 @@ CREATE TABLE public.swl_v56_pitching_events (
   hits integer, walks integer, strikes_out integer
 );
 
-CREATE FUNCTION public.swl_v56_lock_batting_turn(p_game_id uuid, p_expected_version bigint)
-RETURNS public.swl_live_games LANGUAGE plpgsql SET search_path='' AS $fixture$
-DECLARE g public.swl_live_games%ROWTYPE;
-BEGIN
-  SELECT * INTO STRICT g FROM public.swl_live_games WHERE id=p_game_id FOR UPDATE;
-  IF auth.uid() IS DISTINCT FROM (CASE WHEN g.is_top THEN g.away_manager_id ELSE g.home_manager_id END)
-      OR auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'FIXTURE_WRONG_MANAGER' USING ERRCODE='42501';
-  END IF;
-  IF g.version <> p_expected_version OR g.status <> 'IN_PROGRESS' THEN
-    RAISE EXCEPTION 'FIXTURE_STALE_SCORE' USING ERRCODE='40001';
-  END IF;
-  RETURN g;
-END;
-$fixture$;
-
 -- Dobles del motor. Simulan su contrato de versión, inserción y crédito
 -- colectivo. Las reglas completas se verifican por separado con las RPC reales.
 CREATE FUNCTION swl_private.fixture_play(p_game_id uuid,p_version bigint,p_action text,p_outs integer)
@@ -118,3 +102,11 @@ CREATE FUNCTION public.swl_can_manage_roster(p_team uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path='' AS $fixture$
   SELECT EXISTS (SELECT FROM public.team_admins WHERE team_id=p_team AND user_id=auth.uid() AND active)
 $fixture$;
+
+ALTER TABLE public.swl_live_games ADD COLUMN bases_state jsonb;
+CREATE TABLE public.swl_v56_runner_identity (
+  game_id uuid NOT NULL REFERENCES public.swl_live_games(id),
+  base integer NOT NULL,
+  game_version bigint NOT NULL,
+  PRIMARY KEY (game_id,base)
+);

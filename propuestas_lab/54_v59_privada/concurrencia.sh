@@ -63,7 +63,7 @@ if printf "SET application_name = 'swl_fixture_writer_two';\nBEGIN;\n%s\nCOMMIT;
   echo 'La segunda sesión aceptó una versión anterior' >&2
   exit 1
 fi
-grep -Fq FIXTURE_STALE_SCORE "$evidence/escritor-2.txt"
+grep -Fq 'El partido o la versión cambió antes de anotar.' "$evidence/escritor-2.txt"
 wait "$writer"
 trap - EXIT
 grep -Fxq COMMIT "$evidence/escritor-1.txt"
