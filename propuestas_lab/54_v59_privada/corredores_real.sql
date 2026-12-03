@@ -9,6 +9,7 @@ DECLARE
   runner uuid := '30000000-0000-0000-0000-000000000004';
   batter uuid := '30000000-0000-0000-0000-000000000003';
   shortstop uuid := '30000000-0000-0000-0000-000000000001';
+  reserve uuid := '60000000-0000-0000-0000-000000000008';
   first_base uuid := '30000000-0000-0000-0000-000000000002';
 BEGIN
   INSERT INTO public.players(id,first_name,last_name)
@@ -79,14 +80,42 @@ BEGIN
     RAISE EXCEPTION 'Deshacer no restauró el estado previo o siguió proyectando el crédito del doble play';
   END IF;
 
+  INSERT INTO public.players(id,first_name,last_name) VALUES(reserve,'Reserva','Fixture');
+  INSERT INTO public.rosters(team_id,player_id) VALUES(away,reserve),(home,first_base);
+  UPDATE public.swl_game_lineups SET pitcher_id=batter,
+    lineup=jsonb_set(lineup,'{1,order}','2') WHERE game_id=game AND team_id=away;
+  PERFORM public.swl_v56_special_play(game,5,'RUNNER_REPLACE',NULL,
+    jsonb_build_object('source',1,'player_id',reserve));
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=6 AND swl_base_players[1]=reserve)
+    OR NOT EXISTS (SELECT FROM public.swl_game_lineups WHERE game_id=game AND team_id=away
+      AND revision=1 AND lineup->1->>'player_id'=reserve::text)
+    OR NOT EXISTS (SELECT FROM public.swl_game_events WHERE game_id=game AND version=6
+      AND event_type='SUBSTITUTION' AND event_data->>'incoming_player_id'=reserve::text) THEN
+    RAISE EXCEPTION 'La sustitución no conservó el turno y la base del corredor';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
+  UPDATE public.swl_game_lineups SET pitcher_bats=true,
+    lineup=jsonb_build_array(jsonb_build_object('player_id',shortstop),jsonb_build_object('player_id',first_base)),
+    defensive_positions=jsonb_build_object(shortstop::text,'P',first_base::text,'1B')
+    WHERE game_id=game AND team_id=home;
+  PERFORM public.swl_v56_change_pitcher(game,6,home,first_base);
+  IF NOT EXISTS (SELECT FROM public.swl_game_lineups WHERE game_id=game AND team_id=home
+      AND pitcher_id=first_base AND defensive_positions->>shortstop::text='1B'
+      AND defensive_positions->>first_base::text='P' AND lineup->0->>'player_id'=shortstop::text)
+    OR NOT EXISTS (SELECT FROM public.swl_v56_pitcher_changes WHERE game_id=game AND version=7
+      AND old_pitcher_id=shortstop AND new_pitcher_id=first_base)
+    OR NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=7 AND swl_base_players[1]=reserve) THEN
+    RAISE EXCEPTION 'El cambio real de lanzador no conservó bases, posición y orden';
+  END IF;
+
   -- El cierre se origina en una jugada real de la baja, no en una llamada directa al cierre.
   PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
   UPDATE public.swl_live_games SET inning=6,is_top=false,outs=0,home_runs=1,
     home_innings='[1,0,0,0,0]',away_innings='[1,0,0,0,0,0]',
     bases_state='{"first":false,"second":false,"third":true}',
     swl_base_players=ARRAY[NULL,NULL,runner]::uuid[] WHERE id=game;
-  PERFORM public.swl_v56_special_play(game,5,'RUNNER_MOVE',NULL,'{"source":3,"destination":0}');
-  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND home_team_id=home AND version=6
+  PERFORM public.swl_v56_special_play(game,7,'RUNNER_MOVE',NULL,'{"source":3,"destination":0}');
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND home_team_id=home AND version=8
     AND home_runs=2 AND home_innings='[1,0,0,0,0,1]' AND status='FINAL'
     AND swl_finish_reason='Final reglamentario') THEN
     RAISE EXCEPTION 'La carrera de la victoria no cerró el juego';
