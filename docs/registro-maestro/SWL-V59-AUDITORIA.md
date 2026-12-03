@@ -194,3 +194,7 @@ El corte Flutter evita cachear créditos autorizados con las jugadas públicas, 
 ## Validación del motor con funciones versionadas
 
 Ver [contraste de huellas, dependencias faltantes y matriz funcional](SWL-V59-VALIDACION-MOTOR.md). El candidato LAB conserva su huella. El ensayo incorpora el trigger de corredores y casos de error defensivo y cierre con las funciones recuperadas del repositorio.
+
+### Estado de preparación de entrega
+
+La instalación LAB queda pendiente de autorización expresa. El ensayo final cubre las rutas desplegadas indicadas en [Validación del motor](SWL-V59-VALIDACION-MOTOR.md). La APK consolidada queda pendiente de aprovisionar firma LAB y verificar arranque, actualización y tamaño. El [piloto con equipos](SWL-V59-PILOTO-EQUIPOS.md) conserva las pruebas físicas de roles, permisos, Realtime y cierre oficial.
