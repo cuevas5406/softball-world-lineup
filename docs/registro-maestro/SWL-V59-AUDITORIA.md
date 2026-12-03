@@ -111,3 +111,30 @@ Se preparó una [consulta LAB de solo lectura](../../propuestas_lab/53_v59/SWL-V
 4. El asistente comprueba la copia, carga cuatro secretos LAB y fija la huella pública. En GitHub Actions, volver a ejecutar el último workflow de la rama `pruebas-de-V5.9`. No cambiar la firma Oficial.
 
 Huellas del corte corregido pendiente de autorización. Borrador `68c62ee5a6e779568d70dda567227b1754ebd6046b63c7baa3436f11c830dbed`. Ensayo sintético completo `7ddcbfc920376fddb45ebf4e1b6544c7c1b886e180be92b32f65dba6cd75c0f9`. Consulta LAB de solo lectura `8ed165621623e5702a0b2417632b20ca247dcdb57dea1acb9b786bb920f5325d`.
+
+### Firma LAB desde Windows, sin WSL ni GitHub CLI
+
+1. Abre **PowerShell** desde Inicio en una computadora de confianza. Ejecuta `winget install --id Microsoft.OpenJDK.21 --exact`. Cuando termine, cierra PowerShell y vuelve a abrirlo. Comprueba que `keytool -help` muestra la ayuda. Si Windows no reconoce `winget`, instala el JDK 21 desde [Microsoft Build of OpenJDK](https://learn.microsoft.com/java/openjdk/download).
+2. Abre [Settings → Secrets and variables → Actions](https://github.com/cuevas5406/softball-world-lineup/settings/secrets/actions). Si ya aparecen la variable `SWL_LAB_SIGNING_CERT_SHA256` o un secreto de firma LAB, detente y recupera el archivo existente antes de crear una clave. Si están vacíos y todavía no tienes `swl-lab.p12`, crea un almacén exclusivo para LAB:
+
+   ```powershell
+   $lab = Join-Path $env:LOCALAPPDATA 'SWL-LAB'
+   $key = Join-Path $lab 'swl-lab.p12'
+   New-Item -ItemType Directory -Force $lab | Out-Null
+   if (Test-Path $key) { throw 'El almacén LAB ya existe. No lo reemplaces.' }
+   keytool -genkeypair -storetype PKCS12 -keystore $key -alias swl-lab -keyalg RSA -keysize 3072 -validity 10950 -dname "CN=Softball World Lineup LAB"
+   ```
+
+   Usa una contraseña larga del gestor de contraseñas. Escríbela cuando Java la solicite. Copia `swl-lab.p12` desde la carpeta `%LOCALAPPDATA%\SWL-LAB` a un medio cifrado independiente. Abre ese medio en el Explorador y comprueba que la copia está allí antes de configurar GitHub.
+3. En la pestaña **Secrets**, usa **New repository secret** para registrar estos cuatro valores. Pega cada uno directamente en GitHub.
+
+   | Nombre | Valor |
+   | --- | --- |
+   | `SWL_LAB_SIGNING_KEYSTORE_BASE64` | Resultado que este comando pone en el portapapeles: `Set-Clipboard -Value ([Convert]::ToBase64String([IO.File]::ReadAllBytes($key)))` |
+   | `SWL_LAB_SIGNING_STORE_PASSWORD` | Contraseña que creaste |
+   | `SWL_LAB_SIGNING_KEY_PASSWORD` | La misma contraseña del PKCS12 |
+   | `SWL_LAB_SIGNING_KEY_ALIAS` | `swl-lab` |
+
+   Tras pegar el primer valor, vacía el portapapeles con `Set-Clipboard -Value ''`. Evita usar el historial sincronizado del portapapeles al copiar secretos.
+4. En PowerShell ejecuta `keytool -list -v -keystore $key -alias swl-lab`. En la pestaña **Variables**, usa **New repository variable**, escribe `SWL_LAB_SIGNING_CERT_SHA256` y pega el valor público de la línea **SHA256**. Los dos puntos están permitidos.
+5. Confirma que el respaldo, los cuatro nombres y la variable existen. Comunica solo que terminaste. La compilación verificará la huella antes de generar la entrega.

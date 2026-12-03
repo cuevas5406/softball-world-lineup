@@ -94,7 +94,7 @@ class _SwlTeamRolesState extends State<SwlTeamRoles> {
           ));
         }
         final data = snapshot.data;
-        if (data == null) return const Center(child: CircularProgressIndicator());
+        if (data == null) return const Center(child: Text('Consultando roles del equipo…'));
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [

@@ -3225,7 +3225,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                   if (snapshot.hasError) return Center(child: SelectableText(
                     'Error al consultar el roster: ${snapshot.error}'));
                   if (!snapshot.hasData) return const Center(
-                    child: CircularProgressIndicator());
+                    child: Text('Consultando roster…'));
                   final roster = snapshot.data!;
                   if (roster.isEmpty) return const Center(child: Text(
                     'Este equipo todavía no tiene peloteros fichados.',
