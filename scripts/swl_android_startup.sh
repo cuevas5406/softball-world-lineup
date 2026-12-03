@@ -50,9 +50,22 @@ for kind in baseline candidate; do
   apk=$baseline
   if [[ $kind == candidate ]]; then apk=$candidate; fi
   "$apkanalyzer" manifest print "$apk" > "$out/$kind-manifest.xml"
+  if [[ $mode == verify-persistent ]]; then
+    "$apkanalyzer" manifest version-code "$apk" > "$out/$kind-version-code.txt"
+  fi
   "$apksigner" verify --print-certs "$apk" > "$out/$kind-certificates.txt"
   grep -Fq 'ca-app-pub-3940256099942544~3347511713' "$out/$kind-manifest.xml"
 done
+
+if [[ $mode == verify-persistent ]]; then
+  baseline_version=$(cat "$out/baseline-version-code.txt")
+  candidate_version=$(cat "$out/candidate-version-code.txt")
+  if [[ ! $baseline_version =~ ^[0-9]+$ || ! $candidate_version =~ ^[0-9]+$ ]] ||
+     (( candidate_version <= baseline_version )); then
+    echo 'La APK candidata debe incrementar el versionCode de V5.8.' >&2
+    exit 1
+  fi
+fi
 
 baseline_cert=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$out/baseline-certificates.txt" | sort -u)
 candidate_cert=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$out/candidate-certificates.txt" | sort -u)
@@ -82,9 +95,17 @@ else
   adb install "$out/previous-test.apk" > "$out/update-baseline-install.txt"
   rm "$out/previous-test.apk"
 fi
-probe update-baseline-offline || true
+if [[ $mode == verify-persistent ]]; then
+  probe update-baseline-offline
+else
+  probe update-baseline-offline || true
+fi
 adb shell dumpsys package "$package" | grep 'firstInstallTime=' > "$out/install-time-before.txt"
 adb install -r "$candidate" > "$out/update-install.txt"
 adb shell dumpsys package "$package" | grep 'firstInstallTime=' > "$out/install-time-after.txt"
 cmp "$out/install-time-before.txt" "$out/install-time-after.txt"
+if [[ $mode == verify-persistent ]]; then
+  adb shell dumpsys package "$package" > "$out/update-package.txt"
+  grep -Eq "versionCode=${candidate_version}([[:space:]]|$)" "$out/update-package.txt"
+fi
 probe update-offline
