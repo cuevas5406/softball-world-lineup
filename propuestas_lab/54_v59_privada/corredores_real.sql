@@ -1,0 +1,65 @@
+-- Exact LAB bodies, executed exclusively on isolated fixture rows.
+DO $runner_play$
+DECLARE
+  game uuid := '40000000-0000-0000-0000-000000000001';
+  home uuid := '10000000-0000-0000-0000-000000000001';
+  away uuid := '10000000-0000-0000-0000-000000000002';
+  manager uuid := '20000000-0000-0000-0000-000000000001';
+  other_manager uuid := '20000000-0000-0000-0000-000000000002';
+  runner uuid := '30000000-0000-0000-0000-000000000004';
+  batter uuid := '30000000-0000-0000-0000-000000000003';
+  shortstop uuid := '30000000-0000-0000-0000-000000000001';
+  first_base uuid := '30000000-0000-0000-0000-000000000002';
+BEGIN
+  INSERT INTO public.players(id,first_name,last_name)
+    SELECT ('60000000-0000-0000-0000-' || lpad(n::text,12,'0'))::uuid,'Fixture',n::text
+    FROM generate_series(1,7) n;
+  UPDATE public.swl_game_lineups SET lineup=jsonb_build_array(
+    jsonb_build_object('player_id',batter),jsonb_build_object('player_id',runner))
+    || (SELECT jsonb_agg(jsonb_build_object('player_id',id) ORDER BY id)
+        FROM public.players WHERE id::text LIKE '60000000-%')
+    WHERE game_id=game AND team_id=away;
+  PERFORM set_config('request.jwt.claim.sub',manager::text,true);
+  UPDATE public.swl_live_games SET bases_state='{"first":true,"second":false,"third":false}',
+    swl_base_players=ARRAY[runner,NULL,NULL]::uuid[] WHERE id=game;
+  PERFORM public.swl_v56_special_play(game,0,'RUNNER_MOVE',NULL,'{"source":1,"destination":3}');
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=1
+    AND swl_base_players[3]=runner AND away_runs=0) THEN
+    RAISE EXCEPTION 'El avance real no conservó al corredor';
+  END IF;
+  PERFORM public.swl_v59_record_fielding_play(game,1,'ERROR',batter,
+    jsonb_build_object('p_batter_id',batter,'p_batter_base',1,'p_third_to',0),
+    jsonb_build_array(jsonb_build_object('player_id',first_base,'position','1B','putouts',0,'assist',false,'errors',1)));
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=2
+    AND away_runs=1 AND away_innings='[1]' AND away_hits=0 AND home_errors=1)
+    OR NOT EXISTS (SELECT FROM public.swl_game_events e JOIN swl_private.v59_fielding_event f ON f.event_id=e.id
+      WHERE e.game_id=game AND e.version=2 AND e.event_data->'scoring_player_ids' @> jsonb_build_array(runner)
+      AND NOT (e.event_data ? 'fielding_credits')) THEN
+    RAISE EXCEPTION 'El error real no registró la carrera y el crédito privado de forma coherente';
+  END IF;
+  PERFORM public.swl_v59_record_fielding_play(game,2,'RUNNER_OUT',NULL,
+    '{"source":1,"destination":0}',jsonb_build_array(
+      jsonb_build_object('player_id',shortstop,'position','SS','putouts',0,'assist',true,'errors',0),
+      jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=3
+    AND away_runs=1 AND outs=1 AND swl_base_players[1] IS NULL)
+    OR NOT EXISTS (SELECT FROM public.swl_game_events e JOIN swl_private.v59_fielding_event f ON f.event_id=e.id
+      WHERE e.game_id=game AND e.version=3 AND e.event_type='RUNNER_OUT'
+      AND f.credits @> jsonb_build_array(jsonb_build_object('player_id',shortstop,'assist',true))) THEN
+    RAISE EXCEPTION 'El out en home no produjo el out y la asistencia esperados';
+  END IF;
+  -- El cierre se origina en una jugada real de la baja, no en una llamada directa al cierre.
+  PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
+  UPDATE public.swl_live_games SET inning=6,is_top=false,outs=0,home_runs=1,
+    home_innings='[1,0,0,0,0]',away_innings='[1,0,0,0,0,0]',
+    bases_state='{"first":false,"second":false,"third":true}',
+    swl_base_players=ARRAY[NULL,NULL,runner]::uuid[] WHERE id=game;
+  PERFORM public.swl_v56_special_play(game,3,'RUNNER_MOVE',NULL,'{"source":3,"destination":0}');
+  IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND home_team_id=home AND version=4
+    AND home_runs=2 AND home_innings='[1,0,0,0,0,1]' AND status='FINAL'
+    AND swl_finish_reason='Final reglamentario') THEN
+    RAISE EXCEPTION 'La carrera de la victoria no cerró el juego';
+  END IF;
+END;
+$runner_play$;
+SELECT 'SWL_V59_LAB_RUNNER_VERIFIED';

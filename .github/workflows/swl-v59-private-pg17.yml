@@ -42,6 +42,7 @@ jobs:
           fi
           grep -Fq 'division by zero' evidencia/propagacion.txt
           psql_local < evidencia/ensayo.sql 2>&1 | tee evidencia/resultado.txt
+          grep -Fxq 'SWL_V59_LAB_RUNNER_VERIFIED' evidencia/resultado.txt
           grep -Fxq 'SWL_V59_VERSIONED_ERROR_VERIFIED' evidencia/resultado.txt
           grep -Fxq 'SWL_V59_VERSIONED_CLOSE_VERIFIED' evidencia/resultado.txt
           grep -Fxq 'SWL_V59_PRIVATE_ROLLBACK_VERIFIED' evidencia/resultado.txt
