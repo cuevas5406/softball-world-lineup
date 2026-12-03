@@ -107,7 +107,10 @@ jobs:
           umask 077
           export SWL_LAB_SIGNING_STORE="$RUNNER_TEMP/swl-lab.keystore"
           trap 'rm -f "$SWL_LAB_SIGNING_STORE"' EXIT
-          printf '%s' "$LAB_KEYSTORE_BASE64" | base64 --decode > "$SWL_LAB_SIGNING_STORE"
+          if ! printf '%s' "$LAB_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$SWL_LAB_SIGNING_STORE"; then
+            echo '::error::SWL_LAB_SIGNING_KEYSTORE_BASE64 debe contener solo el Base64 del archivo de claves.'
+            exit 1
+          fi
           unset LAB_KEYSTORE_BASE64
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           expected=${SWL_LAB_SIGNING_CERT_SHA256,,}
