@@ -87,8 +87,10 @@ Si no existe esa copia, ejecutar [el asistente de aprovisionamiento LAB](../../s
 
 ### Ensayo SQL y rollback
 
-El borrador base conserva SHA-256 `7f0ccd6d26dce765ec791693b4f8885e4568f171da7c7d3dcda542ef808c16ff`. La composición sintética con las nuevas comprobaciones de integridad tiene SHA-256 `c7602697959cb486626dc0df7bb7d5b1a10e3b35c67a48d29de537d861946980`. El ensayo usa una base vacía, ejecuta pruebas dentro de un punto de retorno y termina la transacción en `ROLLBACK`. Después compara datos deportivos y de identidad, definición, propietario y permisos de la función previa de Box Score, y ausencia de objetos nuevos. Los dobles del motor comprueban el contrato y deben complementarse con las RPC reales antes de preparar un instalador LAB. No se ejecutó SQL.
+El borrador base conserva SHA-256 `7f0ccd6d26dce765ec791693b4f8885e4568f171da7c7d3dcda542ef808c16ff`. La composición sintética con las nuevas comprobaciones de integridad tiene SHA-256 `cc92fa918da2147ce3dd12186a2906b1238fff4eae6f75f6edfd53a8806870d8`. El ensayo usa una base vacía, ejecuta pruebas dentro de un punto de retorno y termina la transacción en `ROLLBACK`. Después compara datos deportivos y de identidad, definición, propietario y permisos de la función previa de Box Score, y ausencia de objetos nuevos. Los dobles del motor comprueban el contrato y deben complementarse con las RPC reales antes de preparar un instalador LAB. No se ejecutó SQL.
 
 ### Flutter Analyze
 
 El resultado de 746e3e0 contenía 53 avisos de deprecación y 5 advertencias. Se corrigió el manejo de suscripciones FCM ante una inicialización parcial, evitando listeners duplicados al reintentar y evitando emitir errores de backend de registro en logs. La prueba de alineación ahora comprueba que una defensa incompleta no se confirma. Las deprecaciones informativas se conservan para una migración de SDK separada.
+
+Se extendieron los estados discretos de carga al perfil vinculado, marcador de Fanático, roster activo y filtros de estadísticas. Se mantienen los controles de reintento y se evita presentar resultados parciales bajo un filtro nuevo.

@@ -171,7 +171,7 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
           future: _roster,
           builder: (_, snapshot) {
             if (snapshot.hasError) return const ListTile(title: Text('Roster no disponible para esta cuenta.'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            if (!snapshot.hasData) return const ListTile(subtitle: Text('Consultando roster…'));
             if (snapshot.data!.isEmpty) return const ListTile(title: Text('Sin jugadores visibles en el roster.'));
             return Column(children: [
               for (final player in snapshot.data!)
@@ -285,7 +285,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             future: future,
             builder: (_, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
+                return const ListTile(subtitle: Text('Actualizando estadísticas…'));
               }
               if (snapshot.hasError || !snapshot.hasData) {
                 return const ListTile(title: Text('No se pudo consultar este filtro.'));

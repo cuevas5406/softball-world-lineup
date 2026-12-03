@@ -483,7 +483,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     future: _profile,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData)
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: Text('Consultando perfil…'));
       if (snapshot.hasError)
         return Center(
           child: Column(
@@ -1371,7 +1371,7 @@ class _SwlFanGameState extends State<_SwlFanGame> {
                   onPressed: _read,
                   child: const Text('Volver a consultar el marcador'),
                 )
-              : const CircularProgressIndicator(),
+              : const Text('Consultando marcador…'),
         ),
       );
     }
