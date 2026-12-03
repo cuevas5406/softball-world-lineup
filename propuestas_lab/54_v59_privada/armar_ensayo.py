@@ -95,6 +95,12 @@ real_error = [
 candidate = (folder / "SWL-V59-candidato-LAB.sql").read_text(encoding="utf-8").rstrip()
 if not candidate.endswith("COMMIT;"):
     raise ValueError("Expected one final COMMIT to replace by ROLLBACK.")
+if sys.argv[1:] == ["--concurrencia"]:
+    end = real_error.index("SAVEPOINT swl_real_runner;")
+    sys.stdout.write("\n".join(real_error[1:end]) + "\n")
+    raise SystemExit(0)
+if sys.argv[1:]:
+    raise SystemExit("Opción desconocida")
 sys.stdout.write("\n".join([
     r"\set ON_ERROR_STOP on",
     "DO $$BEGIN IF current_setting('server_version_num')::integer / 10000 <> 17 THEN RAISE EXCEPTION 'Se requiere PostgreSQL 17'; END IF; END$$;",
