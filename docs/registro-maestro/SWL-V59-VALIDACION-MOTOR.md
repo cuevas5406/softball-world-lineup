@@ -24,3 +24,9 @@ Se mantiene el candidato LAB `371fe498b510f127b973b45daac5d8c8658513089e654c33a2
 | Firma y entrega | CI valida huella y copia del logo | Aprovisionamiento LAB y prueba física de la única APK |
 
 Se conserva el [protocolo de piloto y el índice del manual](SWL-V59-PILOTO-EQUIPOS.md). El manual definitivo se completa con capturas reales una vez aprobada la APK. La solicitud única de instalación queda pendiente de completar y pasar la integración que aún falta.
+
+## Resultados publicados
+
+- [PostgreSQL 17.11 y evidencia aislada](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47090211082/job/144196846750). Se verificaron el error defensivo versionado, el cierre versionado, la reversión de créditos privados, el rechazo concurrente de una versión obsoleta y la propagación de errores de PostgreSQL al workflow. [Artefacto](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47090211082/artifacts/15710817276).
+- [Flutter y compilación LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47090211060/job/144196847690). Pasaron 278 pruebas Flutter y 88 contratos Python. Analyze reportó 53 hallazgos. Se generó el bundle Flutter interno sin firma y se comprobó que el logotipo empaquetado coincide con el original. También se compararon los iconos de lanzamiento con el ZIP de V5.8. [ZIP de fuentes y evidencias](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47090211060/artifacts/15711355424).
+- La etapa de APK se detuvo por falta del almacén persistente LAB. Quedan pendientes el arranque en Android, la actualización y la comparación de tamaño. Una prueba de actualización sobre un APK V5.8 vuelto a firmar comprueba la migración bajo un certificado compatible. La actualización sobre una instalación existente depende del certificado con el que se firmó esa instalación.
