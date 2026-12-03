@@ -1,6 +1,8 @@
 name: SWL V5.9 - contrato SQL sintético
 on:
-  workflow_dispatch:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-sql-isolated.yml']
 permissions:
   contents: read
 jobs:
@@ -24,6 +26,12 @@ jobs:
         env:
           FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          set -euo pipefail
+          if bash -o pipefail -c 'false | tee /dev/null'; then
+            echo 'No se propagó el fallo del proceso anterior a tee' >&2
+            exit 1
+          fi
+          echo 'Verificada la propagación de errores a través de tee'
           mkdir -p evidencia-sql
           python3 propuestas_lab/53_v59/armar_ensayo.py > evidencia-sql/ensayo.sql
           sha256sum propuestas_lab/53_v59/*.sql | tee evidencia-sql/sha256.txt
