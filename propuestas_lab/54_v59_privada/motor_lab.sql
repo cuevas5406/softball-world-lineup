@@ -487,3 +487,23 @@ BEGIN
    VALUES(prior.id,latest.version,'INVALIDATED',auth.uid());
  END IF;
 END $function$;
+
+-- LAB PostgreSQL 17.11 | trigger de identidad | md5(prosrc) c367c92c1b2b82c2d4986fb23bb8f891
+CREATE OR REPLACE FUNCTION public.swl_v56_sync_runner_identity_version()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF NEW.version IS DISTINCT FROM OLD.version THEN
+   IF NEW.bases_state IS DISTINCT FROM OLD.bases_state
+      OR NEW.is_top IS DISTINCT FROM OLD.is_top
+      OR NEW.inning IS DISTINCT FROM OLD.inning THEN
+      DELETE FROM public.swl_v56_runner_identity WHERE game_id=NEW.id;
+   ELSE
+      UPDATE public.swl_v56_runner_identity SET game_version=NEW.version WHERE game_id=NEW.id;
+   END IF;
+ END IF;
+ RETURN NEW;
+END $function$;

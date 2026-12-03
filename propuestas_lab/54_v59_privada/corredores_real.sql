@@ -19,6 +19,7 @@ BEGIN
     || (SELECT jsonb_agg(jsonb_build_object('player_id',id) ORDER BY id)
         FROM public.players WHERE id::text LIKE '60000000-%')
     WHERE game_id=game AND team_id=away;
+  UPDATE public.swl_game_lineups SET pitcher_id=shortstop WHERE game_id=game AND team_id=home;
   PERFORM set_config('request.jwt.claim.sub',manager::text,true);
   UPDATE public.swl_live_games SET bases_state='{"first":true,"second":false,"third":false}',
     swl_base_players=ARRAY[runner,NULL,NULL]::uuid[] WHERE id=game;
@@ -43,6 +44,8 @@ BEGIN
       jsonb_build_object('player_id',first_base,'position','1B','putouts',1,'assist',false,'errors',0)));
   IF NOT EXISTS (SELECT FROM public.swl_live_games WHERE id=game AND version=3
     AND away_runs=1 AND outs=1 AND swl_base_players[1] IS NULL)
+    OR NOT EXISTS (SELECT FROM public.swl_v56_pitching_events WHERE game_id=game AND version=3
+      AND pitcher_id=shortstop AND outs=1 AND hits=0)
     OR NOT EXISTS (SELECT FROM public.swl_game_events e JOIN swl_private.v59_fielding_event f ON f.event_id=e.id
       WHERE e.game_id=game AND e.version=3 AND e.event_type='RUNNER_OUT'
       AND f.credits @> jsonb_build_array(jsonb_build_object('player_id',shortstop,'assist',true))) THEN
