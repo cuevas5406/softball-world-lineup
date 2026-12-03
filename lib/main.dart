@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 35384)
-Total output lines: 3292
-
 import 'swl_ad_banner.dart' show swlSponsorBackofficeEnabled;
 import 'swl_sponsor_backoffice.dart';
 import 'swl_share_message.dart';
@@ -1382,7 +1379,550 @@ class _FullTeamRegistrationSheetState extends State<FullTeamRegistrationSheet> {
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
-      style: const TextStyle(color: Colors.whi…5384 tokens truncated… TextStyle(color: Colors.black87, fontSize: 10, fontWeight: FontWeight.bold)),
+      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Colors.white70),
+      ),
+    );
+  }
+}
+
+// =========================================================================
+// 3. HUB PRINCIPAL DE LA APLICACIÓN
+// =========================================================================
+class MainAppMasterHub extends StatefulWidget {
+  final String userRole;
+  final String userName;
+  final String teamName;
+  final String teamProvince;
+  final List<Map<String, dynamic>> authorizedTeams;
+
+  const MainAppMasterHub({
+    super.key,
+    required this.userRole,
+    required this.userName,
+    required this.teamName,
+    required this.teamProvince,
+    this.authorizedTeams = const [],
+  });
+
+  @override
+  State<MainAppMasterHub> createState() => _MainAppMasterHubState();
+}
+
+class _MainAppMasterHubState extends State<MainAppMasterHub> {
+  StreamSubscription<dynamic>? _pushSubscription;
+  int _currentIndex = 0;
+  Map<String, dynamic>? _activeTeam;
+  late List<Map<String, dynamic>> _authorizedTeams;
+  String? _chosenRole;
+  String? _rolePreferenceKey;
+  bool _restoringRole = true;
+  int _roleSelectionRevision = 0;
+
+  Future<void> _restoreRole() async {
+    final revision = _roleSelectionRevision;
+    try {
+      final key = _rolePreferenceKey;
+      final saved = key == null ? null : (await SharedPreferences.getInstance().timeout(const Duration(seconds: 5))).getString(key);
+      if (!mounted || revision != _roleSelectionRevision) return;
+      setState(() {
+        // La experiencia elegida no concede permisos de administración.
+        if (const ['manager', 'player', 'fan'].contains(saved)) {
+          _chosenRole = saved;
+        }
+        _restoringRole = false;
+      });
+    } catch (_) {
+      if (mounted && revision == _roleSelectionRevision) {
+        setState(() => _restoringRole = false);
+      }
+    }
+  }
+
+  Future<void> _selectExperience(String role) async {
+    if (!mounted || !const ['manager', 'player', 'fan'].contains(role)) return;
+    _roleSelectionRevision++;
+    setState(() { _chosenRole = role; _restoringRole = false; });
+    final key = _rolePreferenceKey;
+    if (key == null) return;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await preferences.setString(key, role)) {
+        throw StateError('No se pudo guardar la preferencia');
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo guardar el rol seleccionado.')),
+      );
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _authorizedTeams = List<Map<String, dynamic>>.from(widget.authorizedTeams);
+    if (_authorizedTeams.isNotEmpty) _activeTeam = _authorizedTeams.first;
+    final accountId = Supabase.instance.client.auth.currentUser?.id;
+    _rolePreferenceKey = accountId == null ? null : 'swl.last_role.$accountId';
+    unawaited(_restoreRole());
+    _pushSubscription = SwlPushNotifications.instance.messages.listen((message) {
+      if (!mounted) return;
+      final title = message.notification?.title ?? 'Nueva notificación';
+      final body = message.notification?.body ?? 'Consulta tu Agenda.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('$title: $body'),
+        action: SnackBarAction(label: 'AGENDA', onPressed: () {
+          if (mounted && _authorizedTeams.isNotEmpty) {
+            setState(() => _currentIndex = 2);
+            unawaited(_selectExperience('manager'));
+          }
+        }),
+      ));
+      // Al tocar una notificación de reto, ir a Agenda.
+      if (_experience == 'manager' && (message.data['type'] == 'challenge' || message.data['screen'] == 'agenda')) {
+        setState(() => _currentIndex = 2);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final push = SwlPushNotifications.instance;
+      try {
+        await push.initialize().timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        final initial = await push.initialMessage().timeout(const Duration(seconds: 5));
+        if (mounted && initial != null &&
+            (initial.data['type'] == 'challenge' || initial.data['screen'] == 'agenda')) {
+          setState(() => _currentIndex = 2);
+        }
+        if (!mounted) return;
+        await push.requestPermission();
+        if (mounted) unawaited(push.registerCurrentDevice());
+      } catch (_) {
+        debugPrint('SWL_BOOT: notificaciones no disponibles');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _changeActiveTeam(Map<String, dynamic> team) {
+    if (!_authorizedTeams.any((t) => t['id']?.toString() == team['id']?.toString())) return;
+    setState(() => _activeTeam = team);
+  }
+
+  void _applyAuthorizedTeams(List<Map<String, dynamic>> teams) {
+    if (!mounted) return;
+    final previousId = _activeTeam?['id']?.toString();
+    final valid = teams.where((team) => team['id']?.toString() == previousId);
+    setState(() {
+      _authorizedTeams = List<Map<String, dynamic>>.from(teams);
+      _activeTeam = valid.isNotEmpty ? valid.first :
+          (teams.length == 1 ? teams.first : null);
+    });
+  }
+
+  String get _experience => _chosenRole ?? (_authorizedTeams.isNotEmpty
+      ? 'manager' : switch (widget.userRole) {
+          'manager' || 'super_admin' => 'manager',
+          'player' => 'player',
+          _ => 'fan',
+        });
+
+  Future<void> _openTeamRoles() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SwlTeamRoles(
+        teamId: _activeTeam?['id']?.toString(),
+        teamName: _activeTeam?['name']?.toString(),
+      ),
+    ));
+    if (!mounted) return;
+    try {
+      _applyAuthorizedTeams(await swlAuthorizedTeams());
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudieron actualizar los equipos autorizados.')),
+      );
+    }
+  }
+
+  Widget _experienceMenu() => PopupMenuButton<String>(
+    icon: const Icon(Icons.manage_accounts, color: Colors.amber),
+    tooltip: 'Cambiar experiencia',
+    initialValue: _experience,
+    onSelected: (role) {
+      if (role == 'team_roles') {
+        _openTeamRoles();
+      } else if (role == 'ad_backoffice') {
+        unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const SwlSponsorBackoffice(),
+        )));
+      } else {
+        unawaited(_selectExperience(role));
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'manager', child: Text('Mánager')),
+      PopupMenuItem(value: 'player', child: Text('Pelotero')),
+      PopupMenuItem(value: 'fan', child: Text('Fanático')),
+      PopupMenuItem(value: 'team_roles', child: Text('Administración de equipos')),
+      if (swlSponsorBackofficeEnabled)
+        PopupMenuItem(value: 'ad_backoffice', child: Text('Campañas publicitarias')),
+    ],
+  );
+
+  String? pendingJoinPin;
+  String? scheduledOpponent;
+  String? scheduledHomeId;
+  int lobbyRequest = 0;
+
+  void _openGameLobby({String? pin, String? opponent, String? opponentId, String? homeId}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SwlLiveLobby(
+        authorizedTeams: _authorizedTeams,
+        initialOpponent: opponent,
+        initialOpponentId: opponentId,
+        initialJoinPin: pin,
+        preferredHomeId: homeId ?? _activeTeam?['id']?.toString(),
+      ),
+    ));
+  }
+
+  void _activateMatch(String opponent, String homeId, String opponentId) =>
+      _openGameLobby(opponent: opponent, homeId: homeId, opponentId: opponentId);
+
+  Future<void> _logout() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo cerrar la sesión.')),
+      );
+    }
+  }
+
+  Widget _inviteUser() => IconButton(
+    icon: const Icon(Icons.person_add_alt_1),
+    tooltip: 'Invitar a SWL',
+    onPressed: () => swlShareMessage(
+      context,
+      subject: 'Invitación a Softball World Lineup',
+      message: 'Te invito a Softball World Lineup. Crea tu cuenta para seguir los partidos y perfiles deportivos en SWL.',
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_restoringRole) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final experience = _experience;
+    if (experience != 'manager') {
+      return Scaffold(
+        backgroundColor: const Color(0xFF080D14),
+        appBar: AppBar(
+          title: Text(experience == 'player' ? 'Pelotero' : 'Fanático'),
+          actions: [
+            _inviteUser(),
+            _experienceMenu(),
+            IconButton(icon: const Icon(Icons.logout, color: Colors.redAccent),
+              tooltip: 'Cerrar sesión', onPressed: _logout),
+          ],
+        ),
+        body: experience == 'player' ? const SwlPlayerScreen() : const SwlFanScreen(),
+      );
+    }
+    final activeName = _activeTeam?['name']?.toString() ?? widget.teamName;
+    final activeProvince = _activeTeam?['province']?.toString() ?? widget.teamProvince;
+    final List<Widget> screens = [
+      MasterHomeTab(
+        onPlayNowTap: () => _openGameLobby(),
+        onGameJoined: (pin) => _openGameLobby(pin: pin),
+      ),
+      MasterScoreboardTab(
+        teamId: _activeTeam?['id']?.toString(),
+        authorizedTeams: _authorizedTeams,
+      ),
+      MasterScheduleTab(
+        myTeamName: activeName,
+        teamId: _activeTeam?['id']?.toString(),
+        onActivateMatch: _activateMatch,
+        onOpenLinkedGame: (pin) => _openGameLobby(pin: pin),
+      ),
+      MasterTeamTab(
+        userRole: widget.userRole,
+        userName: widget.userName,
+        teamName: activeName,
+        teamProvince: activeProvince,
+        authorizedTeams: _authorizedTeams,
+        activeTeam: _activeTeam,
+        onTeamChanged: _changeActiveTeam,
+        onAuthorizedTeamsChanged: _applyAuthorizedTeams,
+      ),
+    ];
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF080D14),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0F1722),
+        elevation: 0,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(4)),
+              child: const Text('MÁNAGER', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 9)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: _authorizedTeams.length > 1
+              ? DropdownButtonHideUnderline(child: DropdownButton<String>(
+                  value: _activeTeam?['id']?.toString(),
+                  isExpanded: true,
+                  dropdownColor: const Color(0xFF16202C),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  items: _authorizedTeams.map((team) => DropdownMenuItem<String>(
+                    value: team['id']?.toString(),
+                    child: Text('${team['name']} · ${team['province'] ?? ''}', overflow: TextOverflow.ellipsis),
+                  )).toList(),
+                  onChanged: (id) {
+                    for (final team in _authorizedTeams) {
+                      if (team['id']?.toString() == id) { _changeActiveTeam(team); break; }
+                    }
+                  },
+                ))
+              : Text(_activeTeam != null ? '$activeName · $activeProvince' : widget.userName,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white))),
+          ],
+        ),
+        actions: [
+          _inviteUser(),
+          _experienceMenu(),
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.redAccent, size: 20),
+            tooltip: "Cerrar Sesión",
+            onPressed: _logout,
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: SwlTabPages(
+        index: _currentIndex,
+        count: screens.length,
+        buildPage: (_, index) => screens[index],
+        onChanged: (index) => setState(() => _currentIndex = index),
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: const Color(0xFF0F1722),
+        indicatorColor: Colors.amber,
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (i) => setState(() => _currentIndex = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: "Inicio"),
+          NavigationDestination(icon: Icon(Icons.sports_baseball_outlined), selectedIcon: Icon(Icons.sports_baseball, color: Colors.black), label: "Pizarra"),
+          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month, color: Colors.black), label: "Agenda"),
+          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups, color: Colors.black), label: "Mi Equipo"),
+        ],
+      ),
+    );
+  }
+}
+
+// =========================================================================
+// PESTAÑA 1: INICIO (PATROCINADORES CON CLIC DIRECTO A WHATSAPP/WEB)
+// =========================================================================
+class MasterHomeTab extends StatefulWidget {
+  final VoidCallback onPlayNowTap;
+  final Function(String) onGameJoined;
+  const MasterHomeTab({super.key, required this.onPlayNowTap, required this.onGameJoined});
+
+  @override
+  State<MasterHomeTab> createState() => _MasterHomeTabState();
+}
+
+class _MasterHomeTabState extends State<MasterHomeTab> {
+  final PageController _bannerController = PageController();
+  int _currentBanner = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 3500), (t) {
+      if (_bannerController.hasClients) {
+        _currentBanner = (_currentBanner + 1) % 3;
+        _bannerController.animateToPage(_currentBanner, duration: const Duration(milliseconds: 600), curve: Curves.easeInOut);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _bannerController.dispose();
+    super.dispose();
+  }
+
+  // DIÁLOGO PARA GENERAR PIN O ENLAZAR CON PIN (Punto 3)
+  void _openPlayDialog() {
+    final pinCtrl = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF16202C),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(20),
+        height: 280,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("⚾ SALTAR AL TERRENO", style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 12),
+
+            // Crear nuevo con PIN aleatorio real
+            ListTile(
+              tileColor: const Color(0xFF0F172A),
+              leading: const Icon(Icons.add_circle, color: Colors.amber),
+              title: const Text("Crear Partido Nuevo (Generar PIN Dinámico)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+              subtitle: const Text("Abre la creación real del partido", style: TextStyle(color: Colors.white54, fontSize: 10)),
+              onTap: () {
+                Navigator.pop(ctx);
+                // Nunca anunciar un PIN sin crear realmente el partido.
+                widget.onPlayNowTap();
+              },
+            ),
+
+            const SizedBox(height: 8),
+
+            // Unirse con PIN escrito
+            ListTile(
+              tileColor: const Color(0xFF0F172A),
+              leading: const Icon(Icons.key, color: Colors.tealAccent),
+              title: const Text("Unirse con PIN de Juego (Teléfono 2)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+              subtitle: const Text("Escribe el PIN que generó el otro celular para enlazarse", style: TextStyle(color: Colors.white54, fontSize: 10)),
+              onTap: () {
+                Navigator.pop(ctx);
+                showDialog(
+                  context: context,
+                  builder: (dCtx) => AlertDialog(
+                    backgroundColor: const Color(0xFF16202C),
+                    title: const Text("Ingresar PIN de Juego", style: TextStyle(color: Colors.amber, fontSize: 15)),
+                    content: TextField(
+                      controller: pinCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: const [SwlCodeInputFormatter(maxDigits: 6)],
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2),
+                      decoration: const InputDecoration(
+                        labelText: 'PIN del partido (6 números)',
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        prefixText: swlCodePrefix,
+                      ),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text("CANCELAR")),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
+                        onPressed: () {
+                          if (pinCtrl.text.isNotEmpty) {
+                            Navigator.pop(dCtx);
+                            widget.onGameJoined(swlCode(pinCtrl.text));
+                          }
+                        },
+                        child: const Text("ENLAZAR", style: TextStyle(color: Colors.black)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+
+          // CARRUSEL: PATROCINADORES CON CLIC REAL A WHATSAPP O WEB (Punto 1)
+          SizedBox(
+            height: 120,
+            child: PageView(
+              controller: _bannerController,
+              onPageChanged: (i) => setState(() => _currentBanner = i),
+              children: [
+                // ALEX MONO -> ABRE WHATSAPP
+                _sponsorCard(
+                  title: "PRESTAMOS ALEX MONO",
+                  subtitle: "Las mejores condiciones de pago en RD",
+                  color: const Color(0xFF2563EB),
+                  bg: Colors.black,
+                  icon: "🐵",
+                  btnText: "WHATSAPP",
+                  onTap: () => openExternalUrl("https://api.whatsapp.com/send?text=Hola%20Alex%20Mono%20solicito%20informacion%20de%20prestamo"),
+                ),
+                // CREDIGO -> ABRE SU PÁGINA WEB
+                _sponsorCard(
+                  title: "CrediGo",
+                  subtitle: "Celulares a crédito sin papeleo en RD",
+                  color: const Color(0xFF0FA0EA),
+                  bg: Colors.white,
+                  isDark: true,
+                  icon: "📱",
+                  btnText: "VER WEB",
+                  onTap: () => openExternalUrl("https://credigo.do"),
+                ),
+                // DYNASTY -> ABRE SU PÁGINA
+                _sponsorCard(
+                  title: "DYNASTY",
+                  subtitle: "Nuts & Fruit Lovers · El snack oficial del play",
+                  color: const Color(0xFFDC2626),
+                  bg: const Color(0xFFFFFBEB),
+                  isDark: true,
+                  icon: "👑",
+                  btnText: "CONOCER",
+                  onTap: () => openExternalUrl("https://instagram.com"),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // BOTÓN ¡A JUGAR AHORA!
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: InkWell(
+              onTap: _openPlayDialog,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)]),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [BoxShadow(color: Colors.amber.withAlpha(90), blurRadius: 15, offset: const Offset(0, 6))],
+                ),
+                child: Row(
+                  children: const [
+                    Icon(Icons.sports_baseball, color: Colors.black, size: 34),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("¡A JUGAR AHORA!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 19)),
+                          Text("Crear partido con PIN o enlazar dos teléfonos", style: TextStyle(color: Colors.black87, fontSize: 10, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
