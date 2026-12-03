@@ -49,6 +49,7 @@ real_error = [
     "SAVEPOINT swl_versioned_error;",
     "ALTER TABLE public.swl_live_games ADD COLUMN outs integer DEFAULT 0, ADD COLUMN balls integer DEFAULT 0, ADD COLUMN strikes integer DEFAULT 0, ADD COLUMN swl_base_players uuid[], ADD COLUMN swl_ghost_player uuid, ADD COLUMN updated_at timestamptz, ADD COLUMN swl_super_margin integer DEFAULT 15, ADD COLUMN swl_knockout_margin integer DEFAULT 10, ADD COLUMN swl_knockout_mode text DEFAULT 'AUTO', ADD COLUMN swl_knockout_waived_through integer DEFAULT 0, ADD COLUMN swl_finish_requested_by uuid, ADD COLUMN swl_final_half_completed boolean;",
     "ALTER TABLE public.swl_v56_pitching_events ADD COLUMN pitch_count integer, ADD COLUMN pitch_balls integer, ADD COLUMN pitch_strikes integer, ADD COLUMN pitch_in_play integer;",
+    "CREATE TABLE public.swl_v56_match_decisions(game_id uuid, version bigint, action text, actor_id uuid);",
     "CREATE TABLE public.swl_game_batting_turns(game_id uuid, team_id uuid, next_order integer, updated_at timestamptz, PRIMARY KEY (game_id,team_id));",
     "DROP FUNCTION public.swl_v57_defensive_error(uuid,bigint,text,uuid,jsonb);",
     versioned_function("39_estabilizacion/error_defensivo_propuesta.sql", "swl_v57_defensive_error", "e8ee368c3b21de14999e13b0168fda26"),

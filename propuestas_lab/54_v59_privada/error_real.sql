@@ -53,3 +53,37 @@ BEGIN
 END;
 $real_error$;
 SELECT 'SWL_V59_VERSIONED_ERROR_VERIFIED';
+
+-- Invoke the versioned closure function with prior/resulting scoreboard pairs.
+-- This tests closing decisions independently from the play that generated them.
+DO $real_close$
+DECLARE
+  game uuid := '40000000-0000-0000-0000-000000000001';
+  prior public.swl_live_games%ROWTYPE;
+  scenario record;
+  actual_reason text;
+  actual_status text;
+BEGIN
+  FOR scenario IN SELECT * FROM (VALUES
+    (3, 15, 0, 'FINAL', 'Súper knockout'),
+    (4, 10, 0, 'FINAL', 'Knockout'),
+    (6, 2, 1, 'FINAL', 'Final reglamentario'),
+    (6, 2, 2, 'IN_PROGRESS', NULL),
+    (7, 2, 2, 'IN_PROGRESS', NULL),
+    (7, 3, 2, 'FINAL', 'Final reglamentario')
+  ) AS c(inning, local_runs, visitor_runs, status, reason)
+  LOOP
+    UPDATE public.swl_live_games SET status='IN_PROGRESS',version=1,inning=scenario.inning,
+      is_top=false, home_runs=scenario.local_runs,away_runs=scenario.visitor_runs,
+      swl_finish_reason=NULL WHERE id=game RETURNING * INTO prior;
+    UPDATE public.swl_live_games SET version=2,inning=scenario.inning+1,is_top=true WHERE id=game;
+    PERFORM public.swl_v56_close_after_play(prior);
+    SELECT g.status,g.swl_finish_reason INTO actual_status,actual_reason
+    FROM public.swl_live_games g WHERE g.id=game;
+    IF (actual_status,actual_reason) IS DISTINCT FROM (scenario.status,scenario.reason) THEN
+      RAISE EXCEPTION 'Cierre inesperado en entrada %: % %', scenario.inning,actual_status,actual_reason;
+    END IF;
+  END LOOP;
+END;
+$real_close$;
+SELECT 'SWL_V59_VERSIONED_CLOSE_VERIFIED';

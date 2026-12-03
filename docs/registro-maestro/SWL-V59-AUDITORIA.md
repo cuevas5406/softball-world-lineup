@@ -190,3 +190,7 @@ Quedan pendientes una réplica fiel de las dependencias y RPC deportivas reales,
 El corte Flutter evita cachear créditos autorizados con las jugadas públicas, vuelve a consultar la proyección en la recarga y conserva el historial público cuando la proyección no responde. También reemplaza indicadores invasivos en partidos y equipos administrados por estados discretos. La compilación conserva el control de huella de firma y la comparación byte por byte del logo oficial.
 
 [CI Flutter del corte 683aeb5](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47026321182): 277 pruebas Flutter, 88 contratos Python y 53 avisos de deprecación. Compilación del bundle interno verificada. El ZIP interno superó la comprobación de integridad y su logotipo coincide con V5.8. La etapa APK falló en la validación obligatoria del almacén persistente LAB, todavía sin configurar. [Fuentes y evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47026321182/artifacts/15680039831).
+
+## Validación del motor con funciones versionadas
+
+Ver [contraste de huellas, dependencias faltantes y matriz funcional](SWL-V59-VALIDACION-MOTOR.md). El candidato LAB conserva su huella. El ensayo incorpora el trigger de corredores y casos de error defensivo y cierre con las funciones recuperadas del repositorio.

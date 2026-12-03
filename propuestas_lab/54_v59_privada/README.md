@@ -23,4 +23,4 @@ El ensayo verifica bigint, bloqueo de una versión anterior, privacidad de la pr
 
 - Candidato LAB: `371fe498b510f127b973b45daac5d8c8658513089e654c33a263638f59811835`.
 - Reversión LAB: `0baf11364a52917cf90709c95b61d9557fb7371b6db935dc72f969b029b7f30f`.
-- Ensayo ensamblado: `358e1d877f5466e8b9aad0f1077234f40c851a57607b7da2d364b883e478d7d5`.
+- Ensayo ensamblado: `981d52d5d60e160746fd981530919e5181104b906c21217fe11f92b8c461f8f3`.
