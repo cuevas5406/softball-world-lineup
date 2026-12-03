@@ -29,6 +29,21 @@ class SwlPushNotifications {
 
   Future<void> initialize() => _initializing ??= _initialize();
 
+  Future<void> _cancelSubscriptions() async {
+    final subscriptions = [_foreground, _opened, _tokenRefresh, _authChanges];
+    _foreground = null;
+    _opened = null;
+    _tokenRefresh = null;
+    _authChanges = null;
+    for (final subscription in subscriptions) {
+      try {
+        await subscription?.cancel();
+      } catch (_) {
+        debugPrint('No se pudo cancelar una suscripción FCM.');
+      }
+    }
+  }
+
   Future<void> _initialize() async {
     if (_initialized) return;
     try {
@@ -36,7 +51,6 @@ class SwlPushNotifications {
       FirebaseMessaging.onBackgroundMessage(swlFirebaseBackgroundHandler);
       _foreground = FirebaseMessaging.onMessage.listen(_messages.add);
       _opened = FirebaseMessaging.onMessageOpenedApp.listen(_messages.add);
-      _initialized = true;
       _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
         registerDevice(token);
       });
@@ -44,8 +58,11 @@ class SwlPushNotifications {
         registerCurrentDevice();
       });
 
-    } catch (error) {
-      debugPrint('FCM no disponible: $error');
+      _initialized = true;
+    } catch (_) {
+      await _cancelSubscriptions();
+      _initializing = null;
+      debugPrint('FCM no disponible.');
     }
   }
 
@@ -77,8 +94,8 @@ class SwlPushNotifications {
         'platform': defaultTargetPlatform == TargetPlatform.android ? 'android' : 'ios',
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'fcm_token');
-    } catch (error) {
-      debugPrint('No se pudo registrar el dispositivo para notificaciones: $error');
+    } catch (_) {
+      debugPrint('No se pudo registrar el dispositivo para notificaciones.');
     }
   }
 

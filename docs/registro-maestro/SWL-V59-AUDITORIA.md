@@ -62,3 +62,33 @@ La captura defensiva, la publicación de fichas y el Backoffice permanecen desac
 El workflow de V5.9 LAB exige la misma clave privada para todas sus APK y comprueba la huella pública del certificado antes de publicar el instalador. Si faltan credenciales o la huella no coincide, falla. Se conserva la firma local de desarrollo fuera de ese workflow y no se modifica la firma de Oficial.
 
 Configurar una sola vez en GitHub Actions los secretos `SWL_LAB_SIGNING_KEYSTORE_BASE64`, `SWL_LAB_SIGNING_STORE_PASSWORD`, `SWL_LAB_SIGNING_KEY_ALIAS` y `SWL_LAB_SIGNING_KEY_PASSWORD`, y la variable `SWL_LAB_SIGNING_CERT_SHA256` con la huella pública del certificado. Guardar una copia segura del almacén y las contraseñas. Si se dispone de la clave privada que firmó V5.8 LAB, reutilizarla permite comprobar la actualización directa desde esa APK. Con una clave nueva, el ensayo refirma únicamente una copia de V5.8 para el emulador. Las instalaciones antiguas conservan su requisito de firma original.
+
+## Continuación desde 746e3e0
+
+### Recuperación y custodia de firma
+
+V5.8 LAB en `c8d205d` usó la configuración Gradle de depuración del runner. La ejecución 46800153479 conserva la APK, los registros de Android y el ZIP de fuentes. Ninguno contiene el almacén de firma. La huella pública disponible es `05de1a56ee9ab4001b82d9677e2b4240970a665cd809356e47bf9b1610f2e668`. Solo una copia privada de ese almacén permitiría recuperar su firma.
+
+Si no existe esa copia, ejecutar [el asistente de aprovisionamiento LAB](../../scripts/swl_provision_lab_signing.sh) en un equipo de confianza con GitHub CLI autenticado. Usar dos directorios privados fuera de Git, con el segundo en un medio protegido independiente. El asistente genera una identidad LAB una sola vez, pide la contraseña de forma oculta, comprueba el respaldo byte a byte y provisiona los cuatro secretos y la huella pública. En un reintento reutiliza el almacén. Guardar la contraseña en un gestor seguro. La firma Oficial se administra de forma independiente.
+
+### Estado por objetivo
+
+| Objetivo | Implementación y verificación | Dependencia o pendiente |
+| --- | --- | --- |
+| Defensa individual | Captura opcional, cálculo en historial, Box Score y acumulados | Ensayar RPC transaccional, permisos, sustituciones y deshacer. Activación LAB requiere autorización |
+| Fanático | Navegación, favoritos, buscador de equipos, resultados y fichas de solo lectura | Directorio de peloteros depende de la proyección pública. Recorrido físico |
+| Perfiles públicos | Visibilidad deportiva y lectura de datos acotados en Flutter | RPC de consentimiento, búsqueda y estadísticas en LAB. Verificar privacidad y revocación |
+| Secciones desplegables | Agenda y grupos de equipos y estadísticas en Flutter | Auditar cobertura de todos los bloques y persistencia de expansión en teléfono y tablet |
+| Carga silenciosa | Estados discretos en las pantallas intervenidas y corrección del arranque | Verificar el resto de consultas y la recuperación con conectividad intermitente |
+| Agenda | Orden cronológico, día en español, confirmación y filtros por estado | Flujos físicos con retrasos, fechas locales y cancelación |
+| Registro y posiciones | Alta, edición, selectores y validaciones Flutter | Verificar persistencia, fichajes y secuencia con la cuenta de ensayo |
+| Invitaciones | Selector WhatsApp y correo, con confirmación del envío en la app externa | Prueba física de ambos canales |
+| Publicidad y Backoffice | Banner de prueba y UI de campañas, incluida opción solo WhatsApp | RPC y permisos Backoffice en LAB, control de vigencia, lectura y activación |
+
+### Ensayo SQL y rollback
+
+El borrador base conserva SHA-256 `7f0ccd6d26dce765ec791693b4f8885e4568f171da7c7d3dcda542ef808c16ff`. La composición sintética con las nuevas comprobaciones de integridad tiene SHA-256 `c7602697959cb486626dc0df7bb7d5b1a10e3b35c67a48d29de537d861946980`. El ensayo usa una base vacía, ejecuta pruebas dentro de un punto de retorno y termina la transacción en `ROLLBACK`. Después compara datos deportivos y de identidad, definición, propietario y permisos de la función previa de Box Score, y ausencia de objetos nuevos. Los dobles del motor comprueban el contrato y deben complementarse con las RPC reales antes de preparar un instalador LAB. No se ejecutó SQL.
+
+### Flutter Analyze
+
+El resultado de 746e3e0 contenía 53 avisos de deprecación y 5 advertencias. Se corrigió el manejo de suscripciones FCM ante una inicialización parcial, evitando listeners duplicados al reintentar y evitando emitir errores de backend de registro en logs. La prueba de alineación ahora comprueba que una defensa incompleta no se confirma. Las deprecaciones informativas se conservan para una migración de SDK separada.

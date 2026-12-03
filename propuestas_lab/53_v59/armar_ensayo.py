@@ -17,8 +17,10 @@ parts = [
     r"\set ON_ERROR_STOP on",
     (folder / "SWL-V59-fixture-aislado.sql").read_text(encoding="utf-8"),
     original[start:end],
+    (folder / "SWL-V59-integridad-antes.sql").read_text(encoding="utf-8"),
     draft.rstrip()[:-len(marker)],
     (folder / "SWL-V59-pruebas-aisladas.sql").read_text(encoding="utf-8"),
     marker,
+    (folder / "SWL-V59-integridad-despues.sql").read_text(encoding="utf-8"),
 ]
 sys.stdout.write("\n".join(parts) + "\n")

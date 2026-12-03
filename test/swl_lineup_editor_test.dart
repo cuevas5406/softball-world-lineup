@@ -71,6 +71,7 @@ void main() {
     expect(find.text('PIN · SWL-012345'), findsOneWidget);
     expect(find.textContaining('Asigna un pitcher titular'), findsOneWidget);
     expect(draft.pitcherId, isNull);
+    expect(confirmed, isNull);
     expect(find.text('GUARDAR ALINEACIÓN'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'GUARDAR ALINEACIÓN')).onPressed, isNull);
 
