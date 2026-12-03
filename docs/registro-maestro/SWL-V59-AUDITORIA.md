@@ -138,3 +138,9 @@ Huellas del corte corregido pendiente de autorización. Borrador `68c62ee5a6e779
    Tras pegar el primer valor, vacía el portapapeles con `Set-Clipboard -Value ''`. Evita usar el historial sincronizado del portapapeles al copiar secretos.
 4. En PowerShell ejecuta `keytool -list -v -keystore $key -alias swl-lab`. En la pestaña **Variables**, usa **New repository variable**, escribe `SWL_LAB_SIGNING_CERT_SHA256` y pega el valor público de la línea **SHA256**. Los dos puntos están permitidos.
 5. Confirma que el respaldo, los cuatro nombres y la variable existen. Comunica solo que terminaste. La compilación verificará la huella antes de generar la entrega.
+
+### Resultado real del ensayo corregido
+
+[GitHub Actions 47022498391](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47022498391) aprobó en PostgreSQL 16 desechable. Se comprobó la huella autorizada y se superaron los controles de ACL, turno, créditos defensivos, rechazo y reversión atómica, doble play y revocación en la proyección, consentimiento de perfiles, acceso al Backoffice y vigencia de campañas. La salida contiene dos `ROLLBACK` y el marcador `SWL_V59_ROLLBACK_VERIFIED` después de comprobar los datos, los objetos y los permisos. El control de fallo de proceso a través de `tee` se comprobó por separado con un comando que devuelve error. [Archivo SQL y resultado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47022498391/artifacts/15680210899).
+
+El ensayo utiliza dobles sintéticos para el motor de partidos. LAB sigue pendiente de la autorización de lectura `8ed165621623e5702a0b2417632b20ca247dcdb57dea1acb9b786bb920f5325d` antes de preparar una instalación.
