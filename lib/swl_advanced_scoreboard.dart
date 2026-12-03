@@ -1,3 +1,4 @@
+import 'swl_private_fielding.dart';
 import 'swl_fielding_capture.dart';
 import 'swl_fielding_stats.dart';
 import 'swl_ad_banner.dart';
@@ -499,7 +500,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               .order('version', ascending: true).order('id', ascending: true).range(offset, offset + size - 1)
               .timeout(const Duration(seconds: 8));
           events.addAll(page);
-          if (page.length < size || !mounted) return events;
+          if (page.length < size || !mounted) {
+            return await swlReadPrivateFielding(
+              Supabase.instance.client, live.gameId, live.version, events,
+            );
+          }
         }
       } catch (_) {
         _eventReads.remove(key);

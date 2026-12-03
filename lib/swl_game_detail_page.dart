@@ -1,3 +1,4 @@
+import 'swl_private_fielding.dart';
 import 'swl_fielding_stats.dart';
 import 'dart:async';
 
@@ -162,6 +163,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                 .eq('game_id', widget.gameId)
                 .timeout(const Duration(seconds: 10)),
         ]);
+      }
+      if (widget.boxScore) {
+        rows[1] = await swlReadPrivateFielding(
+          _client, widget.gameId, swlStat(game['version']), rows[1],
+        );
       }
       if (widget.boxScore && game['swl_cl_capture_enabled'] == true) {
         // The evidence is only used for CL. A failed read leaves the normal
