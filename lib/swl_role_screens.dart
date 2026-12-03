@@ -962,48 +962,58 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                         'No se pudieron actualizar los logos de favoritos.',
                       ),
                     ),
-                  const ListTile(title: Text('Mis equipos favoritos')),
-                  if (_favoriteTeams.isEmpty)
-                    const ListTile(
-                      subtitle: Text('Añade equipos desde un partido.'),
-                    ),
-                  for (final id in _favoriteTeams)
-                    ListTile(
-                      leading: SwlTeamBadge(url: swlTeamLogo(_teams[id])),
-                      title: Text(
-                        _teams[id]?['name']?.toString() ??
-                            _favorites['team:$id']!,
-                      ),
-                      onTap: () => _openTeamProfile(id),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.star, color: Colors.amber),
-                        tooltip: 'Quitar equipo favorito',
-                        onPressed: () => _toggleFavorite(
-                          'team:$id',
-                          _favorites['team:$id']!,
+                  SwlCollapsibleSection(
+                    title: 'Mis equipos favoritos',
+                    initiallyExpanded: true,
+                    children: [
+                      if (_favoriteTeams.isEmpty)
+                        const ListTile(
+                          subtitle: Text('Añade equipos desde un partido.'),
                         ),
-                      ),
-                    ),
-                  const ListTile(title: Text('Mis peloteros favoritos')),
-                  if (!_favorites.keys.any((key) => key.startsWith('player:')))
-                    const ListTile(
-                      subtitle: Text(
-                        'Marca la estrella de un pelotero en Alineaciones.',
-                      ),
-                    ),
-                  for (final item in _favorites.entries.where(
-                    (item) => item.key.startsWith('player:'),
-                  ))
-                    ListTile(
-                      leading: const Icon(Icons.person_outline),
-                      title: Text(item.value),
-                      onTap: () => _openFavoritePlayer(item.key.substring(7), item.value),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.star, color: Colors.amber),
-                        tooltip: 'Quitar pelotero favorito',
-                        onPressed: () => _toggleFavorite(item.key, item.value),
-                      ),
-                    ),
+                      for (final id in _favoriteTeams)
+                        ListTile(
+                          leading: SwlTeamBadge(url: swlTeamLogo(_teams[id])),
+                          title: Text(
+                            _teams[id]?['name']?.toString() ??
+                                _favorites['team:$id']!,
+                          ),
+                          onTap: () => _openTeamProfile(id),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.star, color: Colors.amber),
+                            tooltip: 'Quitar equipo favorito',
+                            onPressed: () => _toggleFavorite(
+                              'team:$id',
+                              _favorites['team:$id']!,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  SwlCollapsibleSection(
+                    title: 'Mis peloteros favoritos',
+                    initiallyExpanded: true,
+                    children: [
+                      if (!_favorites.keys.any((key) => key.startsWith('player:')))
+                        const ListTile(
+                          subtitle: Text(
+                            'Marca la estrella de un pelotero en Alineaciones.',
+                          ),
+                        ),
+                      for (final item in _favorites.entries.where(
+                        (item) => item.key.startsWith('player:'),
+                      ))
+                        ListTile(
+                          leading: const Icon(Icons.person_outline),
+                          title: Text(item.value),
+                          onTap: () => _openFavoritePlayer(item.key.substring(7), item.value),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.star, color: Colors.amber),
+                            tooltip: 'Quitar pelotero favorito',
+                            onPressed: () => _toggleFavorite(item.key, item.value),
+                          ),
+                        ),
+                    ],
+                  ),
                 ] else ...[
                   if (_error)
                     ListTile(

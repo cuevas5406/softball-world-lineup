@@ -144,3 +144,31 @@ Huellas del corte corregido pendiente de autorización. Borrador `68c62ee5a6e779
 [GitHub Actions 47022498391](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47022498391) aprobó en PostgreSQL 16 desechable. Se comprobó la huella autorizada y se superaron los controles de ACL, turno, créditos defensivos, rechazo y reversión atómica, doble play y revocación en la proyección, consentimiento de perfiles, acceso al Backoffice y vigencia de campañas. La salida contiene dos `ROLLBACK` y el marcador `SWL_V59_ROLLBACK_VERIFIED` después de comprobar los datos, los objetos y los permisos. El control de fallo de proceso a través de `tee` se comprobó por separado con un comando que devuelve error. [Archivo SQL y resultado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47022498391/artifacts/15680210899).
 
 El ensayo utiliza dobles sintéticos para el motor de partidos. LAB sigue pendiente de la autorización de lectura `8ed165621623e5702a0b2417632b20ca247dcdb57dea1acb9b786bb920f5325d` antes de preparar una instalación.
+
+## Contraste real con LAB
+
+Proyecto `wgeziptdoabyicufnrfk`. Se consultó exclusivamente el catálogo en transacciones `READ ONLY` cerradas con `ROLLBACK`. PostgreSQL devolvió `transaction_read_only=on` y versión 17.11. No se consultaron filas de aplicación.
+
+- Se verificaron las diez firmas RPC de la propuesta y la firma de Deshacer. Todas existen. Las once deniegan ejecución a `anon`. El bloqueo interno de turno también la deniega a `authenticated`. El cuerpo de Box Score coincide con el MD5 previsto `81484859fb10061c773f1e690e3a2f9b`. Las tres tablas nuevas y la RPC de captura verificadas no existen.
+- Las ocho tablas inspeccionadas tienen RLS. En LAB el identificador de eventos es bigint y usa `swl_game_events_id_seq`; en el fixture era UUID. LAB impone unicidad por partido y versión, relaciones a usuarios y equipos y restricciones de estado y conteo. También hay triggers de participación, sustituciones, sincronización de corredores, knockout y validación de mánagers. El ensayo sintético no reproduce esas interacciones.
+- El borrador almacena créditos en `swl_game_events.event_data`. En LAB esa tabla concede SELECT a `anon` y `authenticated`, con política de lectura `USING (true)`. La proyección filtrada de Box Score no controla ese acceso directo. El candidato de instalación debe guardar los créditos en una tabla privada ligada al evento y exponer una proyección autorizada. Tampoco debe publicar teléfono, identidad de cuenta ni datos de administración.
+- El siguiente ensayo debe reproducir PostgreSQL 17, el tipo bigint y la unicidad de eventos. Debe verificar anotación, sustitución, cambios de entrada, doble play y Deshacer mediante la misma versión del motor. Debe comprobar aislamiento de ACL, impedir que un lector anónimo reciba créditos nuevos y verificar revocación de perfiles y caducidad de campañas.
+- Diseño de instalación pendiente de validar. La transacción deberá comprobar huellas y ACL antes de la primera modificación, crear solo objetos V5.9, preservar la firma y permisos existentes del Box Score y dejar preservados partidos, equipos, peloteros, estadísticas y secuencias. Ante un fallo antes de confirmar se hará `ROLLBACK`. Para una reversión posterior se deberá restaurar la definición y ACL previas de Box Score, retirar entradas RPC V5.9 y conservar los créditos ya registrados en almacenamiento privado hasta resolver su retención. No se solicita todavía autorización de instalación.
+
+### Matriz de cierre
+
+| Objetivo | Implementado | Probado | Pendiente |
+| --- | --- | --- | --- |
+| Defensa individual, posiciones y Deshacer | Captura y estadísticas Flutter | Ensayo sintético y firmas reales | Proyección privada, ensayo con motor real, validación física |
+| Fanático | Agenda, favoritos desplegables, búsqueda y rutas de solo lectura | Pruebas de navegación del corte previo | Directorio de peloteros en LAB y recorrido físico |
+| Perfiles públicos | Flutter, consentimiento y RPC en borrador | Ensayo sintético de publicación y revocación | Activación, ACL efectiva y comprobación en LAB |
+| Desplegables | Agenda, favoritos, equipos, resultados, bateo, pitcheo, defensa e historial | Suite Flutter y regresión del componente | Recorrido completo en móvil y tablet |
+| Carga silenciosa | Perfil, roster, marcador, Box Score, filtros y roles intervenidos | Suite Flutter del corte previo | Conectividad intermitente y revisión de flujos restantes |
+| Agenda | Estados, orden, fecha local y confirmación | Pruebas Flutter | Validación física de retos y cancelación |
+| Peloteros y posiciones secundarias | Alta y edición en Flutter | Suite Flutter | Persistencia, fichajes y secuencia en LAB |
+| Administración de equipo | Colores por nombre y distinción titular/refuerzo | Suite Flutter | Recorrido físico |
+| WhatsApp y correo | Invitación, ficha, código y encuentro, más exportación existente | Suite Flutter | Confirmar en teléfono y tablet |
+| Publicidad y Backoffice | Banner y pantalla de campañas | Pruebas Flutter y ensayo sintético | Permisos, activación y vigencia real |
+| Firma y APK | Check de huella, firma LAB separada de Oficial | Arranque de una compilación interna anterior con firma compatible de ensayo | Provisión de firma LAB y compilación consolidada |
+| Regresión deportiva | Flujos existentes conservados | Suite Flutter y ensayos sintéticos | Dos dispositivos, sincronización, juego completo y exportaciones |
+| Entrega | Registro Maestro, workflow y fuente versionada | Bundle previo y logo oficial verificados | APK LAB consolidada, ZIP final y balance de cierre |
