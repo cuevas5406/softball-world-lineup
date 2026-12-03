@@ -1,0 +1,39 @@
+name: SWL V5.9 - contrato SQL sintético
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-sql-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: swl_v59_isolated
+          POSTGRES_PASSWORD: swl-fixture-only
+        options: >-
+          --health-cmd "pg_isready -U postgres -d swl_v59_isolated"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar transacción en PostgreSQL sintético
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          mkdir -p evidencia-sql
+          python3 propuestas_lab/53_v59/armar_ensayo.py > evidencia-sql/ensayo.sql
+          sha256sum propuestas_lab/53_v59/*.sql | tee evidencia-sql/sha256.txt
+          printf '%s  %s\n' cc92fa918da2147ce3dd12186a2906b1238fff4eae6f75f6edfd53a8806870d8 evidencia-sql/ensayo.sql | sha256sum -c -
+          docker exec -i "$FIXTURE_CONTAINER" psql --no-psqlrc --username=postgres --dbname=swl_v59_isolated \
+            < evidencia-sql/ensayo.sql | tee evidencia-sql/resultado.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SWL-V59-SQL-sintetico
+          path: evidencia-sql/
