@@ -44,12 +44,31 @@ def compare(previous, candidate):
     }
 
 
+def compare_bundle(previous, bundle):
+    """Verify the unsigned Flutter bundle against the original LAB APK."""
+    old_graphics = graphics(previous)
+    new_graphics = {
+        name: hashlib.sha256((bundle / name.removeprefix("assets/flutter_assets/")).read_bytes()).hexdigest()
+        for name in old_graphics
+        if (bundle / name.removeprefix("assets/flutter_assets/")).is_file()
+    }
+    return {
+        "brand_sha256": new_graphics.get(BRAND),
+        "missing_graphics": sorted(old_graphics.keys() - new_graphics.keys()),
+        "changed_graphics": sorted(
+            name for name in new_graphics if new_graphics[name] != old_graphics[name]
+        ),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("previous", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--bundle", action="store_true")
     args = parser.parse_args()
-    report = compare(args.previous, args.candidate)
+    compare_graphics = compare_bundle if args.bundle else compare
+    report = compare_graphics(args.previous, args.candidate)
     print(json.dumps(report, indent=2))
     if not report["brand_sha256"] or report["missing_graphics"] or report["changed_graphics"]:
         parser.exit(1, "Faltan recursos gráficos de V5.8 o cambiaron sus archivos.\n")

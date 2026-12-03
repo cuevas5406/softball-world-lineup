@@ -39,10 +39,19 @@ jobs:
           flutter build bundle --release --no-pub
           logo=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cmp "$logo" "build/flutter_assets/$logo"
+      - name: Descargar APK LAB estable de V5.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46800153479 --name SWL-V58-LAB-APK --dir previous
+      - name: Comparar recursos del bundle interno con V5.8
+        run: |
+          mkdir -p entrega
+          python3 scripts/swl_compare_apks.py --bundle previous/app-release.apk build/flutter_assets | tee entrega/recursos-v58-v59.json
       - name: Empaquetar fuentes y evidencia
         run: |
           mkdir -p entrega
           git archive --format=zip --output=entrega/Softball-World-Lineup-V5.9-fuentes.zip HEAD
+          unzip -tq entrega/Softball-World-Lineup-V5.9-fuentes.zip
           cp pubspec.lock entrega/
       - uses: actions/upload-artifact@v4
         with:
@@ -51,11 +60,23 @@ jobs:
             entrega/
             muestras-exportacion/
           if-no-files-found: error
-      - name: Descargar APK LAB estable de V5.8
+      - name: Comprobar disponibilidad de firma LAB
+        id: lab_signing
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 46800153479 --name SWL-V58-LAB-APK --dir previous
+          LAB_KEYSTORE_BASE64: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
+          WORKFLOW_EVENT: ${{ github.event_name }}
+        run: |
+          if [[ -n "$LAB_KEYSTORE_BASE64" ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$WORKFLOW_EVENT" == 'workflow_dispatch' ]]; then
+            echo '::error::Falta el almacén persistente de firma LAB.'
+            exit 1
+          else
+            echo '::notice::Validación interna completada. La APK requiere firma persistente LAB.'
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Compilar APK LAB con anuncios de prueba
+        if: steps.lab_signing.outputs.ready == 'true'
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SWL_LAB_PUBLISHABLE_KEY }}
           SWL_REQUIRE_LAB_SIGNING: 'true'
@@ -95,18 +116,19 @@ jobs:
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
             "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" > startup-evidence/lab-signing-sha256.txt
       - name: Preparar prueba de arranque Android
-        if: github.ref == 'refs/heads/pruebas-de-V5.9'
+        if: steps.lab_signing.outputs.ready == 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Comparar tamaño y recursos con V5.8
+        if: steps.lab_signing.outputs.ready == 'true'
         run: |
           mkdir -p startup-evidence
           python3 scripts/swl_compare_apks.py previous/app-release.apk \
             build/app/outputs/flutter-apk/app-release.apk | tee startup-evidence/comparacion-apk.json
       - name: Arranque limpio y actualización en Android
-        if: github.ref == 'refs/heads/pruebas-de-V5.9'
+        if: steps.lab_signing.outputs.ready == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -115,12 +137,13 @@ jobs:
           disable-animations: true
           script: bash scripts/swl_android_startup.sh verify-persistent previous/app-release.apk startup-evidence build/app/outputs/flutter-apk/app-release.apk previous/compatible.apk
       - name: Guardar Logcat y capturas de arranque
-        if: always() && github.ref == 'refs/heads/pruebas-de-V5.9'
+        if: always() && steps.lab_signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SWL-V59-arranque-Android
           path: startup-evidence/
       - uses: actions/upload-artifact@v4
+        if: steps.lab_signing.outputs.ready == 'true'
         with:
           name: SWL-V59-LAB-APK
           path: build/app/outputs/flutter-apk/app-release.apk
