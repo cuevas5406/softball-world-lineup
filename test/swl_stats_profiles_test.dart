@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -72,8 +73,17 @@ void main() {
         }
       });
     }
+    Future<void> openGroup(String title) async {
+      final header = find.text(title);
+      await Scrollable.ensureVisible(tester.element(header));
+      await tester.pumpAndSettle();
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+    }
     await render(player: true);
     expect(find.text('Todos los equipos representados'), findsOneWidget);
+    expect(find.textContaining('Representó a Halcones'), findsNothing);
+    await openGroup('Historial de partidos oficiales');
     expect(find.textContaining('Representó a Halcones'), findsNWidgets(2));
     await capture('SWL-V58-Perfil-Pelotero');
     await tester.tap(find.text('Histórico general'));
@@ -83,8 +93,36 @@ void main() {
     expect(find.text('SWL-000001'), findsOneWidget);
     expect(find.text('SWL-000002'), findsNothing);
     await render(player: false);
+    await openGroup('Resultados oficiales');
+    await openGroup('Defensa');
     expect(find.textContaining('2 V · 0 D'), findsOneWidget);
     expect(find.textContaining('2 errores oficiales'), findsOneWidget);
     await capture('SWL-V58-Perfil-Equipo');
   });
+
+  testWidgets('El filtro conserva el historial abierto durante una consulta y tras un fallo', (tester) async {
+    final response = Completer<SwlStatsProfile>();
+    final games = [fixture('000001', 1, 1)];
+    final profile = SwlStatsProfile(games, const {
+      'home': {'name': 'Halcones'}, 'away': {'name': 'Tiburones'},
+    }, playerId: 'p');
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [
+      SwlAccumulatedPanel(profile: profile, now: DateTime(2026, 11, 30),
+        loadFilter: (_) => response.future),
+    ]))));
+    await tester.tap(find.text('Historial de partidos oficiales'));
+    await tester.pumpAndSettle();
+    expect(find.text('SWL-000001'), findsOneWidget);
+    await tester.tap(find.text('Año'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mes').last);
+    await tester.pumpAndSettle();
+    expect(find.text('SWL-000001'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    response.completeError(StateError('Conexión interrumpida'));
+    await tester.pumpAndSettle();
+    expect(find.text('SWL-000001'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+
 }

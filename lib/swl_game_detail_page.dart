@@ -783,6 +783,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        horizontalMargin: 12,
         columnSpacing: 12,
         headingRowHeight: 34,
         dataRowMinHeight: 32,
@@ -796,7 +797,10 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
           for (final (index, team) in teams.indexed)
             DataRow(
               cells: [
-                DataCell(Text(widget.teamName(team))),
+                DataCell(ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 150),
+                  child: Text(widget.teamName(team), maxLines: 1, overflow: TextOverflow.ellipsis),
+                )),
                 for (var i = 0; i < count; i++)
                   DataCell(Text(entry(team, i, index))),
                 for (final field in ['runs', 'hits', 'errors'])

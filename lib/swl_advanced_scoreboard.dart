@@ -257,6 +257,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   Map<String, SwlPitchingTotals> _spectatorPitching = {};
   Map<String, String> _spectatorNames = {};
   int _spectatorSection = 0;
+  var _spectatorGroups = PageStorageBucket();
   bool _spectatorHome = false;
 
   Map<String, dynamic>? get _fanSource {
@@ -2449,7 +2450,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.sports, color: Colors.tealAccent, size: 14),
+                                const Icon(Icons.sports, color: Colors.amber, size: 14),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
@@ -2466,7 +2467,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                               widget.liveSnapshot == null || (_pitchingConfirmed && pitcher.name != "Lanzador por confirmar")
                                   ? "${pitcher.ip} IP · ${pitcher.strikeouts} K"
                                   : "— IP · — K",
-                              style: const TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.w900, fontSize: 11),
+                              style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w900, fontSize: 11),
                             ),
                           ],
                         ),
@@ -2495,7 +2496,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               return SliverToBoxAdapter(child: SizedBox(
                 height: remaining >= minimum ? remaining : minimum,
                 child: watching && _spectatorSection != 0
-                  ? (_spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
+                  ? PageStorage(bucket: _spectatorGroups,
+                      child: _spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
                   : Column(children: [
                   Expanded(child: Container(
                 margin: const EdgeInsets.all(10),
@@ -2554,7 +2556,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     children: [
       for (final (index, label) in ['Jugadas', 'Alineaciones', 'Estadísticas'].indexed)
         ChoiceChip(label: Text(label), selected: _spectatorSection == index,
-          onSelected: (_) => setState(() => _spectatorSection = index)),
+          onSelected: (_) => setState(() {
+            if (_spectatorSection != index) _spectatorGroups = PageStorageBucket();
+            _spectatorSection = index;
+          })),
     ],
   );
 

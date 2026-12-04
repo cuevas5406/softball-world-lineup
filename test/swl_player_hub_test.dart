@@ -158,6 +158,14 @@ void main() {
       ).image, isNotNull);
     }
 
+    Future<void> openGroup(String title) async {
+      final header = find.text(title).first;
+      await Scrollable.ensureVisible(tester.element(header));
+      await tester.pumpAndSettle();
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+    }
+
     expect(find.text('#91 · SWL-0019'), findsOneWidget);
     expect(statsReads, 1);
     expect(rosterReads, 1); // La cabecera carga el equipo oficial y su logo al abrir.
@@ -168,23 +176,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
     expect(find.text('Bateo'), findsOneWidget);
+    expect(find.text('AVE por partido'), findsNothing);
+    await openGroup('Evolución de AVE');
     expect(find.text('AVE por partido'), findsOneWidget);
     await capture('estadisticas-bateo');
     await tester.tap(find.text('Pitcheo'));
     await tester.pumpAndSettle();
+    expect(find.text('ERA por partido'), findsNothing);
+    await openGroup('Evolución de ERA');
     expect(find.text('ERA por partido'), findsOneWidget);
     await capture('estadisticas-pitcheo');
     await tester.tap(find.text('Defensa'));
     await tester.pumpAndSettle();
+    expect(find.text('Asistencias'), findsNothing);
+    await openGroup('Créditos individuales');
     expect(find.text('Asistencias'), findsOneWidget);
     await capture('estadisticas-defensa');
     await tester.tap(find.text('Bateo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Semana'));
     await tester.pumpAndSettle();
+    await openGroup('Rendimiento al bate');
     expect(find.text('Sin datos suficientes para este filtro.'), findsOneWidget);
     await tester.tap(find.text('Histórico'));
     await tester.pumpAndSettle();
+    await openGroup('Historial oficial');
     final boxScore = find.byIcon(Icons.table_chart_outlined).first;
     await Scrollable.ensureVisible(tester.element(boxScore), alignment: .5);
     await tester.pumpAndSettle();
@@ -202,6 +218,10 @@ void main() {
     expect(find.text('Próximos con fecha'), findsOneWidget);
     expect(find.text('Fecha por confirmar'), findsWidgets);
     expect(find.text('Programados con fecha vencida'), findsOneWidget);
+    expect(find.text('CONFIRMADO'), findsNothing);
+    for (final title in ['En vivo', 'Próximos con fecha', 'Fecha por confirmar', 'Programados con fecha vencida']) {
+      await openGroup(title);
+    }
     expect(find.text('CONFIRMADO'), findsNWidgets(3));
     expect(find.textContaining('La Altagracia'), findsOneWidget);
     expect(find.text('SWL-654322'), findsNothing);
@@ -213,13 +233,18 @@ void main() {
     expect(opened, ('live', false));
 
     await navigate('Equipos');
+    await openGroup('Equipo oficial');
+    await openGroup('Refuerzos');
     expect(find.text('SWL-100001'), findsOneWidget);
     expect(find.text('SWL-100002'), findsOneWidget);
     await capture('equipos');
     await tester.tap(find.text('SWL-100002'));
     await tester.pumpAndSettle();
+    await openGroup('Rendimiento al bate');
     expect(find.text('Sin datos suficientes para este filtro.'), findsOneWidget);
     await navigate('Equipos');
+    expect(find.text('SWL-100001'), findsNothing);
+    await openGroup('Equipo oficial');
     await tester.tap(find.widgetWithText(ListTile, 'SWL-100001'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

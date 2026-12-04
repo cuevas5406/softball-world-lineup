@@ -1,3 +1,4 @@
+import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -166,7 +167,7 @@ class _SwlTeamStatsScreenState extends State<SwlTeamStatsScreen> {
           },
         ),
         if (!widget.publicView)
-          SwlCollapsibleSection(title: 'Roster activo', initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: 'Roster activo', children: [
         FutureBuilder<List<SwlRosterPlayer>>(
           future: _roster,
           builder: (_, snapshot) {
@@ -203,8 +204,10 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
   late var _period = widget.loadFilter == null ? 'all' : 'year';
   final _knownTeams = <String, SwlRow>{};
   String? _team;
-  Future<SwlStatsProfile>? _filtered;
-  SwlStatsFilter? _lastFilter;
+  SwlStatsProfile? _displayed;
+  SwlStatsFilter? _displayedFilter, _lastFilter;
+  bool _filterFailed = false;
+  int _request = 0;
   SwlStatsFilter _filter(DateTime now) {
     final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
     return switch (_period) {
@@ -215,18 +218,39 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
     };
   }
 
-  void _change(VoidCallback change) => setState(() {
-    change();
-    final filter = _filter(_reference ?? widget.now ?? DateTime.now());
-    if (filter == _lastFilter) return;
-    _lastFilter = filter;
-    final next = _filtered = widget.loadFilter?.call(filter);
-    next?.then<void>((data) {
-      if (mounted && identical(_filtered, next)) {
-        setState(() => _rememberRepresentedTeams(data));
+  void _change(VoidCallback change) {
+    setState(() {
+      if (widget.loadFilter != null) {
+        _displayedFilter ??= _filter(_reference ?? widget.now ?? DateTime.now());
       }
-    }, onError: (Object _, StackTrace _) {});
-  });
+      change();
+    });
+    _readFilter();
+  }
+
+  Future<void> _readFilter() async {
+    final load = widget.loadFilter;
+    if (load == null) return;
+    final filter = _filter(_reference ?? widget.now ?? DateTime.now());
+    if (filter == _lastFilter && !_filterFailed) return;
+    final request = ++_request;
+    setState(() {
+      _lastFilter = filter;
+      _filterFailed = false;
+    });
+    try {
+      final data = await load(filter);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _displayed = data;
+        _displayedFilter = filter;
+        _rememberRepresentedTeams(data);
+      });
+    } catch (_) {
+      if (!mounted || request != _request) return;
+      setState(() => _filterFailed = true);
+    }
+  }
 
   void _rememberRepresentedTeams(SwlStatsProfile data) {
     if (data.playerId case final String id) {
@@ -280,20 +304,12 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             ],
             onChanged: (value) => _change(() => _team = value == '' ? null : value),
           ),
-        if (_filtered case final Future<SwlStatsProfile> future)
-          FutureBuilder<SwlStatsProfile>(
-            future: future,
-            builder: (_, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const ListTile(subtitle: Text('Actualizando estadísticas…'));
-              }
-              if (snapshot.hasError || !snapshot.hasData) {
-                return const ListTile(title: Text('No se pudo consultar este filtro.'));
-              }
-              return _summary(context, snapshot.data!, filter);
-            },
-          )
-        else _summary(context, profile, filter),
+        if (_filterFailed)
+          ListTile(
+            title: const Text('No se pudo consultar este filtro. Se conserva la vista anterior.'),
+            trailing: TextButton(onPressed: _readFilter, child: const Text('Reintentar')),
+          ),
+        _summary(context, _displayed ?? profile, _displayedFilter ?? filter),
       ],
     );
   }
@@ -306,24 +322,24 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
         if (stats.ambiguousParticipation)
           const ListTile(title: Text('Hay partidos con representación ambigua. Las estadísticas afectadas quedan indeterminadas.')),
         if (widget.teamId != null)
-          SwlCollapsibleSection(title: 'Resultados oficiales', initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: 'Resultados oficiales', children: [
             ListTile(subtitle: Text('${stats.wins} V · ${stats.losses} D · ${stats.ties} E · ${stats.winRate} de victorias')),
           ]),
         if (profile.complete) ...[
-          SwlCollapsibleSection(title: 'Bateo', initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: 'Bateo', children: [
             ListTile(subtitle: Text(stats.battingLabel)),
           ]),
-          SwlCollapsibleSection(title: 'Pitcheo', initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: 'Pitcheo', children: [
             ListTile(subtitle: Text(stats.pitchingLabel)),
           ]),
         ] else
           const ListTile(title: Text('El detalle acumulado requiere habilitación en el servidor.')),
-        SwlCollapsibleSection(title: 'Defensa', initiallyExpanded: true, children: [
+        SwlCollapsibleSection(title: 'Defensa', children: [
           ListTile(subtitle: Text(widget.teamId == null
             ? '${stats.fieldingAppearances} partidos con posición registrada · PO, A y E: —'
             : '${stats.teamErrors} errores oficiales · PO y A: —')),
         ]),
-        SwlCollapsibleSection(title: 'Historial de partidos oficiales', initiallyExpanded: true, children: [
+        SwlCollapsibleSection(title: 'Historial de partidos oficiales', children: [
         if (stats.history.isEmpty) const ListTile(subtitle: Text('Sin partidos oficiales para este filtro.')),
         for (final (game, representedTeam) in stats.history)
           ListTile(
@@ -331,7 +347,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             subtitle: Text([
               '${teamName(game.teams.first)} ${game.game['away_runs'] ?? '—'} – ${game.game['home_runs'] ?? '—'} ${teamName(game.teams.last)}',
               if (profile.playerId != null) 'Representó a ${teamName(representedTeam)}',
-              if (game.date case final DateTime date) DateFormat('dd/MM/yyyy').format(date.toLocal()),
+              if (game.date case final DateTime date) swlVenueDate(date, withTime: false),
             ].join('\n')),
           ),
         ]),

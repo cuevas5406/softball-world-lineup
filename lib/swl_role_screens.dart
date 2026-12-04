@@ -595,6 +595,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     ('search', Icons.search, 'Buscar'),
   ];
   bool _showDirectory = false;
+  var _sections = PageStorageBucket();
   final _sectionCache = <(String, String?, bool), (List<Map<String, dynamic>>, int, bool)>{};
   String _section = 'IN_PROGRESS';
   int _revision = 0;
@@ -767,13 +768,12 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           for (final row in [if (append) ...?_games, ...priority, ...page])
             row['id']: row,
         }.values;
+        final compareDates = section == 'SCHEDULED'
+            ? swlCompareScheduled : swlCompareRecentGames;
         _games = [
-          ...merged.where(_favored),
-          ...merged.where((row) => !_favored(row)),
+          ...(merged.where(_favored).toList()..sort(compareDates)),
+          ...(merged.where((row) => !_favored(row)).toList()..sort(compareDates)),
         ];
-        if (section == 'SCHEDULED') {
-          _games!.sort(swlCompareScheduled);
-        }
         _teams.addEntries(
           teams.map((team) => MapEntry(team['id'].toString(), team)),
         );
@@ -798,10 +798,14 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 
   void _switchSection(String value, {String? team, bool keepTeam = false, bool reuse = false}) {
-    if (_showDirectory) setState(() => _showDirectory = false);
+    if (_showDirectory) setState(() {
+      _showDirectory = false;
+      _sections = PageStorageBucket();
+    });
     if (reuse && value == _section) return;
     var restored = false;
     setState(() {
+      if (_section != value) _sections = PageStorageBucket();
       _section = value;
       if (!keepTeam || value == 'favorite') _teamScope = team;
       _revision++;
@@ -983,9 +987,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               },
             ),
         Expanded(
-          child: _showDirectory
+          child: PageStorage(bucket: _sections, child: _showDirectory
             ? _SwlFanDirectorySearch(_client, _favorites.containsKey, _toggleFavorite, _openDirectoryResult)
-            : RefreshIndicator(
+            : RefreshIndicator.noSpinner(
             onRefresh: _refresh,
             child: ListView(
               key: PageStorageKey('fan-$_section'),
@@ -1082,7 +1086,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                 ],
               ],
             ),
-          ),
+          )),
         ),
         NavigationBar(
           indicatorColor: Colors.amber,
@@ -1093,7 +1097,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           onDestinationSelected: (index) {
             final value = _destinations[index].$1;
             if (value == 'search') {
-              setState(() => _showDirectory = true);
+              setState(() {
+                if (!_showDirectory) _sections = PageStorageBucket();
+                _showDirectory = true;
+              });
             } else {
               _switchSection(value, keepTeam: true, reuse: true);
             }
@@ -1152,7 +1159,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     final canceled = row['status'] == 'CANCELLED';
     final status = scheduled ? 'Confirmado' : official ? 'Resultado oficial'
         : canceled ? 'Cancelado' : 'En vivo';
-    final date = DateTime.tryParse(row['scheduled_at']?.toString() ?? '')?.toLocal();
+    final date = swlGameDate(row);
     Widget side(Map<String, dynamic>? team, Object? runs, String label) =>
         Expanded(child: Column(children: [
           SwlTeamBadge(url: swlTeamLogo(team), size: 42),
@@ -1189,12 +1196,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
             ]),
             const Divider(),
             Text(scheduled
-                ? '${date == null ? "Fecha por confirmar" : swlAgendaDate(date)} · ${row['stadium'] ?? "Estadio por confirmar"}'
+                ? '${date == null ? "Fecha por confirmar" : swlVenueDate(date)} · ${row['stadium'] ?? "Estadio por confirmar"}'
                 : official
                 ? (swlFinishLabelFromGame(row) ?? 'Final')
                 : canceled ? 'Partido cancelado'
                 : "${row['is_top'] == true ? 'Alta' : row['is_top'] == false ? 'Baja' : 'Entrada'} ${row['inning']}",
               textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+            if (!scheduled && date != null)
+              Text(swlVenueDate(date, withTime: false),
+                style: const TextStyle(color: Colors.white70)),
             Align(
               alignment: Alignment.centerRight,
               child: IconButton(
@@ -1205,7 +1215,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                   subject: 'Encuentro SWL',
                   message: [
                     '${away?['name'] ?? 'Visitante'} vs ${home?['name'] ?? 'Local'}',
-                    if (scheduled && date != null) swlAgendaDate(date),
+                    if (scheduled && date != null) swlVenueDate(date),
                     if (row['stadium'] case final String stadium when scheduled) stadium,
                     if (!scheduled) '${row['away_runs'] ?? '—'} – ${row['home_runs'] ?? '—'}',
                     status,

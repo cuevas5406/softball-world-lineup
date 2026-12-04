@@ -1,3 +1,4 @@
+import 'swl_agenda_date.dart';
 import 'swl_fielding_stats.dart';
 import 'swl_game_box_data.dart';
 
@@ -45,7 +46,7 @@ class SwlOfficialStatsGame {
 
   String get id => game['id'] as String;
   String get code => game['game_pin'] as String;
-  DateTime? get date => DateTime.tryParse('${game['created_at']}');
+  DateTime? get date => swlGameDate(game);
   List<String> get teams => [
     game['away_team_id'] as String, game['home_team_id'] as String,
   ];
@@ -110,11 +111,7 @@ class SwlAccumulatedStats {
         _add(row, team, playerId);
       }
     }
-    history.sort((a, b) {
-      final dateOrder = (b.$1.date?.millisecondsSinceEpoch ?? 0)
-          .compareTo(a.$1.date?.millisecondsSinceEpoch ?? 0);
-      return dateOrder == 0 ? b.$1.id.compareTo(a.$1.id) : dateOrder;
-    });
+    history.sort((a, b) => swlCompareRecentGames(a.$1.game, b.$1.game));
   }
 
   final history = <(SwlOfficialStatsGame, String)>[];

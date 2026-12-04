@@ -246,7 +246,7 @@ class _SwlTeamLookupState extends State<SwlTeamLookup> {
           leading: SwlTeamBadge(url: swlTeamLogo(team)),
           title: Text(team['name']?.toString() ?? 'Equipo'),
           subtitle: Text(
-            '${team['province'] ?? 'Localidad sin confirmar'}\n${team['team_code'] ?? team['id']}',
+            '${team['province'] ?? 'Localidad sin confirmar'}\n${team['team_code'] ?? 'Código SWL no disponible'}',
           ),
           onTap: () {
             _controller.text = team['name']?.toString() ?? '';

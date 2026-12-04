@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:softball_world_lineup/main.dart' show MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel;
 import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
 import 'package:softball_world_lineup/swl_game_detail_page.dart';
 import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
@@ -25,7 +26,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final methods = <String>[];
   Future<http.Response> Function(http.Request)? respond;
-  http.Response jsonResponse(Object body, [int status = 200]) => http.Response(
+  http.Response jsonResponse(Object? body, [int status = 200]) => http.Response(
     jsonEncode(body),
     status,
     headers: {'content-type': 'application/json'},
@@ -126,7 +127,9 @@ void main() {
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final previous = SharedPreferencesAsyncPlatform.instance;
-      SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+      SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData({
+        'swl.favorites.null': ['team:favorite', 'Favoritos'],
+      });
       addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
       final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
       final baseline = Platform.environment['SWL_CAPTURE_BASELINE'] == '1';
@@ -150,12 +153,21 @@ void main() {
           'teams' => jsonResponse([
             {'id': 'away', 'name': 'Visitantes'},
             {'id': 'home', 'name': 'Locales'},
+            {'id': 'favorite', 'name': 'Favoritos de prueba'},
           ]),
           'swl_live_games' => jsonResponse([
             for (var i = 1; i <= 3; i++)
               {'id': 'game-$i', 'game_pin': 'SWL-ENSAYO-$i', 'status': status,
                 'away_team_id': 'away', 'home_team_id': 'home', 'home_runs': 4 + i,
                 'away_runs': 3, 'inning': 4, 'is_top': false},
+          ]),
+          'swl_v58_confirmed_schedule' => jsonResponse([
+            {'challenge_id': 'far', 'scheduled_at': '2026-12-03T22:00:00Z',
+              'home_team_id': 'favorite', 'away_team_id': 'away', 'stadium': 'Estadio favorito tarde'},
+            {'challenge_id': 'nearest', 'scheduled_at': '2026-12-02T21:00:00Z',
+              'home_team_id': 'home', 'away_team_id': 'away', 'stadium': 'Estadio general'},
+            {'challenge_id': 'near', 'scheduled_at': '2026-12-03T20:00:00Z',
+              'home_team_id': 'favorite', 'away_team_id': 'away', 'stadium': 'Estadio favorito temprano'},
           ]),
           'swl_v59_fan_team_search' => jsonResponse([
             {'id': 'home', 'name': 'Locales', 'team_code': 'SWL-EQUIPO'},
@@ -227,6 +239,16 @@ void main() {
           await tester.pumpAndSettle();
         }
         await navigate('Próximos');
+        await tester.tap(find.text('Próximos confirmados'));
+        await tester.pumpAndSettle();
+        final order = find.byWidgetPredicate((widget) => widget is Text &&
+          widget.data?.contains('Estadio ') == true).evaluate()
+          .map((element) => (element.widget as Text).data!).toList();
+        expect(order.map((date) => date.split(' · ').last), [
+          'Estadio favorito temprano', 'Estadio favorito tarde', 'Estadio general',
+        ]);
+        await navigate('En vivo');
+        expect(second, findsNothing);
         await navigate('Resultados');
         await tester.tap(find.text('Ver partidos cancelados'));
         await tester.pumpAndSettle();
@@ -252,6 +274,168 @@ void main() {
       methods.clear();
     });
   }
+
+  for (final size in [const Size(360, 800), const Size(1024, 900)]) {
+    testWidgets('Agenda Mánager ordena y conserva los grupos en ${size.width} dp', (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
+      final frame = GlobalKey();
+      if (folder != null) {
+        await tester.runAsync(() async {
+          final fontDir = File(Platform.resolvedExecutable).parent.parent.parent.path;
+          for (final (family, filename) in [
+            ('Roboto', 'Roboto-Regular.ttf'), ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+          ]) {
+            final file = File('$fontDir/material_fonts/$filename');
+            await (FontLoader(family)
+              ..addFont(file.readAsBytes().then(ByteData.sublistView))).load();
+          }
+        });
+      }
+      respond = (request) async => switch (request.url.path.split('/').last) {
+        'swl_v56_challenges' => jsonResponse([
+          for (final (id, scheduled, game) in [
+            ('far', '2026-12-12T18:00:00-04:00', null),
+            ('near', '2026-12-08T20:00:00-04:00', null),
+            ('first', '2026-12-08T18:00:00-04:00', null),
+            ('older', '2026-12-02T18:00:00-04:00', 'older-game'),
+            ('newer', '2026-12-03T18:00:00-04:00', 'newer-game'),
+          ])
+            {'id': id, 'scheduled_at': scheduled, 'game_id': game,
+              'status': 'ACCEPTED', 'home_team_id': 'home', 'away_team_id': id},
+        ]),
+        'swl_live_games' => jsonResponse([
+          {'id': 'older-game', 'status': 'OFFICIAL', 'created_at': '2026-12-03T20:00:00Z'},
+          {'id': 'newer-game', 'status': 'OFFICIAL', 'created_at': '2026-12-01T20:00:00Z'},
+        ]),
+        'teams' => jsonResponse([
+          for (final (id, name) in [
+            ('home', 'Locales'), ('far', 'Lejanos'), ('near', 'Cercanos'),
+            ('first', 'Primeros'), ('older', 'Anteriores'), ('newer', 'Recientes'),
+          ]) {'id': id, 'name': name},
+        ]),
+        _ => jsonResponse([]),
+      };
+      await tester.pumpWidget(RepaintBoundary(key: frame, child: SoftballWorldApp(
+        home: MasterScheduleTab(myTeamName: 'Locales', teamId: 'home',
+          onActivateMatch: (_, _, _) {}, onOpenLinkedGame: (_) {}),
+      )));
+      await tester.pumpAndSettle();
+      final first = find.text('Locales vs Primeros');
+      final near = find.text('Locales vs Cercanos');
+      final far = find.text('Locales vs Lejanos');
+      expect(first, findsNothing);
+      await tester.tap(find.text('Próximos confirmados'));
+      await tester.pumpAndSettle();
+      void expectBefore(Finder earlier, Finder later) {
+        final a = tester.getTopLeft(earlier);
+        final b = tester.getTopLeft(later);
+        expect(a.dy < b.dy || (a.dy == b.dy && a.dx < b.dx), isTrue);
+      }
+      expectBefore(first, near);
+      expectBefore(near, far);
+      if (size.width >= 700) {
+        expect(tester.getTopLeft(first).dy, tester.getTopLeft(near).dy);
+      }
+      expect(find.textContaining('martes, 08/12/2026 · 18:00'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(first, findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.text('Resultados'));
+      await tester.pumpAndSettle();
+      expectBefore(find.text('Locales vs Recientes'), find.text('Locales vs Anteriores'));
+      expect(tester.takeException(), isNull);
+      if (folder != null) {
+        await tester.runAsync(() async {
+          final boundary = frame.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 1.5);
+          try {
+            final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+            await Directory(folder).create(recursive: true);
+            await File('$folder/manager-${size.width.toInt()}-agenda.png').writeAsBytes(
+              png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+          } finally {
+            image.dispose();
+          }
+        });
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      methods.clear();
+    });
+  }
+
+  testWidgets('Registrar exige ambos nombres y cierra la ruta con los datos deportivos vacíos', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 875));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = Supabase.instance.client.auth;
+    final expiry = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+    final payload = base64Url.encode(utf8.encode(jsonEncode({'exp': expiry})));
+    await auth.recoverSession(jsonEncode({
+      'access_token': 'e30.$payload.signature',
+      'refresh_token': 'test-token',
+      'token_type': 'bearer',
+      'user': {'id': 'manager', 'aud': 'authenticated', 'created_at': '2026-11-29T00:00:00Z'},
+    }));
+    addTearDown(() => auth.signOut(scope: SignOutScope.local));
+    var registrations = 0, signings = 0;
+    respond = (request) async {
+      switch (request.url.path.split('/').last) {
+        case 'teams':
+          return jsonResponse([{'id': 'home', 'name': 'Locales'}]);
+        case 'swl_can_manage_roster':
+          return jsonResponse(true);
+        case 'swl_register_player':
+          registrations++;
+          final params = jsonDecode(request.body) as Map;
+          expect(params['p_first_name'], 'Ana');
+          expect(params['p_last_name'], 'Cuevas');
+          expect(params['p_jersey_number'], isEmpty);
+          expect(params['p_photo_url'], isEmpty);
+          expect(params.containsKey('p_secondary_position'), isFalse);
+          return jsonResponse({'player_id': '11111111-1111-4111-8111-111111111111',
+            'universal_id': 'SWL-0099'});
+        case 'swl_sign_player':
+          signings++;
+          return jsonResponse(null);
+        default:
+          return jsonResponse([]);
+      }
+    };
+    String? notice;
+    await tester.pumpWidget(SoftballWorldApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(onPressed: () async {
+        notice = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (page) =>
+          Scaffold(body: SingleChildScrollView(child: SwlPlayersLabPanel(
+            registerMode: true, initialTeamId: 'home',
+            onRegistered: (value) => Navigator.pop(page, value),
+          )))));
+      }, child: const Text('Abrir registro')),
+    ))));
+    await tester.tap(find.text('Abrir registro'));
+    await tester.pumpAndSettle();
+    final submit = find.widgetWithText(FilledButton, 'Registrar pelotero');
+    Future<void> register() async {
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+    }
+    await register();
+    expect(find.textContaining('Nombre y apellido obligatorios'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre *'), 'Ana');
+    await register();
+    expect(registrations, 0);
+    await tester.enterText(find.widgetWithText(TextField, 'Apellido *'), 'Cuevas');
+    await register();
+    expect(registrations, 1);
+    expect(signings, 1);
+    expect(notice, contains('SWL-0099'));
+    expect(notice, isNot(contains('11111111')));
+    expect(find.text('Abrir registro'), findsOneWidget);
+    methods.clear();
+  });
 
   testWidgets('Box Score mantiene nombres y encabezado al desplazar', (
     tester,

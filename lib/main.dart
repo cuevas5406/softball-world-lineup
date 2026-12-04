@@ -77,6 +77,9 @@ class SoftballWorldApp extends StatelessWidget {
         primaryColor: Colors.amber,
         colorScheme: const ColorScheme.dark(
           primary: Colors.amber,
+          secondary: Colors.amber,
+          secondaryContainer: Color(0xff5c4800),
+          onSecondaryContainer: Color(0xffffe394),
           surface: Color(0xFF16202C),
         ),
       ),
@@ -200,7 +203,6 @@ class _AuthTestGateState extends State<AuthTestGate> {
                         const SizedBox(height: 12),
                         const Text('No se pudieron verificar tus equipos autorizados.', textAlign: TextAlign.center),
                         const SizedBox(height: 10),
-                        SelectableText('${teamsSnapshot.error}', textAlign: TextAlign.center),
                         const SizedBox(height: 16),
                         ElevatedButton(onPressed: _refreshProfile, child: const Text('REINTENTAR')),
                       ]),
@@ -235,7 +237,6 @@ class _AuthTestGateState extends State<AuthTestGate> {
                 const SizedBox(height: 8),
                 const Text('Revisa la conexión, los permisos SELECT de profiles y que el usuario esté autenticado.', textAlign: TextAlign.center),
                 const SizedBox(height: 12),
-                SelectableText('Detalle técnico: ${snapshot.error}', textAlign: TextAlign.center),
               ]);
             } else if (snapshot.data == null) {
               message = const Column(mainAxisSize: MainAxisSize.min, children: [
@@ -370,7 +371,7 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
       setState(() => _notice = 'Supabase rechazó la creación: ${e.message} (código: ${e.code ?? "sin código"}).');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _notice = 'No se pudo confirmar la creación. Revisa la tabla teams antes de volver a intentarlo. Detalle: $e');
+      setState(() => _notice = 'No se pudo confirmar la creación. Consulta tus equipos antes de volver a intentarlo.');
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -417,11 +418,11 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _teamsFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+                if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
+                  return const Text('Consultando equipos…');
                 }
                 if (snapshot.hasError) {
-                  return SelectableText('No se pudo leer teams. Comprueba la política SELECT. Detalle: ${snapshot.error}');
+                  return const Text('No se pudo consultar la lista de equipos.');
                 }
                 final teams = snapshot.data ?? <Map<String, dynamic>>[];
                 if (teams.isEmpty) return const Text('No hay equipos visibles para esta sesión.');
@@ -525,7 +526,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
       });
       _loadRoster();
     } catch (e) {
-      if (mounted) setState(() => _notice = 'No se pudieron verificar los permisos: $e');
+      if (mounted) setState(() => _notice = 'No se pudieron verificar los permisos. Vuelve a intentarlo.');
     }
   }
 
@@ -594,8 +595,8 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
       setState(() => _notice = 'Selecciona un equipo autorizado antes de registrar y fichar.');
       return;
     }
-    if (!await _confirm(self ? 'Registrar mi propia ficha' : 'Registrar y fichar',
-        self ? '¿Crear una ficha nueva para ti y vincularla a esta cuenta? Si ya tienes código SWL, pulsa Cancelar y usa Vincular mi ficha.' : '¿Registrar a $first $last y ficharlo en el equipo seleccionado? Si el fichaje falla, podrás reintentarlo desde este formulario.')) return;
+    if (self && !await _confirm('Registrar mi propia ficha',
+        '¿Crear una ficha nueva para ti y vincularla a esta cuenta? Si ya tienes código SWL, pulsa Cancelar y usa Vincular mi ficha.')) return;
     if (!mounted || _busy || _teamId != team) return;
     setState(() { _busy = true; _notice = null; });
     String? createdId;
@@ -798,7 +799,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   Widget _teamSelector() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _teams,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return SelectableText('Error al verificar equipos autorizados: ${snapshot.error}');
+      if (snapshot.hasError) return const Text('No se pudieron verificar tus equipos autorizados.');
       if (!snapshot.hasData) return const Text("Consultando equipos autorizados…");
       final teams = snapshot.data!;
       if (teams.isEmpty) return const Text('No tienes equipos con autorización activa para fichar.');
@@ -956,7 +957,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
           if (!widget.registerMode && _roster != null) FutureBuilder<List<Map<String, dynamic>>>(
             future: _roster,
             builder: (context, snapshot) {
-              if (snapshot.hasError) return SelectableText('Error de roster: ${snapshot.error}');
+              if (snapshot.hasError) return const Text('No se pudo consultar el roster.');
               if (!snapshot.hasData) return const Text("Consultando roster…");
               if (snapshot.data!.isEmpty) return const Text('Este equipo no tiene peloteros visibles.');
               return Column(children: snapshot.data!.map((p) => ListTile(
@@ -1716,7 +1717,9 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       body: SwlTabPages(
         index: _currentIndex,
         count: screens.length,
-        buildPage: (_, index) => screens[index],
+        buildPage: (_, index) => SwlSectionVisibility(
+          visible: index == _currentIndex, child: screens[index],
+        ),
         onChanged: (index) => setState(() => _currentIndex = index),
       ),
       bottomNavigationBar: NavigationBar(
@@ -1805,7 +1808,7 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
             // Unirse con PIN escrito
             ListTile(
               tileColor: const Color(0xFF0F172A),
-              leading: const Icon(Icons.key, color: Colors.tealAccent),
+              leading: const Icon(Icons.key, color: Colors.amber),
               title: const Text("Unirse con PIN de Juego (Teléfono 2)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
               subtitle: const Text("Escribe el PIN que generó el otro celular para enlazarse", style: TextStyle(color: Colors.white54, fontSize: 10)),
               onTap: () {
@@ -2097,10 +2100,15 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
                   'Para crear uno, ve a Inicio → ¡A JUGAR AHORA!',
                   textAlign: TextAlign.center)));
             }
-            return RefreshIndicator(onRefresh: () async {
+            return RefreshIndicator.noSpinner(onRefresh: () async {
               _refresh();
-              await _games;
+              try {
+                await _games;
+              } catch (_) {
+                // The list displays the read error and the retry action.
+              }
             }, child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
               itemCount: games.length,
               itemBuilder: (context, index) {
                 final game = games[index];
@@ -2216,10 +2224,16 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final request = ++_agendaRequest;
     setState(() { _loadingAgenda = true; _agendaError = null; });
     try {
-      final rows = await _client.from('swl_v56_challenges').select()
-          .or('home_team_id.eq.$team,away_team_id.eq.$team')
-          .order('scheduled_at', ascending: false).limit(100)
-          .timeout(const Duration(seconds: 12));
+      final rows = <Map<String, dynamic>>[];
+      const pageSize = 60;
+      for (var offset = 0;; offset += pageSize) {
+        final page = await _client.from('swl_v56_challenges').select()
+            .or('home_team_id.eq.$team,away_team_id.eq.$team')
+            .order('scheduled_at', nullsFirst: false).order('id')
+            .range(offset, offset + pageSize - 1).timeout(const Duration(seconds: 12));
+        rows.addAll(page);
+        if (page.length < pageSize) break;
+      }
       final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()}.toList();
       final directGames = <Map<String, dynamic>>[];
       for (var offset = 0;; offset += 60) {
@@ -2231,13 +2245,13 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         directGames.addAll(page.where((game) => !linkedIds.contains(game['id'])));
         if (page.length < 60) break;
       }
-      final linkedStates = <String, String>{};
+      final linkedGames = <String, Map<String, dynamic>>{};
       for (var i = 0; i < linkedIds.length; i += 60) {
-        final linked = await _client.from('swl_live_games').select('id,status')
+        final linked = await _client.from('swl_live_games').select('id,status,created_at')
             .inFilter('id', linkedIds.skip(i).take(60).toList())
             .timeout(const Duration(seconds: 12));
         for (final game in linked) {
-          linkedStates[game['id'].toString()] = game['status'].toString();
+          linkedGames[game['id'].toString()] = game;
         }
       }
       final ids = {
@@ -2263,8 +2277,14 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       }
       setState(() {
         _agendaAvailable = true;
-        _directGames = directGames;
-        _inbox = [for (final row in rows) {...row, 'linked_game_status': linkedStates[row['game_id']?.toString()]}];
+        _directGames = directGames..sort(swlCompareRecentGames);
+        _inbox = [
+          for (final row in rows)
+            {...row,
+              if (linkedGames[row['game_id']?.toString()] case final game?)
+                ...{'linked_game_status': game['status'], 'created_at': game['created_at']},
+            },
+        ];
         _agendaTeams = {for (final item in teams) item['id'].toString(): item};
       });
     } on PostgrestException catch (error) {
@@ -2394,8 +2414,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final home = homeTeam?['name'] ?? 'Local';
     final awayTeam = _agendaTeams[challenge['away_team_id']];
     final away = awayTeam?['name'] ?? challenge['external_team_name'] ?? 'Visitante';
-    final scheduled = DateTime.tryParse(challenge['scheduled_at']?.toString() ?? '')?.toLocal();
-    final date = scheduled == null ? '' : swlAgendaDate(scheduled);
+    final instant = swlGameDate(challenge);
+    final date = instant == null ? '' : swlVenueDate(instant);
     final gameStatus = challenge['linked_game_status'];
     final label = switch (gameStatus) {
       'CANCELLED' || 'CANCELED' => 'PARTIDO CANCELADO · RETO ACEPTADO',
@@ -2417,7 +2437,9 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     );
     return Card(child: Column(children: [
       ListTile(leading: SwlTeamBadge(url: swlTeamLogo(awayTeam)), title: Text('$home vs $away'),
-        subtitle: Text('$label · $date · ${challenge['stadium'] ?? ''}')),
+        subtitle: Text([label, if (date.isNotEmpty) date,
+          if (challenge['stadium'] case final String stadium when stadium.isNotEmpty) stadium,
+        ].join(' · '))),
       Wrap(children: [
         if (status == 'SENT' && !isHome) ...[
           action('ACEPTAR', 'ACCEPT'), action('RECHAZAR', 'REJECT'),
@@ -2439,9 +2461,9 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     var rival = '';
     Map<String, dynamic>? rivalTeam;
     var stadium = '';
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(swlVenueClock(DateTime.now()));
     var date = today;
-    var time = TimeOfDay.now();
+    var time = TimeOfDay.fromDateTime(swlVenueClock(DateTime.now()));
     final draft = await showDialog<Map<String, String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
@@ -2464,21 +2486,21 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                     firstDate: today, lastDate: DateTime(today.year + 2));
                 if (value != null && ctx.mounted) update(() => date = value);
               },
-              child: Text(localization.formatMediumDate(date)),
+              child: Text(swlVenueDate(swlVenueInstant(date, hour: 12, minute: 0), withTime: false)),
             ),
             TextButton(
               onPressed: () async {
                 final value = await showTimePicker(context: ctx, initialTime: time);
                 if (value != null && ctx.mounted) update(() => time = value);
               },
-              child: Text(localization.formatTimeOfDay(time)),
+              child: Text('${localization.formatTimeOfDay(time)} · Hora del estadio'),
             ),
           ])),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CANCELAR')),
             FilledButton(
               onPressed: rival.trim().isEmpty ? null : () {
-                final selectedAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+                final selectedAt = swlVenueInstant(date, hour: time.hour, minute: time.minute);
                 if (!selectedAt.isAfter(DateTime.now())) {
                   ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
                     content: Text('Selecciona una fecha y hora futuras para el reto.'),
@@ -2486,9 +2508,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                   return;
                 }
                 Navigator.pop(ctx, {
-                'scheduledAt': DateTime(date.year, date.month, date.day,
-                  time.hour, time.minute).toUtc().toIso8601String(),
-                'date': '${localization.formatMediumDate(date)} · ${localization.formatTimeOfDay(time)}',
+                'scheduledAt': selectedAt.toIso8601String(),
+                'date': swlVenueDate(selectedAt),
                 'away': rival,
                 if (rivalTeam != null) 'awayId': rivalTeam!['id'].toString(),
                 if (swlTeamLogo(rivalTeam) case final String url) 'awayLogo': url,
@@ -2518,9 +2539,15 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
   }
 
+  final _sections = PageStorageBucket();
+
   @override
   Widget build(BuildContext context) {
-    final teamMatches = matches.where((row) => row['homeId'] == widget.teamId).toList();
+    final teamMatches = matches.where((row) => row['homeId'] == widget.teamId).toList()
+      ..sort((a, b) => swlCompareScheduled(
+        {'id': a['away'], 'scheduled_at': a['scheduledAt']},
+        {'id': b['away'], 'scheduled_at': b['scheduledAt']},
+      ));
     final upcoming = <Map<String, dynamic>>[];
     final challenges = <Map<String, dynamic>>[];
     final results = <Map<String, dynamic>>[];
@@ -2540,6 +2567,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
     upcoming.sort(swlCompareScheduled);
     external.sort(swlCompareScheduled);
+    results.sort(swlCompareRecentGames);
+    challenges.sort(swlCompareRecentGames);
     return Scaffold(
       backgroundColor: const Color(0xFF080D14),
       appBar: AppBar(
@@ -2556,7 +2585,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           const SizedBox(width: 8),
         ],
       ),
-      body: ListView(
+      body: PageStorage(bucket: _sections, child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
           if (_loadingAgenda && teamMatches.isEmpty && _inbox.isEmpty && _directGames.isEmpty)
@@ -2571,8 +2600,15 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             ('Resultados', results),
           ])
             if (rows.isNotEmpty)
-              SwlCollapsibleSection(title: title, initiallyExpanded: true, children: [
-                for (final challenge in rows) _challengeCard(challenge),
+              SwlCollapsibleSection(title: title, children: [
+                LayoutBuilder(builder: (_, constraints) {
+                  final columns = constraints.maxWidth >= 700 ? 2 : 1;
+                  return Wrap(children: [
+                    for (final challenge in rows)
+                      SizedBox(width: constraints.maxWidth / columns,
+                        child: _challengeCard(challenge)),
+                  ]);
+                }),
               ]),
           if (_directGames.isNotEmpty)
             SwlCollapsibleSection(title: 'Otros partidos registrados', children: [
@@ -2606,7 +2642,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(m["date"]!, style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 11)),
-                          const Text("BORRADOR", style: TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.bold, fontSize: 10)),
+                          const Text("BORRADOR", style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 10)),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -2625,7 +2661,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.teal.shade700),
+                          style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
                           icon: const Icon(Icons.play_arrow, color: Colors.white, size: 18),
                           label: const Text("🟢 PREPARAR PARTIDO EN VIVO", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
                           onPressed: m['awayId'] == null ? null :
@@ -2637,7 +2673,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                 ),
             ]),
         ],
-      ),
+      )),
     );
   }
 }
@@ -2855,7 +2891,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('No se pudo retirar al pelotero: $e'),
+          content: const Text('No se pudo retirar al pelotero. Actualiza el roster antes de reintentar.'),
         ));
       }
       return false;
@@ -3235,8 +3271,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
             : FutureBuilder<List<Map<String, dynamic>>>(
                 future: _roster,
                 builder: (context, snapshot) {
-                  if (snapshot.hasError) return Center(child: SelectableText(
-                    'Error al consultar el roster: ${snapshot.error}'));
+                  if (snapshot.hasError) return const Center(child: Text('No se pudo consultar el roster.'));
                   if (!snapshot.hasData) return const Center(
                     child: Text('Consultando roster…'));
                   final roster = snapshot.data!;

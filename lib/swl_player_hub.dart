@@ -80,6 +80,7 @@ enum _Period {
 }
 
 class _SwlPlayerHubState extends State<SwlPlayerHub> {
+  final _sections = PageStorageBucket();
   int _tab = 0;
   int _discipline = 0;
   late _Period _period = _Period.values
@@ -169,7 +170,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     }
   }
 
-  Widget _page(String title, List<Widget> children) => RefreshIndicator(
+  Widget _page(String title, List<Widget> children) => RefreshIndicator.noSpinner(
     onRefresh: _refresh,
     child: LayoutBuilder(builder: (context, constraints) => ListView(
       key: PageStorageKey(title),
@@ -314,7 +315,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
             switch (_discipline) {
               0 => _statSection('Rendimiento al bate', stats.battingLabel),
               1 => _statSection('Rendimiento en el círculo', stats.pitchingLabel),
-              _ => SwlCollapsibleSection(title: 'Créditos individuales', initiallyExpanded: true, children: [
+              _ => SwlCollapsibleSection(title: 'Créditos individuales', children: [
                 _metricGrid([
                   ('Partidos con posición', '${stats.fieldingAppearances}'),
                   ('PO', SwlFieldingLine.minimumLabel(stats.fielding.putouts)),
@@ -340,7 +341,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
             if (_discipline != 2) _performance(source, stats),
             if (_discipline != 2) _achievements(stats),
           ]),
-          SwlCollapsibleSection(title: 'Historial oficial', initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: 'Historial oficial', children: [
             if (stats.history.isEmpty) const ListTile(title: Text('Sin partidos oficiales para este filtro.')),
             for (final (game, team) in stats.history) _officialMatch(game, source.teams, represented: team),
           ]),
@@ -356,8 +357,10 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         : [('Ciclo de bateo', stats.battingCycles),
            ('Partidos con 2+ HR', stats.multiHomeRunGames),
            ('Partidos con 4+ hits', stats.fourHitGames)];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionTitle('Logros confirmados · ${_period.label}'),
+    return SwlCollapsibleSection(
+      title: 'Logros confirmados',
+      subtitle: Text(_period.label),
+      children: [
       if (!achievements.any((item) => item.$2 > 0))
         const ListTile(title: Text('Sin logros confirmados para este filtro.')),
       for (final (label, count) in achievements)
@@ -388,7 +391,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
       }
     }
     if (points.length < 3) return const SizedBox.shrink();
-    return _PerformanceChart(metric: metric, points: points.reversed.toList());
+    return SwlCollapsibleSection(title: 'Evolución de $metric', children: [
+      _PerformanceChart(metric: metric, points: points.reversed.toList()),
+    ]);
   }
 
   Future<void> _chooseDate() async {
@@ -407,7 +412,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     final scheduled = row['status'] == 'SCHEDULED';
     final live = row['status'] == 'IN_PROGRESS';
     final status = scheduled ? 'Confirmado' : live ? 'En juego' : 'Oficial';
-    final date = DateTime.tryParse('${row[scheduled ? 'scheduled_at' : 'created_at']}')?.toLocal();
+    final date = swlGameDate(row);
     final action = scheduled || id is! String ? null : () => widget.openGame(id, teams, boxScore: boxScore);
     return Card(child: InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -438,7 +443,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           const Divider(height: 10),
           Row(children: [
             Expanded(child: Text([
-              if (date != null) swlAgendaDate(date, withTime: scheduled),
+              if (date != null) swlVenueDate(date, withTime: scheduled),
               if (scheduled && date == null) 'Fecha por confirmar',
               if (scheduled) row['stadium']?.toString() ?? 'Estadio por confirmar',
               if (represented != null && teams[represented]?['name'] != null)
@@ -457,7 +462,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   String _agendaGroup(SwlRow game) {
     final status = game['status']?.toString() ?? '';
     if (status != 'SCHEDULED') return status;
-    final date = DateTime.tryParse('${game['scheduled_at']}');
+    final date = swlParseGameInstant(game['scheduled_at']);
     if (date == null) return 'UNDATED';
     return date.isBefore(widget.now ?? DateTime.now()) ? 'PAST_SCHEDULED' : 'SCHEDULED';
   }
@@ -476,7 +481,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           }), failure: 'No se pudieron cargar los próximos encuentros confirmados.'),
     ]),
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    SwlCollapsibleSection(title: 'Resultados oficiales', initiallyExpanded: true, children: [
+    SwlCollapsibleSection(title: 'Resultados oficiales', children: [
     _load(_stats, (source) {
       final history = _aggregate(source, (from: null, until: null, teamId: null)).history;
       return Column(children: [
@@ -488,6 +493,10 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
     ])),
   ]);
 
+  List<SwlRow> _agendaRows(List<SwlRow> games, String group) =>
+      games.where((game) => _agendaGroup(game) == group).toList()
+        ..sort(group == 'SCHEDULED' ? swlCompareScheduled : swlCompareRecentGames);
+
   Widget _scheduleGroups(SwlPlayerSchedule data, {required bool live, bool confirmed = true}) =>
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (status, title, empty) in const [
@@ -497,10 +506,10 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         ('PAST_SCHEDULED', 'Programados con fecha vencida', 'Sin encuentros programados vencidos.'),
       ])
         if (status == 'IN_PROGRESS' ? live : confirmed)
-          SwlCollapsibleSection(title: title, initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: title, children: [
           if (!data.games.any((game) => _agendaGroup(game) == status))
             ListTile(title: Text(empty)),
-          for (final game in data.games.where((game) => _agendaGroup(game) == status))
+          for (final game in _agendaRows(data.games, status))
             _match(game, data.teams, boxScore: false),
         ]),
     ]);
@@ -508,13 +517,13 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   Widget _myTeams() => _page('Mis equipos', [
     _adaptivePair(
     _load(_teams, (memberships) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (refuerzo, title) in const [(false, 'Equipo oficial'), (true, 'Refuerzos')]) ...[
-        _sectionTitle(title),
+      for (final (refuerzo, title) in const [(false, 'Equipo oficial'), (true, 'Refuerzos')])
+        SwlCollapsibleSection(title: title, children: [
         if (!memberships.any((team) => (team['refuerzo'] == true) == refuerzo))
           const ListTile(title: Text('Sin equipo registrado.')),
         for (final team in memberships.where((team) => (team['refuerzo'] == true) == refuerzo))
           _teamTile(team),
-      ],
+        ]),
     ]), retry: _retryTeams),
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _sectionTitle('Participación oficial por equipo'),
@@ -649,16 +658,16 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   Widget build(BuildContext context) => Theme(
     data: _theme,
     child: Scaffold(
-      body: SafeArea(top: false, bottom: false, child: SwlTabPages(
+      body: SafeArea(top: false, bottom: false, child: PageStorage(bucket: _sections, child: SwlTabPages(
         index: _tab, count: 5, onChanged: _select,
-        buildPage: (_, index) => switch (index) {
+        buildPage: (_, index) => SwlSectionVisibility(visible: index == _tab, child: switch (index) {
           1 => _statistics(),
           2 => _agenda(),
           3 => _myTeams(),
           4 => _profile(),
           _ => _home(),
-        },
-      )),
+        }),
+      ))),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) => _select(index),
@@ -697,7 +706,6 @@ Widget _highlightCards(SwlAccumulatedStats stats) {
 
 Widget _statSection(String title, String line) => SwlCollapsibleSection(
   title: title,
-  initiallyExpanded: true,
   children: [
     if (line == '—') const ListTile(title: Text('Sin datos suficientes para este filtro.'))
     else _metricGrid([for (final entry in _metrics(line).entries) (entry.key, entry.value)], compact: true),

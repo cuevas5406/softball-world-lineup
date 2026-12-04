@@ -17,4 +17,23 @@ void main() {
     ]..sort(swlCompareScheduled);
     expect(games.map((game) => game['id']), ['x', 'a', 'b', 'y', 'z']);
   });
+  test('El horario dominicano conserva la fecha deportiva al cruzar medianoche UTC', () {
+    final instant = swlVenueInstant(DateTime(2026, 12, 2), hour: 23, minute: 5);
+    expect(instant, DateTime.utc(2026, 12, 3, 3, 5));
+    expect(swlVenueDate(instant), 'miércoles, 02/12/2026 · 23:05');
+    expect(swlParseGameInstant('2026-12-02T23:05:00'), instant);
+    expect(swlParseGameInstant('2026-12-02T23:05:00-04:00'), instant);
+  });
+
+  test('Resultados usan la fecha deportiva y recurren a registro cuando no hay programación', () {
+    final rows = <Map<String, dynamic>>[
+      {'id': 'primero-creado', 'created_at': '2026-12-01T20:00:00Z',
+        'scheduled_at': '2026-12-05T18:00:00-04:00'},
+      {'id': 'directo', 'created_at': '2026-12-04T23:00:00Z'},
+      {'id': 'viejo', 'created_at': '2026-12-07T10:00:00Z',
+        'scheduled_at': '2026-12-03T19:00:00-04:00'},
+      {'id': 'sin-fecha'},
+    ]..sort(swlCompareRecentGames);
+    expect(rows.map((row) => row['id']), ['primero-creado', 'directo', 'viejo', 'sin-fecha']);
+  });
 }

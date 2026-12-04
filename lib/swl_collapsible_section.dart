@@ -1,5 +1,18 @@
 import 'package:flutter/material.dart';
 
+/// Marks a tab that stays mounted even when the user leaves it.
+class SwlSectionVisibility extends InheritedWidget {
+  const SwlSectionVisibility({super.key, required this.visible, required super.child});
+
+  final bool visible;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SwlSectionVisibility>()?.visible ?? true;
+
+  @override
+  bool updateShouldNotify(SwlSectionVisibility oldWidget) => visible != oldWidget.visible;
+}
+
 class SwlCollapsibleSection extends StatelessWidget {
   const SwlCollapsibleSection({
     super.key,
@@ -7,26 +20,58 @@ class SwlCollapsibleSection extends StatelessWidget {
     required this.children,
     this.subtitle,
     this.storageId,
-    this.initiallyExpanded = false,
   });
 
   final String title;
+  final List<Widget> children;
   final Widget? subtitle;
   final String? storageId;
-  final List<Widget> children;
-  final bool initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) => _SwlSection(
+    key: ValueKey(storageId ?? title),
+    section: this,
+  );
+}
+
+class _SwlSection extends StatefulWidget {
+  const _SwlSection({required super.key, required this.section});
+  final SwlCollapsibleSection section;
+
+  @override
+  State<_SwlSection> createState() => _SwlSectionState();
+}
+
+class _SwlSectionState extends State<_SwlSection> {
+  final _controller = ExpansibleController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!SwlSectionVisibility.of(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.collapse();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Card(
     child: ExpansionTile(
-      key: PageStorageKey(storageId ?? title),
-      subtitle: subtitle,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      key: PageStorageKey(widget.section.storageId ?? widget.section.title),
+      controller: _controller,
+      subtitle: widget.section.subtitle,
+      title: Text(widget.section.title, style: const TextStyle(fontWeight: FontWeight.w800)),
       textColor: Colors.amber,
       iconColor: Colors.amber,
-      initiallyExpanded: initiallyExpanded,
       maintainState: true,
-      children: children,
+      children: widget.section.children,
     ),
   );
 }
