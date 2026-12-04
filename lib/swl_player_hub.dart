@@ -566,7 +566,12 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           OutlinedButton.icon(onPressed: widget.changeBio, icon: const Icon(Icons.edit_outlined), label: const Text('Editar información')),
           if (widget.changeVisibility != null)
             OutlinedButton.icon(onPressed: widget.changeVisibility,
-              icon: const Icon(Icons.visibility_outlined), label: const Text('Visibilidad deportiva')),
+              icon: const Icon(Icons.visibility_outlined), label: Text(switch (widget.profile['public_visibility']) {
+                'public' => 'Visibilidad deportiva · Pública',
+                'hidden' => 'Visibilidad deportiva · Oculta',
+                'pending' => 'Visibilidad deportiva · Pendiente',
+                _ => 'Visibilidad deportiva',
+              })),
           FilledButton.icon(onPressed: _openCard, icon: const Icon(Icons.badge_outlined), label: const Text('Tarjeta deportiva')),
         ]),
       ]),

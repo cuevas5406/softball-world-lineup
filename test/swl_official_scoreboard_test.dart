@@ -428,7 +428,7 @@ void main() {
 
       await tester.pumpWidget(game(1, true));
       await tester.pumpAndSettle();
-      expect(find.textContaining('★ Última jugada:'), findsOneWidget);
+      expect(find.textContaining('Última jugada:'), findsNothing);
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -475,6 +475,78 @@ void main() {
       methods.clear();
     },
   );
+
+  testWidgets('Fan usa turno y relevos proyectados y conserva jugadas al cancelar', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(760, 1050));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    methods.clear();
+    Widget scoreboard(int version, String status) {
+      final game = <String, dynamic>{
+        'id': 'public-fan', 'game_pin': 'SWL-TEST', 'status': status,
+        'version': version, 'inning': 2, 'is_top': true,
+        'home_team_id': 'home', 'away_team_id': 'away',
+      };
+      Map<String, dynamic> player(String id, String name) => {
+        'id': id, 'first_name': name, 'jersey_number': '7', 'public_profile': true,
+      };
+      final source = {
+        'game': game,
+        'players': [
+          player('old', 'Abridor Soto'), player('relief', 'Relevo Mateo'),
+          player('one', 'Primero'), player('dh', 'Bateador DH'),
+          player('out', 'Visitante Saliente'),
+        ],
+        'lineups': [
+          {'team_id': 'home', 'pitcher_id': 'relief', 'lineup': [
+            {'order': 1, 'player_id': 'one'},
+          ]},
+          {'team_id': 'away', 'designated_hitter_id': 'dh', 'lineup': [
+            {'order': 2, 'player_id': 'dh'}, {'order': 1, 'player_id': 'one'},
+          ]},
+        ],
+        'turns': [{'team_id': 'away', 'next_order': 2}],
+        'pitches': [{'version': 2, 'pitcher_id': 'relief', 'outs': 1}],
+        'changes': [{'team_id': 'home', 'version': 2, 'innings_number': 2,
+          'old_pitcher_id': 'old', 'new_pitcher_id': 'relief'}],
+        'events': [
+          {'id': 'sub', 'version': 3, 'inning': 2, 'is_top': true, 'batting_team_id': 'away',
+            'event_type': 'SUBSTITUTION', 'event_data': {
+              'batting_order': 2, 'outgoing_player_id': 'out', 'incoming_player_id': 'dh',
+            }},
+        ],
+      };
+      return MaterialApp(home: SwlAdvancedScoreboard(
+        gamePin: 'SWL-TEST', homeTeam: 'Locales', awayTeam: 'Visitantes',
+        liveSnapshot: SwlLiveScoreboardSnapshot.fromGame(game),
+        spectator: SwlSpectatorView(publicGame: {'source': source},
+          detailed: true, isFavorite: (_) => false, toggleFavorite: null),
+      ));
+    }
+    await tester.pumpWidget(scoreboard(3, 'IN_PROGRESS'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bateador por sincronizar'), findsNothing);
+    expect(find.textContaining('Lanzador por confirmar'), findsNothing);
+    expect(find.textContaining('sale Visitante Saliente · entra Bateador DH'), findsOneWidget);
+    expect(find.textContaining('sale Abridor Soto · entra Relevo Mateo'), findsOneWidget);
+    expect(find.textContaining('Última jugada:'), findsNothing);
+    await tester.tap(find.text('Alineaciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('2. Bateador DH'), findsOneWidget);
+    expect(find.textContaining('· DH'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Locales'));
+    await tester.pumpAndSettle();
+    expect(find.text('Abridor Soto'), findsOneWidget);
+    expect(find.text('Relevista · Activo'), findsOneWidget);
+    expect(find.text('2. Relevo Mateo'), findsNothing);
+    await tester.tap(find.text('Jugadas'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(scoreboard(4, 'CANCELLED'));
+    await tester.pumpAndSettle();
+    expect(find.text('Partido cancelado por ambos mánagers'), findsOneWidget);
+    expect(find.textContaining('sale Visitante Saliente · entra Bateador DH'), findsOneWidget);
+    expect(methods, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('La pizarra oficial de solo lectura acepta un cambio de turno', (
     tester,

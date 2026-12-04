@@ -1,0 +1,14 @@
+# Corrección 03 · Fanático funcional
+
+Propuesta para Supabase LAB `wgeziptdoabyicufnrfk`, base Flutter `6567635`. Requiere autorización independiente.
+
+La pizarra lee una proyección versionada del motor con turnos, alineaciones, corredores, eventos, cambios y lanzadores. El cliente reutiliza el agregador del Box Score para bateo y la bitácora oficial para pitcheo. La señal de Realtime publica únicamente el identificador del partido, su versión y su estado. La cuenta autenticada recibe la señal incluso cuando el cambio de estado ya no pertenece a En vivo. La app vuelve a consultar la proyección, conserva el historial de los cancelados y usa sondeo al reconectar. Los acumulados mantienen la condición OFFICIAL.
+
+El directorio usa coincidencia literal por nombre, códigos numéricos SWL exactos y roster activo al buscar peloteros por equipo. Las fichas de adultos con publicación acreditada se muestran por defecto, estén vinculadas a una cuenta o no. Un ocultamiento previo prevalece. La nueva tabla privada conserva solamente una referencia de acreditación, su fecha y revocación. Las cuentas cliente, incluidos los mánagers, carecen de escritura en esa tabla. La instalación no acredita personas automáticamente. Para habilitar la publicación de fichas existentes se necesita un procedimiento autorizado de verificación de mayoría de edad y permiso de publicación. Mientras tanto, los menores y las fichas sin acreditar quedan fuera del directorio, del roster público y de los nombres de la pizarra nueva. No se proyectan fotos en el nuevo directorio. La proyección contiene solo datos deportivos y no divulga teléfonos, correos ni credenciales.
+
+## Ensayo y aplicación
+
+- En una instancia PostgreSQL 17.11 desechable en loopback, usar una base vacía `swl_v59_isolated` y WAL lógico. Ejecutar `python3 propuestas_lab/57_v59_fanatico/ensayo.py PUERTO` con Psycopg 3. El ensayo carga los contratos previos, verifica una cuenta autenticada no mánager y prueba filtros, privacidad, turnos, corredores, cambios de lanzador, cancelación, finalización, publicación y reversión.
+- Antes de aplicar en LAB, verificar el proyecto, los hashes, la publicación Realtime, las dependencias y las huellas de los partidos SWL-192233 y SWL-044847. Ejecutar solo el candidato completo tras autorización. Su preflight comprueba las huellas de los cuerpos que reemplaza. Si difieren, la transacción aborta.
+- La consulta independiente posterior debe confirmar ACL, RLS y pertenencia de la señal a la publicación. La conexión WebSocket de Supabase desde una cuenta independiente y la recepción en Android quedan pendientes del ensayo de extremo a extremo. Usar un partido descartable autorizado para generar eventos nuevos.
+- La reversión requiere autorización independiente. Restaura los cuerpos originales y retira el disparador y la señal de Realtime. Conserva las decisiones de visibilidad y las acreditaciones privadas. No modifica jugadas ni estados de partidos.

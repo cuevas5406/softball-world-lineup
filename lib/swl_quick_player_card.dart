@@ -1,3 +1,4 @@
+import 'swl_favorite_button.dart';
 import 'swl_share_message.dart';
 import 'package:flutter/material.dart';
 import 'swl_accumulated_stats.dart';
@@ -11,19 +12,24 @@ Future<void> swlShowQuickPlayerCard(
   required Future<SwlStatsProfile> Function()? load,
   Future<Map<String, dynamic>?> Function()? loadIdentity,
   String? teamLogo,
+  bool Function()? isFavorite,
+  Future<void> Function()? toggleFavorite,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity, teamLogo: teamLogo),
+    builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity, teamLogo: teamLogo,
+      isFavorite: isFavorite, toggleFavorite: toggleFavorite),
   );
 }
 
 class _QuickPlayerCard extends StatefulWidget {
-  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo});
+  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo, this.isFavorite, this.toggleFavorite});
   final String name;
   final String? matchStats;
+  final bool Function()? isFavorite;
+  final Future<void> Function()? toggleFavorite;
   final String? teamLogo;
   final Future<Map<String, dynamic>?> Function()? loadIdentity;
   final Future<SwlStatsProfile> Function()? load;
@@ -122,11 +128,15 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                       child: const Icon(Icons.person, size: 32)),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (row['name'] case final String publicName)
+                        Text(publicName, style: Theme.of(context).textTheme.titleMedium),
                       Text([if (number != null) '#$number', if (code != null) code].join(' · '),
                         style: Theme.of(context).textTheme.titleMedium),
                       if (row['primary_position'] case final String primary)
                         Text([primary, if (row['secondary_position'] case final String secondary) secondary].join(' / ')),
                     ])),
+                    if (widget.isFavorite != null && widget.toggleFavorite != null)
+                      SwlFavoriteButton(selected: widget.isFavorite!, toggle: widget.toggleFavorite!),
                     if (code != null && code.isNotEmpty)
                       IconButton(
                         tooltip: 'Compartir código SWL',
@@ -134,7 +144,7 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
                         onPressed: () => swlShareMessage(
                           context,
                           subject: 'Ficha deportiva SWL',
-                          message: '${widget.name} · $code · Softball World Lineup',
+                          message: '${row['name'] ?? widget.name} · $code · Softball World Lineup',
                         ),
                       ),
                   ]));

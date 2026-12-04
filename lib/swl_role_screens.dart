@@ -1,3 +1,5 @@
+import 'swl_favorite_button.dart';
+import 'swl_fan_source.dart';
 import 'swl_player_invitation.dart';
 import 'swl_roster_repository.dart';
 import 'swl_share_message.dart';
@@ -105,6 +107,12 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       }
     } catch (_) {
       // El perfil usa el período predeterminado si no hay preferencia local.
+    }
+    try {
+      profile['public_visibility'] = await _client.rpc('swl_v59_fan_my_visibility')
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // El perfil sigue disponible mientras se actualiza esta RPC.
     }
     if (profile['photo_path'] case final String path) {
       try {
@@ -441,7 +449,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     final listed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('Visibilidad deportiva'),
       content: const Text('Si publicas tu ficha, otras cuentas de SWL podrán encontrar '
-        'tu nombre deportivo, código, dorsal, posiciones y foto pública. '
+        'tu nombre deportivo, código, dorsal y posiciones, si cumples los requisitos de publicación. '
         'Puedes retirarla del buscador cuando quieras.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Volver')),
@@ -453,8 +461,14 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     await _mutate(() async {
       await _client.rpc('swl_v59_set_public_player', params: {'p_listed': listed})
           .timeout(const Duration(seconds: 12));
+      final status = await _client.rpc('swl_v59_fan_my_visibility')
+          .timeout(const Duration(seconds: 8));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(listed ? 'Ficha deportiva publicada.' : 'Ficha retirada del buscador.')),
+        SnackBar(content: Text(switch (status) {
+          'public' => 'Ficha deportiva publicada.',
+          'hidden' => 'Ficha retirada del buscador.',
+          _ => 'Publicación pendiente de verificar edad y autorización.',
+        })),
       );
     });
   }
@@ -474,7 +488,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     },
     changePhoto: _busy ? null : () => _changePhoto(profile),
     changeBio: _busy ? null : () => _changeBio(profile),
-    changeVisibility: const bool.fromEnvironment('SWL_V59_PUBLIC_DIRECTORY_ENABLED') && !_busy
+    changeVisibility: !_busy
         ? _changeVisibility : null,
     legacyStats: _legacyStats(profile),
     openGame: (id, teams, {required boxScore}) {
@@ -573,7 +587,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   int _offset = 0;
   bool _onlyFavorites = false;
   String? _teamScope;
-  static const _sections = ['SCHEDULED', 'IN_PROGRESS', 'OFFICIAL', 'favorite'];
+  static const _sections = ['SCHEDULED', 'IN_PROGRESS', 'OFFICIAL', 'CANCELLED', 'favorite'];
   final _sectionCache = <(String, String?, bool), (List<Map<String, dynamic>>, int, bool)>{};
   String _section = 'IN_PROGRESS';
   int _revision = 0;
@@ -594,9 +608,17 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
             if (_section != 'favorite') unawaited(_refresh());
           },
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public', table: 'swl_v59_fan_game_updates',
+          callback: (_) {
+            _sectionCache.clear();
+            if (_section != 'favorite') unawaited(_refresh());
+          },
+        )
         .subscribe();
     _timer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (_section == 'IN_PROGRESS') unawaited(_refresh());
+      if (_section == 'IN_PROGRESS' || _section == 'OFFICIAL') unawaited(_refresh());
     });
     _refresh();
   }
@@ -627,7 +649,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   Future<void> _toggleFavorite(String key, String label) async {
     if (!_favoritesReady || _savingFavorites.isNotEmpty) return;
     final next = {..._favorites};
-    if (next.remove(key) == null) next[key] = label;
+    if (next.remove(key) == null) next[key] = key.startsWith('player:') ? 'Pelotero' : label;
     setState(() => _savingFavorites.add(key));
     try {
       await _preferences.setStringList(_key, [
@@ -794,6 +816,8 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         appBar: AppBar(
           title: const Text('Perfil deportivo del equipo'),
           actions: [
+            SwlFavoriteButton(selected: () => _favorites.containsKey('team:$id'),
+              toggle: () => _toggleFavorite('team:$id', name)),
             IconButton(
               tooltip: 'Compartir equipo',
               icon: const Icon(Icons.share_outlined),
@@ -817,6 +841,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               if (profile?['province'] case final String province) province,
               if (profile?['team_code'] case final String code) code,
             ].join(' · ')),
+          ),
+          ListTile(
+            title: const Text('Roster público'),
+            trailing: const Icon(Icons.groups_outlined),
+            onTap: () => Navigator.of(page).push(MaterialPageRoute<void>(
+              builder: (_) => _SwlFanRoster(client: _client, teamId: id,
+                openPlayer: _openFavoritePlayer, isFavorite: _favorites.containsKey,
+                toggleFavorite: _toggleFavorite),
+            )),
           ),
           ListTile(
             title: const Text('Estadísticas e historial oficial'),
@@ -855,8 +888,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
             .then((rows) => rows.firstOrNull);
     return swlShowQuickPlayerCard(
       context,
-      name: name,
+      name: 'Ficha del pelotero',
       loadIdentity: loadIdentity,
+      isFavorite: () => _favorites.containsKey('player:$id'),
+      toggleFavorite: () => _toggleFavorite('player:$id', name),
       load: () async {
         if (await loadIdentity() == null) throw StateError('La ficha no está publicada.');
         return SwlStatsRepository(_client)
@@ -868,7 +903,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   Future<void> _searchDirectory() async {
     final result = await showSearch<(bool, Map<String, dynamic>)?>(
       context: context,
-      delegate: _SwlFanDirectorySearch(_client),
+      delegate: _SwlFanDirectorySearch(_client, _favorites.containsKey, _toggleFavorite),
     );
     if (!mounted || result == null) return;
     final (isPlayer, row) = result;
@@ -889,6 +924,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           favorites: _favorites,
           knownTeams: Map.of(_teams),
           toggleFavorite: _toggleFavorite,
+          onStatusChanged: () {
+            _sectionCache.clear();
+            if (mounted) unawaited(_refresh());
+          },
         ),
       ),
     );
@@ -922,6 +961,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               ('SCHEDULED', 'Próximos'),
               ('IN_PROGRESS', 'En vivo'),
               ('OFFICIAL', 'Resultados'),
+              ('CANCELLED', 'Cancelados'),
               ('favorite', 'Favoritos'),
             ])
               ChoiceChip(
@@ -1024,8 +1064,11 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                       ))
                         ListTile(
                           leading: const Icon(Icons.person_outline),
-                          title: Text(item.value),
-                          onTap: () => _openFavoritePlayer(item.key.substring(7), item.value),
+                          title: _SwlFavoritePlayerName(
+                            key: ValueKey(item.key),
+                            client: _client, playerId: item.key.substring(7),
+                          ),
+                          onTap: () => _openFavoritePlayer(item.key.substring(7), 'Pelotero'),
                           trailing: IconButton(
                             icon: const Icon(Icons.star, color: Colors.amber),
                             tooltip: 'Quitar pelotero favorito',
@@ -1058,13 +1101,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                                     : _section == 'SCHEDULED' ? 'No hay próximos partidos confirmados de tus equipos favoritos.' : 'No hay resultados de tus equipos favoritos.')
                             : _section == 'IN_PROGRESS'
                                 ? 'No hay partidos en vivo.'
-                                : _section == 'SCHEDULED' ? 'No hay próximos partidos confirmados.' : 'Aún no hay resultados oficiales.',
+                                : _section == 'SCHEDULED' ? 'No hay próximos partidos confirmados.'
+                                : _section == 'CANCELLED' ? 'No hay partidos cancelados.' : 'Aún no hay resultados oficiales.',
                       ),
                     ),
                   if (games.isNotEmpty)
                     SwlCollapsibleSection(
                       title: switch (_section) {
                         'SCHEDULED' => 'Próximos confirmados',
+                        'CANCELLED' => 'Partidos cancelados',
                         'OFFICIAL' => 'Resultados oficiales',
                         _ => 'Partidos en vivo',
                       },
@@ -1165,17 +1210,82 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
 
 Future<List<Map<String, dynamic>>> _publicFanPlayers(
   SupabaseClient client, {String? term, String? playerId}
-) async {
-  final rows = await client.rpc('swl_v59_public_players', params: {
-    if (term != null) 'p_term': term,
-    if (playerId != null) 'p_player_id': playerId,
-  }).timeout(const Duration(seconds: 12));
-  return swlRows(rows);
+) => swlFanDirectory(client, term: term, playerId: playerId);
+
+class _SwlFavoritePlayerName extends StatefulWidget {
+  const _SwlFavoritePlayerName({super.key, required this.client, required this.playerId});
+  final SupabaseClient client;
+  final String playerId;
+
+  @override
+  State<_SwlFavoritePlayerName> createState() => _SwlFavoritePlayerNameState();
+}
+
+class _SwlFavoritePlayerNameState extends State<_SwlFavoritePlayerName> {
+  late final _profile = swlFanDirectory(widget.client, playerId: widget.playerId);
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _profile,
+    builder: (_, snapshot) => Text(snapshot.data?.firstOrNull?['name']?.toString()
+        ?? (snapshot.connectionState == ConnectionState.done
+             ? 'Ficha pública no disponible' : 'Pelotero favorito')),
+  );
+}
+
+class _SwlFanRoster extends StatefulWidget {
+  const _SwlFanRoster({required this.client, required this.teamId,
+    required this.openPlayer, required this.isFavorite, required this.toggleFavorite});
+
+  final SupabaseClient client;
+  final String teamId;
+  final Future<void> Function(String, String) openPlayer;
+  final bool Function(String) isFavorite;
+  final Future<void> Function(String, String) toggleFavorite;
+
+  @override
+  State<_SwlFanRoster> createState() => _SwlFanRosterState();
+}
+
+class _SwlFanRosterState extends State<_SwlFanRoster> {
+  late final Future<List<Map<String, dynamic>>> _rows = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final players = <Map<String, dynamic>>[];
+    while (true) {
+      final page = await swlFanDirectory(widget.client, teamId: widget.teamId,
+        offset: players.length);
+      players.addAll(page);
+      if (page.length < 25 || !mounted) return players;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Roster público')),
+    body: FutureBuilder<List<Map<String, dynamic>>>(future: _rows, builder: (_, snapshot) {
+      if (snapshot.hasError) return const Center(child: Text('Roster público no disponible.'));
+      if (!snapshot.hasData) return const Center(child: Text('Consultando roster…'));
+      final rows = snapshot.data!;
+      if (rows.isEmpty) return const Center(child: Text('Sin fichas públicas.'));
+      return ListView(children: [
+        for (final row in rows)
+          if (row['id'] case final String id)
+            ListTile(title: Text('${row['name']}'), subtitle: Text('${row['code']}'),
+              onTap: () => widget.openPlayer(id, '${row['name']}'),
+              trailing: SwlFavoriteButton(selected: () => widget.isFavorite('player:$id'),
+                toggle: () => widget.toggleFavorite('player:$id', '${row['name']}'))),
+      ]);
+    }),
+  );
 }
 
 class _SwlFanDirectorySearch
     extends SearchDelegate<(bool, Map<String, dynamic>)?> {
-  _SwlFanDirectorySearch(this.client) : super(searchFieldLabel: 'Nombre o código SWL');
+  _SwlFanDirectorySearch(this.client, this.isFavorite, this.toggleFavorite)
+      : super(searchFieldLabel: 'Nombre, código SWL o equipo');
+
+  final bool Function(String) isFavorite;
+  final Future<void> Function(String, String) toggleFavorite;
 
   final SupabaseClient client;
   Future<List<Map<String, dynamic>>>? _teams;
@@ -1200,7 +1310,8 @@ class _SwlFanDirectorySearch
     if (term.length < 2) return buildSuggestions(context);
     if (_term != term) {
       _term = term;
-      _teams = swlSearchTeams(client, term);
+      _teams = client.rpc('swl_v59_fan_team_search', params: {'p_term': term})
+          .timeout(const Duration(seconds: 12)).then(swlRows);
       _players = _publicFanPlayers(client, term: term);
     }
     return ListView(padding: const EdgeInsets.all(12), children: [
@@ -1237,6 +1348,10 @@ class _SwlFanDirectorySearch
                 : SwlTeamBadge(url: swlTeamLogo(row)),
             title: Text(row['name']?.toString() ?? (isPlayer ? 'Pelotero' : 'Equipo')),
             subtitle: Text(row[isPlayer ? 'code' : 'team_code']?.toString() ?? ''),
+            trailing: row['id'] is! String ? null : SwlFavoriteButton(
+              selected: () => isFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}'),
+              toggle: () => toggleFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}', '${row['name']}'),
+            ),
             onTap: () => close(context, (isPlayer, row)),
           ),
       ]);
@@ -1250,8 +1365,10 @@ class _SwlFanGame extends StatefulWidget {
     required this.favorites,
     required this.knownTeams,
     required this.toggleFavorite,
+    this.onStatusChanged,
   });
   final String gameId;
+  final VoidCallback? onStatusChanged;
   final Map<String, String> favorites;
   final Map<String, Map<String, dynamic>> knownTeams;
   final Future<void> Function(String, String)? toggleFavorite;
@@ -1287,9 +1404,16 @@ class _SwlFanGameState extends State<_SwlFanGame> {
           ),
           callback: (_) => unawaited(_read()),
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public', table: 'swl_v59_fan_game_updates',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq,
+            column: 'game_id', value: widget.gameId),
+          callback: (_) => unawaited(_read()),
+        )
         .subscribe();
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (_snapshot?.status != 'OFFICIAL') unawaited(_read());
+      unawaited(_read());
     });
     _read();
   }
@@ -1301,6 +1425,29 @@ class _SwlFanGameState extends State<_SwlFanGame> {
     }
     _loading = true;
     try {
+      final source = await swlReadFanSource(_client, widget.gameId);
+      if (!mounted) return;
+      if (source != null) {
+        final incoming = SwlLiveScoreboardSnapshot.fromGame(
+          Map<String, dynamic>.from(source['game'] as Map),
+        );
+        if (incoming.version < (_snapshot?.version ?? -1)) return;
+        if (_snapshot?.status != incoming.status &&
+            (incoming.status == 'CANCELLED' || incoming.status == 'OFFICIAL')) {
+          widget.onStatusChanged?.call();
+        }
+        setState(() {
+          _snapshot = incoming;
+          _game = {
+            'source': source,
+            if (source['home'] is Map) 'home': source['home'],
+            if (source['away'] is Map) 'away': source['away'],
+          };
+          _liveDetailsAvailable = true;
+          _failed = false;
+        });
+        return;
+      }
       // La ficha pública conserva logos, alineaciones y estadísticas oficiales.
       // El marcador detallado usa la misma fila oficial que la pizarra del mánager.
       final reads = await Future.wait<Map<String, dynamic>?>([
@@ -1320,6 +1467,7 @@ class _SwlFanGameState extends State<_SwlFanGame> {
               'IN_PROGRESS',
               'FINAL',
               'OFFICIAL',
+              'CANCELLED',
             ])
             .maybeSingle()
             .timeout(const Duration(seconds: 8))

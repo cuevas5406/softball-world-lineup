@@ -850,7 +850,9 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
               style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           if (widget.registerMode) ...[
-            const Text('Registra y ficha al pelotero en un equipo que administras.'),
+            const Text('Registra y ficha al pelotero en un equipo que administras. '
+              'Las fichas deportivas elegibles son públicas por defecto. '
+              'Los menores y las fichas sin autorización verificada quedan reservados.'),
             _teamSelector(),
             const SizedBox(height: 12),
             TextField(controller: _first, maxLength: 100, decoration: const InputDecoration(labelText: 'Nombre *')),

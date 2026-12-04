@@ -1,3 +1,5 @@
+import 'swl_game_box_data.dart' show SwlGameBoxData;
+import 'swl_fan_source.dart';
 import 'swl_private_fielding.dart';
 import 'swl_fielding_capture.dart';
 import 'swl_fielding_stats.dart';
@@ -256,6 +258,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   int _spectatorSection = 0;
   bool _spectatorHome = false;
 
+  Map<String, dynamic>? get _fanSource {
+    final source = widget.spectator?.publicGame['source'];
+    return source is Map<String, dynamic> ? source : null;
+  }
+
   Future<void> _loadLiveLineups() async {
     final live = _currentLiveSnapshot;
     if (!mounted || live == null || live.gameId.isEmpty) return;
@@ -268,16 +275,27 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     _lineupsLoading = true;
     try {
       final client = Supabase.instance.client;
-      final pitchingRead = swlLoadPitching(client, live.gameId, live.version)
-          .then<Map<String, SwlPitchingTotals>?>((value) => value,
-            onError: (Object _) => null);
-      final sources = await Future.wait([
+      final source = _fanSource;
+      final pitchingRead = source == null
+          ? swlLoadPitching(client, live.gameId, live.version)
+              .then<Map<String, SwlPitchingTotals>?>((value) => value,
+                onError: (Object _) => null)
+          : Future<Map<String, SwlPitchingTotals>?>.value({
+              for (final id in swlRows(source['pitches']).map((row) => row['pitcher_id']).whereType<String>().toSet())
+                id: SwlPitchingTotals(),
+            }).then((totals) {
+              for (final row in swlRows(source['pitches'])) {
+                totals![row['pitcher_id']]?.add(row);
+              }
+              return totals;
+            });
+      final sources = source == null ? await Future.wait([
         client.from('swl_game_lineups').select().eq('game_id', live.gameId)
           .timeout(const Duration(seconds: 12)),
         client.from('swl_game_batting_turns').select('team_id,next_order')
           .eq('game_id', live.gameId).timeout(const Duration(seconds: 12)),
         _readLiveEvents(live),
-      ]);
+      ]) : [swlRows(source['lineups']), swlRows(source['turns']), swlRows(source['events'])];
       final rawLineups = sources[0];
       final rawTurns = sources[1];
       final rawEvents = sources[2];
@@ -291,7 +309,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                 data['reverts_version'].toString(),
       };
       final batterStats = <String, Map<String, int>>{};
-      for (final event in rawEvents) {
+      if (source == null) for (final event in rawEvents) {
         if (revertedVersions.contains(event['version']?.toString())) continue;
         final data = event['event_data'];
         if (data is! Map || data['batter_id'] == null) continue;
@@ -323,6 +341,22 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           totals['bb'] = totals['bb']! + 1;
         }
       }
+      if (source != null) {
+        final box = SwlGameBoxData(
+          Map<String, dynamic>.from(source['game'] as Map),
+          rawEvents, swlRows(source['pitches']),
+          changes: swlRows(source['changes']), lineups: rawLineups,
+        );
+        for (final team in box.batting.values) {
+          for (final entry in team.entries) {
+            final values = entry.value;
+            batterStats[entry.key] = {
+              'ab': values[1], 'hits': values[3], 'rbi': values[7],
+              'bb': values[8], 'sf': values[10],
+            };
+          }
+        }
+      }
       final ids = <String>{
         for (final row in rawLineups)
           if (row['pitcher_id'] != null) row['pitcher_id'].toString(),
@@ -339,8 +373,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           }
         }
       }
-      final players = <String, Map<String, dynamic>>{};
-      if (ids.isNotEmpty) {
+      final players = source == null ? <String, Map<String, dynamic>>{} : swlFanGamePlayers(source);
+      if (source == null && ids.isNotEmpty) {
         final rows = await client.from('players')
             .select('id,first_name,last_name,jersey_number')
             .inFilter('id', ids.toList()).timeout(const Duration(seconds: 12));
@@ -360,10 +394,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             final name = player == null ? 'Pelotero no disponible' :
                 '${player['first_name'] ?? ''} ${player['last_name'] ?? ''}'.trim();
             result.add(SwlScorePlayer(
-              name: name.isEmpty ? 'Pelotero no disponible' : name,
+              name: source != null ? swlFanPlayerName(player, 'Pelotero con ficha reservada')
+                  : name.isEmpty ? 'Pelotero no disponible' : name,
               number: player?['jersey_number']?.toString() ?? '-',
               playerId: id,
               defensivePosition: widget.spectator == null ? 'SIN' :
+                  (row['designated_hitter_id']?.toString() == id || slot['batting_role'] == 'DH') ? 'DH' :
                   (row['defensive_positions'] is Map
                       ? (row['defensive_positions'] as Map)[id]?.toString() : null) ??
                   (row['designated_hitter_id']?.toString() == id ? 'DH' : 'SIN'),
@@ -403,7 +439,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         final totals = pitching?[id];
         final name = '${player?['first_name'] ?? ''} ${player?['last_name'] ?? ''}'.trim();
         return SwlScorePitcher(
-          name: name.isEmpty ? 'Lanzador por confirmar' : name,
+          name: source != null && id != null ? swlFanPlayerName(player, 'Lanzador con ficha reservada')
+              : name.isEmpty ? 'Lanzador por confirmar' : name,
           number: player?['jersey_number']?.toString() ?? '-',
           teamName: teamName,
           playerId: player == null ? null : id,
@@ -527,24 +564,25 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     _historyLoading = true;
     try {
       final client = Supabase.instance.client;
-      final publicEvents = await _readLiveEvents(live);
+      final source = _fanSource;
+      final publicEvents = source == null ? await _readLiveEvents(live) : swlRows(source['events']);
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // Consent can change without a new game version. Only cache public rows.
       var fieldingUnavailable = false;
-      final events = (await swlReadPrivateFielding(
+      final events = (source == null ? await swlReadPrivateFielding(
         client, live.gameId, live.version, publicEvents,
         onUnavailable: () => fieldingUnavailable = true,
-      )).where(swlIsHistoryPlay).toList();
+      ) : publicEvents).where(swlIsHistoryPlay).toList();
       const size = 250;
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // La RPC de pitcheo registra su bitácora aparte del historial de bateo.
       try {
         for (var offset = 0; ; offset += size) {
-          final changes = await client.from('swl_v56_pitcher_changes')
+          final changes = source == null ? await client.from('swl_v56_pitcher_changes')
               .select('team_id,version,old_pitcher_id,new_pitcher_id,innings_number')
               .eq('game_id', live.gameId).lte('version', live.version)
               .order('version').range(offset, offset + size - 1)
-              .timeout(const Duration(seconds: 4));
+              .timeout(const Duration(seconds: 4)) : swlRows(source['changes']);
           for (final change in changes) {
             final version = change['version'];
             final paired = events.where((event) => event['version'] == version).firstOrNull;
@@ -562,7 +600,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             });
           }
           if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
-          if (changes.length < size) break;
+          if (source != null || changes.length < size) break;
         }
       } catch (_) {
         // El historial de jugadas sigue disponible sin acceso a esta bitácora.
@@ -623,9 +661,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               if (data[key] case final Object id) id.toString(),
           },
       };
-      final players = Map<String, Map<String, dynamic>>.from(_historyPlayers);
+      final players = source == null
+          ? Map<String, Map<String, dynamic>>.from(_historyPlayers)
+          : swlFanGamePlayers(source);
       final playerIds = ids.where((id) => !players.containsKey(id)).toList();
-      for (var offset = 0; offset < playerIds.length; offset += 40) {
+      for (var offset = 0; source == null && offset < playerIds.length; offset += 40) {
         if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
         try {
           final rows = await client.from('players')
@@ -658,7 +698,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             final id = data[key]?.toString();
             final row = players[id];
             final name = '${row?['first_name'] ?? ''} ${row?['last_name'] ?? ''}'.trim();
-            return name.isNotEmpty ? name : publicNames[id] ?? 'Pelotero sin nombre disponible';
+            return name.isNotEmpty ? name : publicNames[id] ?? (source == null ? 'Pelotero no disponible' : 'Pelotero con ficha reservada');
           }
           return SwlScorePlayRecord(
             inning: (event['inning'] as num?)?.toInt() ?? live.inning,
@@ -817,6 +857,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         _undoHistoryGame = live.gameId;
         _undoHistoryVersion = live.version;
         _lastUndoEvent = swlLastUndoEvent(publicEvents, live.version);
+        if (source != null) _historyPlayers.clear();
         _historyPlayers.addAll(players);
         playsLog
           ..clear()
@@ -1039,7 +1080,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       _currentLiveSnapshot = incoming;
       _syncLiveSnapshot();
       if (incoming != null && (incoming.version != current?.version ||
-          incoming.gameId != current?.gameId)) {
+          incoming.gameId != current?.gameId ||
+          _fanSource != null)) {
         Future.microtask(_loadLiveLineups);
         Future.microtask(_refreshLiveHistory);
       }
@@ -2203,11 +2245,6 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final pitcher = activePitcher;
     final watching = widget.spectator != null;
     final favoriteAtBat = watching && syncedBatter && _isFavoritePlayer(batter.playerId);
-    final latestPlay = playsLog.lastOrNull;
-    final favoriteResult = watching && latestPlay != null &&
-        latestPlay.completedPlateAppearance && _isFavoritePlayer(latestPlay.batterId);
-
-
     final scoreboard = Scaffold(
       backgroundColor: const Color(0xFF0B1118),
       appBar: AppBar(
@@ -2440,14 +2477,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             ),
 
             if (!watching) _buildMainButtons(),
-            if (watching && widget.liveSnapshot?.status == 'CANCELLED')
+            if (watching && _currentLiveSnapshot?.status == 'CANCELLED')
               const Text('Partido cancelado por ambos mánagers'),
-            if (watching && latestPlay != null)
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Text(
-                  '${favoriteResult ? "★ " : ""}Última jugada: ${latestPlay.batterName} · ${latestPlay.description}',
-                  style: favoriteResult ? const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold) : null,
-                  maxLines: 2, overflow: TextOverflow.ellipsis)),
             if (watching) _spectatorTabs(),
 
             const SizedBox(height: 4),
@@ -2584,6 +2615,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         'number': player.number, 'position': player.defensivePosition,
       },
     ] : publicRows;
+    final source = _fanSource;
+    final players = source == null ? const <String, Map<String, dynamic>>{} : swlFanGamePlayers(source);
+    final pitchers = source == null ? const <String>[] : swlFanPitcherOrder(source, id);
+    final active = (_spectatorHome ? homePitcher : visitorPitcher).playerId;
+    bool publicProfile(Object? id) => id is String &&
+        (source == null || players[id]?['public_profile'] == true);
     return Column(children: [
       Wrap(spacing: 6, children: [
         for (final (home, label, logo) in [
@@ -2600,7 +2637,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         for (final row in rows)
           ListTile(dense: true,
             title: Text("${row['order']}. ${row['name']}"),
-            onTap: row['id'] is String ? () => _showLivePlayerStats(
+            onTap: publicProfile(row['id']) ? () => _showLivePlayerStats(
               '#${row['number'] ?? '-'} · ${row['name']}',
               'Posición: ${row['position'] ?? '—'} · $name',
               playerId: row['id'] as String, teamLogo: _spectatorHome ? widget.homeLogo : widget.awayLogo) : null,
@@ -2609,8 +2646,20 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               if (row['position'] != null && row['position'] != 'SIN') "${row['position']}"
               else 'Sin posición defensiva publicada',
             ].join(' · ')),
-            trailing: row['id'] == null ? null :
+            trailing: !publicProfile(row['id']) ? null :
                 _spectatorStar("player:${row['id']}", row['name'].toString())),
+        if (pitchers.isNotEmpty) const ListTile(title: Text('Lanzadores')),
+        for (final (index, pitcher) in pitchers.indexed)
+          ListTile(
+            dense: true,
+            title: Text(swlFanPlayerName(players[pitcher], 'Lanzador con ficha reservada')),
+            subtitle: Text([index == 0 ? 'Abridor' : 'Relevista',
+              if (pitcher == active) 'Activo'].join(' · ')),
+            onTap: !publicProfile(pitcher) ? null : () => _showLivePlayerStats(
+              swlFanPlayerName(players[pitcher], 'Lanzador'), 'Lanzador · $name', playerId: pitcher),
+            trailing: !publicProfile(pitcher) ? null :
+                _spectatorStar('player:$pitcher', swlFanPlayerName(players[pitcher], 'Lanzador')),
+          ),
       ])),
     ]);
   }
@@ -2948,6 +2997,18 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
   Future<void> _showRunnerCard(SwlLiveScoreboardSnapshot game, int base) async {
     try {
+      if (_fanSource case final source?) {
+        final runners = source['runners'];
+        if (runners is! List || runners.length < base || runners[base - 1] is! String) {
+          throw StateError('Corredor no confirmado.');
+        }
+        final id = runners[base - 1] as String;
+        final player = swlFanGamePlayers(source)[id];
+        _showLivePlayerStats(swlFanPlayerName(player, 'Corredor con ficha reservada'),
+          'Corredor en ${base}B', playerId: id,
+          teamLogo: game.isTop ? widget.awayLogo : widget.homeLogo);
+        return;
+      }
       final row = await Supabase.instance.client.rpc('swl_v58_runner_card', params: {
         'p_game_id': game.gameId, 'p_version': game.version, 'p_base': base,
       }).timeout(const Duration(seconds: 8));
@@ -3469,6 +3530,24 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   }
 
   void _showLivePlayerStats(String name, String stats, {String? playerId, String? teamLogo}) {
+    if (widget.spectator case final view?) {
+      final id = playerId;
+      if (id == null) return;
+      final client = Supabase.instance.client;
+      final identity = swlFanDirectory(client, playerId: id).then((rows) => rows.firstOrNull);
+      unawaited(swlShowQuickPlayerCard(context, name: 'Ficha del pelotero',
+        matchStats: stats, teamLogo: teamLogo, loadIdentity: () => identity,
+        isFavorite: () => view.isFavorite('player:$id'),
+        toggleFavorite: view.toggleFavorite == null ? null
+            : () => view.toggleFavorite!('player:$id', name),
+        load: () async {
+          if (await identity == null) throw StateError('Ficha no publicada');
+          return SwlStatsRepository(client).load(publicPlayerId: id,
+            filter: swlStatsCurrentYear(), requirePublicListing: true);
+        }));
+      return;
+    }
+
     unawaited(swlShowQuickPlayerCard(context, name: name, matchStats: stats, teamLogo: teamLogo,
       loadIdentity: playerId == null ? null : () async {
         final row = await Supabase.instance.client.from('players')
