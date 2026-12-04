@@ -1,3 +1,4 @@
+import 'swl_advance_notice.dart';
 import 'swl_fielding_capture.dart' show swlFieldingPayloadKey;
 import 'swl_match_preparation.dart';
 import 'swl_game_detail_page.dart';
@@ -1672,7 +1673,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       }
       final message = error.code == 'PGRST202' || error.code == '42883'
           ? 'LAB aún no tiene habilitada la transición para iniciar el partido.'
-          : _eligibilityMessage(error) ?? error.message;
+          : error.message == 'SWL_EARLY_START_APPROVAL_REQUIRED'
+            ? 'El partido aún no está en horario. Solicita el adelanto al mánager rival.'
+            : _eligibilityMessage(error) ?? error.message;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
       await _refreshGame(afterCurrent: true);
@@ -1970,6 +1973,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
             if (swlDefenseIssue(defense) case final String issue)
               Text('${_name(row['team_id'])} · $issue',
                 style: const TextStyle(color: Colors.amber)),
+      if (game['status'] == 'SCHEDULED')
+        SwlAdvanceNotice(key: ValueKey(game['id']), game: game['id'].toString(),
+          onChanged: () => unawaited(_refreshGame(afterCurrent: true))),
       if (game['status'] == 'SCHEDULED' && myTeamId == homeId)
         FilledButton(
           onPressed: _startingGame || _savingLineup || _savingKnockout || !_canStartGame(game)

@@ -1,3 +1,4 @@
+import 'swl_notification_center.dart';
 import 'swl_ad_banner.dart';
 import 'swl_favorite_button.dart';
 import 'swl_fan_source.dart';
@@ -642,6 +643,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         _favoritesReady = true;
       });
       unawaited(_refresh());
+      unawaited(_importNoticeFavorites());
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -651,6 +653,32 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
             ),
           ),
         );
+    }
+  }
+
+  Future<void> _importNoticeFavorites() async {
+    if (_client.auth.currentUser == null || _favorites.isEmpty) return;
+    final marker = '$_key.noticeImported';
+    try {
+      if (await _preferences.getBool(marker) == true || !mounted) return;
+      for (final key in _favorites.keys.toList()) {
+        if (!mounted) return;
+        await _syncNoticeFavorite(key, true, propagate: true);
+      }
+      await _preferences.setBool(marker, true);
+    } catch (_) {
+      // Conservar los favoritos locales y volver a intentar al reabrir.
+    }
+  }
+
+  Future<void> _syncNoticeFavorite(String favorite, bool enabled, {bool propagate = false}) async {
+    final parts = favorite.split(':');
+    if (parts.length != 2) return;
+    try {
+      await swlNoticeRpc('favorite', {'kind': parts.first, 'target': parts.last, 'enabled': enabled});
+    } catch (_) {
+      if (propagate) rethrow;
+      // El favorito local sigue disponible mientras el backend está pendiente.
     }
   }
 
@@ -670,7 +698,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           _sectionCache.clear();
           _revision++;
         });
-      if (mounted) unawaited(_refresh());
+      if (mounted) {
+        unawaited(_refresh());
+        unawaited(_syncNoticeFavorite(key, next.containsKey(key)));
+      }
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1390,6 +1421,10 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
     },
   );
 }
+
+Widget swlFanGameFromNotice(String gameId) => _SwlFanGame(
+  gameId: gameId, favorites: const {}, knownTeams: const {}, toggleFavorite: null,
+);
 
 class _SwlFanGame extends StatefulWidget {
   const _SwlFanGame({

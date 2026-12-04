@@ -9,6 +9,7 @@ import 'swl_stats_profiles.dart';
 import 'swl_code_input.dart';
 import 'swl_role_screens.dart';
 import 'swl_push_notifications.dart';
+import 'swl_notification_center.dart';
 import 'swl_player_positions.dart';
 import 'swl_player_invitation.dart';
 import 'swl_roster_repository.dart';
@@ -1469,37 +1470,22 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     final accountId = Supabase.instance.client.auth.currentUser?.id;
     _rolePreferenceKey = accountId == null ? null : 'swl.last_role.$accountId';
     unawaited(_restoreRole());
-    _pushSubscription = SwlPushNotifications.instance.messages.listen((message) {
-      if (!mounted) return;
-      final title = message.notification?.title ?? 'Nueva notificación';
-      final body = message.notification?.body ?? 'Consulta tu Agenda.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('$title: $body'),
-        action: SnackBarAction(label: 'AGENDA', onPressed: () {
-          if (mounted && _authorizedTeams.isNotEmpty) {
-            setState(() => _currentIndex = 2);
-            unawaited(_selectExperience('manager'));
-          }
-        }),
-      ));
-      // Al tocar una notificación de reto, ir a Agenda.
-      if (_experience == 'manager' && (message.data['type'] == 'challenge' || message.data['screen'] == 'agenda')) {
-        setState(() => _currentIndex = 2);
-      }
+    _pushSubscription = SwlPushNotifications.instance.messages.listen((_) {
+      if (mounted) unawaited(_refreshNotices());
+    });
+    _pushOpenSubscription = SwlPushNotifications.instance.opens.listen((message) {
+      if (mounted && message.data['screen'] == 'notifications') unawaited(_openNotices());
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      unawaited(_refreshNotices());
       final push = SwlPushNotifications.instance;
       try {
         await push.initialize().timeout(const Duration(seconds: 10));
-        if (!mounted) return;
         final initial = await push.initialMessage().timeout(const Duration(seconds: 5));
-        if (mounted && initial != null &&
-            (initial.data['type'] == 'challenge' || initial.data['screen'] == 'agenda')) {
-          setState(() => _currentIndex = 2);
+        if (mounted && initial?.data['screen'] == 'notifications') {
+          await _openNotices();
         }
-        if (!mounted) return;
-        await push.requestPermission();
         if (mounted) unawaited(push.registerCurrentDevice());
       } catch (_) {
         debugPrint('SWL_BOOT: notificaciones no disponibles');
@@ -1507,9 +1493,65 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     });
   }
 
+  int _unreadNotices = 0;
+  Timer? _noticeTimer;
+  StreamSubscription<dynamic>? _pushOpenSubscription;
+  bool _noticesOpen = false;
+
+  Future<void> _refreshNotices() async {
+    try {
+      final data = await swlNoticeRpc('count', const {});
+      if (mounted) setState(() => _unreadNotices = data['unread'] as int? ?? 0);
+    } catch (_) {
+      // El Hub permanece disponible sin la RPC de notificaciones.
+    } finally {
+      if (mounted) {
+        _noticeTimer?.cancel();
+        _noticeTimer = Timer(const Duration(seconds: 30), _refreshNotices);
+      }
+    }
+  }
+
+  Widget _noticeButton() => IconButton(
+    tooltip: 'Notificaciones',
+    icon: Badge(isLabelVisible: _unreadNotices > 0,
+      label: Text(_unreadNotices > 99 ? '99+' : '$_unreadNotices'),
+      child: const Icon(Icons.notifications_none)),
+    onPressed: _openNotices,
+  );
+
+  Future<void> _openNotices() async {
+    if (_noticesOpen) return;
+    _noticesOpen = true;
+    try {
+      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
+        SwlNotificationCenter(onOpen: _openNoticeTarget)));
+    } finally {
+      _noticesOpen = false;
+      if (mounted) unawaited(_refreshNotices());
+    }
+  }
+
+  void _openNoticeTarget(Map<String, dynamic> row) {
+    if (row['game_id'] case final String game) {
+      if (_authorizedTeams.isNotEmpty && {'ADVANCE','CANCEL_REQUEST'}.contains(row['kind'])) {
+        _openGameLobby(gameId: game);
+        return;
+      }
+      Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
+        swlFanGameFromNotice(game)));
+    } else if (row['challenge_id'] != null && _authorizedTeams.isNotEmpty) {
+      Navigator.of(context).pop();
+      setState(() => _currentIndex = 2);
+      unawaited(_selectExperience('manager'));
+    }
+  }
+
   @override
   void dispose() {
     _pushSubscription?.cancel();
+    _pushOpenSubscription?.cancel();
+    _noticeTimer?.cancel();
     super.dispose();
   }
 
@@ -1583,13 +1625,14 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
   String? scheduledHomeId;
   int lobbyRequest = 0;
 
-  void _openGameLobby({String? pin, String? opponent, String? opponentId, String? homeId}) {
+  void _openGameLobby({String? pin, String? opponent, String? opponentId, String? homeId, String? gameId}) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SwlLiveLobby(
         authorizedTeams: _authorizedTeams,
         initialOpponent: opponent,
         initialOpponentId: opponentId,
         initialJoinPin: pin,
+        openGameId: gameId,
         preferredHomeId: homeId ?? _activeTeam?['id']?.toString(),
       ),
     ));
@@ -1600,6 +1643,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
 
   Future<void> _logout() async {
     try {
+      await SwlPushNotifications.instance.unregisterCurrentDevice();
       await Supabase.instance.client.auth.signOut();
     } catch (error) {
       if (!mounted) return;
@@ -1633,6 +1677,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
           actions: [
             _inviteUser(),
             _experienceMenu(),
+            _noticeButton(),
             IconButton(icon: const Icon(Icons.logout, color: Colors.redAccent),
               tooltip: 'Cerrar sesión', onPressed: _logout),
           ],
@@ -1706,6 +1751,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         actions: [
           _inviteUser(),
           _experienceMenu(),
+          _noticeButton(),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.redAccent, size: 20),
             tooltip: "Cerrar Sesión",

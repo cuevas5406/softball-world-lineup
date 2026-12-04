@@ -1,0 +1,79 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:softball_world_lineup/swl_notification_center.dart';
+
+void main() {
+  testWidgets(
+    'Conserva el historial al actualizar y permite leer y cambiar preferencias',
+    (tester) async {
+      final delayed = Completer<Map<String, dynamic>>();
+      final actions = <String>[];
+      var read = false;
+      var teams = true;
+      Map<String, dynamic> snapshot() => {
+        'unread': read ? 0 : 1,
+        'preferences': {
+          'reminders': true,
+          'teams': teams,
+          'players': true,
+          'games': true,
+          'push': false,
+        },
+        'items': [
+          {
+            'id': 'notice',
+            'title': 'Resultado oficial disponible',
+            'body': 'Consulta el marcador.',
+            'created_at': '2026-12-04T20:00:00Z',
+            'read_at': read ? '2026-12-04T20:01:00Z' : null,
+          },
+        ],
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SwlNotificationCenter(
+            onOpen: (_) {},
+            call: (action, data) async {
+              actions.add(action);
+              if (actions.length == 2 && action == 'read')
+                return delayed.future;
+              if (action == 'mark') read = true;
+              if (action == 'preferences') teams = data['teams'] as bool;
+              return snapshot();
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Resultado oficial disponible'), findsNothing);
+      await tester.tap(find.text('Historial'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Actualizar'));
+      await tester.pump();
+      expect(find.text('Resultado oficial disponible'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      delayed.complete(snapshot());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Marcar como leída'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Marcar como leída'), findsNothing);
+      await tester.tap(find.text('Preferencias'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, 'Equipos favoritos'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Equipos favoritos'),
+            )
+            .value,
+        false,
+      );
+      expect(actions, ['read', 'read', 'mark', 'preferences']);
+    },
+  );
+}

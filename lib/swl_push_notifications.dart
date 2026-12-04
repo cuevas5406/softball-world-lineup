@@ -11,14 +11,16 @@ Future<void> swlFirebaseBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
 }
 
-/// Firebase client initialization. Does not upload device tokens or send pushes.
-/// A secure server-side device registry and sender must be deployed separately.
+/// Receives FCM messages and registers consented Android devices through SWL.
 class SwlPushNotifications {
   SwlPushNotifications._();
   static final instance = SwlPushNotifications._();
   final StreamController<RemoteMessage> _messages =
       StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get messages => _messages.stream;
+  final _opens = StreamController<RemoteMessage>.broadcast();
+  Stream<RemoteMessage> get opens => _opens.stream;
+  String? _registeredToken;
   StreamSubscription<RemoteMessage>? _foreground;
   StreamSubscription<RemoteMessage>? _opened;
   bool _initialized = false;
@@ -50,7 +52,7 @@ class SwlPushNotifications {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(swlFirebaseBackgroundHandler);
       _foreground = FirebaseMessaging.onMessage.listen(_messages.add);
-      _opened = FirebaseMessaging.onMessageOpenedApp.listen(_messages.add);
+      _opened = FirebaseMessaging.onMessageOpenedApp.listen(_opens.add);
       _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
         registerDevice(token);
       });
@@ -66,14 +68,16 @@ class SwlPushNotifications {
     }
   }
 
-  Future<void> requestPermission() async {
-    if (!_initialized) return;
+  Future<bool> requestPermission() async {
+    if (!_initialized) return false;
     try {
-      await FirebaseMessaging.instance.requestPermission(
+      final settings = await FirebaseMessaging.instance.requestPermission(
         alert: true, badge: true, sound: true,
       );
-    } catch (error) {
-      debugPrint('Permiso de notificaciones no disponible: $error');
+      return settings.authorizationStatus == AuthorizationStatus.authorized;
+    } catch (_) {
+      debugPrint('Permiso de notificaciones no disponible.');
+      return false;
     }
   }
 
@@ -88,12 +92,20 @@ class SwlPushNotifications {
     final user = client.auth.currentUser;
     if (user == null || token.isEmpty) return;
     try {
-      await client.from('swl_push_devices').upsert({
-        'user_id': user.id,
-        'fcm_token': token,
-        'platform': defaultTargetPlatform == TargetPlatform.android ? 'android' : 'ios',
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'fcm_token');
+      if (defaultTargetPlatform != TargetPlatform.android) return;
+      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      if (settings.authorizationStatus != AuthorizationStatus.authorized ||
+          client.auth.currentUser?.id != user.id) return;
+      await client.rpc('swl_v59_notifications', params: {
+        'p_action': 'device', 'p_data': {'token': token},
+      }).timeout(const Duration(seconds: 8));
+      final previous = _registeredToken;
+      _registeredToken = token;
+      if (previous != null && previous != token && client.auth.currentUser?.id == user.id) {
+        await client.rpc('swl_v59_notifications', params: {
+          'p_action': 'revoke_device', 'p_data': {'token': previous},
+        }).timeout(const Duration(seconds: 5));
+      }
     } catch (_) {
       debugPrint('No se pudo registrar el dispositivo para notificaciones.');
     }
@@ -102,10 +114,33 @@ class SwlPushNotifications {
   Future<void> registerCurrentDevice() async {
     if (!_initialized || Supabase.instance.client.auth.currentUser == null) return;
     try {
+      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      if (settings.authorizationStatus != AuthorizationStatus.authorized) return;
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await registerDevice(token);
     } catch (error) {
       debugPrint('Token FCM no disponible: $error');
+    }
+  }
+
+  Future<void> unregisterCurrentDevice() async {
+    if (!_initialized) return;
+    try {
+      final token = _registeredToken ?? await FirebaseMessaging.instance.getToken();
+      _registeredToken = null;
+      if (token != null && Supabase.instance.client.auth.currentUser != null) {
+        await Supabase.instance.client.rpc('swl_v59_notifications', params: {
+          'p_action': 'revoke_device', 'p_data': {'token': token},
+        }).timeout(const Duration(seconds: 5));
+      }
+    } catch (_) {
+      debugPrint('No se pudo revocar el registro de notificaciones.');
+    } finally {
+      try {
+        await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 5));
+      } catch (_) {
+        debugPrint('No se pudo invalidar el token FCM.');
+      }
     }
   }
 

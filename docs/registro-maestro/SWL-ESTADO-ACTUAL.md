@@ -208,3 +208,17 @@ El editor de partido incorpora un grupo cerrado por defecto para gestionar y car
 La [transacción candidata y su reversión](../../propuestas_lab/58_v59_alineaciones/README.md) pasaron un ensayo aislado PostgreSQL 17.5 con RLS, permisos, revisión obsoleta, persistencia tras reiniciar el motor, dos equipos, DH, turnos 12 y 13 y preservación de datos deportivos. Una revisión más reciente leída en un segundo paso del editor no habilita sobrescribir una plantilla cargada antes. LAB sigue pendiente de autorización expresa, instalación y prueba física en dos dispositivos. No se generó APK.
 
 Validación automatizada: 300 pruebas Flutter, 88 contratos Python y una prueba independiente de la bandera defensiva desactivada. La prueba del editor comprueba el guardado explícito, la revisión al pasar al orden al bate y el reemplazo de un pitcher fuera del roster conservando DH y turnos adicionales.
+
+### Instalación de la Corrección 06 en LAB
+
+El 4 de diciembre de 2026 se instaló la transacción autorizada del commit `257ae17abc24a5d5f6c59390d67627d7ee358c44` en `wgeziptdoabyicufnrfk`, PostgreSQL 17.11. El SHA-256 calculado sobre el archivo del commit coincidió con `071c17ed7b26a1417bc5d05e71054ebdb8a5b70e6155afe956d87e2329a5d586`. Se verificaron dependencias, RLS, propietarios, permisos de cliente y funciones privadas antes de confirmar. En LAB, `service_role` tiene EXECUTE sobre la RPC pública por el permiso predeterminado del esquema. La llamada con ese rol y sin usuario autenticado fue denegada por la función. La tabla y el auxiliar quedaron sin privilegios directos para `service_role`, `anon` y `authenticated`.
+
+Una consulta independiente confirmó la RPC instalada con RLS y cero plantillas. Las huellas de las tablas deportivas e identidades cotejadas y de las secuencias permanecieron iguales, incluidos 20 partidos, 510 jugadas, 34 peloteros, alineaciones, equipos y usuarios. Coincidieron las huellas de SWL-192233 y SWL-044847. Queda pendiente la validación física de recuperación de plantillas con dos dispositivos.
+
+## V5.9 — Corrección 07 · Sistema de notificaciones
+
+Flutter incorpora centro de notificaciones, contador, historial, preferencias, navegación y consentimiento Android. El adelanto enlazado a un encuentro confirmado requiere respuesta del rival y el cliente conserva el editor de alineaciones. El [paquete candidato](../../propuestas_lab/59_v59_notificaciones/README.md) contiene transacción, SHA-256, ensayo PostgreSQL, reversión y worker FCM HTTP v1 con prueba simulada. Incluye destinatarios por cuenta, privacidad de avisos administrativos, recordatorios, revocación de tokens y deduplicación por evento y dispositivo.
+
+El backend 07 requiere autorización independiente. Siguen pendientes el despliegue del worker, la configuración de secretos y del programador, y la prueba física Android en los tres estados de la aplicación y en varios dispositivos. No se ejecutó SQL de la Corrección 07 en LAB ni se desplegaron funciones. No se generó APK.
+
+Validación local de Corrección 07: 301 pruebas Flutter, 88 contratos Python, ensayo SQL PostgreSQL 17.5 y simulación HTTP del worker aprobados. Analyze registró 60 avisos informativos. La validación física y la entrega real FCM siguen pendientes.
