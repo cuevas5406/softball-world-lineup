@@ -164,3 +164,11 @@ El buscador compara el nombre y el código de los equipos, y el nombre, código 
 El ensayo aislado en PostgreSQL 17.11 comprobó proyección y permisos de una cuenta autenticada ajena a los mánagers, privacidad, búsqueda, cancelación, cierre oficial, publicación del aviso y reversión. Las pruebas de Flutter cubren pizarra con datos proyectados, cambios de pitcher, cancelación con historial, alineación DH y estrella. La conexión de Supabase Realtime con una cuenta independiente en Android queda pendiente tras autorizar el SQL y preparar un encuentro de prueba. SWL-192233 y SWL-044847 permanecen intactos. No se ejecutó SQL en LAB, no se generó APK y no se inició el bloque 04. [SQL, huellas y ensayo](../../propuestas_lab/57_v59_fanatico/README.md).
 
 Validación local: 289 pruebas Flutter y 88 contratos Python aprobados. Analyze registró 56 avisos informativos, sin errores ni advertencias.
+
+### Validación complementaria de Corrección 03
+
+La candidata conserva las fotografías deportivas mediante una URL HTTPS aprobada explícitamente en la acreditación privada. La ficha debe seguir autorizada y visible. La autorización de la ficha por sí sola no publica imágenes. La prueba autenticada comprobó búsqueda por nombre, código y equipo, roster activo, nombres de la pizarra, foto aprobada, exclusión de fotos privadas, ocultamiento previo y revocación. Se conserva la protección de menores y fichas sin acreditación.
+
+PostgreSQL 17.11 aislado instaló primero las transacciones de las Correcciones 01 y 02. Al aplicar la candidata 03 coincidieron las huellas de tablas previas, secuencias y funciones ajenas a la corrección. Pasaron los controles de dependencias, permisos, RLS, señal de Realtime y reversión. La reversión conservó la acreditación y su foto aprobada. Pasaron 88 contratos Python. Esta revisión no modificó Flutter.
+
+La última línea base registrada de LAB incluye 20 partidos, 510 jugadas y 34 peloteros. El cotejo actual de LAB, las huellas de SWL-192233 y SWL-044847 y la comprobación posterior al COMMIT quedan para la instalación autorizada. No se ejecutó SQL en LAB, no se inició Corrección 04 y no se generó APK. [Transacción revisada, huellas y ensayo](../../propuestas_lab/57_v59_fanatico/README.md).

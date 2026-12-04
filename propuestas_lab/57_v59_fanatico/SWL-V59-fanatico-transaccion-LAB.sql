@@ -3,6 +3,12 @@ BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL search_path=pg_catalog;
 DO $check$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_publication WHERE pubname='supabase_realtime')
+    OR to_regprocedure('swl_private.v59_visible_fielding(bigint,uuid)') IS NULL
+    OR to_regprocedure('public.swl_v57_cl_box_evidence(uuid,bigint)') IS NULL
+    OR to_regprocedure('public.swl_v59_set_public_player(boolean)') IS NULL THEN
+    RAISE EXCEPTION 'Faltan las dependencias oficiales de Fanático';
+  END IF;
   IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.swl_v59_public_players(text,uuid)')) IS DISTINCT FROM '404f9ddf1f6221bc2ded6b1375478bdd' THEN
     RAISE EXCEPTION 'Dependencia distinta: public.swl_v59_public_players(text,uuid)';
   END IF;
@@ -22,6 +28,16 @@ CREATE TABLE IF NOT EXISTS swl_private.v59_fan_adult_authorization (
   revoked_at timestamptz,
   evidence_ref text NOT NULL CHECK (btrim(evidence_ref)<>'')
 );
+-- La aprobación de edad y ficha no autoriza por sí sola una fotografía.
+-- Solo el operador acreditador registra la URL pública expresamente aprobada.
+ALTER TABLE swl_private.v59_fan_adult_authorization
+  ADD COLUMN IF NOT EXISTS approved_photo_url text
+    CHECK (approved_photo_url IS NULL OR (
+      char_length(approved_photo_url) <= 2048
+      AND approved_photo_url ~ '^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/-]+$'
+      AND approved_photo_url !~* '/(sign|signed|authenticated|private)(/|$)'
+      AND approved_photo_url !~ '/[.]{1,2}(/|$)'
+    ));
 ALTER TABLE swl_private.v59_fan_adult_authorization ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON swl_private.v59_fan_adult_authorization FROM PUBLIC, anon, authenticated, service_role;
 
@@ -44,8 +60,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $directory$
   WITH query AS (SELECT lower(btrim(coalesce(p_term,''))) term)
   SELECT p.id,concat_ws(' ',p.first_name,p.last_name),p.universal_id::text,
-    p.jersey_number::text,p.primary_position::text,p.secondary_position::text,NULL::text
-  FROM public.players p CROSS JOIN query q
+    p.jersey_number::text,p.primary_position::text,p.secondary_position::text,a.approved_photo_url
+  FROM public.players p
+  JOIN swl_private.v59_fan_adult_authorization a ON a.player_id=p.id
+  CROSS JOIN query q
   WHERE auth.uid() IS NOT NULL AND swl_private.v59_fan_can_list(p.id)
     AND (p_player_id IS NULL OR p.id=p_player_id)
     AND (p_team_id IS NULL OR EXISTS (SELECT FROM public.rosters r WHERE r.player_id=p.id
@@ -479,4 +497,31 @@ DO $check$ BEGIN
     RAISE EXCEPTION 'Dependencia distinta: public.swl_v59_spectator_box_source(uuid)';
   END IF;
 END $check$;
+DO $permissions$
+DECLARE rpc regprocedure;
+BEGIN
+  FOREACH rpc IN ARRAY ARRAY[
+    'public.swl_v59_fan_players(text,uuid,uuid,integer,integer)'::regprocedure,
+    'public.swl_v59_fan_team_search(text)'::regprocedure,
+    'public.swl_v59_fan_my_visibility()'::regprocedure,
+    'public.swl_v59_fan_game(uuid)'::regprocedure
+  ] LOOP
+    IF NOT has_function_privilege('authenticated',rpc,'EXECUTE')
+      OR has_function_privilege('anon',rpc,'EXECUTE')
+      OR has_function_privilege('service_role',rpc,'EXECUTE')
+      OR NOT EXISTS (SELECT FROM pg_proc p WHERE p.oid=rpc
+        AND p.prosecdef AND p.proowner=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+        AND p.proconfig=ARRAY['search_path=""']) THEN
+      RAISE EXCEPTION 'Permisos de Fanático inesperados: %',rpc;
+    END IF;
+  END LOOP;
+  IF has_table_privilege('authenticated','swl_private.v59_fan_adult_authorization','SELECT,INSERT,UPDATE,DELETE')
+    OR has_table_privilege('anon','public.swl_v59_fan_game_updates','SELECT')
+    OR has_table_privilege('authenticated','public.swl_v59_fan_game_updates','INSERT,UPDATE,DELETE')
+    OR (SELECT count(*) FROM pg_class
+      WHERE oid IN ('swl_private.v59_fan_adult_authorization'::regclass,
+                    'public.swl_v59_fan_game_updates'::regclass) AND relrowsecurity) <> 2 THEN
+    RAISE EXCEPTION 'RLS o permisos de tablas de Fanático inesperados';
+  END IF;
+END $permissions$;
 COMMIT;

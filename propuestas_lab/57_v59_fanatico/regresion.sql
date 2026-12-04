@@ -9,11 +9,25 @@ DECLARE
   batter uuid := '30000000-0000-0000-0000-000000000003';
   reserve uuid := '30000000-0000-0000-0000-000000000004';
   payload jsonb;
+  player_code text;
+  approved_photo constant text := 'https://cdn.example.invalid/swl/deportiva.jpg';
 BEGIN
   UPDATE public.teams SET team_code='SWL-10001' WHERE id=home;
-  UPDATE public.players SET first_name='Martina',last_name='Rivera' WHERE id=eligible;
+  UPDATE public.players SET first_name='Martina',last_name='Rivera' WHERE id=eligible
+    RETURNING universal_id INTO player_code;
   INSERT INTO swl_private.v59_fan_adult_authorization(player_id,evidence_ref)
     VALUES(eligible,'fixture-adulto-autorizado'),(hidden,'fixture-con-revocación');
+  UPDATE public.players SET photo_url='https://private.example.invalid/storage/v1/object/sign/photo?token=never'
+    WHERE id IN (eligible,hidden,batter);
+  UPDATE swl_private.v59_fan_adult_authorization SET approved_photo_url=approved_photo
+    WHERE player_id IN (eligible,hidden);
+  BEGIN
+    UPDATE swl_private.v59_fan_adult_authorization
+      SET approved_photo_url='https://private.example.invalid/storage/v1/object/sign/photo'
+      WHERE player_id=eligible;
+    RAISE EXCEPTION 'La acreditación aceptó una ruta privada';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
   INSERT INTO swl_private.v59_public_player(player_id,listed) VALUES(hidden,false),(batter,true);
   INSERT INTO public.rosters(team_id,player_id) VALUES(home,eligible),(home,hidden);
   UPDATE public.swl_game_lineups SET pitcher_id=eligible WHERE team_id=home AND game_id=g;
@@ -46,7 +60,9 @@ BEGIN
     OR payload::text LIKE '%private@example.invalid%' THEN
     RAISE EXCEPTION 'Proyección incompleta o contiene información privada: %',payload;
   END IF;
-  IF (SELECT count(*) FROM public.swl_v59_fan_players('Martina'))<>1
+  IF NOT EXISTS (SELECT FROM public.swl_v59_fan_players(player_code) f WHERE f.id=eligible)
+    OR EXISTS (SELECT FROM public.swl_v59_fan_players(p_team_id=>away))
+    OR (SELECT count(*) FROM public.swl_v59_fan_players('Martina'))<>1
     OR (SELECT count(*) FROM public.swl_v59_fan_players('SWL-10001'))<>1
     OR (SELECT count(*) FROM public.swl_v59_fan_players(p_player_id=>hidden))<>0
     OR (SELECT count(*) FROM public.swl_v59_fan_players(p_player_id=>batter))<>0
@@ -55,6 +71,29 @@ BEGIN
     OR (SELECT count(*) FROM public.swl_v59_fan_players('%_'))<>0 THEN
     RAISE EXCEPTION 'Resultados de búsqueda o privacidad inesperados';
   END IF;
+  IF (SELECT photo_url FROM public.swl_v59_fan_players('Martina')) IS DISTINCT FROM approved_photo
+    OR (SELECT photo_url FROM public.swl_v59_fan_players(p_team_id=>home)) IS DISTINCT FROM approved_photo
+    OR (SELECT photo_url FROM public.swl_v59_public_players(NULL,eligible)) IS DISTINCT FROM approved_photo
+    OR payload::text LIKE '%never%'
+    OR NOT EXISTS (SELECT FROM jsonb_array_elements(payload->'players') x
+         WHERE x->>'id'=eligible::text AND x->>'first_name'='Martina')
+    OR EXISTS (SELECT FROM jsonb_array_elements(payload->'players') x
+         WHERE x->>'id' IN (hidden::text,batter::text) AND x->>'first_name' IS NOT NULL) THEN
+    RAISE EXCEPTION 'Fotografía o nombre fuera de su autorización';
+  END IF;
+  BEGIN
+    UPDATE swl_private.v59_fan_adult_authorization SET approved_photo_url=NULL WHERE player_id=eligible;
+    RAISE EXCEPTION 'Una cuenta cliente modificó la acreditación';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RESET ROLE;
+  UPDATE swl_private.v59_fan_adult_authorization SET revoked_at=now() WHERE player_id=eligible;
+  SET LOCAL ROLE authenticated;
+  IF EXISTS (SELECT FROM public.swl_v59_fan_players(p_player_id=>eligible)) THEN
+    RAISE EXCEPTION 'La revocación dejó disponible la ficha y su foto';
+  END IF;
+  RESET ROLE;
+  UPDATE swl_private.v59_fan_adult_authorization SET revoked_at=NULL WHERE player_id=eligible;
   RESET ROLE;
   UPDATE public.swl_live_games SET version=4,status='CANCELLED' WHERE id=g;
   SET LOCAL ROLE authenticated;

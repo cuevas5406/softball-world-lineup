@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 
+from psycopg import sql
+
 folder = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location(
     "swl_base_fan", folder.parent / "55_v59_deshacer_cancelacion" / "ensayo.py"
@@ -9,17 +11,66 @@ spec = importlib.util.spec_from_file_location(
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 
+def snapshot(conn, tables):
+    data = {}
+    for schema, name in tables:
+        data[schema, name] = conn.execute(sql.SQL("""
+          SELECT count(*), md5(coalesce(string_agg(h,'' ORDER BY h),''))
+          FROM (SELECT md5(to_jsonb(r)::text) AS h FROM {} r) hashes
+        """).format(sql.Identifier(schema, name))).fetchone()
+    sequences = conn.execute("""
+      SELECT * FROM pg_sequences WHERE schemaname IN ('auth','public','swl_private')
+      ORDER BY schemaname,sequencename
+    """).fetchall()
+    functions = conn.execute("""
+      SELECT n.nspname,p.proname,p.oid,p.proowner,p.proacl,p.prosecdef,p.proconfig,md5(p.prosrc)
+      FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname IN ('public','swl_private')
+        AND p.proname NOT IN (
+          'swl_v59_public_players','swl_v59_public_player_stats_page','swl_v59_spectator_box_source',
+          'v59_fan_can_list','v59_fan_game_changed','swl_v59_fan_players',
+          'swl_v59_fan_team_search','swl_v59_fan_my_visibility','swl_v59_fan_game'
+        )
+      ORDER BY p.oid
+    """).fetchall()
+    return data, sequences, functions
+
+
 with base.connect() as conn:
     base.setup(conn)
+    parent = folder.parent
+    conn.execute((parent / "55_v59_deshacer_cancelacion" /
+                  "SWL-V59-Deshacer-DP-cancelacion-transaccion-LAB.sql").read_text(), prepare=False)
+    conn.execute("""
+      ALTER TABLE auth.users ADD COLUMN email text, ADD COLUMN email_confirmed_at timestamptz;
+      CREATE TABLE swl_private.player_invitation(account_id uuid PRIMARY KEY, player_id uuid UNIQUE, expires_at timestamptz);
+      CREATE TABLE swl_private.player_link_audit(action text,actor uuid,account_id uuid,player_id uuid,team_id uuid);
+    """)
+    conn.execute((parent / "12_posiciones_del_pelotero.sql").read_text(), prepare=False)
+    issuer_source = (parent / "48_vinculacion_v58" / "SWL-Vinculacion-V58-LAB.sql").read_text()
+    issuer = issuer_source[issuer_source.index("CREATE FUNCTION swl_private.v58_check_link_issuer"):
+                           issuer_source.index("CREATE FUNCTION public.swl_v58_player_invitation")]
+    conn.execute(issuer, prepare=False)
+    conn.execute((parent / "56_v59_peloteros" /
+                  "SWL-V59-peloteros-transaccion-LAB.sql").read_text(), prepare=False)
     conn.execute("CREATE PUBLICATION supabase_realtime")
     conn.execute("ALTER TABLE public.teams ADD COLUMN team_code text")
+    tables = conn.execute("""
+      SELECT schemaname,tablename FROM pg_tables
+      WHERE schemaname IN ('auth','public','swl_private')
+      ORDER BY schemaname,tablename
+    """).fetchall()
+    before = snapshot(conn, tables)
     conn.execute((folder / "SWL-V59-fanatico-transaccion-LAB.sql").read_text(), prepare=False)
+    assert snapshot(conn, tables) == before
+    print("OK instalación sin cambios en tablas previas, secuencias ni funciones ajenas")
     conn.execute((folder / "regresion.sql").read_text(), prepare=False)
     print("OK proyección de Fanático, permisos, privacidad, buscador y señal de Realtime")
     conn.execute((folder / "SWL-V59-fanatico-reversion-LAB.sql").read_text(), prepare=False)
     assert conn.execute("""
       SELECT to_regprocedure('public.swl_v59_fan_game(uuid)') IS NULL
         AND to_regclass('public.swl_v59_fan_game_updates') IS NULL
-        AND to_regclass('swl_private.v59_fan_adult_authorization') IS NOT NULL
+        AND EXISTS (SELECT FROM swl_private.v59_fan_adult_authorization
+          WHERE approved_photo_url='https://cdn.example.invalid/swl/deportiva.jpg')
     """).fetchone()[0]
     print("OK reversión verificada; se conservó la acreditación privada")
