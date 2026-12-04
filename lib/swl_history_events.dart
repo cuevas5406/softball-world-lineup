@@ -55,7 +55,7 @@ String swlHistoryUndoLabel(
 }
 
 /// Administrative cancellation decisions never identify the play to reverse.
-/// The current server still requires that play to match the game version.
+/// The server validates any intervening versions before reversing a double play.
 Map<String, dynamic>? swlLastUndoEvent(
   Iterable<Map<String, dynamic>> events,
   int gameVersion,

@@ -610,6 +610,100 @@ void main() {
     },
   );
 
+  testWidgets('Deshacer DP usa la versión vigente tras cancelar y reabrir', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(760, 980));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = Supabase.instance.client.auth;
+    final expiry = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+    final payload = base64Url.encode(utf8.encode(jsonEncode({'exp': expiry})));
+    await auth.recoverSession(jsonEncode({
+      'access_token': 'e30.$payload.signature',
+      'refresh_token': 'test-token',
+      'token_type': 'bearer',
+      'user': {
+        'id': 'manager',
+        'aud': 'authenticated',
+        'created_at': '2026-11-29T00:00:00Z',
+      },
+    }));
+    addTearDown(() => auth.signOut(scope: SignOutScope.local));
+
+    var version = 9;
+    final sentVersions = <int>[];
+    Map<String, dynamic> row() => {
+      'id': 'dp-cancel',
+      'version': version,
+      'status': 'IN_PROGRESS',
+      'inning': 1,
+      'is_top': false,
+      'away_manager_id': 'manager',
+      'home_manager_id': 'other',
+      'away_team_id': 'away',
+      'home_team_id': 'home',
+      if (version == 9) 'swl_cancel_requested_by': 'manager',
+    };
+    respond = (request) async {
+      if (request.url.path.endsWith('/swl_live_games')) return jsonResponse(row());
+      if (request.url.path.endsWith('/rpc/swl_v57_undo_last_out')) {
+        final params = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(params['p_game_id'], 'dp-cancel');
+        sentVersions.add(params['p_expected_version'] as int);
+        if (version == 9) {
+          version = 10;
+          return jsonResponse({'code': 'P0001', 'message': 'GAME_STATE_CHANGED'}, 400);
+        }
+        version = 11;
+        return jsonResponse({'id': 'dp-cancel', 'version': version, 'action': 'UNDO_OUT'});
+      }
+      if (request.url.path.endsWith('/swl_game_events')) {
+        return jsonResponse([
+          {
+            'id': 'dp', 'version': 8, 'event_type': 'DOUBLE_PLAY',
+            'inning': 1, 'is_top': true, 'batting_team_id': 'away',
+            'event_data': {'outs_added': 2},
+          },
+          if (version == 11)
+            {
+              'id': 'undo', 'version': 11, 'event_type': 'UNDO_OUT',
+              'inning': 1, 'is_top': true, 'batting_team_id': 'away',
+              'event_data': {'reverts_version': 8},
+            },
+        ]);
+      }
+      if (request.url.path.endsWith('/rpc/swl_v59_event_fielding')) {
+        return jsonResponse({});
+      }
+      return jsonResponse([]);
+    };
+    Future<void> open() async {
+      await tester.pumpWidget(MaterialApp(home: SwlAdvancedScoreboard(
+        gamePin: 'SWL-DP', homeTeam: 'Locales', awayTeam: 'Visitantes',
+        liveSnapshot: SwlLiveScoreboardSnapshot.fromGame(row()),
+        onLiveAction: (_, _, _) async {},
+      )));
+      await tester.pumpAndSettle();
+    }
+    Future<void> undo() async {
+      await tester.tap(find.text('Deshacer doble play'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DESHACER DOBLE PLAY'));
+      await tester.pumpAndSettle();
+    }
+    await open();
+    await undo();
+    expect(sentVersions, [9]);
+    expect(find.textContaining('GAME_STATE_CHANGED'), findsOneWidget);
+    expect(find.text('Deshacer doble play'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open();
+    await undo();
+    expect(sentVersions, [9, 10]);
+    expect(find.text('Deshacer doble play'), findsNothing);
+    expect(find.text('Deshacer último OUT'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Historial y banner caben en móviles y tablet durante sincronización', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final size in [const Size(320, 568), const Size(430, 932), const Size(900, 1200)]) {

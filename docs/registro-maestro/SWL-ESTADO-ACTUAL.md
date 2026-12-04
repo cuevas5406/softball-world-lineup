@@ -130,3 +130,11 @@ Validación local con Flutter 3.50.0. Pasaron 283 pruebas Flutter con la captura
 ### Deshacer doble play tras cancelación · candidato SQL
 
 El candidato corrige la selección del evento para `swl_v57_undo_last_out` y restaura desde la versión original del doble play cuando las versiones intermedias solo corresponden a solicitudes o rechazos de cancelación. PostgreSQL 17.11 aislado confirmó restauración, cambio de entrada, permisos, bloqueo concurrente y reversión. LAB y los partidos SWL-192233 y SWL-044847 quedan pendientes de la verificación autorizada. Flutter aún requiere habilitar el recorrido tras la validación del servidor. [SQL, huellas y ensayo](../../propuestas_lab/55_v59_deshacer_cancelacion/README.md).
+
+### Deshacer doble play tras cancelación · instalación e integración
+
+La transacción autorizada de `16df2e4` (SHA-256 `d66d15a07ef57812f718bd5aa971acb5d3f508d7914b184a640b69055bf04c01`) quedó instalada en LAB `wgeziptdoabyicufnrfk`. Una consulta independiente después del COMMIT verificó las huellas nuevas de `swl_v57_undo_last_out` y `v57_undo_dp`, con los mismos OID, propietarios, permisos, modos de seguridad y configuración. Coincidieron las huellas de los datos verificados y las secuencias. Se conservaron 20 partidos y 510 jugadas, incluido SWL-044847 en versión 21 y SWL-192233 en versión 7.
+
+Flutter vuelve a ofrecer Deshacer doble play al anotador de la jugada después de una solicitud o rechazo de cancelación, incluso si cambió el equipo al bate. Envía la versión vigente del marcador y LAB valida las versiones intermedias. Tras una respuesta de error, vuelve a leer la pizarra y el historial para conciliar el estado. El OUT simple conserva sus condiciones previas. Queda pendiente la prueba física con la APK consolidada.
+
+Pasaron 284 pruebas Flutter y 88 contratos Python. La regresión de pizarra confirmó el envío de las versiones 9 y 10, la recuperación tras un rechazo del servidor por versión obsoleta, la reapertura con el doble play disponible y la retirada de la opción tras registrar Deshacer. Analyze registró 54 avisos informativos, sin errores ni advertencias. No se generó APK.

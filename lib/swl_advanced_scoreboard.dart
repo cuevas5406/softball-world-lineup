@@ -3380,8 +3380,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   }
 
   bool _canReverseEvent(SwlLiveScoreboardSnapshot game, Map<String, dynamic> event) =>
-      game.cancelRequestedBy == null &&
-      swlHistoryVersion(event['version']) == game.version;
+      event['event_type'] == 'DOUBLE_PLAY'
+          // LAB valida si las versiones intermedias solo fueron cancelaciones.
+          ? game.knockoutPending == null
+          : game.cancelRequestedBy == null &&
+              swlHistoryVersion(event['version']) == game.version;
 
   Widget _secondaryAction(String label, VoidCallback? action) =>
       SwlSecondaryAction(label: label, onPressed: action);
@@ -3425,8 +3428,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       await _refreshLiveScore();
       await _refreshLiveHistory();
     } catch (error) {
-      if (mounted) setState(() => _liveActionError =
-          'No se pudo deshacer ${undoDp ? 'el doble play' : 'el último out'}: $error');
+      if (mounted && _currentLiveSnapshot?.gameId == snapshot.gameId) {
+        await _refreshLiveScore();
+        await _refreshLiveHistory();
+        if (mounted && _currentLiveSnapshot?.gameId == snapshot.gameId) {
+          setState(() => _liveActionError =
+              'No se pudo confirmar que se deshizo ${undoDp ? 'el doble play' : 'el último out'}. Revisa el historial. ($error)');
+        }
+      }
     } finally {
       if (mounted) setState(() => _liveActionInFlight = false);
     }
@@ -3588,11 +3597,6 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             ],
           ),
         ),
-        if (undoDp && !canUndo)
-          Text(snapshot?.cancelRequestedBy != null
-              ? 'Hay una solicitud de cancelación pendiente.'
-              : 'La versión del partido cambió después del doble play. El servidor exige la versión de la jugada para deshacerla.',
-            style: const TextStyle(color: Colors.amber, fontSize: 11)),
         if (snapshot?.knockoutPending case final Map pending)
           Text('${pending['reason']} · diferencia ${pending['difference']} · '
               '${snapshot!.awayRuns}–${snapshot.homeRuns}'),
