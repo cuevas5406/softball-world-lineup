@@ -4,6 +4,7 @@ import 'swl_game_detail_page.dart';
 import 'swl_lineup_draft.dart';
 import 'swl_lineup_conflicts.dart';
 import 'swl_lineup_editor.dart';
+import 'swl_lineup_templates.dart';
 import 'swl_history_events.dart';
 import 'swl_scoring_recovery.dart';
 import 'swl_lineup_identity.dart';
@@ -1212,6 +1213,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         final save = await showSwlLineupEditor(
           context, teamName: teamName, roster: roster, draft: draft, unavailable: unavailable,
           matchDetails: _matchPreparation(),
+          templates: swlLineupTemplates(_client, teamId, game['id'].toString()),
           onDraftChanged: (working) => persistDraft(jsonEncode(working.toLocalJson())),
         );
         if (save == null) persistDraft(previous);

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'swl_lineup_draft.dart';
+import 'swl_lineup_templates.dart';
 import 'swl_roster_repository.dart';
 
 Future<bool?> showSwlLineupEditor(
@@ -12,6 +13,7 @@ Future<bool?> showSwlLineupEditor(
   required SwlLineupDraft draft,
   ValueChanged<SwlLineupDraft>? onDraftChanged,
   Widget? matchDetails,
+  SwlTemplateRequest? templates,
   Map<String, String> unavailable = const {},
 }) {
   // Edit a detached copy: cancelling the dialog must never mutate the draft.
@@ -24,6 +26,9 @@ Future<bool?> showSwlLineupEditor(
   final selected = working.selected;
   final original = jsonEncode(draft.toLocalJson());
   String search = "";
+  String? editingTemplate;
+  int? editingRevision;
+  Map<String, String> savedNames = {};
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -39,7 +44,7 @@ Future<bool?> showSwlLineupEditor(
           final batting = working.batting;
           final conflicts = {
             ...selected, ...working.positions.keys, if (working.designatedId != null) working.designatedId!,
-          }.where(unavailable.containsKey).toList();
+          }.where((id) => unavailable.containsKey(id) || !roster.containsKey(id)).toList();
 
           Future<void> replace(String outgoing) async {
             final candidates = roster.values.where((player) =>
@@ -49,7 +54,7 @@ Future<bool?> showSwlLineupEditor(
             final incoming = await showDialog<String>(
               context: context,
               builder: (picker) => SimpleDialog(
-                title: Text('Reemplazar a ${roster[outgoing]?.name ?? "pelotero"}'),
+                title: Text('Reemplazar a ${roster[outgoing]?.name ?? savedNames[outgoing] ?? "pelotero"}'),
                 children: [
                   for (final player in candidates)
                     SimpleDialogOption(
@@ -82,16 +87,30 @@ Future<bool?> showSwlLineupEditor(
               child: ListView(
                 shrinkWrap: true,
                 children: [
+                  if (templates != null)
+                    SwlLineupTemplatePanel(request: templates, draft: working,
+                      available: () => conflicts.isEmpty,
+                      editing: editingTemplate,
+                      editingRevision: editingRevision,
+                      load: (loaded, names, id, revision) => update(() {
+                        selected..clear()..addAll(loaded.selected);
+                        working.positions..clear()..addAll(loaded.positions);
+                        working.pitcherBats = loaded.pitcherBats;
+                        working.designatedId = loaded.designatedId;
+                        savedNames = names;
+                        editingTemplate = id;
+                        editingRevision = revision;
+                      })),
                   const Text('Selecciona los jugadores. El pitcher que batea y el DH se configuran en la siguiente pantalla.'),
                   const SizedBox(height: 8),
                   Text('Pitcher titular: ${roster[working.pitcherId]?.name ?? "Sin asignar"}'),
                   for (final id in conflicts)
                     ListTile(
                       leading: const Icon(Icons.warning_amber_rounded),
-                      title: Text('${roster[id]?.name ?? "Pelotero"} · ${working.positions[id] ?? ""}'
+                      title: Text('${roster[id]?.name ?? savedNames[id] ?? "Pelotero"} · ${working.positions[id] ?? ""}'
                           '${batting.contains(id) ? " · Turno ${batting.indexOf(id) + 1}" : ""}'),
                       subtitle: Text('#${roster[id]?.number ?? "—"} · '
-                          '${roster[id]?.universalId ?? "—"}\n${unavailable[id]!}'),
+                          '${roster[id]?.universalId ?? "—"}\n${unavailable[id] ?? "Ya no pertenece al roster autorizado."}'),
                       trailing: TextButton(
                         onPressed: () => replace(id),
                         child: const Text('Reemplazar'),
@@ -191,6 +210,9 @@ Future<bool?> showSwlLineupEditor(
                         onChanged: onDraftChanged,
                         matchDetails: matchDetails,
                         unavailable: unavailable.keys.toSet(),
+                        templates: templates,
+                        editingTemplate: editingTemplate,
+                        editingRevision: editingRevision,
                       ),
                     ),
                   );
@@ -226,9 +248,15 @@ class _SwlBattingOrderPage extends StatefulWidget {
     this.onChanged,
     this.matchDetails,
     required this.unavailable,
+    this.templates,
+    this.editingTemplate,
+    this.editingRevision,
   });
 
   final Set<String> unavailable;
+  final SwlTemplateRequest? templates;
+  final String? editingTemplate;
+  final int? editingRevision;
   final Widget? matchDetails;
   final SwlLineupDraft draft;
   final Map<String, SwlRosterPlayer> roster;
@@ -359,6 +387,12 @@ class _SwlBattingOrderPageState extends State<_SwlBattingOrderPage> {
             ),
             Expanded(
               child: ReorderableListView.builder(
+                header: widget.templates == null ? null : SwlLineupTemplatePanel(
+                  request: widget.templates!, draft: widget.draft, editing: widget.editingTemplate,
+                  editingRevision: widget.editingRevision,
+                  available: () => !{...widget.draft.selected, ...widget.draft.positions.keys}
+                    .any(widget.unavailable.contains),
+                ),
                 itemCount: batting.length,
                 onReorder: _reorder,
                 buildDefaultDragHandles: false,

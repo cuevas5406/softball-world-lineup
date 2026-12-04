@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_lineup_draft.dart';
 import 'package:softball_world_lineup/swl_lineup_editor.dart';
+import 'package:softball_world_lineup/swl_lineup_templates.dart';
 import 'package:softball_world_lineup/swl_match_preparation.dart';
 import 'package:softball_world_lineup/swl_roster_repository.dart';
 
@@ -157,4 +158,134 @@ void main() {
     expect(draft.pitcherId, '1');
     expect(draft.validate(), isNull);
   });
+  testWidgets('Cargar y sustituir un pelotero conserva la plantilla y los turnos 12 y 13', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(850, 1300));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final roster = {
+      for (var i = 2; i <= 15; i++)
+        '$i': SwlRosterPlayer(playerId: '$i', universalId: 'SWL-$i',
+          name: 'Jugador $i', number: '$i', position: 'LF',
+          secondaryPosition: '1B', isRefuerzo: false),
+    };
+    final positions = {
+      for (var i = 1; i <= 9; i++) '$i': swlDefensivePositions[i - 1],
+    };
+    final original = SwlLineupDraft(
+      [for (var i = 2; i <= 14; i++) '$i'], positions,
+      pitcherBats: false, designatedId: '10');
+    final match = SwlLineupDraft([], {});
+    final snapshot = {
+      'revision': 3,
+      'defaultId': 'starter',
+      'templates': {'starter': {'name': 'Domingo', 'draft': {
+        ...original.toLocalJson(), 'labels': {'1': 'Abridor retirado'},
+      }}},
+    };
+    final requests = <String>[];
+    bool? saved;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async => saved = await showSwlLineupEditor(context,
+          teamName: 'Equipo', roster: roster, draft: match,
+          templates: (operation, {revision, id, name, draft}) async {
+            requests.add(operation);
+            return snapshot;
+          }),
+        child: const Text('Preparar partido'),
+      ),
+    ))));
+    await tester.tap(find.text('Preparar partido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cargar predeterminada'), findsNothing);
+    await tester.tap(find.text('Alineaciones preguardadas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cargar predeterminada'));
+    await tester.pumpAndSettle();
+    final continueButton = find.widgetWithText(FilledButton, 'CONTINUAR · 13 SELECCIONADOS');
+    expect(tester.widget<FilledButton>(continueButton).onPressed, isNull);
+    expect(find.textContaining('Abridor retirado'), findsOneWidget);
+    expect(find.textContaining('Ya no pertenece al roster autorizado'), findsOneWidget);
+    await tester.tap(find.text('Reemplazar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jugador 15 · #15 · SWL-15'));
+    await tester.pumpAndSettle();
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alineaciones preguardadas'));
+    await tester.pumpAndSettle();
+    final edit = find.widgetWithText(TextButton, 'Actualizar plantilla cargada');
+    expect(tester.widget<TextButton>(edit).onPressed, isNotNull);
+    expect(find.text('GUARDAR ALINEACIÓN'), findsOneWidget);
+    await tester.tap(find.text('GUARDAR ALINEACIÓN'));
+    await tester.pumpAndSettle();
+    expect(saved, isTrue);
+    expect(match.pitcherId, '15');
+    expect(match.pitcherBats, false);
+    expect(match.designatedId, '10');
+    expect(match.batting.sublist(11), ['13', '14']);
+    expect(original.pitcherId, '1');
+    expect((snapshot['templates'] as Map)['starter']['draft']['positions']['1'], 'P');
+    expect(requests, everyElement('read'));
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('Guardar plantilla es explícito y conserva la revisión en una pantalla estrecha', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final ids = [for (var i = 1; i <= 9; i++) '$i'];
+    final draft = SwlLineupDraft(ids, {
+      for (final (index, id) in ids.indexed) id: swlDefensivePositions[index],
+    });
+    final writes = <(String, int?, String?)>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [
+      SwlLineupTemplatePanel(
+        request: (operation, {revision, id, name, draft}) async {
+          if (operation == 'read') return {'revision': 7, 'templates': {}};
+          writes.add((operation, revision, name));
+          expect(draft!.pitcherId, '1');
+          expect(draft.pitcherBats, true);
+          return {'revision': 8, 'templates': {}};
+        },
+        draft: draft, available: () => true,
+      ),
+    ]))));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar como plantilla'), findsNothing);
+    await tester.tap(find.text('Alineaciones preguardadas'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Guardar como plantilla'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Titulares');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar plantilla'));
+    await tester.pumpAndSettle();
+    expect(writes, [('create', 7, 'Titulares')]);
+    expect(find.text('Plantillas actualizadas.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('Una revisión recién leída no autoriza sobrescribir una plantilla cargada antes', (tester) async {
+    final ids = [for (var i = 1; i <= 9; i++) '$i'];
+    final draft = SwlLineupDraft(ids, {
+      for (final (index, id) in ids.indexed) id: swlDefensivePositions[index],
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SwlLineupTemplatePanel(
+      request: (operation, {revision, id, name, draft}) async {
+        expect(operation, 'read');
+        return {'revision': 8, 'templates': {'starter': {'name': 'Titulares'}}};
+      },
+      editing: 'starter', editingRevision: 7,
+      draft: draft, available: () => true,
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alineaciones preguardadas'));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(TextButton, 'Actualizar plantilla cargada');
+    expect(tester.widget<TextButton>(button).onPressed, isNull);
+    expect(find.textContaining('Vuelve a cargar la plantilla'), findsOneWidget);
+  });
+
 }

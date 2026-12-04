@@ -343,7 +343,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(first, findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      await tester.tap(find.text('Resultados'));
+      final upcoming = find.text('Próximos confirmados');
+      await tester.ensureVisible(upcoming);
+      await tester.tap(upcoming.hitTestable());
+      await tester.pumpAndSettle();
+      final results = find.text('Resultados');
+      await tester.ensureVisible(results);
+      await tester.tap(results.hitTestable());
       await tester.pumpAndSettle();
       expectBefore(find.text('Locales vs Recientes'), find.text('Locales vs Anteriores'));
       expect(tester.takeException(), isNull);

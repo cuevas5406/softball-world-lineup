@@ -200,3 +200,11 @@ Se ajustaron los acentos del Hub y Agenda al amarillo de SWL. Los colores de eve
 Se compararon las ramas V5.7 (`2fbb306`), V5.8 (`c8d205d`) y el corte V5.9 (`3312630`). El logo oficial coincide byte por byte. El workflow LAB conserva `SWL_V59_FIELDING_ENABLED=true` para la APK consolidada. Las pruebas de V5.9 cubren defensa, Deshacer doble play, posiciones secundarias, WhatsApp, orden de sustituciones, pizarra de consulta, privacidad, favoritos, publicidad y navegación. El contraste de ramas fue de código y recursos.
 
 Validación local: 297 pruebas Flutter, 88 contratos Python y una ejecución independiente con la bandera defensiva desactivada. Las capturas de teléfono y tableta usan datos de prueba renderizados por Flutter. Quedan pendientes el recorrido físico Android y Realtime con una cuenta Fanático independiente en LAB. No se ejecutó SQL, no se generó APK y no se inició la Corrección 06.
+
+## V5.9 — Corrección 06 · Alineaciones preguardadas
+
+El editor de partido incorpora un grupo cerrado por defecto para gestionar y cargar plantillas por equipo. Permite guardar el borrador deportivo válido con un nombre, duplicar, renombrar, actualizar expresamente, elegir predeterminada y eliminar con confirmación. La última alineación se recupera de otro encuentro ya iniciado del equipo. Las plantillas se copian al editor. Sustituir un jugador fuera del roster conserva la posición y el turno, sin cambiar la plantilla original. El guardado del partido conserva las validaciones y permisos del motor vigente.
+
+La [transacción candidata y su reversión](../../propuestas_lab/58_v59_alineaciones/README.md) pasaron un ensayo aislado PostgreSQL 17.5 con RLS, permisos, revisión obsoleta, persistencia tras reiniciar el motor, dos equipos, DH, turnos 12 y 13 y preservación de datos deportivos. Una revisión más reciente leída en un segundo paso del editor no habilita sobrescribir una plantilla cargada antes. LAB sigue pendiente de autorización expresa, instalación y prueba física en dos dispositivos. No se generó APK.
+
+Validación automatizada: 300 pruebas Flutter, 88 contratos Python y una prueba independiente de la bandera defensiva desactivada. La prueba del editor comprueba el guardado explícito, la revisión al pasar al orden al bate y el reemplazo de un pitcher fuera del roster conservando DH y turnos adicionales.
