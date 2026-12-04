@@ -53,3 +53,31 @@ String swlHistoryUndoLabel(
   if (type == 'RUN') return 'Carrera anulada';
   return '$label anulado';
 }
+
+/// Administrative cancellation decisions never identify the play to reverse.
+/// The current server still requires that play to match the game version.
+Map<String, dynamic>? swlLastUndoEvent(
+  Iterable<Map<String, dynamic>> events,
+  int gameVersion,
+) {
+  Map<String, dynamic>? last;
+  var lastVersion = -1;
+  for (final event in events) {
+    final type = _historyType(event['event_type']);
+    if (type == 'CANCEL_REQUEST' || type == 'CANCEL_REJECT') continue;
+    final version = swlHistoryVersion(event['version']);
+    if (version == null || version > gameVersion || version < lastVersion) {
+      continue;
+    }
+    last = event;
+    lastVersion = version;
+  }
+  if (last == null) return null;
+  final type = _historyType(last['event_type']);
+  final data = last['event_data'];
+  if (type == 'DOUBLE_PLAY' ||
+      (type == 'OUT' && data is Map && data['scope'] == 'basic_counters')) {
+    return last;
+  }
+  return null;
+}

@@ -37,7 +37,8 @@ jobs:
           SWL_EXPORT_SAMPLE_DIR: ${{ github.workspace }}/muestras-exportacion
         run: |
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
-          flutter test --no-pub --reporter expanded
+          flutter test --no-pub --reporter expanded --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true
+          flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
           python3 -m unittest discover -s test -p 'test_*.py'
       - name: Compilar bundle interno sin firma
         run: |
@@ -73,6 +74,7 @@ jobs:
           if-no-files-found: error
       - name: Comprobar disponibilidad de firma LAB
         id: lab_signing
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-v59]')
         env:
           LAB_KEYSTORE_BASE64: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
           WORKFLOW_EVENT: ${{ github.event_name }}
@@ -147,7 +149,8 @@ jobs:
           flutter build apk --no-pub --release --build-name=5.9.0 --build-number=3 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-            --dart-define=SWL_ADMOB_TEST_ENABLED=true
+            --dart-define=SWL_ADMOB_TEST_ENABLED=true \
+            --dart-define=SWL_V59_FIELDING_ENABLED=true
           mkdir -p startup-evidence
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
             "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" > startup-evidence/lab-signing-sha256.txt

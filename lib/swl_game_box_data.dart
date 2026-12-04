@@ -1,9 +1,46 @@
 import 'swl_fielding_stats.dart';
+import 'swl_lineup_identity.dart';
 import 'swl_pitch_run_credit.dart';
 
 typedef SwlRow = Map<String, dynamic>;
 
 int swlStat(Object? value) => value is num ? value.toInt() : 0;
+
+/// Substitution events arrive in game-version order. For each slot the first
+/// outgoing player is the starter, even when the saved lineup is now edited.
+List<({int? order, String playerId})> swlBoxBattingOrder(
+  Object? lineup,
+  Iterable<SwlRow> substitutions,
+  Iterable<String> battingIds,
+) {
+  final groups = <int, Set<String>>{};
+  final unknown = <String>{};
+  for (final substitution in substitutions) {
+    final order = int.tryParse('${substitution['batting_order']}');
+    final players = [
+      substitution['outgoing_player_id'],
+      substitution['incoming_player_id'],
+    ].whereType<String>().where((id) => id.isNotEmpty);
+    if (order == null || order < 1) {
+      unknown.addAll(players);
+    } else {
+      groups.putIfAbsent(order, () => <String>{}).addAll(players);
+    }
+  }
+  for (final slot in swlConfirmedBattingSlots(lineup)) {
+    final order = (slot['order'] ?? slot['batting_order']) as int;
+    groups.putIfAbsent(order, () => <String>{}).add(slot['player_id'].toString());
+  }
+  final orders = groups.keys.toList()..sort();
+  final seen = <String>{};
+  return [
+    for (final order in orders)
+      for (final id in groups[order]!)
+        if (seen.add(id)) (order: order, playerId: id),
+    for (final id in [...unknown, ...battingIds])
+      if (seen.add(id)) (order: null, playerId: id),
+  ];
+}
 
 class SwlGameBoxData {
   late final SwlPitchRunCredit runCredit;

@@ -441,9 +441,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     String team,
     String name,
     List<String> values, {
+    required List<String> labels,
     bool header = false,
   }) {
-    const cellWidth = 44.0;
+    final widths = [for (final label in labels) label == 'Participación' ? 104.0 : 44.0];
+    final tableWidth = widths.fold(0.0, (sum, width) => sum + width);
     final style = header
         ? const TextStyle(
             color: Colors.amber,
@@ -477,7 +479,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final maximum =
-                      (values.length * cellWidth - constraints.maxWidth)
+                      (tableWidth - constraints.maxWidth)
                           .clamp(0.0, double.infinity)
                           .toDouble();
                   return GestureDetector(
@@ -504,9 +506,9 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                             bottom: 0,
                             child: Row(
                               children: [
-                                for (final value in values)
+                                for (final (index, value) in values.indexed)
                                   SizedBox(
-                                    width: cellWidth,
+                                    width: widths[index],
                                     child: Center(
                                       child: Text(value, style: style),
                                     ),
@@ -532,13 +534,8 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     final lineup = _lineup(team);
     final bats = stats.batting[team] ?? {};
     final throws = stats.pitching[team] ?? {};
-    final batters = {
-      for (final slot in swlConfirmedBattingSlots(lineup['lineup']))
-        slot['player_id'] as String,
-      ..._byId(_substitutions(team), 'outgoing_player_id'),
-      ..._byId(_substitutions(team), 'incoming_player_id'),
-      ...bats.keys,
-    };
+    final substitutions = _substitutions(team);
+    final batters = swlBoxBattingOrder(lineup['lineup'], substitutions, bats.keys);
     final changes = _changes.where((row) => row['team_id'] == team);
     final pitchers = {
       for (final change in changes)
@@ -585,7 +582,6 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     ];
     final positions = lineup['defensive_positions'];
     final fielding = stats.fielding[team];
-    final substitutions = _substitutions(team);
     final entrants = _byId(substitutions, 'incoming_player_id');
     final departed = _byId(substitutions, 'outgoing_player_id');
     String role(String id) =>
@@ -597,11 +593,14 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     return [
       (
         title: 'Bateo',
-        labels: SwlGameBoxData.battingLabels,
+        labels: const ['Turno', ...SwlGameBoxData.battingLabels],
         rows: [
-          for (final id in batters)
-            (_name(id), battingLine(bats[id] ?? List.filled(11, 0))),
-          ('Total', battingLine(bTotal, total: true)),
+          for (final batter in batters)
+            (_name(batter.playerId), [
+              batter.order?.toString() ?? '—',
+              ...battingLine(bats[batter.playerId] ?? List.filled(11, 0)),
+            ]),
+          ('Total', ['—', ...battingLine(bTotal, total: true)]),
         ],
       ),
       (
@@ -705,11 +704,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     ) => SliverMainAxisGroup(
       slivers: [
         PinnedHeaderSliver(
-          child: _statRow(team, '$title · Pelotero', labels, header: true),
+          child: _statRow(team, '$title · Pelotero', labels, labels: labels, header: true),
         ),
         SliverList.list(
           children: [
-            for (final (name, stats) in rows) _statRow(team, name, stats),
+            for (final (name, stats) in rows) _statRow(team, name, stats, labels: labels),
           ],
         ),
       ],

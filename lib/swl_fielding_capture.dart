@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
-typedef SwlActiveFielder = ({String id, String name, String position});
+typedef SwlActiveFielder = ({String id, String name, String position, String jersey});
 
 const swlFieldingCaptureEnabled = bool.fromEnvironment('SWL_V59_FIELDING_ENABLED');
+String swlFielderLabel(SwlActiveFielder player) =>
+    '${player.position} · ${player.name} · #${player.jersey}';
+
 const swlFieldingPayloadKey = 'swl_fielding_credits';
 
 Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
@@ -64,7 +67,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
         for (final player in widget.fielders)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('${player.position} · ${player.name}'),
+            title: Text(swlFielderLabel(player)),
             subtitle: Wrap(spacing: 4, children: [
               if (widget.outs > 0) DropdownButton<int>(
                 value: _putouts[player.id] ?? 0,

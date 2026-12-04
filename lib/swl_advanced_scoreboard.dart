@@ -328,6 +328,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           if (row['pitcher_id'] != null) row['pitcher_id'].toString(),
       };
       for (final row in rawLineups) {
+        final defense = row['defensive_positions'];
+        if (defense is Map) ids.addAll(defense.keys.whereType<String>());
         final slots = row['lineup'];
         if (slots is List) {
           for (final slot in slots) {
@@ -427,6 +429,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           for (final entry in positions.entries)
             if (const {'P','C','1B','2B','3B','SS','LF','CF','RF'}.contains(entry.value))
               (id: entry.key, position: entry.value,
+               jersey: players[entry.key]?['jersey_number']?.toString() ?? '—',
                name: '${players[entry.key]?['first_name'] ?? ''} ${players[entry.key]?['last_name'] ?? ''}'.trim()),
         ];
         if (widget.spectator != null) {
@@ -475,9 +478,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
   final _historyScroll = ScrollController();
   final _historyPlayers = <String, Map<String, dynamic>>{};
-  String? _reversibleDpGame;
-  int? _reversibleDpVersion;
-  String? _reversibleDpManager;
+  String? _undoHistoryGame;
+  int? _undoHistoryVersion;
+  Map<String, dynamic>? _lastUndoEvent;
   bool _historyLoading = false;
   bool _historyQueued = false;
   Completer<void>? _historyIdleCompleter;
@@ -602,8 +605,6 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                 case final int version)
               version,
       };
-      final latestDp = dp.where((e) => e['version'] == live.version &&
-          e['event_data'] is Map && e['event_data']['pitcher_id'] is String).firstOrNull;
       final ids = <String>{
         ...dpPitchers.values,
         for (final event in events)
@@ -643,10 +644,6 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             if (row['id'] != null && row['name'] != null)
               row['id'].toString(): row['name'].toString(),
       };
-      _reversibleDpGame = live.gameId;
-      _reversibleDpVersion = latestDp?['version'] as int?;
-      _reversibleDpManager = latestDp == null ? null :
-          latestDp['is_top'] == true ? live.awayManagerId : live.homeManagerId;
       final history = events.map((event) {
         final raw = event['event_data'];
         final data = raw is Map ? raw : const {};
@@ -815,6 +812,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           (_historyScroll.hasClients && _historyScroll.position.extentAfter < 32);
       final appended = history.length > playsLog.length;
       setState(() {
+        _undoHistoryGame = live.gameId;
+        _undoHistoryVersion = live.version;
+        _lastUndoEvent = swlLastUndoEvent(publicEvents, live.version);
         _historyPlayers.addAll(players);
         playsLog
           ..clear()
@@ -2859,12 +2859,27 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     });
   }
 
+  Future<List<SwlActiveFielder>> _confirmedFielders(
+    SwlLiveScoreboardSnapshot game,
+  ) async {
+    if (_lineupsLoading || _lastLineupRefreshVersion != game.version ||
+        _activeFielders.isEmpty) {
+      await _loadLiveLineups();
+    }
+    if (!mounted || _currentLiveSnapshot?.gameId != game.gameId ||
+        _currentLiveSnapshot?.version != game.version ||
+        _lastLineupRefreshVersion != game.version || _lineupLoadError != null ||
+        _activeFielders.isEmpty || _activeFielders.any((p) => p.name.isEmpty)) {
+      throw StateError('No se pudo confirmar la defensa vigente. Actualiza la pizarra y vuelve a intentar.');
+    }
+    return _activeFielders;
+  }
+
   Future<Map<String, dynamic>?> _fieldingData(
     SwlLiveScoreboardSnapshot game, String action, Map<String, dynamic>? data,
   ) async {
     final payload = data ?? <String, dynamic>{};
-    if (!swlFieldingCaptureEnabled || _activeFielders.isEmpty ||
-        _lastLineupRefreshVersion != game.version) return payload;
+    if (!swlFieldingCaptureEnabled) return payload;
     final runnerOuts = [
       for (final key in ['p_first_to', 'p_second_to', 'p_third_to'])
         if (payload[key] case final int destination when destination < 0) destination,
@@ -2875,11 +2890,22 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       'HIT_WITH_OUT' || 'ERROR' => runnerOuts,
       _ => 0,
     };
-    if (outs == 0 && action != 'ERROR') return payload;
+    if (outs == 0) return payload;
+    final fielders = await _confirmedFielders(game);
+    if (!mounted) return null;
     final credits = await swlChooseFieldingCredits(context,
-      fielders: _activeFielders, outs: outs, canChargeError: action == 'ERROR');
+      fielders: fielders, outs: outs, canChargeError: false);
     if (!mounted || credits == null) return null;
-    return {...payload, if (credits.isNotEmpty) swlFieldingPayloadKey: credits};
+    final existing = payload[swlFieldingPayloadKey] as List<Map<String, dynamic>>?;
+    final combined = {for (final credit in credits) credit['player_id']: credit};
+    for (final error in existing ?? const <Map<String, dynamic>>[]) {
+      final id = error['player_id'];
+      combined[id] = {...error, ...?combined[id], 'errors': error['errors']};
+    }
+    return {
+      ...payload,
+      if (combined.isNotEmpty) swlFieldingPayloadKey: combined.values.toList(),
+    };
   }
 
   Future<void> _sendSpecial(String action, Map<String, dynamic> data) async {
@@ -3314,6 +3340,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         .map((part) => part.toString().trim()).join(' ');
     final batterJersey = batterRow['jersey_number']?.toString() ?? '—';
     final batterCode = batterRow['universal_id']?.toString() ?? '—';
+    final fielders = defensiveError && swlFieldingCaptureEnabled
+        ? await _confirmedFielders(live)
+        : const <SwlActiveFielder>[];
     if (!mounted) return null;
     return showSwlBattedBallForm(
       context,
@@ -3325,16 +3354,29 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       batterCode: batterCode,
       defensiveError: defensiveError,
       clEnabled: defensiveError && game['swl_cl_capture_enabled'] == true,
+      fielders: fielders,
     );
   }
 
-  // Reversión segura: solo el último OUT simple y con confirmación.
-  // El servidor valida la versión, los permisos y el turno antes de modificar datos.
-  bool _canUndoDp(SwlLiveScoreboardSnapshot game, String? uid) =>
-      uid != null && uid == _reversibleDpManager &&
-      game.gameId == _reversibleDpGame && game.version == _reversibleDpVersion &&
-      (game.status == 'IN_PROGRESS' || game.status == 'FINAL') &&
-      !game.homeSigned && !game.awaySigned && widget.onLiveAction != null;
+  Map<String, dynamic>? _undoEventFor(
+    SwlLiveScoreboardSnapshot game, String? uid,
+  ) {
+    final event = _lastUndoEvent;
+    if (event == null || uid == null || widget.onLiveAction == null ||
+        game.gameId != _undoHistoryGame || game.version != _undoHistoryVersion ||
+        widget.hasPendingScoring?.call() == true) return null;
+    if (event['event_type'] != 'DOUBLE_PLAY') {
+      return game.canScore(uid) ? event : null;
+    }
+    final manager = event['is_top'] == true ? game.awayManagerId : game.homeManagerId;
+    return uid == manager &&
+        (game.status == 'IN_PROGRESS' || game.status == 'FINAL') &&
+        !game.homeSigned && !game.awaySigned ? event : null;
+  }
+
+  bool _canReverseEvent(SwlLiveScoreboardSnapshot game, Map<String, dynamic> event) =>
+      game.cancelRequestedBy == null &&
+      swlHistoryVersion(event['version']) == game.version;
 
   Widget _secondaryAction(String label, VoidCallback? action) =>
       SwlSecondaryAction(label: label, onPressed: action);
@@ -3342,9 +3384,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   Future<void> _undoLastLiveOut() async {
     final snapshot = _currentLiveSnapshot;
     final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (_liveActionInFlight || snapshot == null ||
-        (!snapshot.canScore(uid) && !_canUndoDp(snapshot, uid))) return;
-    final undoDp = _canUndoDp(snapshot, uid);
+    if (_liveActionInFlight || snapshot == null) return;
+    final event = _undoEventFor(snapshot, uid);
+    if (event == null || !_canReverseEvent(snapshot, event)) return;
+    final undoDp = event['event_type'] == 'DOUBLE_PLAY';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -3356,12 +3399,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           TextButton(onPressed: () => Navigator.pop(dialog, false),
               child: const Text('CANCELAR')),
           FilledButton(onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('DESHACER OUT')),
+              child: Text(undoDp ? 'DESHACER DOBLE PLAY' : 'DESHACER OUT')),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    if (_currentLiveSnapshot?.version != snapshot.version) {
+    if (_currentLiveSnapshot?.gameId != snapshot.gameId ||
+        _currentLiveSnapshot?.version != snapshot.version ||
+        _liveActionInFlight || widget.hasPendingScoring?.call() == true) {
       setState(() => _liveActionError =
           'El marcador cambió. Actualiza antes de deshacer.');
       return;
@@ -3376,7 +3421,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       await _refreshLiveHistory();
     } catch (error) {
       if (mounted) setState(() => _liveActionError =
-          'No se pudo deshacer el último out: $error');
+          'No se pudo deshacer ${undoDp ? 'el doble play' : 'el último out'}: $error');
     } finally {
       if (mounted) setState(() => _liveActionInFlight = false);
     }
@@ -3515,7 +3560,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             fontWeight: FontWeight.w900, color: Colors.white)),
       ),
     );
-    final undoDp = snapshot != null && _canUndoDp(snapshot, userId);
+    final undoEvent = snapshot == null ? null : _undoEventFor(snapshot, userId);
+    final undoDp = undoEvent?['event_type'] == 'DOUBLE_PLAY';
+    final canUndo = undoEvent != null && _canReverseEvent(snapshot!, undoEvent);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -3536,6 +3583,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             ],
           ),
         ),
+        if (undoDp && !canUndo)
+          Text(snapshot?.cancelRequestedBy != null
+              ? 'Hay una solicitud de cancelación pendiente.'
+              : 'La versión del partido cambió después del doble play. El servidor exige la versión de la jugada para deshacerla.',
+            style: const TextStyle(color: Colors.amber, fontSize: 11)),
         if (snapshot?.knockoutPending case final Map pending)
           Text('${pending['reason']} · diferencia ${pending['difference']} · '
               '${snapshot!.awayRuns}–${snapshot.homeRuns}'),
@@ -3543,10 +3595,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           children: [
             if (allowed)
               _secondaryAction('Error defensivo (E)', () => _submitLiveAction('ERROR')),
-            if (allowed || undoDp)
+            if (undoEvent != null)
               _secondaryAction(undoDp
                   ? 'Deshacer doble play' : 'Deshacer último OUT',
-                  _liveActionInFlight ? null : _undoLastLiveOut),
+                  canUndo && !_liveActionInFlight ? _undoLastLiveOut : null),
             if (snapshot != null && snapshot.canVoteKnockout(userId) &&
                 widget.onMatchDecision != null)
               for (final (action, label) in const [
@@ -3562,7 +3614,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     await _sendMatchDecision(snapshot, action);
                   }
                 }),
-            if (snapshot?.knockoutPending == null && snapshot != null)
+            if (undoDp && !canUndo)
+          Text(snapshot?.cancelRequestedBy != null
+              ? 'Hay una solicitud de cancelación pendiente.'
+              : 'La versión del partido cambió después del doble play. El servidor exige la versión de la jugada para deshacerla.',
+            style: const TextStyle(color: Colors.amber, fontSize: 11)),
+        if (snapshot?.knockoutPending == null && snapshot != null)
               ..._cancellationButtons(snapshot, userId),
             if (snapshot != null) ..._matchDecisionButtons(snapshot, userId, labels: false),
           ],
@@ -3690,11 +3747,13 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
   required String batterCode,
   required bool defensiveError,
   required bool clEnabled,
+  List<SwlActiveFielder> fielders = const [],
 }) {
   final first = live.firstOccupied;
   final second = live.secondOccupied;
   final third = live.thirdOccupied;
   final withoutError = <String, String>{};
+  String? errorFielder;
   int batterBase = 1;
   bool countRunsOnThirdOut = false;
   int? lastOutSource;
@@ -3858,6 +3917,20 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                 const Text(
                   'Esta jugada admite un solo out de corredor.',
                   style: TextStyle(color: Colors.amber, fontSize: 12)),
+              if (defensiveError && fielders.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  initialValue: errorFielder,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Responsable del error'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Sin identificar · solo error de equipo')),
+                    for (final player in fielders)
+                      DropdownMenuItem(value: player.id, child: Text(
+                        swlFielderLabel(player), overflow: TextOverflow.ellipsis,
+                      )),
+                  ],
+                  onChanged: (value) => update(() => errorFielder = value),
+                ),
               if (clEnabled)
                 SwlClEvidenceFields(
                   sources: clSources,
@@ -3889,10 +3962,18 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             TextButton(onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('CANCELAR')),
             FilledButton(onPressed: runs == null ||
+                (defensiveError && fielders.isNotEmpty && errorFielder == null) ||
                 (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
                 (!defensiveError && outCount > 1) ? null : () =>
                 Navigator.pop(dialogContext, {
                   'p_batter_id': batterId,
+                  if (defensiveError && errorFielder != null && errorFielder!.isNotEmpty)
+                    swlFieldingPayloadKey: <Map<String, dynamic>>[
+                      for (final player in fielders)
+                        if (player.id == errorFielder)
+                          {'player_id': player.id, 'position': player.position,
+                           'putouts': 0, 'assist': false, 'errors': 1},
+                    ],
                   if (clEnabled) 'cl_evidence': {...withoutError},
                   'p_batter_base': batterBase,
                   'p_first_to': firstTo,
