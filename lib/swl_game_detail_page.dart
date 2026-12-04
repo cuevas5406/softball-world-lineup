@@ -51,6 +51,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
   Timer? _timer;
   RealtimeChannel? _channel;
   bool _showLandscapeScore = false;
+  bool _fieldingUnavailable = false;
   int _failedReads = 0;
   bool _loading = false, _queued = false, _failed = false, _changing = false;
 
@@ -164,9 +165,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                 .timeout(const Duration(seconds: 10)),
         ]);
       }
+      var fieldingUnavailable = false;
       if (widget.boxScore) {
         rows[1] = await swlReadPrivateFielding(
           _client, widget.gameId, swlStat(game['version']), rows[1],
+          onUnavailable: () => fieldingUnavailable = true,
         );
       }
       if (widget.boxScore && game['swl_cl_capture_enabled'] == true) {
@@ -264,6 +267,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         _changes = rows[2];
         _turns = widget.boxScore ? [] : rows[3];
         _stats = stats;
+        _fieldingUnavailable = fieldingUnavailable;
         _failed = false;
       });
     } catch (_) {
@@ -718,8 +722,8 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       slivers: [
         if (stats.incompleteRuns.contains(team) ||
             stats.incompleteRbi.contains(team) ||
-            reports.first.rows.last.$2[3] !=
-                '${game[team == game['home_team_id'] ? 'home_hits' : 'away_hits'] ?? 0}')
+            SwlGameBoxData.total(stats.batting[team]?.values ?? const [], 11)[3] !=
+                swlStat(game[team == game['home_team_id'] ? 'home_hits' : 'away_hits']))
           const SliverToBoxAdapter(
             child: Text(
               'El historial no permite atribuir todos los resultados a peloteros individuales.',
@@ -738,6 +742,10 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
             child: Text(
               'CL parcial · ≥ indica el mínimo confirmado por el historial.',
             ),
+          ),
+        if (_fieldingUnavailable)
+          const SliverToBoxAdapter(
+            child: Text('Créditos defensivos sin confirmar. Actualiza el Box Score.'),
           ),
         for (final report in reports.skip(1))
           table(report.title, report.labels, report.rows),

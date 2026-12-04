@@ -9,7 +9,7 @@ void main() {
       builder: (context) => TextButton(
         onPressed: () async => result = await swlChooseFieldingCredits(
           context,
-          fielders: const [(id: 'fielder', name: 'Defensor', position: 'SS')],
+          fielders: const [(id: 'fielder', name: 'Defensor', position: 'SS', jersey: '24')],
           outs: 0,
           canChargeError: true,
         ),

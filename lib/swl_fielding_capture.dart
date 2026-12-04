@@ -13,12 +13,14 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   required List<SwlActiveFielder> fielders,
   required int outs,
   required bool canChargeError,
+  String? errorFielderId,
 }) => showDialog<List<Map<String, dynamic>>>(
   context: context,
   builder: (dialog) => _FieldingCapture(
     fielders: fielders,
     outs: outs,
     canChargeError: canChargeError,
+    errorFielderId: errorFielderId,
   ),
 );
 
@@ -27,11 +29,13 @@ class _FieldingCapture extends StatefulWidget {
     required this.fielders,
     required this.outs,
     required this.canChargeError,
+    this.errorFielderId,
   });
 
   final List<SwlActiveFielder> fielders;
   final int outs;
   final bool canChargeError;
+  final String? errorFielderId;
 
   @override
   State<_FieldingCapture> createState() => _FieldingCaptureState();
@@ -57,11 +61,16 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
             'errors': player.id == _errorFielder ? 1 : 0,
           },
     ];
+    final errorFielder = widget.errorFielderId ?? _errorFielder;
+    final assistConflict = _assists.contains(errorFielder) &&
+        (_putouts[errorFielder] ?? 0) == 0;
     return AlertDialog(
       title: const Text('Créditos de defensa'),
       scrollable: true,
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         const Text('Acredita a los defensores identificados o continúa solo con la jugada.'),
+        if (assistConflict)
+          const Text('El responsable del error requiere un PO para acreditar también una asistencia.'),
         if (total > widget.outs)
           const Text('Hay más outs acreditados que outs de la jugada.'),
         for (final player in widget.fielders)
@@ -107,7 +116,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
           child: const Text('Solo jugada'),
         ),
         FilledButton(
-          onPressed: result.isEmpty || total > widget.outs
+          onPressed: result.isEmpty || total > widget.outs || assistConflict
               ? null : () => Navigator.pop(context, result),
           child: const Text('Registrar créditos'),
         ),

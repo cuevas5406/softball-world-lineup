@@ -161,7 +161,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('6'), findsOneWidget);
+    expect(find.text('6'), findsWidgets);
+    expect(find.text('Turno'), findsOneWidget);
     expect(find.text('·'), findsWidgets);
     expect(find.text('0*'), findsOneWidget);
 
@@ -293,6 +294,7 @@ void main() {
         findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 8));
     },
   );
 

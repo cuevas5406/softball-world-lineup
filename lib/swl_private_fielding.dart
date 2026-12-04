@@ -3,8 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'swl_fielding_capture.dart' show swlFieldingCaptureEnabled;
 
 Future<List<Map<String, dynamic>>> swlReadPrivateFielding(
-  SupabaseClient client, String gameId, int version, List<Map<String, dynamic>> events,
-) async {
+  SupabaseClient client, String gameId, int version, List<Map<String, dynamic>> events, {
+  required void Function() onUnavailable,
+}) async {
   Map<dynamic, dynamic> credits = const {};
   if (swlFieldingCaptureEnabled && client.auth.currentUser != null && events.isNotEmpty) {
     try {
@@ -12,9 +13,13 @@ Future<List<Map<String, dynamic>>> swlReadPrivateFielding(
         'p_game_id': gameId,
         'p_version': version,
       }).timeout(const Duration(seconds: 6));
-      if (response is Map) credits = response;
+      if (response is Map) {
+        credits = response;
+      } else {
+        onUnavailable();
+      }
     } catch (_) {
-      // The public play history is still useful when the credit projection is unavailable.
+      onUnavailable();
     }
   }
   return swlMergePrivateFielding(events, credits);

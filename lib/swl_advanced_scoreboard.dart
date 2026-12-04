@@ -530,8 +530,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final publicEvents = await _readLiveEvents(live);
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // Consent can change without a new game version. Only cache public rows.
+      var fieldingUnavailable = false;
       final events = (await swlReadPrivateFielding(
         client, live.gameId, live.version, publicEvents,
+        onUnavailable: () => fieldingUnavailable = true,
       )).where(swlIsHistoryPlay).toList();
       const size = 250;
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
@@ -819,7 +821,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         playsLog
           ..clear()
           ..addAll(history);
-        _historyReadError = null;
+        _historyReadError = fieldingUnavailable
+            ? 'Créditos defensivos sin confirmar. Actualiza la pizarra.'
+            : null;
       });
       if (followLatest && appended) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2893,10 +2897,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     if (outs == 0) return payload;
     final fielders = await _confirmedFielders(game);
     if (!mounted) return null;
-    final credits = await swlChooseFieldingCredits(context,
-      fielders: fielders, outs: outs, canChargeError: false);
-    if (!mounted || credits == null) return null;
     final existing = payload[swlFieldingPayloadKey] as List<Map<String, dynamic>>?;
+    final credits = await swlChooseFieldingCredits(context,
+      fielders: fielders, outs: outs, canChargeError: false,
+      errorFielderId: existing?.firstOrNull?['player_id'] as String?);
+    if (!mounted || credits == null) return null;
     final combined = {for (final credit in credits) credit['player_id']: credit};
     for (final error in existing ?? const <Map<String, dynamic>>[]) {
       final id = error['player_id'];
@@ -3614,12 +3619,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     await _sendMatchDecision(snapshot, action);
                   }
                 }),
-            if (undoDp && !canUndo)
-          Text(snapshot?.cancelRequestedBy != null
-              ? 'Hay una solicitud de cancelación pendiente.'
-              : 'La versión del partido cambió después del doble play. El servidor exige la versión de la jugada para deshacerla.',
-            style: const TextStyle(color: Colors.amber, fontSize: 11)),
-        if (snapshot?.knockoutPending == null && snapshot != null)
+            if (snapshot?.knockoutPending == null && snapshot != null)
               ..._cancellationButtons(snapshot, userId),
             if (snapshot != null) ..._matchDecisionButtons(snapshot, userId, labels: false),
           ],
