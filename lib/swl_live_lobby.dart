@@ -1034,7 +1034,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
               for (final player in players) ListTile(
                 dense: true,
                 title: Text('${player.name} · #${player.number}'),
-                subtitle: Text('ID: ${player.universalId.isEmpty ? player.playerId : player.universalId} · ${player.positionLabel}${player.isRefuerzo ? ' · Refuerzo' : ''}'),
+                subtitle: Text('${[player.universalId, player.positionLabel].where((value) => value.isNotEmpty).join(' · ')}${player.isRefuerzo ? ' · Refuerzo' : ''}'),
               ),
             ])),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx),

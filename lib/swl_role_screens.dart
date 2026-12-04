@@ -1,3 +1,5 @@
+import 'swl_player_invitation.dart';
+import 'swl_roster_repository.dart';
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_quick_player_card.dart';
@@ -85,6 +87,16 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         .timeout(const Duration(seconds: 12));
     if (row == null) return null;
     final profile = Map<String, dynamic>.from(row as Map);
+    try {
+      final positions = await SwlRosterRepository(_client).verifiedPositions();
+      if (positions != null && positions.length == 1) {
+        final own = positions.values.single;
+        profile['position'] = own['primary_position'];
+        profile['secondary_position'] = own['secondary_position'];
+      }
+    } catch (_) {
+      // El perfil anterior sigue siendo consultable si falla el servicio de posiciones.
+    }
     try {
       final saved = await _filterPrefs.getStringList(_filterKey);
       if (saved != null && saved.length == 3) {
@@ -507,12 +519,27 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Pide al mánager de tu equipo principal que autorice el correo de tu cuenta. Luego introduce tu código deportivo.',
+                'Usa la invitación de WhatsApp de tu mánager o vincula tu ficha con el código deportivo si ya autorizó tu correo.',
               ),
               FilledButton(
                 onPressed: _busy ? null : _claim,
                 child: const Text('Vincular mi ficha'),
               ),
+              OutlinedButton(
+                onPressed: _busy ? null : () async {
+                  await showDialog<void>(
+                    context: context,
+                    builder: (_) => SwlWhatsAppInvitationDialog(
+                      recipient: true,
+                      run: (action, secret) => swlWhatsAppInvitation(_client, action, secret),
+                    ),
+                  );
+                  if (mounted) _reload();
+                },
+                child: const Text('Usar invitación de WhatsApp'),
+              ),
+              TextButton(onPressed: _busy ? null : _reload,
+                child: const Text('Actualizar perfil')),
             ],
           ),
         ),

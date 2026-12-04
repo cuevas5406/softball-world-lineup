@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_roster_repository.dart';
 
@@ -16,5 +20,37 @@ void main() {
   test('rechaza emparejamiento de roster con otro jugador', () {
     expect(() => SwlRosterPlayer.fromRows({'player_id': 'p-2'}, {'id': 'p-1'}),
       throwsStateError);
+  });
+
+  test('reabrir la alineación vuelve a leer posiciones con permiso de roster', () async {
+    var secondary = '2B';
+    final client = SupabaseClient('https://swl-test.invalid', 'test-only',
+      httpClient: MockClient((request) async {
+        final table = request.url.path.split('/').last;
+        Object body;
+        switch (table) {
+          case 'rosters':
+            body = [{'player_id': '33', 'is_refuerzo': false}];
+          case 'players':
+            if (request.url.queryParameters['select']!.contains('secondary_position')) {
+              return http.Response('{"code":"42501","message":"column denied"}', 403,
+                headers: {'content-type': 'application/json'}, request: request);
+            }
+            body = [{'id': '33', 'first_name': 'Pelotero', 'primary_position': 'SS'}];
+          case 'swl_v59_player_positions':
+            expect(jsonDecode(request.body), {'p_team': 'team'});
+            body = [{'player_id': '33', 'primary_position': 'SS',
+              'secondary_position': secondary}];
+          default:
+            throw StateError('Solicitud inesperada: $table');
+        }
+        return http.Response(jsonEncode(body), 200,
+          headers: {'content-type': 'application/json'}, request: request);
+      }),
+    );
+    addTearDown(client.dispose);
+    expect((await SwlRosterRepository(client).activePlayers('team')).single.positionLabel, 'SS / 2B');
+    secondary = '3B';
+    expect((await SwlRosterRepository(client).activePlayers('team')).single.positionLabel, 'SS / 3B');
   });
 }

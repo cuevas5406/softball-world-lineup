@@ -51,6 +51,23 @@ class SwlRosterRepository {
   final SupabaseClient client;
   const SwlRosterRepository(this.client);
 
+  /// Consulta por roster autorizado o, sin equipo, por la identidad propia.
+  Future<Map<String, Map<String, dynamic>>?> verifiedPositions({String? teamId}) async {
+    try {
+      final rows = await client.rpc('swl_v59_player_positions', params: {
+        if (teamId != null) 'p_team': teamId,
+      }).timeout(const Duration(seconds: 8));
+      return {
+        for (final row in rows as List)
+          if (row is Map && row['player_id'] is String)
+            row['player_id'] as String: Map<String, dynamic>.from(row),
+      };
+    } on PostgrestException catch (e) {
+      if (const {'PGRST202', '42883', '42501'}.contains(e.code)) return null;
+      rethrow;
+    }
+  }
+
   Future<Map<String, String?>> secondaryPositions(Iterable<String> ids) async {
     final playerIds = ids.toSet().toList();
     if (playerIds.isEmpty) return {};
@@ -92,7 +109,7 @@ class SwlRosterRepository {
     if (ids.isEmpty) return [];
     const fields =
         'id,universal_id,first_name,last_name,jersey_number,primary_position';
-    final List<Map<String, dynamic>> players;
+    List<Map<String, dynamic>> players;
     try {
       players = await client
           .from('players')
@@ -103,12 +120,12 @@ class SwlRosterRepository {
           (e.code != '42703' || !e.message.contains('secondary_position'))) {
         rethrow;
       }
-      return _mergeRoster(
-        rosterRows,
-        await client.from('players').select(fields).inFilter('id', ids),
-      );
+      players = await client.from('players').select(fields).inFilter('id', ids);
     }
-    return _mergeRoster(rosterRows, players);
+    final positions = await verifiedPositions(teamId: teamId);
+    return _mergeRoster(rosterRows, [
+      for (final row in players) {...row, ...?positions?[row['id']]},
+    ]);
   }
 
   List<SwlRosterPlayer> _mergeRoster(

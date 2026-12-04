@@ -138,3 +138,11 @@ La transacción autorizada de `16df2e4` (SHA-256 `d66d15a07ef57812f718bd5aa971ac
 Flutter vuelve a ofrecer Deshacer doble play al anotador de la jugada después de una solicitud o rechazo de cancelación, incluso si cambió el equipo al bate. Envía la versión vigente del marcador y LAB valida las versiones intermedias. Tras una respuesta de error, vuelve a leer la pizarra y el historial para conciliar el estado. El OUT simple conserva sus condiciones previas. Queda pendiente la prueba física con la APK consolidada.
 
 Pasaron 284 pruebas Flutter y 88 contratos Python. La regresión de pizarra confirmó el envío de las versiones 9 y 10, la recuperación tras un rechazo del servidor por versión obsoleta, la reapertura con el doble play disponible y la retirada de la opción tras registrar Deshacer. Analyze registró 54 avisos informativos, sin errores ni advertencias. No se generó APK.
+
+## V5.9 — corrección 02 de gestión de peloteros
+
+Flutter recupera posición principal y secundaria desde una lectura autorizada del roster y de la ficha propia. También las presenta al preparar alineaciones. Se mantienen el registro y la edición existentes, la selección opcional de posiciones, el cierre automático del formulario y la recuperación de fichajes interrumpidos. Los mensajes de peloteros muestran el código deportivo, sin UUID de jugador ni de roster.
+
+La alternativa por WhatsApp permite que el destinatario use su cuenta verificada o cree una, presente una invitación de un solo uso y confirme su identidad con el mánager por su conversación conocida. Se mantienen el registro por correo y el código SWL existente. El SQL propuesto limita la lectura de posiciones, protege los secretos y reutiliza los controles de vinculación de V5.8.
+
+Pasaron 287 pruebas Flutter y 88 contratos Python. Analyze registró 54 avisos informativos, sin errores ni advertencias. PostgreSQL 17.11 aislado aprobó alta y edición, recuperación desde otra conexión, uso único, vencimiento, revocación, control de identidad, permisos y reversión. Quedan pendientes autorización del SQL, verificación de SWL-0033 y SWL-0034 en LAB y reapertura física en Android. No se consultó ni modificó LAB durante esta corrección y no se generó APK. [SQL, huellas, ensayo y reversión](../../propuestas_lab/56_v59_peloteros/README.md).

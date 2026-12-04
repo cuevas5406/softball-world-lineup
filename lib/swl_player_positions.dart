@@ -7,6 +7,9 @@ String swlPositionLabel(Object? primary, Object? secondary) => [
   secondary?.toString().trim() ?? '',
 ].where((position) => position.isNotEmpty).join(' / ');
 
+String swlPrimaryPositionForStorage(String value) =>
+    value.trim().isEmpty ? 'EP' : value.trim().toUpperCase();
+
 String? swlValidatePlayerPositions(String primary, String secondary) {
   if (secondary.isEmpty) return null;
   if (primary.isEmpty) return 'Indica primero la posición principal.';
