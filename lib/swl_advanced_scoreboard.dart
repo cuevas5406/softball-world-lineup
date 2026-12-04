@@ -1,3 +1,4 @@
+import 'swl_collapsible_section.dart';
 import 'swl_game_box_data.dart' show SwlGameBoxData;
 import 'swl_fan_source.dart';
 import 'swl_private_fielding.dart';
@@ -2529,9 +2530,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   ],
                 ),
               )),
-              if (widget.liveSnapshot case final snapshot?)
+              if (widget.liveSnapshot case final snapshot? when !watching || _spectatorSection == 0)
                 SwlAdBanner(
-                  readOnly: watching && snapshot.status == 'OFFICIAL',
+                  readOnly: watching,
+                  publicCampaigns: watching,
                   scopes: {'team': {snapshot.homeTeamId, snapshot.awayTeamId}},
                 ),
                   ]),
@@ -2633,6 +2635,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       Expanded(child: ListView(children: [
         if (id.isNotEmpty)
           ListTile(dense: true, title: Text(name), trailing: _spectatorStar('team:$id', name)),
+        SwlCollapsibleSection(title: 'Orden al bate', storageId: 'fan-batting-order-$id', children: [
         if (rows.isEmpty) const ListTile(title: Text('Alineación pública no disponible.')),
         for (final row in rows)
           ListTile(dense: true,
@@ -2648,7 +2651,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             ].join(' · ')),
             trailing: !publicProfile(row['id']) ? null :
                 _spectatorStar("player:${row['id']}", row['name'].toString())),
-        if (pitchers.isNotEmpty) const ListTile(title: Text('Lanzadores')),
+        ]),
+        if (pitchers.isNotEmpty)
+          SwlCollapsibleSection(title: 'Lanzadores', storageId: 'fan-pitchers-$id', children: [
         for (final (index, pitcher) in pitchers.indexed)
           ListTile(
             dense: true,
@@ -2660,6 +2665,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             trailing: !publicProfile(pitcher) ? null :
                 _spectatorStar('player:$pitcher', swlFanPlayerName(players[pitcher], 'Lanzador')),
           ),
+          ]),
       ])),
     ]);
   }
@@ -2691,7 +2697,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             ),
           )),
         ),
-      if (batting.isNotEmpty || _spectatorBatting.isNotEmpty) const ListTile(title: Text('Bateo')),
+      if (batting.isNotEmpty || _spectatorBatting.isNotEmpty)
+        SwlCollapsibleSection(title: 'Bateo', children: [
       if (batting.isNotEmpty)
         for (final row in batting)
           ListTile(dense: true, title: Text(row['name']?.toString() ?? 'Pelotero'),
@@ -2700,7 +2707,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         for (final entry in _spectatorBatting.entries)
           ListTile(dense: true, title: Text(name(entry.key)),
             subtitle: Text("AB ${entry.value['ab']} · H ${entry.value['hits']} · BB ${entry.value['bb']} · RBI ${entry.value['rbi']}")),
-      if (pitching.isNotEmpty || _spectatorPitching.isNotEmpty) const ListTile(title: Text('Pitcheo')),
+        ]),
+      if (pitching.isNotEmpty || _spectatorPitching.isNotEmpty)
+        SwlCollapsibleSection(title: 'Pitcheo', children: [
       if (pitching.isNotEmpty)
         for (final row in pitching)
           ListTile(dense: true, title: Text(row['name']?.toString() ?? 'Lanzador'),
@@ -2709,6 +2718,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         for (final entry in _spectatorPitching.entries)
           ListTile(dense: true, title: Text(name(entry.key)),
             subtitle: Text('${entry.value.innings} IP · ${entry.value.strikeouts} K · ${entry.value.walks} BB · ${entry.value.hits} H')),
+        ]),
       if (batting.isEmpty && pitching.isEmpty && _spectatorBatting.isEmpty && _spectatorPitching.isEmpty)
         const ListTile(title: Text('Aún no hay estadísticas individuales disponibles.')),
     ]);

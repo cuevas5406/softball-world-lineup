@@ -102,9 +102,10 @@ class SwlSponsor {
 
 class SwlAdBanner extends StatelessWidget {
   const SwlAdBanner({super.key, required this.readOnly, this.sponsors,
-    this.scopes = const {}, this.now, this.networkBanner});
+    this.scopes = const {}, this.now, this.networkBanner, this.publicCampaigns = false});
 
   final bool readOnly;
+  final bool publicCampaigns;
   final List<SwlSponsor>? sponsors;
   final Map<String, Set<String>> scopes;
   final DateTime? now;
@@ -114,7 +115,7 @@ class SwlAdBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!swlSponsorBackofficeEnabled || sponsors != null) {
+    if ((!swlSponsorBackofficeEnabled && !publicCampaigns) || sponsors != null) {
       return _banner(sponsors ?? SwlSponsor.configured);
     }
     return FutureBuilder<List<SwlSponsor>>(

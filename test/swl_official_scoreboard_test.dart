@@ -14,6 +14,12 @@ import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
 import 'package:softball_world_lineup/swl_game_detail_page.dart';
 import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
 import 'package:softball_world_lineup/swl_team_settings.dart';
+import 'package:softball_world_lineup/swl_role_screens.dart';
+// The async preferences plugin exposes its in-memory test backend here.
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +45,9 @@ void main() {
         autoRefreshToken: false,
       ),
       httpClient: MockClient((request) async {
-        methods.add(request.method);
+        if (!request.url.path.endsWith('/swl_v59_sponsor_campaigns')) {
+          methods.add(request.method);
+        }
         final response =
             await (respond?.call(request) ?? Future.value(jsonResponse([])));
         return http.Response.bytes(
@@ -112,6 +120,138 @@ void main() {
     await tester.pumpAndSettle();
     expect(ad, findsNothing);
   });
+
+  for (final size in [const Size(360, 800), const Size(1024, 900)]) {
+    testWidgets('Agenda Fanático conserva la navegación en ${size.width} dp', (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final previous = SharedPreferencesAsyncPlatform.instance;
+      SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+      addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+      final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
+      final baseline = Platform.environment['SWL_CAPTURE_BASELINE'] == '1';
+      final frame = GlobalKey();
+      if (folder != null) {
+        await tester.runAsync(() async {
+          final fontDir = File(Platform.resolvedExecutable).parent.parent.parent.path;
+          for (final (family, filename) in [
+            ('Roboto', 'Roboto-Regular.ttf'), ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+          ]) {
+            final file = File('$fontDir/material_fonts/$filename');
+            await (FontLoader(family)
+              ..addFont(file.readAsBytes().then(ByteData.sublistView))).load();
+          }
+        });
+      }
+      respond = (request) async {
+        final table = request.url.path.split('/').last;
+        final status = (request.url.queryParameters['status'] ?? 'eq.IN_PROGRESS').substring(3);
+        return switch (table) {
+          'teams' => jsonResponse([
+            {'id': 'away', 'name': 'Visitantes'},
+            {'id': 'home', 'name': 'Locales'},
+          ]),
+          'swl_live_games' => jsonResponse([
+            for (var i = 1; i <= 3; i++)
+              {'id': 'game-$i', 'game_pin': 'SWL-ENSAYO-$i', 'status': status,
+                'away_team_id': 'away', 'home_team_id': 'home', 'home_runs': 4 + i,
+                'away_runs': 3, 'inning': 4, 'is_top': false},
+          ]),
+          'swl_v59_fan_team_search' => jsonResponse([
+            {'id': 'home', 'name': 'Locales', 'team_code': 'SWL-EQUIPO'},
+          ]),
+          _ => jsonResponse([]),
+        };
+      };
+
+      await tester.pumpWidget(RepaintBoundary(key: frame, child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData.dark().copyWith(
+          scaffoldBackgroundColor: const Color(0xff080d14),
+          colorScheme: const ColorScheme.dark(primary: Colors.amber, surface: Color(0xff16202c)),
+        ),
+        home: const Scaffold(body: SwlFanScreen()),
+      )));
+      await tester.pumpAndSettle();
+      if (folder != null && !baseline) {
+        await tester.runAsync(() => precacheImage(
+          const AssetImage('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'),
+          frame.currentContext!,
+        ));
+        await tester.pumpAndSettle();
+      }
+      Future<void> capture(String state) async {
+        if (folder == null) return;
+        await tester.runAsync(() async {
+          final boundary = frame.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 1.5);
+          try {
+            final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+            await Directory(folder).create(recursive: true);
+            await File('$folder/fanatico-${size.width.toInt()}-$state.png').writeAsBytes(
+              png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+          } finally {
+            image.dispose();
+          }
+        });
+      }
+
+      if (baseline) {
+        await capture('antes');
+      } else {
+        final partial = find.text('Más partidos en vivo');
+        final featured = find.text('SWL-ENSAYO-1');
+        final second = find.text('SWL-ENSAYO-2');
+        final third = find.text('SWL-ENSAYO-3');
+        final ad = find.text('Publicidad');
+        expect(find.byType(NavigationDestination), findsNWidgets(5));
+        expect(featured, findsOneWidget);
+        expect(second, findsNothing);
+        expect(tester.getTopLeft(ad).dy, greaterThan(tester.getTopLeft(featured).dy));
+        await capture('despues');
+        await tester.tap(partial);
+        await tester.pumpAndSettle();
+        final scrollable = find.byType(Scrollable).first;
+        await tester.scrollUntilVisible(third, 180, scrollable: scrollable);
+        if (size.width >= 680) {
+          expect(tester.getTopLeft(second).dy, tester.getTopLeft(third).dy);
+          expect(tester.getTopLeft(third).dx, greaterThan(tester.getTopLeft(second).dx));
+          await capture('tarjetas');
+        }
+        await tester.pump(const Duration(seconds: 20));
+        await tester.pumpAndSettle();
+        expect(third, findsOneWidget);
+
+        Future<void> navigate(String label) async {
+          await tester.tap(find.byWidgetPredicate((widget) => widget is NavigationDestination && widget.label == label));
+          await tester.pumpAndSettle();
+        }
+        await navigate('Próximos');
+        await navigate('Resultados');
+        await tester.tap(find.text('Ver partidos cancelados'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Partidos cancelados'));
+        await tester.pumpAndSettle();
+        expect(find.text('CANCELADO'), findsWidgets);
+        await navigate('Favoritos');
+        expect(find.text('Mis peloteros favoritos'), findsOneWidget);
+        expect(find.text('Marca la estrella de un pelotero para seguirlo.'), findsNothing);
+        await navigate('Buscar');
+        await tester.enterText(find.byType(TextField), 'Locales');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.text('SWL-EQUIPO'), findsNothing);
+        await tester.tap(find.text('Equipos'));
+        await tester.pumpAndSettle();
+        expect(find.text('SWL-EQUIPO'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 8));
+      methods.clear();
+    });
+  }
 
   testWidgets('Box Score mantiene nombres y encabezado al desplazar', (
     tester,
@@ -446,10 +586,15 @@ void main() {
 
       await tester.tap(find.text('Alineaciones'));
       await tester.pumpAndSettle();
+      expect(find.text('1. Visitante Uno'), findsNothing);
+      await tester.tap(find.text('Orden al bate'));
+      await tester.pumpAndSettle();
       expect(find.text('1. Visitante Uno'), findsOneWidget);
       expect(find.text('#12 · 1B'), findsOneWidget);
       expect(find.text('1. Local Uno'), findsNothing);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Locales'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Orden al bate'));
       await tester.pumpAndSettle();
       expect(find.text('1. Local Uno'), findsOneWidget);
       expect(find.text('1. Visitante Uno'), findsNothing);
@@ -459,6 +604,8 @@ void main() {
       expect(find.textContaining('BAJA'), findsOneWidget);
       expect(find.text('1. Local Uno'), findsOneWidget);
       await tester.tap(find.text('Estadísticas'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bateo'));
       await tester.pumpAndSettle();
       expect(find.textContaining('AB 1 · H 1'), findsOneWidget);
       expect(scoringCalls, 0);
@@ -531,9 +678,13 @@ void main() {
     expect(find.textContaining('Última jugada:'), findsNothing);
     await tester.tap(find.text('Alineaciones'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Orden al bate'));
+    await tester.pumpAndSettle();
     expect(find.text('2. Bateador DH'), findsOneWidget);
     expect(find.textContaining('· DH'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Locales'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanzadores'));
     await tester.pumpAndSettle();
     expect(find.text('Abridor Soto'), findsOneWidget);
     expect(find.text('Relevista · Activo'), findsOneWidget);

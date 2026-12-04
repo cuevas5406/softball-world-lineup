@@ -1,3 +1,4 @@
+import 'swl_ad_banner.dart';
 import 'swl_favorite_button.dart';
 import 'swl_fan_source.dart';
 import 'swl_player_invitation.dart';
@@ -8,7 +9,6 @@ import 'swl_quick_player_card.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
-import 'swl_tab_pages.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_player_hub.dart';
 import 'swl_finish_label.dart';
@@ -587,7 +587,14 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   int _offset = 0;
   bool _onlyFavorites = false;
   String? _teamScope;
-  static const _sections = ['SCHEDULED', 'IN_PROGRESS', 'OFFICIAL', 'CANCELLED', 'favorite'];
+  static const _destinations = [
+    ('IN_PROGRESS', Icons.sports_baseball, 'En vivo'),
+    ('SCHEDULED', Icons.event_outlined, 'Próximos'),
+    ('OFFICIAL', Icons.scoreboard_outlined, 'Resultados'),
+    ('favorite', Icons.star_outline, 'Favoritos'),
+    ('search', Icons.search, 'Buscar'),
+  ];
+  bool _showDirectory = false;
   final _sectionCache = <(String, String?, bool), (List<Map<String, dynamic>>, int, bool)>{};
   String _section = 'IN_PROGRESS';
   int _revision = 0;
@@ -791,6 +798,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 
   void _switchSection(String value, {String? team, bool keepTeam = false, bool reuse = false}) {
+    if (_showDirectory) setState(() => _showDirectory = false);
     if (reuse && value == _section) return;
     var restored = false;
     setState(() {
@@ -861,7 +869,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               ),
             )),
           ),
-          SwlCollapsibleSection(title: 'Agenda del equipo', initiallyExpanded: true, children: [
+          SwlCollapsibleSection(title: 'Agenda del equipo', children: [
             for (final (section, label) in const [
               ('SCHEDULED', 'Próximos confirmados'),
               ('IN_PROGRESS', 'En vivo'),
@@ -900,13 +908,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     );
   }
 
-  Future<void> _searchDirectory() async {
-    final result = await showSearch<(bool, Map<String, dynamic>)?>(
-      context: context,
-      delegate: _SwlFanDirectorySearch(_client, _favorites.containsKey, _toggleFavorite),
-    );
-    if (!mounted || result == null) return;
-    final (isPlayer, row) = result;
+  Future<void> _openDirectoryResult(bool isPlayer, Map<String, dynamic> row) async {
     final id = row['id'];
     if (id is! String) return;
     if (isPlayer) {
@@ -943,38 +945,22 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   @override
   Widget build(BuildContext context) {
     final games = _games ?? [];
+    final active = _showDirectory ? 'search' : _section == 'CANCELLED' ? 'OFFICIAL' : _section;
     return Column(
       children: [
         ListTile(
-          leading: const Icon(Icons.sports_baseball, color: Colors.amber),
-          title: const Text('Agenda deportiva', style: TextStyle(fontWeight: FontWeight.w900)),
-          trailing: IconButton(
-            tooltip: 'Buscar equipos y peloteros',
-            icon: const Icon(Icons.search),
-            onPressed: _searchDirectory,
+          leading: Image.asset('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
+              width: 44, height: 44),
+          title: const Text('Fanático SWL', style: TextStyle(fontWeight: FontWeight.w900)),
+          subtitle: Text(_destinations.firstWhere((item) => item.$1 == active).$3),
+        ),
+        if (!_showDirectory && (_section == 'OFFICIAL' || _section == 'CANCELLED'))
+          TextButton(
+            onPressed: () => _switchSection(
+              _section == 'OFFICIAL' ? 'CANCELLED' : 'OFFICIAL', keepTeam: true),
+            child: Text(_section == 'OFFICIAL' ? 'Ver partidos cancelados' : 'Ver resultados oficiales'),
           ),
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final (value, label) in [
-              ('SCHEDULED', 'Próximos'),
-              ('IN_PROGRESS', 'En vivo'),
-              ('OFFICIAL', 'Resultados'),
-              ('CANCELLED', 'Cancelados'),
-              ('favorite', 'Favoritos'),
-            ])
-              ChoiceChip(
-                label: Text(label),
-                selected: _section == value,
-                selectedColor: Colors.amber,
-                labelStyle: TextStyle(color: _section == value ? Colors.black : Colors.white),
-                checkmarkColor: Colors.black,
-                onSelected: (_) => _switchSection(value, keepTeam: true),
-              ),
-          ],
-        ),
-        if (_section != 'favorite')
+        if (!_showDirectory && _section != 'favorite')
           if (_teamScope case final String id)
             InputChip(
               label: Text(
@@ -997,22 +983,12 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               },
             ),
         Expanded(
-          child: SwlTabPages(
-            index: _sections.indexOf(_section), count: _sections.length,
-            onChanged: (index) => _switchSection(_sections[index], keepTeam: true, reuse: true),
-            buildPage: (_, index) {
-              final section = _sections[index];
-              if (section != _section) {
-                final cached = _sectionCache[(section, _teamScope, _teamScope == null && _onlyFavorites)];
-                return ListView(
-                  key: PageStorageKey('fan-$section'),
-                  children: [for (final row in cached?.$1 ?? const <Map<String, dynamic>>[]) _gameTile(row)],
-                );
-              }
-              return RefreshIndicator(
+          child: _showDirectory
+            ? _SwlFanDirectorySearch(_client, _favorites.containsKey, _toggleFavorite, _openDirectoryResult)
+            : RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              key: PageStorageKey('fan-$section'),
+              key: PageStorageKey('fan-$_section'),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (_section == 'favorite') ...[
@@ -1024,7 +1000,6 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                     ),
                   SwlCollapsibleSection(
                     title: 'Mis equipos favoritos',
-                    initiallyExpanded: true,
                     children: [
                       if (_favoriteTeams.isEmpty)
                         const ListTile(
@@ -1049,34 +1024,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                         ),
                     ],
                   ),
-                  SwlCollapsibleSection(
-                    title: 'Mis peloteros favoritos',
-                    initiallyExpanded: true,
-                    children: [
-                      if (!_favorites.keys.any((key) => key.startsWith('player:')))
-                        const ListTile(
-                          subtitle: Text(
-                            'Marca la estrella de un pelotero en Alineaciones.',
-                          ),
-                        ),
-                      for (final item in _favorites.entries.where(
-                        (item) => item.key.startsWith('player:'),
-                      ))
-                        ListTile(
-                          leading: const Icon(Icons.person_outline),
-                          title: _SwlFavoritePlayerName(
-                            key: ValueKey(item.key),
-                            client: _client, playerId: item.key.substring(7),
-                          ),
-                          onTap: () => _openFavoritePlayer(item.key.substring(7), 'Pelotero'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.star, color: Colors.amber),
-                            tooltip: 'Quitar pelotero favorito',
-                            onPressed: () => _toggleFavorite(item.key, item.value),
-                          ),
-                        ),
-                    ],
-                  ),
+                  _favoritePlayersSection(),
                 ] else ...[
                   if (_error)
                     ListTile(
@@ -1105,32 +1053,93 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                                 : _section == 'CANCELLED' ? 'No hay partidos cancelados.' : 'Aún no hay resultados oficiales.',
                       ),
                     ),
-                  if (games.isNotEmpty)
+                  if (_section == 'IN_PROGRESS' && games.isNotEmpty) _gameTile(games.first),
+                  if (_section == 'IN_PROGRESS')
+                    SwlAdBanner(readOnly: true, publicCampaigns: true, scopes: {
+                      'team': {
+                        if (games.firstOrNull?['home_team_id'] case final String id) id,
+                        if (games.firstOrNull?['away_team_id'] case final String id) id,
+                      },
+                    }),
+                  if (games.length > (_section == 'IN_PROGRESS' ? 1 : 0))
                     SwlCollapsibleSection(
                       title: switch (_section) {
                         'SCHEDULED' => 'Próximos confirmados',
                         'CANCELLED' => 'Partidos cancelados',
                         'OFFICIAL' => 'Resultados oficiales',
-                        _ => 'Partidos en vivo',
+                        _ => 'Más partidos en vivo',
                       },
-                      initiallyExpanded: true,
-                      children: [for (final row in games) _gameTile(row)],
+                      children: [_gameCards(games.skip(_section == 'IN_PROGRESS' ? 1 : 0))],
                     ),
                   if (games.isNotEmpty && _more)
                     TextButton(
                       onPressed: () => _refresh(append: true),
                       child: const Text('Ver más'),
                     ),
+                  if (_section == 'IN_PROGRESS' &&
+                      _favorites.keys.any((key) => key.startsWith('player:')))
+                    _favoritePlayersSection(),
                 ],
               ],
             ),
-              );
-            },
           ),
+        ),
+        NavigationBar(
+          indicatorColor: Colors.amber,
+          labelBehavior: MediaQuery.sizeOf(context).width < 360
+              ? NavigationDestinationLabelBehavior.onlyShowSelected
+              : NavigationDestinationLabelBehavior.alwaysShow,
+          selectedIndex: _destinations.indexWhere((item) => item.$1 == active),
+          onDestinationSelected: (index) {
+            final value = _destinations[index].$1;
+            if (value == 'search') {
+              setState(() => _showDirectory = true);
+            } else {
+              _switchSection(value, keepTeam: true, reuse: true);
+            }
+          },
+          destinations: [
+            for (final (_, icon, label) in _destinations)
+              NavigationDestination(icon: Icon(icon), selectedIcon: Icon(icon, color: Colors.black), label: label),
+          ],
         ),
       ],
     );
   }
+
+  Widget _favoritePlayersSection() {
+    final players = _favorites.entries.where((item) => item.key.startsWith('player:')).toList();
+    return SwlCollapsibleSection(
+      title: 'Mis peloteros favoritos',
+      subtitle: players.isEmpty ? null : Text('${players.length}'),
+      children: [
+        if (players.isEmpty)
+          const ListTile(subtitle: Text('Marca la estrella de un pelotero para seguirlo.')),
+        for (final item in players)
+          ListTile(
+            leading: const Icon(Icons.star, color: Colors.amber),
+            title: _SwlFavoritePlayerName(
+              key: ValueKey(item.key), client: _client, playerId: item.key.substring(7)),
+            onTap: () => _openFavoritePlayer(item.key.substring(7), 'Pelotero'),
+            trailing: IconButton(
+              icon: const Icon(Icons.star, color: Colors.amber),
+              tooltip: 'Quitar pelotero favorito',
+              onPressed: () => _toggleFavorite(item.key, item.value),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _gameCards(Iterable<Map<String, dynamic>> games) => LayoutBuilder(
+    builder: (_, constraints) {
+      final columns = constraints.maxWidth >= 680 ? 2 : 1;
+      return Wrap(children: [
+        for (final row in games)
+          SizedBox(width: constraints.maxWidth / columns, child: _gameTile(row)),
+      ]);
+    },
+  );
 
   Widget _gameTile(Map<String, dynamic> row) {
     final home = _teams[row['home_team_id']];
@@ -1140,6 +1149,9 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         _favorites.containsKey('team:${row['away_team_id']}');
     final official = row['status'] == 'OFFICIAL';
     final scheduled = row['status'] == 'SCHEDULED';
+    final canceled = row['status'] == 'CANCELLED';
+    final status = scheduled ? 'Confirmado' : official ? 'Resultado oficial'
+        : canceled ? 'Cancelado' : 'En vivo';
     final date = DateTime.tryParse(row['scheduled_at']?.toString() ?? '')?.toLocal();
     Widget side(Map<String, dynamic>? team, Object? runs, String label) =>
         Expanded(child: Column(children: [
@@ -1162,7 +1174,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
           padding: const EdgeInsets.all(12),
           child: Column(children: [
             Row(children: [
-              Text(scheduled ? 'CONFIRMADO' : official ? 'RESULTADO OFICIAL' : 'EN VIVO',
+              Text(status.toUpperCase(),
                 style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w900)),
               const Spacer(),
               if (favored) const Icon(Icons.star, color: Colors.amber, size: 18),
@@ -1180,6 +1192,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                 ? '${date == null ? "Fecha por confirmar" : swlAgendaDate(date)} · ${row['stadium'] ?? "Estadio por confirmar"}'
                 : official
                 ? (swlFinishLabelFromGame(row) ?? 'Final')
+                : canceled ? 'Partido cancelado'
                 : "${row['is_top'] == true ? 'Alta' : row['is_top'] == false ? 'Baja' : 'Entrada'} ${row['inning']}",
               textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
             Align(
@@ -1195,7 +1208,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                     if (scheduled && date != null) swlAgendaDate(date),
                     if (row['stadium'] case final String stadium when scheduled) stadium,
                     if (!scheduled) '${row['away_runs'] ?? '—'} – ${row['home_runs'] ?? '—'}',
-                    scheduled ? 'Confirmado' : official ? 'Resultado oficial' : 'En vivo',
+                    status,
                     'Softball World Lineup',
                   ].join(' · '),
                 ),
@@ -1267,64 +1280,73 @@ class _SwlFanRosterState extends State<_SwlFanRoster> {
       if (!snapshot.hasData) return const Center(child: Text('Consultando roster…'));
       final rows = snapshot.data!;
       if (rows.isEmpty) return const Center(child: Text('Sin fichas públicas.'));
-      return ListView(children: [
+      return ListView(children: [SwlCollapsibleSection(title: 'Peloteros del equipo', children: [
         for (final row in rows)
           if (row['id'] case final String id)
             ListTile(title: Text('${row['name']}'), subtitle: Text('${row['code']}'),
               onTap: () => widget.openPlayer(id, '${row['name']}'),
               trailing: SwlFavoriteButton(selected: () => widget.isFavorite('player:$id'),
                 toggle: () => widget.toggleFavorite('player:$id', '${row['name']}'))),
-      ]);
+      ])]);
     }),
   );
 }
 
-class _SwlFanDirectorySearch
-    extends SearchDelegate<(bool, Map<String, dynamic>)?> {
-  _SwlFanDirectorySearch(this.client, this.isFavorite, this.toggleFavorite)
-      : super(searchFieldLabel: 'Nombre, código SWL o equipo');
-
+class _SwlFanDirectorySearch extends StatefulWidget {
+  const _SwlFanDirectorySearch(this.client, this.isFavorite, this.toggleFavorite, this.open);
+  final SupabaseClient client;
   final bool Function(String) isFavorite;
   final Future<void> Function(String, String) toggleFavorite;
+  final Future<void> Function(bool, Map<String, dynamic>) open;
 
-  final SupabaseClient client;
+  @override
+  State<_SwlFanDirectorySearch> createState() => _SwlFanDirectorySearchState();
+}
+
+class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
+  final _controller = TextEditingController();
   Future<List<Map<String, dynamic>>>? _teams;
   Future<List<Map<String, dynamic>>>? _players;
-  String? _term;
+  int _search = 0;
 
-  @override
-  List<Widget> buildActions(BuildContext context) => [
-    IconButton(tooltip: 'Borrar búsqueda', onPressed: () => query = '', icon: const Icon(Icons.clear)),
-  ];
-
-  @override
-  Widget buildLeading(BuildContext context) => BackButton(onPressed: () => close(context, null));
-
-  @override
-  Widget buildSuggestions(BuildContext context) =>
-      const Center(child: Text('Escribe dos caracteres o más y pulsa Buscar.'));
-
-  @override
-  Widget buildResults(BuildContext context) {
-    final term = query.trim();
-    if (term.length < 2) return buildSuggestions(context);
-    if (_term != term) {
-      _term = term;
-      _teams = client.rpc('swl_v59_fan_team_search', params: {'p_term': term})
-          .timeout(const Duration(seconds: 12)).then(swlRows);
-      _players = _publicFanPlayers(client, term: term);
-    }
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      SwlCollapsibleSection(
-        title: 'Equipos', initiallyExpanded: true,
-        children: [_results(context, _teams!, isPlayer: false)],
-      ),
-      SwlCollapsibleSection(
-        title: 'Peloteros', initiallyExpanded: true,
-        children: [_results(context, _players!, isPlayer: true)],
-      ),
-    ]);
+  void _submit(String value) {
+    final term = value.trim();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _search++;
+      _teams = term.length < 2 ? null : widget.client.rpc('swl_v59_fan_team_search',
+        params: {'p_term': term}).timeout(const Duration(seconds: 12)).then(swlRows);
+      _players = term.length < 2 ? null : _publicFanPlayers(widget.client, term: term);
+    });
   }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+    TextField(
+      controller: _controller,
+      textInputAction: TextInputAction.search,
+      onSubmitted: _submit,
+      decoration: InputDecoration(
+        labelText: 'Nombre, código SWL o equipo',
+        suffixIcon: IconButton(tooltip: 'Buscar', icon: const Icon(Icons.search),
+          onPressed: () => _submit(_controller.text)),
+      ),
+    ),
+    if (_teams == null)
+      const ListTile(subtitle: Text('Escribe dos caracteres o más y pulsa Buscar.'))
+    else ...[
+      SwlCollapsibleSection(title: 'Equipos', storageId: 'fan-search-teams-$_search',
+        children: [_results(context, _teams!, isPlayer: false)]),
+      SwlCollapsibleSection(title: 'Peloteros', storageId: 'fan-search-players-$_search',
+        children: [_results(context, _players!, isPlayer: true)]),
+    ],
+  ]);
 
   Widget _results(BuildContext context, Future<List<Map<String, dynamic>>> future,
       {required bool isPlayer}) => FutureBuilder<List<Map<String, dynamic>>>(
@@ -1349,10 +1371,10 @@ class _SwlFanDirectorySearch
             title: Text(row['name']?.toString() ?? (isPlayer ? 'Pelotero' : 'Equipo')),
             subtitle: Text(row[isPlayer ? 'code' : 'team_code']?.toString() ?? ''),
             trailing: row['id'] is! String ? null : SwlFavoriteButton(
-              selected: () => isFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}'),
-              toggle: () => toggleFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}', '${row['name']}'),
+              selected: () => widget.isFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}'),
+              toggle: () => widget.toggleFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}', '${row['name']}'),
             ),
-            onTap: () => close(context, (isPlayer, row)),
+            onTap: () => widget.open(isPlayer, row),
           ),
       ]);
     },
