@@ -222,3 +222,7 @@ Flutter incorpora centro de notificaciones, contador, historial, preferencias, n
 El backend 07 requiere autorización independiente. Siguen pendientes el despliegue del worker, la configuración de secretos y del programador, y la prueba física Android en los tres estados de la aplicación y en varios dispositivos. No se ejecutó SQL de la Corrección 07 en LAB ni se desplegaron funciones. No se generó APK.
 
 Validación local de Corrección 07: 301 pruebas Flutter, 88 contratos Python, ensayo SQL PostgreSQL 17.5 y simulación HTTP del worker aprobados. Analyze registró 60 avisos informativos. La validación física y la entrega real FCM siguen pendientes.
+
+### Corrección 07 · Instalación detenida en prevalidación
+
+El 4 de diciembre de 2026 se verificaron el commit autorizado, SHA-256 y PostgreSQL 17.11 de LAB. Se conservaron los 20 partidos, 510 jugadas, 34 peloteros y las huellas de SWL-192233 y SWL-044847. En el ensayo aislado, un aviso de participación siguió reclamable después de retirar al pelotero y un token conservó la cuenta anterior al fallar la revocación. No se abrió una transacción DDL en LAB. El remitente previo y el cron activo se dejan intactos. Ver [prevalidación y auditoría de configuración](../../propuestas_lab/59_v59_notificaciones/AUDITORIA-INSTALACION-LAB.md).
