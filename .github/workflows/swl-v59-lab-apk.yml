@@ -144,7 +144,7 @@ jobs:
             --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
           mkdir -p startup-evidence
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
-            "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" > startup-evidence/lab-signing-sha256.txt
+            "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" | tee startup-evidence/lab-signing-sha256.txt
       - name: Descargar APK original de V5.9 LAB
         if: steps.lab_signing.outputs.ready == 'true'
         env:

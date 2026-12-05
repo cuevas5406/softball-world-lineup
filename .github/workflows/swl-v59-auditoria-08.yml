@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [motor, deshacer, peloteros, fanatico, plantillas, notificaciones]
+        suite: [motor-sintetico, motor, deshacer, peloteros, fanatico, plantillas, notificaciones]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,19 +32,20 @@ jobs:
           esac
           container=swl-audit-db
           docker run --rm -d --name "$container" -e POSTGRES_HOST_AUTH_METHOD=trust \
-            -e POSTGRES_DB="$db" -p 127.0.0.1:5432:5432 postgres:17.11 -c wal_level=logical
+            -e POSTGRES_DB="$db" --network host postgres:17.11 \
+            -c listen_addresses=127.0.0.1 -c wal_level=logical
           trap 'docker stop "$container" >/dev/null' EXIT
           for attempt in {1..30}; do
             if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d "$db"; then break; fi
             sleep 1
           done
           case "$SUITE" in
-            motor)
-              mkdir -p evidencia
+            motor-sintetico)
               python3 propuestas_lab/53_v59/armar_ensayo.py |
                 docker exec -i "$container" psql -AtX -v ON_ERROR_STOP=1 -U postgres -d "$db"
-              docker exec "$container" dropdb -U postgres "$db"
-              docker exec "$container" createdb -U postgres "$db"
+              ;;
+            motor)
+              mkdir -p evidencia
               python3 propuestas_lab/54_v59_privada/armar_ensayo.py |
                 docker exec -i "$container" psql -AtX -v ON_ERROR_STOP=1 -U postgres -d "$db" |
                 tee evidencia/motor.txt
