@@ -35,20 +35,31 @@ async function sameSecret(a: string, b: string) {
   return diff === 0;
 }
 
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const nowSeconds = () => Math.ceil(Date.now() / 1000);
+const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes),
+  (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+async function signReceipt(secret: string, claims: string) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret),
+    {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, encoder.encode("swl-lab-notice-receipt-v1:" + claims)));
+}
+
 Deno.serve(async (request) => {
-  const expected = Deno.env.get("SWL_NOTICE_WORKER_SECRET");
-  if (request.method !== "POST" || !expected ||
-      !await sameSecret(request.headers.get("x-swl-worker-secret") ?? "", expected)) {
+  const expected = Deno.env.get("SWL_PUSH_DISPATCH_SECRET");
+  const bearerHeader = /^Bearer ([^\s,]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
+  const receipt = new URL(request.url).searchParams.get("receipt") === "1";
+  if (request.method !== "POST" || !expected || !bearerHeader ||
+      (!receipt && !await sameSecret(bearerHeader, expected))) {
     return new Response(null, {status: 403});
   }
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const url = Deno.env.get("SUPABASE_URL");
-  const configuration = Deno.env.get("SWL_FIREBASE_SERVICE_ACCOUNT_JSON");
+  const configuration = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON");
   const cutover = Deno.env.get("SWL_NOTICE_CUTOVER_UTC");
   // A cutover fence excludes inbox rows created while the legacy sender still owned delivery.
-  if (!key || !url || !configuration || !cutover || !Number.isFinite(Date.parse(cutover)) ||
-      Date.parse(cutover) > Date.now() ||
-      new URL(url).hostname !== "wgeziptdoabyicufnrfk.supabase.co") return new Response(null, {status: 503});
+  if (!key || url !== "https://wgeziptdoabyicufnrfk.supabase.co") return new Response(null, {status: 503});
 
   async function rpc(name: string, params: Record<string, unknown> = {}) {
     const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
@@ -59,9 +70,35 @@ Deno.serve(async (request) => {
     if (!response.ok) throw new Error("database");
     return response.status === 204 ? null : await response.json();
   }
+  if (receipt) {
+    const parts = bearerHeader.split(".");
+    const [notice, account, session, device, expiry, signature] = parts;
+    if (parts.length !== 6 || ![notice, account, session].every((id) => uuid.test(id)) ||
+        !/^[0-9a-f]{64}$/.test(device) || !/^\d{10}$/.test(expiry) ||
+        !/^[0-9a-f]{64}$/.test(signature) || Number(expiry) <= nowSeconds()) {
+      return new Response(null, {status: 403});
+    }
+    try {
+      if (!await sameSecret(signature, await signReceipt(expected, parts.slice(0, 5).join(".")))) {
+        return new Response(null, {status: 403});
+      }
+      const until = await rpc("swl_v59_notice_window", {
+        p_notice: notice, p_account: account, p_session: session,
+        p_device_hash: device, p_receipt: true,
+      });
+      return new Response(null, {status: typeof until === "number" &&
+        Math.min(until, Number(expiry)) > nowSeconds() ? 204 : 403});
+    } catch (_) {
+      return new Response(null, {status: 503});
+    }
+  }
+
+  if (!configuration || !cutover || !Number.isFinite(Date.parse(cutover)) ||
+      Date.parse(cutover) > Date.now()) return new Response(null, {status: 503});
   try {
-    await rpc("swl_v59_notice_tick");
     const account = JSON.parse(configuration);
+    if (account.project_id !== "softball-world-lineup") return new Response(null, {status: 503});
+    await rpc("swl_v59_notice_tick");
     const bearer = await accessToken(account);
     const attempts = await rpc("swl_v59_notice_claim", {p_not_before: cutover}) as Array<{notice: string; token: string; session_id: string; account: string}>;
     for (let offset = 0; offset < attempts.length; offset += 5) {
@@ -69,10 +106,21 @@ Deno.serve(async (request) => {
         let state = "UNKNOWN";
         let invalid = false;
         try {
-          const allowed = await rpc("swl_v59_notice_authorize", {
-            p_notice: attempt.notice, p_token: attempt.token, p_session: attempt.session_id,
+          const device = hex(await crypto.subtle.digest("SHA-256", encoder.encode(attempt.token)));
+          const until = await rpc("swl_v59_notice_window", {
+            p_notice: attempt.notice, p_account: attempt.account, p_session: attempt.session_id,
+            p_device_hash: device, p_receipt: false,
           });
-          if (allowed !== true) {
+          if (typeof until !== "number" || until <= nowSeconds()) {
+            await rpc("swl_v59_notice_ack", {
+              p_notice: attempt.notice, p_token: attempt.token, p_state: "REJECTED",
+            });
+            return;
+          }
+          const claims = [attempt.notice, attempt.account, attempt.session_id, device, until].join(".");
+          const proof = claims + "." + await signReceipt(expected, claims);
+          const ttl = until - nowSeconds();
+          if (ttl <= 0) {
             await rpc("swl_v59_notice_ack", {
               p_notice: attempt.notice, p_token: attempt.token, p_state: "REJECTED",
             });
@@ -84,8 +132,8 @@ Deno.serve(async (request) => {
               headers: {Authorization: `Bearer ${bearer}`, "Content-Type": "application/json"},
               body: JSON.stringify({message: {
                 token: attempt.token,
-                data: {screen: "notifications", session: attempt.session_id, account: attempt.account},
-                android: {ttl: "0s", priority: "HIGH"},
+                data: {screen: "notifications", receipt: proof},
+                android: {ttl: `${ttl}s`, priority: "HIGH"},
               }}),
             });
           state = response.ok ? "SENT" : response.status < 500 ? "REJECTED" : "UNKNOWN";

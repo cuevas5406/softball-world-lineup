@@ -60,6 +60,12 @@ class SwlPushNotifications {
       _registeredSession != null && _registeredSession == _sessionId() &&
       message.data['session'] == _registeredSession;
 
+  bool _isInboxRefreshHint(RemoteMessage message) =>
+      _accept(message) || (!_suspended &&
+          _registeredSession != null && _registeredSession == _sessionId() &&
+          message.data['screen'] == 'notifications' &&
+          message.data['receipt'] is String);
+
   Future<void> _serialize(Future<void> Function() work) {
     final task = _pending.then((_) => work());
     _pending = task.catchError((Object _) {});
@@ -102,7 +108,7 @@ class SwlPushNotifications {
           }
         });
       }
-      _foreground = FirebaseMessaging.onMessage.where(_accept).listen(_messages.add);
+      _foreground = FirebaseMessaging.onMessage.where(_isInboxRefreshHint).listen(_messages.add);
       _opened = FirebaseMessaging.onMessageOpenedApp.where(_accept).listen(_opens.add);
       _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
         unawaited(registerCurrentDevice());
@@ -178,7 +184,7 @@ class SwlPushNotifications {
       final current = Supabase.instance.client.auth.currentSession;
       if (current == null || !_android) return;
       final bound = await _tray.invokeMethod<bool>('bind', {
-        'session': session, 'account': current.user.id, 'expires': current.expiresAt,
+        'session': session, 'account': current.user.id, 'token': token,
       });
       if (bound != true) return;
       if (_suspended || _sessionId() != session) {

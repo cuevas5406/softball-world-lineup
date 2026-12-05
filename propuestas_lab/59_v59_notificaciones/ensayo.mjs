@@ -63,6 +63,7 @@ await db.query('INSERT INTO swl_private.player_identity VALUES($1,$2)',[player,a
 await db.query("INSERT INTO swl_live_games VALUES($1,$2,$3,$4,$5,'SCHEDULED',NULL)",[game,home,away,manager,rival]);
 await db.query("INSERT INTO swl_game_lineups VALUES($1,$2,'{}','[]')",[game,athlete]);
 await db.exec(await artifact('SWL-V59-Notificaciones-transaccion-LAB.sql'));
+await db.exec(await artifact('SWL-V59-Notificaciones-vigencia-propuesta-LAB.sql'));
 await db.exec('BEGIN');
 await db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]);
 assert.equal((await db.query('SELECT status FROM swl_live_games WHERE id=$1',[game])).rows[0].status,'IN_PROGRESS');
@@ -162,7 +163,54 @@ await db.query("UPDATE swl_v56_challenges SET scheduled_at=now()+interval '20 mi
 await db.query("UPDATE swl_private.v59_notice_reminders SET due_at=now()-interval '1 minute' WHERE challenge=$1",[challenge]);
 assert.equal((await as('',()=>db.query('SELECT swl_v59_notice_tick() count'),'service_role')).rows[0].count,1);
 assert.equal((await as('',()=>db.query('SELECT swl_v59_notice_tick() count'),'service_role')).rows[0].count,0);
+const reminder = (await as(fan,center)).items.find(row=>row.kind==='REMINDER');
+const reminderDevice = token+'rotated';
+const windowSql = `SELECT swl_v59_notice_window($1,$2,$3,
+  encode(sha256(convert_to($4,'UTF8')),'hex'),$5)::text AS deadline`;
+const args = [reminder.id,fan,sessions.get(fan),reminderDevice,true];
+const windowFor = (parameters = args) => as('',async () =>
+  (await db.query(windowSql,parameters)).rows[0].deadline,'service_role');
+await assert.rejects(as(fan,()=>db.query(windowSql,args)),{code:'42501'});
+assert.equal(await windowFor(),null); // Never validate an unclaimed push.
+await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
+const deadline = Number(await windowFor());
+assert.ok(deadline > Date.now()/1000+550 && deadline <= Date.now()/1000+600);
+assert.equal(await windowFor([reminder.id,fan,sessions.get(fan),token,true]),null);
+assert.equal(await windowFor([reminder.id,fan,secondSession,reminderDevice,true]),null);
+assert.equal(await windowFor([reminder.id,outsider,sessions.get(fan),reminderDevice,true]),null);
+await as('',()=>db.query("SELECT swl_v59_notice_ack($1,$2,'SENT')",[reminder.id,reminderDevice]),'service_role');
+assert.equal(Number(await windowFor()),deadline);
+assert.equal(await windowFor([...args.slice(0,4),false]),null); // Already sent.
+for (const change of [
+  "UPDATE auth.sessions SET not_after=now()-interval '1 second'",
+  "UPDATE swl_v56_challenges SET status='CANCELLED'",
+  "UPDATE swl_live_games SET status='CANCELLED'",
+  // The existing advance guard is tested above; use a fixture to isolate the receipt check of game status.
+  "ALTER TABLE swl_live_games DISABLE TRIGGER swl_v59_notice_start_guard; UPDATE swl_live_games SET status='IN_PROGRESS'",
+  "UPDATE swl_private.v59_notice_preferences SET push=false",
+  "UPDATE swl_private.v59_notice_devices SET refreshed_at=now()-interval '31 days'",
+  "UPDATE swl_private.v59_notice_inbox SET read_at=now() WHERE kind='REMINDER'",
+]) {
+  await db.exec('BEGIN');
+  await db.exec(change);
+  assert.equal(await windowFor(),null,change);
+  await db.exec('ROLLBACK');
+  assert.equal(Number(await windowFor()),deadline);
+}
 await db.query("UPDATE swl_v56_challenges SET scheduled_at=now()+interval '2 days' WHERE id=$1",[challenge]);
+assert.equal(await windowFor(),null);
+await db.exec('BEGIN');
+await db.query("UPDATE swl_v56_challenges SET scheduled_at=now()+interval '45 seconds' WHERE id=$1",[challenge]);
+const nearStart = (await db.query(`WITH notice AS (
+  INSERT INTO swl_private.v59_notice_inbox (account,event_key,kind,title,body,game_id,challenge_id)
+    SELECT $1,'fixture:reminder:'||extract(epoch FROM c.scheduled_at),'REMINDER','Ensayo','Ensayo',c.game_id,c.id
+    FROM swl_v56_challenges c WHERE c.id=$2 RETURNING id
+)
+SELECT notice.id,floor(extract(epoch FROM c.scheduled_at))::text AS deadline
+  FROM notice CROSS JOIN swl_v56_challenges c WHERE c.id=$2`,[fan,challenge])).rows[0];
+await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
+assert.equal(await windowFor([nearStart.id,...args.slice(1)]),nearStart.deadline);
+await db.exec('ROLLBACK');
 const later = await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
 const obsolete = (await as(fan,center)).items.find(row=>row.kind==='REMINDER').id;
 assert.equal(later.rows.some(row=>row.notice===obsolete),false);
@@ -211,6 +259,9 @@ if (openConnection) {
     await Promise.all([left.end(),right.end()]);
   }
 }
+await db.exec(await artifact('SWL-V59-Notificaciones-vigencia-reversion-LAB.sql'));
+assert.equal((await db.query("SELECT to_regprocedure('public.swl_v59_notice_window(uuid,uuid,uuid,text,boolean)') rpc")).rows[0].rpc,null);
+assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_delivery")).rows[0].n>0,true);
 await db.exec(await artifact('SWL-V59-Notificaciones-reversion-LAB.sql'));
 assert.equal((await db.query("SELECT to_regprocedure('public.swl_v59_notifications(text,jsonb)') rpc")).rows[0].rpc,null);
 assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_inbox")).rows[0].n>0,true);

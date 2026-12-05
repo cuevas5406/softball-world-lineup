@@ -29,9 +29,9 @@ class MainActivity : FlutterActivity() {
                 "bind" -> {
                     val session = call.argument<String>("session")
                     val account = call.argument<String>("account")
-                    val expires = call.argument<Number>("expires")?.toLong()
-                    result.success(session != null && account != null && expires != null &&
-                        bindSwlNotices(this, session, account, expires))
+                    val token = call.argument<String>("token")
+                    result.success(session != null && account != null && token != null &&
+                        bindSwlNotices(this, session, account, token))
                 }
                 "takeOpen" -> result.success(takeNotice())
                 else -> result.notImplemented()

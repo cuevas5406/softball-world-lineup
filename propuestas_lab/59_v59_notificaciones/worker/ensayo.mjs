@@ -1,21 +1,29 @@
 import assert from 'node:assert/strict';
-import {generateKeyPairSync} from 'node:crypto';
+import {createHash, generateKeyPairSync} from 'node:crypto';
 
 const {privateKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
 const config = {
-  SWL_NOTICE_WORKER_SECRET: 'simulated-secret',
+  SWL_PUSH_DISPATCH_SECRET: 'simulated-secret',
   SUPABASE_SERVICE_ROLE_KEY: 'simulated-service-role',
   SUPABASE_URL: 'https://wgeziptdoabyicufnrfk.supabase.co',
-  SWL_NOTICE_CUTOVER_UTC: '2026-12-04T00:00:00Z',
-  SWL_FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({
-    project_id: 'simulated', client_email: 'test@example.invalid',
+  SWL_NOTICE_CUTOVER_UTC: new Date(Date.now()-60000).toISOString(),
+  FCM_SERVICE_ACCOUNT_JSON: JSON.stringify({
+    project_id: 'softball-world-lineup', client_email: 'test@example.invalid',
     private_key: privateKey.export({format: 'pem', type: 'pkcs8'}),
   }),
 };
 let handle;
 globalThis.Deno = {env: {get: (key) => config[key]}, serve: (callback) => {handle = callback;}};
+const uuid = (id) => '00000000-0000-4000-8000-' + String(id).padStart(12,'0');
+const attempts = Array.from({length:3}, (_, i) => ({
+  notice:uuid(i+1), token:'device-'+i, session_id:uuid(i+10), account:uuid(i+20),
+}));
 const actions=[];
+const proofs=[];
 let claimed=false;
+let revoked=false;
+let offline=false;
+const expires = Math.floor(Date.now()/1000)+90;
 globalThis.fetch = async (url, params) => {
   if (url.endsWith('/swl_v59_notice_tick')) return Response.json(1);
   if (url.endsWith('/token')) {
@@ -26,20 +34,33 @@ globalThis.fetch = async (url, params) => {
     assert.equal(JSON.parse(params.body).p_not_before,config.SWL_NOTICE_CUTOVER_UTC);
     if (claimed) return Response.json([]);
     claimed=true;
-    return Response.json([{notice:'id-1',token:'device-1',session_id:'session-1',account:'account-1'},
-      {notice:'id-2',token:'device-2',session_id:'session-2',account:'account-2'},
-      {notice:'id-3',token:'device-3',session_id:'revoked',account:'account-3'}]);
+    return Response.json(attempts);
   }
-  if (url.endsWith('/swl_v59_notice_authorize')) return Response.json(JSON.parse(params.body).p_session !== 'revoked');
+  if (url.endsWith('/swl_v59_notice_window')) {
+    if (offline) throw Error('database unavailable');
+    const args = JSON.parse(params.body);
+    const attempt = attempts.find(a=>a.notice===args.p_notice);
+    assert.equal(args.p_account,attempt.account);
+    assert.equal(args.p_session,attempt.session_id);
+    assert.equal(args.p_device_hash,createHash('sha256').update(attempt.token).digest('hex'));
+    return Response.json(attempt === attempts[2] || (args.p_receipt && revoked) ? null : expires);
+  }
   if (url.endsWith(':send')) {
+    assert.match(url,/\/v1\/projects\/softball-world-lineup\/messages:send$/);
     const {message}=JSON.parse(params.body);
     assert.equal(message.data.screen,'notifications');
-    assert.equal(message.data.account,message.token==='device-1'?'account-1':'account-2');
     assert.ok(!('notification' in message));
-    assert.equal(message.android.ttl,'0s');
-    assert.equal(message.data.session,message.token==='device-1'?'session-1':'session-2');
-    assert.notEqual(message.token,'device-3');
-    if (message.token==='device-1') return Response.json({name:'simulated-delivered'});
+    const ttl=parseInt(message.android.ttl,10);
+    assert.ok(ttl > 0 && ttl <= 90);
+    const attempt=attempts.find(a=>a.token===message.token);
+    const [notice,account,session,,until]=message.data.receipt.split('.');
+    assert.equal(notice,attempt.notice);
+    assert.equal(account,attempt.account);
+    assert.equal(session,attempt.session_id);
+    assert.equal(Number(until),expires);
+    assert.notEqual(attempt,attempts[2]);
+    proofs.push(message.data.receipt);
+    if (attempt===attempts[0]) return Response.json({name:'simulated-delivered'});
     throw Error('timeout after request');
   }
   if (url.endsWith('/swl_v59_notice_ack')) {
@@ -49,9 +70,25 @@ globalThis.fetch = async (url, params) => {
   throw Error(url);
 };
 await import('./index.ts');
-const invoke=(secret)=>handle(new Request('https://worker.example', {method:'POST',headers:{'x-swl-worker-secret':secret}}));
+const request=(headers,receipt=false)=>handle(new Request('https://worker.example'+(receipt?'?receipt=1':''),{method:'POST',headers}));
+const invoke=(secret,receipt=false)=>request({Authorization:'Bearer '+secret},receipt);
 assert.equal((await invoke('incorrect')).status,403);
-assert.deepEqual(await (await invoke(config.SWL_NOTICE_WORKER_SECRET)).json(),{processed:3});
+assert.equal((await request({'x-swl-worker-secret':config.SWL_PUSH_DISPATCH_SECRET})).status,403);
+assert.equal((await invoke(config.SWL_PUSH_DISPATCH_SECRET,true)).status,403);
+const credentials=config.FCM_SERVICE_ACCOUNT_JSON;
+config.FCM_SERVICE_ACCOUNT_JSON=credentials.replace('softball-world-lineup','wrong-project');
+assert.equal((await invoke(config.SWL_PUSH_DISPATCH_SECRET)).status,503);
+config.FCM_SERVICE_ACCOUNT_JSON=credentials;
+assert.deepEqual(await (await invoke(config.SWL_PUSH_DISPATCH_SECRET)).json(),{processed:3});
 assert.deepEqual(actions.map(x=>x.p_state).sort(),['REJECTED','SENT','UNKNOWN']);
-assert.deepEqual(await (await invoke(config.SWL_NOTICE_WORKER_SECRET)).json(),{processed:0});
-console.log('OK: autenticación, firma JWT, payload FCM, ack y no reintento ante resultado incierto.');
+assert.deepEqual(await (await invoke(config.SWL_PUSH_DISPATCH_SECRET)).json(),{processed:0});
+for (const proof of proofs) assert.equal((await invoke(proof,true)).status,204);
+assert.equal((await invoke(proofs[0])).status,403);
+assert.equal((await invoke(proofs[0].replace(/^[^.]+/,uuid(3)),true)).status,403);
+assert.equal((await invoke(proofs[0].replace(/\.\d{10}\./,'.1000000000.'),true)).status,403);
+offline=true;
+assert.equal((await invoke(proofs[0],true)).status,503);
+offline=false;
+revoked=true;
+assert.equal((await invoke(proofs[0],true)).status,403);
+console.log('OK: Bearer, Firebase HTTP v1, TTL, validación de recibo, revocación y no reintento.');
