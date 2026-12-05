@@ -11,6 +11,9 @@ await db.exec(`
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
  CREATE SCHEMA auth; CREATE SCHEMA swl_private;
  CREATE TABLE auth.users(id uuid PRIMARY KEY);
+ CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES auth.users,not_after timestamptz);
+ CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS
+ $$ SELECT jsonb_build_object('session_id',nullif(current_setting('request.jwt.claim.session_id',true),'')) $$;
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
  $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  CREATE TABLE teams(id uuid PRIMARY KEY);
@@ -26,9 +29,14 @@ await db.exec(`
  CREATE TABLE swl_game_lineups(game_id uuid,pitcher_id uuid,defensive_positions jsonb,lineup jsonb);
  CREATE TABLE swl_v56_challenges(id uuid PRIMARY KEY,home_team_id uuid,away_team_id uuid,
    game_id uuid,scheduled_at timestamptz,stadium text,status text);
+  CREATE TABLE public.swl_push_outbox(recipient_user_id uuid,challenge_id uuid,event_type text,delivered_at timestamptz);
  CREATE TABLE swl_v57_cancel_decisions(game_id uuid,actor_id uuid,version bigint,action text);
 `);
 for(const account of [manager,rival,player,fan,outsider]) await db.query('INSERT INTO auth.users VALUES($1)',[account]);
+const sessions = new Map([manager,rival,player,fan,outsider].map((account,index)=>[account,id(30+index)]));
+const secondSession=id(45);
+for (const [account,session] of sessions) await db.query('INSERT INTO auth.sessions VALUES($1,$2,NULL)',[session,account]);
+await db.query('INSERT INTO auth.sessions VALUES($1,$2,NULL)',[secondSession,fan]);
 await db.query('INSERT INTO teams VALUES($1),($2)',[home,away]);
 await db.query("INSERT INTO team_managers VALUES($1,$2,'active',now(),null),($3,$4,'active',now(),null)",[home,manager,away,rival]);
 await db.query("INSERT INTO team_admins VALUES($1,$2,'active',null)",[home,manager]);
@@ -37,9 +45,14 @@ await db.query('INSERT INTO swl_private.player_identity VALUES($1,$2)',[player,a
 await db.query("INSERT INTO swl_live_games VALUES($1,$2,$3,$4,$5,'SCHEDULED',NULL)",[game,home,away,manager,rival]);
 await db.query("INSERT INTO swl_game_lineups VALUES($1,$2,'{}','[]')",[game,athlete]);
 await db.exec(await artifact('SWL-V59-Notificaciones-transaccion-LAB.sql'));
-async function as(who, fn, role='authenticated') {
+await db.exec('BEGIN');
+await db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]);
+assert.equal((await db.query('SELECT status FROM swl_live_games WHERE id=$1',[game])).rows[0].status,'IN_PROGRESS');
+await db.exec('ROLLBACK');
+async function as(who, fn, role='authenticated', session=sessions.get(who)??'') {
   await db.exec(`SET ROLE ${role}`);
   await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[who]);
+  await db.query("SELECT set_config('request.jwt.claim.session_id',$1,false)",[session]);
   try {return await fn();} finally {await db.exec('RESET ROLE');}
 }
 const center = async (action='read',data={}) => (await db.query('SELECT swl_v59_notifications($1,$2) result',[action,JSON.stringify(data)])).rows[0].result;
@@ -53,7 +66,12 @@ await as(fan,()=>center('favorite',{kind:'player',target:athlete,enabled:true}))
 await as(fan,()=>center('preferences',{push:true}));
 const token='fictional_android_device_token_for_fixture';
 await as(fan,()=>center('device',{token}));
-await as(fan,()=>center('device',{token:token+'second'}));
+await as(fan,()=>center('device',{token:token+'second'}),'authenticated',secondSession);
+await as(player,()=>center('preferences',{push:true}));
+await assert.rejects(as(player,()=>center('device',{token})),{code:'23505'});
+assert.equal((await db.query('SELECT account FROM swl_private.v59_notice_devices WHERE token=$1',[token])).rows[0].account,fan);
+const playerToken='fictional_player_token_for_fixture';
+await as(player,()=>center('device',{token:playerToken}));
 await db.query("INSERT INTO swl_v56_challenges VALUES($1,$2,$3,$4,now()+interval '2 days','Estadio','SENT')",[challenge,home,away,game]);
 assert.deepEqual(await kinds(rival),['CHALLENGE']);
 assert.deepEqual(await kinds(fan),[]);
@@ -62,6 +80,36 @@ assert.deepEqual(await kinds(manager),['CHALLENGE','CONFIRMED']);
 assert.deepEqual(await kinds(player),['CONFIRMED']);
 await db.exec("UPDATE swl_game_lineups SET lineup=lineup; UPDATE swl_game_lineups SET lineup=lineup");
 assert.deepEqual(await kinds(player),['CONFIRMED','LINEUP']);
+const participation=(await as(player,center)).items.find(row=>row.kind==='LINEUP');
+const authSend=async (notice,device,session)=>(await as('',()=>db.query(
+  'SELECT swl_v59_notice_authorize($1,$2,$3) ok',[notice,device,session]),'service_role')).rows[0].ok;
+await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
+assert.equal(await authSend(participation.id,playerToken,sessions.get(player)),true);
+await as('',()=>db.query("SELECT swl_v59_notice_ack($1,$2,'SENT')",[participation.id,playerToken]),'service_role');
+const firstFan=(await as(fan,center)).items[0];
+assert.equal(await authSend(firstFan.id,token,sessions.get(fan)),true);
+await db.query("INSERT INTO public.swl_push_outbox VALUES($1,$2,'CHALLENGE_ACCEPTED',now())",[fan,challenge]);
+assert.equal(await authSend(firstFan.id,token,sessions.get(fan)),false);
+await db.query("DELETE FROM public.swl_push_outbox WHERE recipient_user_id=$1",[fan]);
+await as(fan,()=>center('device',{token:token+'rotated'}));
+assert.equal(await authSend(firstFan.id,token,sessions.get(fan)),false);
+await assert.rejects(as(player,()=>center('device',{token})),{code:'23505'});
+await assert.rejects(as(fan,()=>center('device',{token}),'authenticated',secondSession),{code:'23505'});
+assert.equal(await authSend(firstFan.id,token+'second',secondSession),true);
+await db.exec("UPDATE swl_game_lineups SET pitcher_id=NULL,defensive_positions='{}',lineup='[]'");
+assert.equal(await authSend(participation.id,playerToken,sessions.get(player)),false);
+assert.ok((await as(player,center)).items.find(row=>row.id===participation.id).invalidated_at);
+await db.query('UPDATE swl_game_lineups SET pitcher_id=$1',[athlete]);
+assert.equal((await as(player,center)).items.filter(row=>row.kind==='LINEUP').length,2);
+const readded=(await as(player,center)).items.find(row=>row.kind==='LINEUP' && !row.invalidated_at);
+await db.exec("UPDATE swl_game_lineups SET pitcher_id=NULL");
+const pending=await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
+assert.equal(pending.rows.some(row=>row.notice===readded.id),false);
+await db.query('UPDATE swl_game_lineups SET pitcher_id=$1',[athlete]);
+await db.query('DELETE FROM auth.sessions WHERE id=$1',[sessions.get(player)]);
+await assert.rejects(as(player,()=>center('device',{token:playerToken})),{code:'42501'});
+assert.equal(await authSend(participation.id,playerToken,sessions.get(player)),false);
+
 assert.deepEqual(await kinds(fan),['CONFIRMED']);
 assert.deepEqual(await kinds(outsider),[]);
 assert.deepEqual((await db.query('SELECT minutes FROM swl_private.v59_notice_reminders ORDER BY minutes')).rows
@@ -82,8 +130,8 @@ await db.query("UPDATE swl_live_games SET status='FINAL' WHERE id=$1",[game]);
 await db.query("UPDATE swl_live_games SET status='OFFICIAL' WHERE id=$1",[game]);
 assert.deepEqual(await kinds(fan),['ADVANCE_ACCEPTED','CHANGE','CONFIRMED','FINAL','OFFICIAL','START']);
 const claims = await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
-assert.equal(claims.rows.length,12);
-assert.equal(new Set(claims.rows.map(row=>row.notice)).size,6);
+assert.equal(claims.rows.length,10);
+assert.equal(new Set(claims.rows.map(row=>row.notice)).size,5);
 assert.equal((await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role')).rows.length,0);
 const first = (await as(fan,center)).items[0];
 await as(outsider,()=>center('mark',{id:first.id}));
@@ -100,10 +148,12 @@ await db.query("UPDATE swl_v56_challenges SET scheduled_at=now()+interval '2 day
 const later = await as('',()=>db.query('SELECT * FROM swl_v59_notice_claim()'),'service_role');
 const obsolete = (await as(fan,center)).items.find(row=>row.kind==='REMINDER').id;
 assert.equal(later.rows.some(row=>row.notice===obsolete),false);
-await as(fan,()=>center('revoke_device',{token}));
+await as(fan,()=>center('revoke_device',{token:token+'rotated'}));
 await db.query("INSERT INTO swl_v57_cancel_decisions VALUES($1,$2,3,'CANCEL_ACCEPT')",[game,rival]);
 await db.query("UPDATE swl_v56_challenges SET status='CANCELLED' WHERE id=$1",[challenge]);
 assert.equal((await kinds(fan)).filter(kind=>kind==='CANCELLED').length,1);
+await db.query("UPDATE swl_live_games SET status='CANCELLED' WHERE id=$1",[game]);
+assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_inbox WHERE game_id=$1 AND kind='LINEUP' AND invalidated_at IS NULL",[game])).rows[0].n,0);
 await db.exec(await artifact('SWL-V59-Notificaciones-reversion-LAB.sql'));
 assert.equal((await db.query("SELECT to_regprocedure('public.swl_v59_notifications(text,jsonb)') rpc")).rows[0].rpc,null);
 assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_inbox")).rows[0].n>0,true);

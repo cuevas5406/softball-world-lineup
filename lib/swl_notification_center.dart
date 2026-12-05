@@ -160,21 +160,23 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                     for (final row in _history.values)
                       ListTile(
                         leading: Icon(
-                          row['read_at'] == null
+                          row['read_at'] == null && row['invalidated_at'] == null
                               ? Icons.notifications_active
                               : Icons.notifications_none,
-                          color: row['read_at'] == null ? Colors.amber : null,
+                          color: row['read_at'] == null && row['invalidated_at'] == null ? Colors.amber : null,
                         ),
                         title: Text(row['title'] as String),
                         subtitle: Text(
                           [
                             if (row['body'] case final String body) body,
+                            if (row['invalidated_at'] != null)
+                              'Este aviso cambió después de emitirse.',
                             if (DateTime.tryParse('${row['created_at']}')
                                 case final date?)
                               swlVenueDate(date),
                           ].join('\n'),
                         ),
-                        trailing: row['read_at'] == null
+                        trailing: row['read_at'] == null && row['invalidated_at'] == null
                             ? IconButton(
                                 tooltip: 'Marcar como leída',
                                 icon: const Icon(Icons.done),
@@ -186,7 +188,7 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                         onTap: _busy
                             ? null
                             : () async {
-                                if (row['read_at'] == null)
+                                if (row['read_at'] == null && row['invalidated_at'] == null)
                                   await _run('mark', {'id': row['id']});
                                 if (mounted) widget.onOpen(row);
                               },

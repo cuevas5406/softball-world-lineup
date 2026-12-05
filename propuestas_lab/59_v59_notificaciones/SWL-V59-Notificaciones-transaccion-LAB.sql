@@ -6,6 +6,7 @@ BEGIN
     OR to_regprocedure('public.swl_can_manage_roster(uuid)') IS NULL THEN
     RAISE EXCEPTION 'SWL_NOTICE_DEPENDENCIES';
   END IF;
+  PERFORM recipient_user_id,challenge_id,event_type,delivered_at FROM public.swl_push_outbox LIMIT 0;
   PERFORM actor_id,action,version,game_id FROM public.swl_v57_cancel_decisions LIMIT 0;
   PERFORM home_manager_id,away_manager_id,swl_cancel_requested_by FROM public.swl_live_games LIMIT 0;
 END
@@ -29,8 +30,16 @@ CREATE INDEX ON swl_private.v59_notice_favorites(kind,target);
 CREATE TABLE swl_private.v59_notice_devices (
   token text PRIMARY KEY CHECK(length(token) BETWEEN 20 AND 4096),
   account uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  session_id uuid NOT NULL REFERENCES auth.sessions(id) ON DELETE CASCADE,
   refreshed_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE swl_private.v59_notice_token_owners (
+  token_hash text PRIMARY KEY,
+  account uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  session_id uuid NOT NULL
+);
+ALTER TABLE swl_private.v59_notice_token_owners ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON swl_private.v59_notice_token_owners FROM PUBLIC,anon,authenticated,service_role;
 CREATE TABLE swl_private.v59_notice_inbox (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -42,8 +51,13 @@ CREATE TABLE swl_private.v59_notice_inbox (
   challenge_id uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   read_at timestamptz,
+  player_id uuid,
+  invalidated_at timestamptz,
   UNIQUE(account,event_key)
 );
+CREATE UNIQUE INDEX v59_notice_active_lineup
+  ON swl_private.v59_notice_inbox(account,game_id,player_id)
+  WHERE kind='LINEUP' AND invalidated_at IS NULL;
 CREATE INDEX ON swl_private.v59_notice_inbox(account,created_at DESC,id DESC);
 CREATE TABLE swl_private.v59_notice_reminders (
   challenge uuid REFERENCES public.swl_v56_challenges(id) ON DELETE CASCADE,
@@ -72,12 +86,13 @@ DECLARE
   result jsonb;
   cursor_at timestamptz;
   cursor_id uuid;
+  device_session uuid := nullif(auth.jwt()->>'session_id','')::uuid;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'NOTICE_AUTH_REQUIRED' USING ERRCODE='42501'; END IF;
   CASE p_action
     WHEN 'count' THEN
       RETURN jsonb_build_object('unread',(SELECT count(*) FROM swl_private.v59_notice_inbox
-        WHERE account=actor AND read_at IS NULL));
+        WHERE account=actor AND read_at IS NULL AND invalidated_at IS NULL));
     WHEN 'preferences' THEN
       INSERT INTO swl_private.v59_notice_preferences(account) VALUES(actor) ON CONFLICT DO NOTHING;
       UPDATE swl_private.v59_notice_preferences SET
@@ -91,17 +106,39 @@ BEGIN
       UPDATE swl_private.v59_notice_inbox SET read_at=now()
         WHERE account=actor AND id=(p_data->>'id')::uuid AND read_at IS NULL;
     WHEN 'read_all' THEN
-      UPDATE swl_private.v59_notice_inbox SET read_at=now() WHERE account=actor AND read_at IS NULL;
+      UPDATE swl_private.v59_notice_inbox SET read_at=now() WHERE account=actor AND read_at IS NULL AND invalidated_at IS NULL;
     WHEN 'device' THEN
-      IF EXISTS(SELECT FROM swl_private.v59_notice_preferences WHERE account=actor AND push) THEN
-        INSERT INTO swl_private.v59_notice_devices(token,account) VALUES(p_data->>'token',actor)
-          ON CONFLICT(token) DO UPDATE SET refreshed_at=now()
-          WHERE v59_notice_devices.account=actor;
+      PERFORM 1 FROM auth.sessions WHERE id=device_session AND user_id=actor
+        AND (not_after IS NULL OR not_after>now()) FOR UPDATE;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'NOTICE_SESSION_INVALID' USING ERRCODE='42501';
       END IF;
-      RETURN '{}'::jsonb;
+      IF NOT EXISTS(SELECT FROM swl_private.v59_notice_preferences WHERE account=actor AND push) THEN
+        RAISE EXCEPTION 'NOTICE_PUSH_DISABLED' USING ERRCODE='42501';
+      END IF;
+      IF coalesce(length(p_data->>'token'),0) NOT BETWEEN 20 AND 4096 THEN
+        RAISE EXCEPTION 'NOTICE_DEVICE_TOKEN_INVALID' USING ERRCODE='22023';
+      END IF;
+      INSERT INTO swl_private.v59_notice_token_owners(token_hash,account,session_id)
+        VALUES(encode(sha256(convert_to(p_data->>'token','UTF8')),'hex'),actor,device_session)
+        ON CONFLICT(token_hash) DO NOTHING;
+      IF NOT EXISTS(SELECT FROM swl_private.v59_notice_token_owners
+        WHERE token_hash=encode(sha256(convert_to(p_data->>'token','UTF8')),'hex')
+          AND account=actor AND session_id=device_session) THEN
+        RAISE EXCEPTION 'NOTICE_DEVICE_CONFLICT' USING ERRCODE='23505';
+      END IF;
+      INSERT INTO swl_private.v59_notice_devices(token,account,session_id)
+        VALUES(p_data->>'token',actor,device_session)
+        ON CONFLICT(token) DO UPDATE SET refreshed_at=now()
+        WHERE v59_notice_devices.account=actor AND v59_notice_devices.session_id=device_session;
+      IF NOT FOUND THEN RAISE EXCEPTION 'NOTICE_DEVICE_CONFLICT' USING ERRCODE='23505'; END IF;
+      DELETE FROM swl_private.v59_notice_devices WHERE account=actor AND session_id=device_session
+        AND token<>p_data->>'token';
+      RETURN jsonb_build_object('registered',true);
     WHEN 'revoke_device' THEN
-      DELETE FROM swl_private.v59_notice_devices WHERE account=actor AND token=p_data->>'token';
-      RETURN '{}'::jsonb;
+      DELETE FROM swl_private.v59_notice_devices WHERE account=actor AND session_id=device_session
+        AND token=p_data->>'token';
+      RETURN jsonb_build_object('revoked',true);
     WHEN 'favorite' THEN
       IF (p_data->>'enabled')::boolean THEN
         IF (p_data->>'kind'='team' AND EXISTS(SELECT FROM public.teams WHERE id=(p_data->>'target')::uuid))
@@ -124,8 +161,11 @@ BEGIN
   END CASE;
   SELECT to_jsonb(n)-'account' INTO prefs FROM swl_private.v59_notice_preferences n WHERE account=actor;
   WITH page AS (
-    SELECT id,kind,title,body,game_id,challenge_id,created_at,read_at
+    SELECT id,kind,title,body,game_id,challenge_id,created_at,read_at,invalidated_at
     FROM swl_private.v59_notice_inbox WHERE account=actor
+      AND (invalidated_at IS NULL OR read_at IS NOT NULL OR EXISTS(
+        SELECT FROM swl_private.v59_notice_delivery delivered
+        WHERE delivered.notice=v59_notice_inbox.id AND delivered.state IN ('SENT','UNKNOWN','CLAIMED')))
       AND (cursor_id IS NULL OR (created_at,id)<(cursor_at,cursor_id))
     ORDER BY created_at DESC,id DESC LIMIT 30
   )
@@ -134,7 +174,7 @@ BEGIN
     INTO result FROM page;
   RETURN result || jsonb_build_object('preferences',coalesce(prefs,
     '{"reminders":true,"teams":true,"players":true,"games":true,"push":false}'::jsonb),
-    'unread',(SELECT count(*) FROM swl_private.v59_notice_inbox WHERE account=actor AND read_at IS NULL));
+    'unread',(SELECT count(*) FROM swl_private.v59_notice_inbox WHERE account=actor AND read_at IS NULL AND invalidated_at IS NULL));
 END $$;
 REVOKE ALL ON FUNCTION public.swl_v59_notifications(text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.swl_v59_notifications(text,jsonb) TO authenticated;
@@ -297,10 +337,12 @@ CREATE TABLE swl_private.v59_notice_advance (
 );
 CREATE TABLE swl_private.v59_notice_delivery (
   notice uuid REFERENCES swl_private.v59_notice_inbox(id) ON DELETE CASCADE,
-  token text REFERENCES swl_private.v59_notice_devices(token) ON DELETE CASCADE,
+  token_hash text NOT NULL,
+  account uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  session_id uuid NOT NULL,
   claimed_at timestamptz NOT NULL DEFAULT now(),
   state text NOT NULL DEFAULT 'CLAIMED' CHECK(state IN ('CLAIMED','SENT','REJECTED','UNKNOWN')),
-  PRIMARY KEY(notice,token)
+  PRIMARY KEY(notice,token_hash)
 );
 ALTER TABLE swl_private.v59_notice_advance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE swl_private.v59_notice_delivery ENABLE ROW LEVEL SECURITY;
@@ -370,29 +412,73 @@ END $$;
 CREATE TRIGGER swl_v59_notice_start_guard BEFORE UPDATE OF status ON public.swl_live_games
  FOR EACH ROW EXECUTE FUNCTION swl_private.v59_notice_start_guard();
 
-CREATE FUNCTION public.swl_v59_notice_claim() RETURNS TABLE(notice uuid,token text,title text)
-LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
- WITH candidates AS (
-   SELECT n.id,d.token FROM swl_private.v59_notice_inbox n
+CREATE FUNCTION swl_private.v59_notice_selected(p_game uuid,p_player uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(SELECT FROM public.swl_game_lineups l WHERE l.game_id=p_game AND
+   (l.pitcher_id=p_player OR l.defensive_positions ? p_player::text OR
+    l.lineup @> jsonb_build_array(jsonb_build_object('player_id',p_player))))
+$$;
+
+CREATE FUNCTION swl_private.v59_notice_deliverable(p_notice uuid,p_token text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(
+   SELECT FROM swl_private.v59_notice_inbox n
    JOIN swl_private.v59_notice_preferences p ON p.account=n.account AND p.push
-   JOIN swl_private.v59_notice_devices d ON d.account=n.account
-   WHERE n.read_at IS NULL AND n.created_at>=now()-interval '10 minutes'
+   JOIN swl_private.v59_notice_devices d ON d.account=n.account AND d.token=p_token
+   JOIN auth.sessions a ON a.id=d.session_id AND a.user_id=d.account
+   WHERE n.id=p_notice AND n.invalidated_at IS NULL AND n.read_at IS NULL
+     AND n.created_at>=now()-interval '10 minutes'
      AND d.refreshed_at>=now()-interval '30 days'
+     AND (a.not_after IS NULL OR a.not_after>now())
+     AND NOT EXISTS(SELECT FROM public.swl_push_outbox legacy
+       WHERE legacy.recipient_user_id=n.account AND legacy.challenge_id=n.challenge_id
+         AND legacy.delivered_at IS NOT NULL AND (
+           (n.kind='CHALLENGE' AND n.event_key LIKE '%:sent' AND legacy.event_type='CHALLENGE_RECEIVED')
+           OR ((n.kind='CONFIRMED' OR (n.kind='CHALLENGE' AND n.event_key LIKE '%:accepted'))
+             AND legacy.event_type='CHALLENGE_ACCEPTED')))
+     AND (n.kind<>'LINEUP' OR (
+       EXISTS(SELECT FROM public.swl_live_games g WHERE g.id=n.game_id AND g.status IN ('SCHEDULED','IN_PROGRESS'))
+       AND EXISTS(SELECT FROM swl_private.player_identity i WHERE i.account_id=n.account AND i.player_id=n.player_id)
+       AND swl_private.v59_notice_selected(n.game_id,n.player_id)))
      AND (n.game_id IS NULL OR n.kind NOT IN ('START','FINAL','OFFICIAL','ADVANCE_ACCEPTED','CHANGE','CONFIRMED')
        OR EXISTS(SELECT FROM public.swl_live_games g WHERE g.id=n.game_id AND g.status<>'CANCELLED'))
-     AND NOT EXISTS(SELECT FROM swl_private.v59_notice_delivery s WHERE s.notice=n.id AND s.token=d.token)
      AND (n.kind<>'REMINDER' OR (p.reminders AND EXISTS(
        SELECT FROM public.swl_v56_challenges c
        LEFT JOIN public.swl_live_games g ON g.id=c.game_id
        WHERE c.id=n.challenge_id AND c.status='ACCEPTED' AND c.scheduled_at>now()
          AND (c.game_id IS NULL OR g.status='SCHEDULED')
          AND split_part(n.event_key,':',3)=extract(epoch FROM c.scheduled_at)::text)))
-   ORDER BY n.created_at LIMIT 50
- ), claimed AS (
-   INSERT INTO swl_private.v59_notice_delivery(notice,token)
-     SELECT c.id,c.token FROM candidates c ON CONFLICT DO NOTHING RETURNING notice,token
  )
- SELECT c.notice,c.token,'Notificación deportiva SWL' FROM claimed c
+$$;
+
+CREATE FUNCTION public.swl_v59_notice_claim(p_not_before timestamptz DEFAULT NULL) RETURNS TABLE(notice uuid,token text,session_id uuid)
+LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ WITH candidates AS (
+   SELECT n.id,d.token,d.account,d.session_id,encode(sha256(convert_to(d.token,'UTF8')),'hex') AS digest
+   FROM swl_private.v59_notice_inbox n
+   JOIN swl_private.v59_notice_devices d ON d.account=n.account
+   WHERE n.created_at>=greatest(now()-interval '10 minutes',p_not_before) AND n.read_at IS NULL AND n.invalidated_at IS NULL
+     AND NOT EXISTS(SELECT FROM swl_private.v59_notice_delivery s WHERE s.notice=n.id AND
+       s.token_hash=encode(sha256(convert_to(d.token,'UTF8')),'hex'))
+     AND swl_private.v59_notice_deliverable(n.id,d.token)
+   ORDER BY n.created_at,n.id,d.token LIMIT 50
+ ), claimed AS (
+   INSERT INTO swl_private.v59_notice_delivery(notice,token_hash,account,session_id)
+     SELECT c.id,c.digest,c.account,c.session_id FROM candidates c
+     ON CONFLICT DO NOTHING RETURNING notice,token_hash,swl_private.v59_notice_delivery.session_id
+ )
+ SELECT c.notice,d.token,c.session_id FROM claimed c
+ JOIN candidates d ON d.id=c.notice AND d.digest=c.token_hash AND d.session_id=c.session_id
+$$;
+
+CREATE FUNCTION public.swl_v59_notice_authorize(p_notice uuid,p_token text,p_session uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(SELECT FROM swl_private.v59_notice_delivery q
+   JOIN swl_private.v59_notice_devices d ON d.token=p_token
+     AND d.account=q.account AND d.session_id=q.session_id
+   WHERE q.notice=p_notice AND q.session_id=p_session AND q.state='CLAIMED'
+     AND q.token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex')
+     AND swl_private.v59_notice_deliverable(p_notice,p_token))
 $$;
 
 CREATE FUNCTION public.swl_v59_notice_ack(p_notice uuid,p_token text,p_state text,p_invalid boolean DEFAULT false)
@@ -400,33 +486,59 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF p_state IS NULL OR p_state NOT IN ('SENT','REJECTED','UNKNOWN') THEN RAISE EXCEPTION 'NOTICE_STATE_INVALID'; END IF;
  UPDATE swl_private.v59_notice_delivery SET state=p_state
-   WHERE notice=p_notice AND token=p_token AND state='CLAIMED';
- IF FOUND AND p_invalid THEN DELETE FROM swl_private.v59_notice_devices WHERE token=p_token; END IF;
+   WHERE notice=p_notice AND token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex') AND state='CLAIMED';
+ IF FOUND AND p_invalid THEN
+   DELETE FROM swl_private.v59_notice_devices d WHERE d.token=p_token AND EXISTS(
+     SELECT FROM swl_private.v59_notice_delivery q WHERE q.notice=p_notice
+       AND q.token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex')
+       AND q.account=d.account AND q.session_id=d.session_id);
+ END IF;
 END $$;
 
 REVOKE ALL ON FUNCTION swl_private.v59_notice_start_guard(),public.swl_v59_advance(uuid,text,integer),
- public.swl_v59_notice_claim(),public.swl_v59_notice_ack(uuid,text,text,boolean)
+ public.swl_v59_notice_claim(timestamptz),public.swl_v59_notice_ack(uuid,text,text,boolean),
+ public.swl_v59_notice_authorize(uuid,text,uuid),swl_private.v59_notice_selected(uuid,uuid),
+ swl_private.v59_notice_deliverable(uuid,text)
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.swl_v59_advance(uuid,text,integer) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.swl_v59_notice_claim(),public.swl_v59_notice_ack(uuid,text,text,boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.swl_v59_notice_claim(timestamptz),public.swl_v59_notice_ack(uuid,text,text,boolean),
+ public.swl_v59_notice_authorize(uuid,text,uuid) TO service_role;
 
 CREATE FUNCTION swl_private.v59_notice_participation() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE affected uuid := CASE WHEN TG_OP='DELETE' THEN OLD.game_id ELSE NEW.game_id END;
 BEGIN
- IF EXISTS(SELECT FROM public.swl_live_games WHERE id=NEW.game_id AND status IN ('SCHEDULED','IN_PROGRESS')) THEN
-   INSERT INTO swl_private.v59_notice_inbox(account,event_key,kind,title,body,game_id)
-   SELECT i.account_id, NEW.game_id||':lineup:'||i.player_id,'LINEUP','Participación confirmada',
-     'Tu equipo te incluyó en su alineación.',NEW.game_id
+ UPDATE swl_private.v59_notice_inbox n SET invalidated_at=now()
+   WHERE n.game_id=affected AND n.kind='LINEUP' AND n.invalidated_at IS NULL
+     AND NOT swl_private.v59_notice_selected(affected,n.player_id);
+ IF TG_OP<>'DELETE' AND EXISTS(SELECT FROM public.swl_live_games
+   WHERE id=affected AND status IN ('SCHEDULED','IN_PROGRESS')) THEN
+   INSERT INTO swl_private.v59_notice_inbox(account,event_key,kind,title,body,game_id,player_id)
+   SELECT i.account_id, affected||':lineup:'||gen_random_uuid(),'LINEUP','Participación confirmada',
+     'Tu equipo te incluyó en su alineación.',affected,i.player_id
    FROM swl_private.player_identity i
    WHERE i.player_id=NEW.pitcher_id OR NEW.defensive_positions ? i.player_id::text
       OR NEW.lineup @> jsonb_build_array(jsonb_build_object('player_id',i.player_id))
-   ON CONFLICT(account,event_key) DO NOTHING;
+   ON CONFLICT DO NOTHING;
  END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION swl_private.v59_notice_participation() FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER swl_v59_notice_participation AFTER INSERT OR UPDATE ON public.swl_game_lineups
+CREATE TRIGGER swl_v59_notice_participation AFTER INSERT OR UPDATE OR DELETE ON public.swl_game_lineups
  FOR EACH ROW EXECUTE FUNCTION swl_private.v59_notice_participation();
+
+CREATE FUNCTION swl_private.v59_notice_invalidate_cancelled() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ UPDATE swl_private.v59_notice_inbox SET invalidated_at=now()
+   WHERE game_id=NEW.id AND kind IN ('LINEUP','REMINDER') AND invalidated_at IS NULL;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION swl_private.v59_notice_invalidate_cancelled() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER swl_v59_notice_invalidate_cancelled AFTER UPDATE OF status ON public.swl_live_games
+ FOR EACH ROW WHEN (NEW.status='CANCELLED' AND OLD.status IS DISTINCT FROM NEW.status)
+ EXECUTE FUNCTION swl_private.v59_notice_invalidate_cancelled();
 
 INSERT INTO swl_private.v59_notice_reminders(challenge,starts_at,minutes,due_at)
 SELECT c.id,c.scheduled_at,m,c.scheduled_at-make_interval(mins=>m)
@@ -439,14 +551,21 @@ WHERE c.status='ACCEPTED' AND (c.game_id IS NULL OR g.status='SCHEDULED')
 DO $permissions$
 BEGIN
  IF has_function_privilege('anon','public.swl_v59_notifications(text,jsonb)','EXECUTE')
-    OR has_function_privilege('authenticated','public.swl_v59_notice_claim()','EXECUTE')
+    OR EXISTS (
+      SELECT FROM unnest(ARRAY['anon','authenticated']) r(role_name)
+      CROSS JOIN unnest(ARRAY['public.swl_v59_notice_authorize(uuid,text,uuid)',
+        'public.swl_v59_notice_tick()','public.swl_v59_notice_ack(uuid,text,text,boolean)']) f(signature)
+      WHERE has_function_privilege(r.role_name,f.signature,'EXECUTE')
+    )
+    OR NOT has_function_privilege('service_role','public.swl_v59_notice_authorize(uuid,text,uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.swl_v59_notice_claim(timestamptz)','EXECUTE')
     OR has_table_privilege('service_role','swl_private.v59_notice_devices','SELECT,INSERT,UPDATE,DELETE')
     OR has_table_privilege('authenticated','swl_private.v59_notice_inbox','SELECT,INSERT,UPDATE,DELETE')
     OR EXISTS(SELECT FROM pg_class WHERE oid IN (
       'swl_private.v59_notice_inbox'::regclass,'swl_private.v59_notice_devices'::regclass,
       'swl_private.v59_notice_preferences'::regclass,'swl_private.v59_notice_favorites'::regclass,
       'swl_private.v59_notice_delivery'::regclass,'swl_private.v59_notice_advance'::regclass,
-      'swl_private.v59_notice_reminders'::regclass
+      'swl_private.v59_notice_reminders'::regclass,'swl_private.v59_notice_token_owners'::regclass
     ) AND NOT relrowsecurity) THEN
    RAISE EXCEPTION 'SWL_NOTICE_PERMISSION_CHECK_FAILED';
  END IF;

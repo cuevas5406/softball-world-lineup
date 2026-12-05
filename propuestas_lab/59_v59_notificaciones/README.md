@@ -1,6 +1,6 @@
 # V5.9 · Corrección 07 · Notificaciones deportivas
 
-Candidata exclusiva para LAB `wgeziptdoabyicufnrfk`. La [transacción propuesta](SWL-V59-Notificaciones-transaccion-LAB.sql) tiene SHA-256 `db691277f9bdb7c84d018118f9efbd0c9627966730c7811f672b48c1c9205e77`. La [reversión](SWL-V59-Notificaciones-reversion-LAB.sql) tiene SHA-256 `aee59b486962debd5b265fccfe10d61f4c291e01db599f0e0f0b469ce6855976`. Cada operación requiere autorización independiente.
+Candidata exclusiva para LAB `wgeziptdoabyicufnrfk`. La [transacción propuesta](SWL-V59-Notificaciones-transaccion-LAB.sql) tiene SHA-256 `a1b27de50f3dc08beab2870bfe00b156d3c326e5b050f7149d3b358f8dd3b02f`. La [reversión](SWL-V59-Notificaciones-reversion-LAB.sql) tiene SHA-256 `c99370b804d58641e4f33d4b6d070b41e200e341c4f3466966a6d8dcb9d874cd`. Cada operación requiere autorización independiente.
 
 ## Aplicación y destinatarios
 
@@ -14,7 +14,7 @@ Candidata exclusiva para LAB `wgeziptdoabyicufnrfk`. La [transacción propuesta]
 
 El centro requiere instalar la transacción. Para que los recordatorios aparezcan puntualmente, un servicio autorizado debe invocar `swl_v59_notice_tick()` periódicamente. El [worker de Edge Function](worker/index.ts) lo hace y entrega avisos por FCM HTTP v1. Una vez autorizado, desplegarlo solo en LAB y programar una llamada POST cada minuto con el secreto del worker. Verificar que la cola anterior de SWL carezca de un remitente activo antes de habilitar el nuevo, para evitar duplicidad entre sistemas.
 
-Confirmar que Firebase Android de LAB corresponde a la APK consolidada y que FCM HTTP v1 está habilitado en ese proyecto. Configurar como secretos del servidor `SWL_FIREBASE_SERVICE_ACCOUNT_JSON` y `SWL_NOTICE_WORKER_SECRET`. El entorno Supabase aporta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. El programador debe custodiar el secreto y no registrar cabeceras ni tokens. Los pushes muestran un aviso genérico en la pantalla bloqueada y abren el centro, que exige la sesión autenticada para consultar el detalle.
+Confirmar que Firebase Android de LAB corresponde a la APK consolidada y que FCM HTTP v1 está habilitado en ese proyecto. Configurar como secretos del servidor `SWL_FIREBASE_SERVICE_ACCOUNT_JSON` y `SWL_NOTICE_WORKER_SECRET`. El entorno Supabase aporta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. El programador debe custodiar el secreto y no registrar cabeceras ni tokens. El remitente emite señales FCM de datos sin texto visible, con TTL cero y sesión destinataria. Flutter valida la sesión local antes de reaccionar. Esta candidata todavía no presenta avisos en la bandeja de Android en segundo plano.
 
 El worker evita reintentar un envío de resultado incierto. Esto prioriza evitar duplicados y puede dejar un push sin entregar si se interrumpe el envío. El aviso ya registrado permanece en el centro. Los favoritos locales se importan desde la experiencia Fanático al abrirla por primera vez tras habilitar el backend. Las modificaciones posteriores intentan sincronizar el nuevo estado.
 
@@ -25,3 +25,14 @@ El worker evita reintentar un envío de resultado incierto. Esto prioriza evitar
 - **Pendiente de LAB y Android.** Permiso concedido y denegado; recepción real en primer plano, segundo plano y aplicación cerrada; apertura al tocar el aviso; rotación y revocación; dos dispositivos; reloj y programación periódica. No se desplegó el worker, no se configuró un programador y no se generó APK.
 
 La reversión exige detener antes las llamadas periódicas y el worker. La transacción de reversión retira los triggers y RPC y conserva tablas privadas e historial. Deshabilitar el acceso del worker y revocar secretos mediante un cambio operativo autorizado.
+
+## 07.1 · Transición controlada
+
+La revisión invalida avisos de alineación retirados o cancelados, conserva el historial entregado y vuelve a emitir al reincorporar. El reclamo y la autorización inmediatamente anterior a FCM contrastan alineación, cuenta y sesión. La rotación sustituye el token activo de la sesión. La huella del token anterior conserva su titularidad sin guardar el valor revocado en el historial.
+
+1. Reutilizar la función `swl-fcm-dispatch` y el cron `swl-push-dispatch-minute`. Su código activo usa FCM HTTP v1 y las tablas antiguas `swl_push_outbox` y `swl_push_devices`.
+2. Tras autorización específica, pausar el cron existente, dejar terminar las ejecuciones en curso y registrar la hora UTC de corte. Conservar ambas colas y el historial. Registrar o conciliar cualquier aviso anterior pendiente antes de reanudar.
+3. Actualizar la función existente en LAB, configurar el secreto del worker y `SWL_NOTICE_CUTOVER_UTC`, y verificar el proyecto Firebase existente y el permiso IAM de envío. El trabajador comprueba el host de LAB. Reutilizar el cron existente y ajustar su destino y autorización si hiciera falta. No ejecutar dos remitentes simultáneamente. El corte excluye mensajes anteriores y la cola nueva contrasta los retos ya entregados por la cola vieja.
+4. Para revertir el corte, pausar el cron, esperar el cese de envíos, conservar ambas colas y conciliar avisos pendientes antes de restaurar la versión anterior del remitente y reactivar un solo cron. Si corresponde, aplicar por separado el SQL de reversión.
+
+La validación de esta candidata incluye `ensayo.mjs`, `ensayo-motor.mjs` (triggers instalados sobre el fixture deportivo con RPC versionadas) y el remitente simulado. La regresión en dos conexiones PostgreSQL, la suite Flutter de este cambio y la validación física Android quedan pendientes. La bandeja en segundo plano requiere una presentación que compruebe la sesión activa antes de mostrar el aviso.

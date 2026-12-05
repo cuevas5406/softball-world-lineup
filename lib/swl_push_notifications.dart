@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +23,27 @@ class SwlPushNotifications {
   final _opens = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get opens => _opens.stream;
   String? _registeredToken;
+  String? _registeredSession;
+  bool _suspended = false;
+  Future<void> _pending = Future.value();
+  Timer? _retry;
+  static const _bindingKey = 'swl.push.session.v591';
+
+  String? _sessionId() {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null || session.isExpired) return null;
+    return swlPushSessionClaim(session.accessToken);
+  }
+
+  bool _accept(RemoteMessage message) => !_suspended &&
+      _registeredSession != null && _registeredSession == _sessionId() &&
+      message.data['session'] == _registeredSession;
+
+  Future<void> _serialize(Future<void> Function() work) {
+    final task = _pending.then((_) => work());
+    _pending = task.catchError((Object _) {});
+    return task;
+  }
   StreamSubscription<RemoteMessage>? _foreground;
   StreamSubscription<RemoteMessage>? _opened;
   bool _initialized = false;
@@ -51,13 +74,17 @@ class SwlPushNotifications {
     try {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(swlFirebaseBackgroundHandler);
-      _foreground = FirebaseMessaging.onMessage.listen(_messages.add);
-      _opened = FirebaseMessaging.onMessageOpenedApp.listen(_opens.add);
-      _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
-        registerDevice(token);
+      _foreground = FirebaseMessaging.onMessage.where(_accept).listen(_messages.add);
+      _opened = FirebaseMessaging.onMessageOpenedApp.where(_accept).listen(_opens.add);
+      _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
+        unawaited(registerCurrentDevice());
       });
-      _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-        registerCurrentDevice();
+      _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+        if (state.event == AuthChangeEvent.signedIn) _suspended = false;
+        if (state.session == null || _registeredSession != _sessionId()) {
+          _registeredSession = null;
+        }
+        unawaited(registerCurrentDevice());
       });
 
       _initialized = true;
@@ -74,7 +101,9 @@ class SwlPushNotifications {
       final settings = await FirebaseMessaging.instance.requestPermission(
         alert: true, badge: true, sound: true,
       );
-      return settings.authorizationStatus == AuthorizationStatus.authorized;
+      final granted = settings.authorizationStatus == AuthorizationStatus.authorized;
+      if (granted) _suspended = false;
+      return granted;
     } catch (_) {
       debugPrint('Permiso de notificaciones no disponible.');
       return false;
@@ -83,69 +112,101 @@ class SwlPushNotifications {
 
   Future<RemoteMessage?> initialMessage() async {
     if (!_initialized) return null;
-    return FirebaseMessaging.instance.getInitialMessage();
+    final message = await FirebaseMessaging.instance.getInitialMessage();
+    return message != null && _accept(message) ? message : null;
   }
 
-  /// Registers only the signed-in user's own device in LAB. No FCM token is logged.
-  Future<void> registerDevice(String token) async {
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null || token.isEmpty) return;
+  Future<void> registerCurrentDevice() => _serialize(() async {
+    if (!_initialized || _suspended || defaultTargetPlatform != TargetPlatform.android) return;
+    final session = _sessionId();
+    if (session == null) return;
+    final messaging = FirebaseMessaging.instance;
     try {
-      if (defaultTargetPlatform != TargetPlatform.android) return;
-      final settings = await FirebaseMessaging.instance.getNotificationSettings();
-      if (settings.authorizationStatus != AuthorizationStatus.authorized ||
-          client.auth.currentUser?.id != user.id) return;
-      await client.rpc('swl_v59_notifications', params: {
-        'p_action': 'device', 'p_data': {'token': token},
+      final settings = await messaging.getNotificationSettings();
+      if (_suspended || _sessionId() != session ||
+          settings.authorizationStatus != AuthorizationStatus.authorized) return;
+      final preferences = await SharedPreferences.getInstance();
+      if (preferences.getString(_bindingKey) != session) {
+        _registeredSession = null;
+        _registeredToken = null;
+        await messaging.deleteToken().timeout(const Duration(seconds: 5));
+        if (_suspended || _sessionId() != session) return;
+        if (!await preferences.setString(_bindingKey, session)) return;
+      }
+      if (_suspended || _sessionId() != session) return;
+      final token = await messaging.getToken().timeout(const Duration(seconds: 8));
+      if (token == null || _suspended || _sessionId() != session) return;
+      final result = await Supabase.instance.client.rpc('swl_v59_notifications', params: {
+        'p_action': 'device',
+        'p_data': {'token': token},
       }).timeout(const Duration(seconds: 8));
-      final previous = _registeredToken;
+      if (result is! Map || result['registered'] != true) return;
+      if (_suspended || _sessionId() != session) return;
       _registeredToken = token;
-      if (previous != null && previous != token && client.auth.currentUser?.id == user.id) {
-        await client.rpc('swl_v59_notifications', params: {
-          'p_action': 'revoke_device', 'p_data': {'token': previous},
-        }).timeout(const Duration(seconds: 5));
+      _registeredSession = session;
+      _retry?.cancel();
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        // Force rotation on the next attempt. Do not reassign the remote token.
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.remove(_bindingKey);
       }
+      if (error.code != '42501') _scheduleRetry();
     } catch (_) {
-      debugPrint('No se pudo registrar el dispositivo para notificaciones.');
+      _scheduleRetry();
     }
+  });
+
+  void _scheduleRetry() {
+    if (_suspended || _sessionId() == null) return;
+    _retry?.cancel();
+    _retry = Timer(const Duration(seconds: 30), () {
+      unawaited(registerCurrentDevice());
+    });
   }
 
-  Future<void> registerCurrentDevice() async {
-    if (!_initialized || Supabase.instance.client.auth.currentUser == null) return;
-    try {
-      final settings = await FirebaseMessaging.instance.getNotificationSettings();
-      if (settings.authorizationStatus != AuthorizationStatus.authorized) return;
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token != null) await registerDevice(token);
-    } catch (error) {
-      debugPrint('Token FCM no disponible: $error');
-    }
-  }
-
-  Future<void> unregisterCurrentDevice() async {
-    if (!_initialized) return;
-    try {
-      final token = _registeredToken ?? await FirebaseMessaging.instance.getToken();
+  Future<void> unregisterCurrentDevice() {
+    _suspended = true;
+    _registeredSession = null; // close the receive gate before any network call
+    _retry?.cancel();
+    return _serialize(() async {
+      if (!_initialized) return;
+      final session = _sessionId();
+      final token = _registeredToken;
       _registeredToken = null;
-      if (token != null && Supabase.instance.client.auth.currentUser != null) {
-        await Supabase.instance.client.rpc('swl_v59_notifications', params: {
-          'p_action': 'revoke_device', 'p_data': {'token': token},
-        }).timeout(const Duration(seconds: 5));
-      }
-    } catch (_) {
-      debugPrint('No se pudo revocar el registro de notificaciones.');
-    } finally {
       try {
-        await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 5));
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.remove(_bindingKey);
+        if (token != null && session != null && _sessionId() == session) {
+          await Supabase.instance.client.rpc('swl_v59_notifications', params: {
+            'p_action': 'revoke_device', 'p_data': {'token': token},
+          }).timeout(const Duration(seconds: 5));
+        }
       } catch (_) {
-        debugPrint('No se pudo invalidar el token FCM.');
+        debugPrint('La revocación de sesión no se confirmó.');
+      } finally {
+        try {
+          await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 5));
+        } catch (_) {
+          debugPrint('La siguiente sesión deberá rotar el token antes de registrarse.');
+        }
       }
-    }
+    });
   }
 
   Future<String?> deviceToken() async {
     if (!_initialized) return null;
     return FirebaseMessaging.instance.getToken();
+  }
+}
+
+/// Routing claim only. The server verifies the signed JWT and session row.
+String? swlPushSessionClaim(String jwt) {
+  try {
+    final raw = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(jwt.split('.')[1]))));
+    final claim = (raw as Map)['session_id'];
+    return claim is String && claim.isNotEmpty ? claim : null;
+  } catch (_) {
+    return null;
   }
 }

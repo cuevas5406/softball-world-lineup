@@ -264,6 +264,7 @@ class _AuthTestGateState extends State<AuthTestGate> {
                 TextButton.icon(
                   onPressed: () async {
                     try {
+                      await SwlPushNotifications.instance.unregisterCurrentDevice();
                       await Supabase.instance.client.auth.signOut();
                     } catch (error) {
                       if (!context.mounted) return;

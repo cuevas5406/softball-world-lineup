@@ -44,7 +44,11 @@ Deno.serve(async (request) => {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const url = Deno.env.get("SUPABASE_URL");
   const configuration = Deno.env.get("SWL_FIREBASE_SERVICE_ACCOUNT_JSON");
-  if (!key || !url || !configuration) return new Response(null, {status: 503});
+  const cutover = Deno.env.get("SWL_NOTICE_CUTOVER_UTC");
+  // A cutover fence excludes inbox rows created while the legacy sender still owned delivery.
+  if (!key || !url || !configuration || !cutover || !Number.isFinite(Date.parse(cutover)) ||
+      Date.parse(cutover) > Date.now() ||
+      new URL(url).hostname !== "wgeziptdoabyicufnrfk.supabase.co") return new Response(null, {status: 503});
 
   async function rpc(name: string, params: Record<string, unknown> = {}) {
     const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
@@ -59,21 +63,29 @@ Deno.serve(async (request) => {
     await rpc("swl_v59_notice_tick");
     const account = JSON.parse(configuration);
     const bearer = await accessToken(account);
-    const attempts = await rpc("swl_v59_notice_claim") as Array<{notice: string; token: string; title: string}>;
+    const attempts = await rpc("swl_v59_notice_claim", {p_not_before: cutover}) as Array<{notice: string; token: string; session_id: string}>;
     for (let offset = 0; offset < attempts.length; offset += 5) {
       await Promise.all(attempts.slice(offset, offset + 5).map(async (attempt) => {
         let state = "UNKNOWN";
         let invalid = false;
         try {
+          const allowed = await rpc("swl_v59_notice_authorize", {
+            p_notice: attempt.notice, p_token: attempt.token, p_session: attempt.session_id,
+          });
+          if (allowed !== true) {
+            await rpc("swl_v59_notice_ack", {
+              p_notice: attempt.notice, p_token: attempt.token, p_state: "REJECTED",
+            });
+            return;
+          }
           const response = await fetch(
             `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(account.project_id)}/messages:send`, {
               method: "POST", signal: AbortSignal.timeout(6000),
               headers: {Authorization: `Bearer ${bearer}`, "Content-Type": "application/json"},
               body: JSON.stringify({message: {
                 token: attempt.token,
-                notification: {title: attempt.title, body: "Abre SWL para consultar tus avisos."},
-                data: {screen: "notifications"},
-                android: {ttl: "120s", notification: {tag: attempt.notice}},
+                data: {screen: "notifications", session: attempt.session_id},
+                android: {ttl: "0s"},
               }}),
             });
           state = response.ok ? "SENT" : response.status < 500 ? "REJECTED" : "UNKNOWN";

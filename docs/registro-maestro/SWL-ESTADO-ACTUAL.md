@@ -226,3 +226,7 @@ Validación local de Corrección 07: 301 pruebas Flutter, 88 contratos Python, e
 ### Corrección 07 · Instalación detenida en prevalidación
 
 El 4 de diciembre de 2026 se verificaron el commit autorizado, SHA-256 y PostgreSQL 17.11 de LAB. Se conservaron los 20 partidos, 510 jugadas, 34 peloteros y las huellas de SWL-192233 y SWL-044847. En el ensayo aislado, un aviso de participación siguió reclamable después de retirar al pelotero y un token conservó la cuenta anterior al fallar la revocación. No se abrió una transacción DDL en LAB. El remitente previo y el cron activo se dejan intactos. Ver [prevalidación y auditoría de configuración](../../propuestas_lab/59_v59_notificaciones/AUDITORIA-INSTALACION-LAB.md).
+
+### Corrección 07.1 · Candidata de seguridad
+
+Se actualizó la candidata SQL, Flutter y el remitente para invalidar la participación obsoleta y vincular la entrega a la cuenta y sesión vigentes. Pasaron los ensayos de avisos y motor con triggers en PostgreSQL 17.5 aislado, la simulación FCM y 88 contratos Python. Siguen pendientes la suite Flutter, la concurrencia real entre conexiones y la prueba física Android. El mensaje FCM de datos no se presenta en la bandeja en segundo plano en esta revisión. No hubo cambios en LAB, cron, función activa ni firma. El [paquete 07.1](../../propuestas_lab/59_v59_notificaciones/README.md) contiene las huellas y el procedimiento de transición y reversión.
