@@ -63,7 +63,7 @@ Deno.serve(async (request) => {
     await rpc("swl_v59_notice_tick");
     const account = JSON.parse(configuration);
     const bearer = await accessToken(account);
-    const attempts = await rpc("swl_v59_notice_claim", {p_not_before: cutover}) as Array<{notice: string; token: string; session_id: string}>;
+    const attempts = await rpc("swl_v59_notice_claim", {p_not_before: cutover}) as Array<{notice: string; token: string; session_id: string; account: string}>;
     for (let offset = 0; offset < attempts.length; offset += 5) {
       await Promise.all(attempts.slice(offset, offset + 5).map(async (attempt) => {
         let state = "UNKNOWN";
@@ -84,8 +84,8 @@ Deno.serve(async (request) => {
               headers: {Authorization: `Bearer ${bearer}`, "Content-Type": "application/json"},
               body: JSON.stringify({message: {
                 token: attempt.token,
-                data: {screen: "notifications", session: attempt.session_id},
-                android: {ttl: "0s"},
+                data: {screen: "notifications", session: attempt.session_id, account: attempt.account},
+                android: {ttl: "0s", priority: "HIGH"},
               }}),
             });
           state = response.ok ? "SENT" : response.status < 500 ? "REJECTED" : "UNKNOWN";

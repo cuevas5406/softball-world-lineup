@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,26 @@ class SwlPushNotifications {
   Stream<RemoteMessage> get messages => _messages.stream;
   final _opens = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get opens => _opens.stream;
+  static const _tray = MethodChannel('swl/android_notices');
+  final _trayOpens = StreamController<void>.broadcast();
+  Stream<void> get trayOpens => _trayOpens.stream;
+
+  bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> _clearTray() async {
+    if (_android && await _tray.invokeMethod<bool>('clear') != true) {
+      throw StateError('No se pudo cerrar la bandeja de esta sesión.');
+    }
+  }
+
+  Future<bool> takeTrayOpen() async {
+    if (!_android || _suspended) return false;
+    final tap = await _tray.invokeMapMethod<String, String>('takeOpen');
+    final current = Supabase.instance.client.auth.currentSession;
+    return !_suspended && current != null && !current.isExpired && tap != null &&
+        tap['session'] == _sessionId() && tap['account'] == current.user.id;
+  }
+
   String? _registeredToken;
   String? _registeredSession;
   bool _suspended = false;
@@ -74,6 +95,13 @@ class SwlPushNotifications {
     try {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(swlFirebaseBackgroundHandler);
+      if (_android) {
+        _tray.setMethodCallHandler((call) async {
+          if (call.method == 'noticeAvailable' && await takeTrayOpen()) {
+            _trayOpens.add(null);
+          }
+        });
+      }
       _foreground = FirebaseMessaging.onMessage.where(_accept).listen(_messages.add);
       _opened = FirebaseMessaging.onMessageOpenedApp.where(_accept).listen(_opens.add);
       _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
@@ -82,7 +110,11 @@ class SwlPushNotifications {
       _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedIn) _suspended = false;
         if (state.session == null || _registeredSession != _sessionId()) {
+          final hadBinding = _registeredSession != null;
           _registeredSession = null;
+          if (hadBinding || state.session == null) {
+            unawaited(_clearTray().catchError((Object _) {}));
+          }
         }
         unawaited(registerCurrentDevice());
       });
@@ -127,6 +159,7 @@ class SwlPushNotifications {
           settings.authorizationStatus != AuthorizationStatus.authorized) return;
       final preferences = await SharedPreferences.getInstance();
       if (preferences.getString(_bindingKey) != session) {
+        await _clearTray();
         _registeredSession = null;
         _registeredToken = null;
         await messaging.deleteToken().timeout(const Duration(seconds: 5));
@@ -142,6 +175,16 @@ class SwlPushNotifications {
       }).timeout(const Duration(seconds: 8));
       if (result is! Map || result['registered'] != true) return;
       if (_suspended || _sessionId() != session) return;
+      final current = Supabase.instance.client.auth.currentSession;
+      if (current == null || !_android) return;
+      final bound = await _tray.invokeMethod<bool>('bind', {
+        'session': session, 'account': current.user.id, 'expires': current.expiresAt,
+      });
+      if (bound != true) return;
+      if (_suspended || _sessionId() != session) {
+        await _clearTray();
+        return;
+      }
       _registeredToken = token;
       _registeredSession = session;
       _retry?.cancel();
@@ -165,11 +208,13 @@ class SwlPushNotifications {
     });
   }
 
-  Future<void> unregisterCurrentDevice() {
+  Future<void> unregisterCurrentDevice() async {
     _suspended = true;
     _registeredSession = null; // close the receive gate before any network call
     _retry?.cancel();
+    await _clearTray();
     return _serialize(() async {
+      await _clearTray();
       if (!_initialized) return;
       final session = _sessionId();
       final token = _registeredToken;

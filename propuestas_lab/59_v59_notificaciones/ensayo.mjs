@@ -1,8 +1,26 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-const {PGlite} = await import(pathToFileURL(process.argv[2]).href);
-const db = await PGlite.create();
+const native = process.env.SWL_ISOLATED_PG_URL;
+let db;
+let openConnection;
+if (native) {
+  const url = new URL(native);
+  assert.equal(url.hostname, '127.0.0.1');
+  assert.equal(url.pathname, '/swl_notice_isolated');
+  const {default: pg} = await import(pathToFileURL(process.argv[2]).href);
+  openConnection = async () => {
+    const client = new pg.Client({connectionString: native});
+    await client.connect();
+    return client;
+  };
+  const client = await openConnection();
+  db = {exec: sql => client.query(sql), query: (sql, params) => client.query(sql, params),
+    close: () => client.end()};
+} else {
+  const {PGlite} = await import(pathToFileURL(process.argv[2]).href);
+  db = await PGlite.create();
+}
 const artifact = (name) => readFile(new URL(name, import.meta.url), 'utf8');
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const [manager,rival,player,fan,outsider,home,away,game,challenge,athlete] =
@@ -154,6 +172,45 @@ await db.query("UPDATE swl_v56_challenges SET status='CANCELLED' WHERE id=$1",[c
 assert.equal((await kinds(fan)).filter(kind=>kind==='CANCELLED').length,1);
 await db.query("UPDATE swl_live_games SET status='CANCELLED' WHERE id=$1",[game]);
 assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_inbox WHERE game_id=$1 AND kind='LINEUP' AND invalidated_at IS NULL",[game])).rows[0].n,0);
+if (openConnection) {
+  const left = await openConnection();
+  const right = await openConnection();
+  async function identity(client, account, session) {
+    await client.query('SET ROLE authenticated');
+    await client.query("SELECT set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.session_id',$2,false)",[account,session]);
+  }
+  async function server(client) {
+    await client.query('RESET ROLE');
+    await client.query('SET ROLE service_role');
+  }
+  const contested = 'fixture_concurrent_token_072';
+  try {
+    await as(rival,()=>center('preferences',{push:true}));
+    await identity(left, fan, secondSession);
+    await identity(right, rival, sessions.get(rival));
+    const register = client => client.query("SELECT swl_v59_notifications('device',$1)",[JSON.stringify({token:contested})]);
+    const registrations=await Promise.allSettled([register(left),register(right)]);
+    const winner=registrations.findIndex(entry=>entry.status==='fulfilled');
+    assert.ok(winner>=0);
+    assert.equal(registrations.filter(entry=>entry.status==='fulfilled').length,1);
+    assert.equal(registrations[1-winner].reason.code,'23505');
+    const account=[fan,rival][winner];
+    const session=[secondSession,sessions.get(rival)][winner];
+    const fixture=async key => (await db.query(`INSERT INTO swl_private.v59_notice_inbox
+      (account,event_key,kind,title,body) VALUES($1,$2,'CHALLENGE','Ensayo','Ensayo') RETURNING id`,[account,key])).rows[0].id;
+    const notice=await fixture('concurrency:claim');
+    await Promise.all([server(left),server(right)]);
+    const batches=await Promise.all([left.query('SELECT * FROM swl_v59_notice_claim()'),right.query('SELECT * FROM swl_v59_notice_claim()')]);
+    assert.equal(batches.flatMap(result=>result.rows).filter(row=>row.notice===notice&&row.token===contested).length,1);
+    const authorize=client=>client.query('SELECT swl_v59_notice_authorize($1,$2,$3) ok',[notice,contested,session]);
+    assert.equal((await authorize(left)).rows[0].ok,true);
+    await db.query('DELETE FROM auth.sessions WHERE id=$1',[session]);
+    assert.equal((await authorize(right)).rows[0].ok,false);
+    console.log('SWL_V59_NOTICE_INDEPENDENT_CONNECTIONS_VERIFIED');
+  } finally {
+    await Promise.all([left.end(),right.end()]);
+  }
+}
 await db.exec(await artifact('SWL-V59-Notificaciones-reversion-LAB.sql'));
 assert.equal((await db.query("SELECT to_regprocedure('public.swl_v59_notifications(text,jsonb)') rpc")).rows[0].rpc,null);
 assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_inbox")).rows[0].n>0,true);

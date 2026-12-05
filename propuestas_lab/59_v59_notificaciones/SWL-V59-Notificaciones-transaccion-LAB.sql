@@ -451,7 +451,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  )
 $$;
 
-CREATE FUNCTION public.swl_v59_notice_claim(p_not_before timestamptz DEFAULT NULL) RETURNS TABLE(notice uuid,token text,session_id uuid)
+CREATE FUNCTION public.swl_v59_notice_claim(p_not_before timestamptz DEFAULT NULL) RETURNS TABLE(notice uuid,token text,session_id uuid,account uuid)
 LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
  WITH candidates AS (
    SELECT n.id,d.token,d.account,d.session_id,encode(sha256(convert_to(d.token,'UTF8')),'hex') AS digest
@@ -467,7 +467,7 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
      SELECT c.id,c.digest,c.account,c.session_id FROM candidates c
      ON CONFLICT DO NOTHING RETURNING notice,token_hash,swl_private.v59_notice_delivery.session_id
  )
- SELECT c.notice,d.token,c.session_id FROM claimed c
+ SELECT c.notice,d.token,c.session_id,d.account FROM claimed c
  JOIN candidates d ON d.id=c.notice AND d.digest=c.token_hash AND d.session_id=c.session_id
 $$;
 

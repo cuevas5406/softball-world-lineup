@@ -26,14 +26,15 @@ globalThis.fetch = async (url, params) => {
     assert.equal(JSON.parse(params.body).p_not_before,config.SWL_NOTICE_CUTOVER_UTC);
     if (claimed) return Response.json([]);
     claimed=true;
-    return Response.json([{notice:'id-1',token:'device-1',session_id:'session-1'},
-      {notice:'id-2',token:'device-2',session_id:'session-2'},
-      {notice:'id-3',token:'device-3',session_id:'revoked'}]);
+    return Response.json([{notice:'id-1',token:'device-1',session_id:'session-1',account:'account-1'},
+      {notice:'id-2',token:'device-2',session_id:'session-2',account:'account-2'},
+      {notice:'id-3',token:'device-3',session_id:'revoked',account:'account-3'}]);
   }
   if (url.endsWith('/swl_v59_notice_authorize')) return Response.json(JSON.parse(params.body).p_session !== 'revoked');
   if (url.endsWith(':send')) {
     const {message}=JSON.parse(params.body);
     assert.equal(message.data.screen,'notifications');
+    assert.equal(message.data.account,message.token==='device-1'?'account-1':'account-2');
     assert.ok(!('notification' in message));
     assert.equal(message.android.ttl,'0s');
     assert.equal(message.data.session,message.token==='device-1'?'session-1':'session-2');

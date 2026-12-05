@@ -1474,6 +1474,9 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     _pushSubscription = SwlPushNotifications.instance.messages.listen((_) {
       if (mounted) unawaited(_refreshNotices());
     });
+    _trayOpenSubscription = SwlPushNotifications.instance.trayOpens.listen((_) {
+      if (mounted) unawaited(_openNotices());
+    });
     _pushOpenSubscription = SwlPushNotifications.instance.opens.listen((message) {
       if (mounted && message.data['screen'] == 'notifications') unawaited(_openNotices());
     });
@@ -1484,7 +1487,8 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       try {
         await push.initialize().timeout(const Duration(seconds: 10));
         final initial = await push.initialMessage().timeout(const Duration(seconds: 5));
-        if (mounted && initial?.data['screen'] == 'notifications') {
+        final fromTray = await push.takeTrayOpen();
+        if (mounted && (fromTray || initial?.data['screen'] == 'notifications')) {
           await _openNotices();
         }
         if (mounted) unawaited(push.registerCurrentDevice());
@@ -1497,6 +1501,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
   int _unreadNotices = 0;
   Timer? _noticeTimer;
   StreamSubscription<dynamic>? _pushOpenSubscription;
+  StreamSubscription<void>? _trayOpenSubscription;
   bool _noticesOpen = false;
 
   Future<void> _refreshNotices() async {
@@ -1552,6 +1557,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
   void dispose() {
     _pushSubscription?.cancel();
     _pushOpenSubscription?.cancel();
+    _trayOpenSubscription?.cancel();
     _noticeTimer?.cancel();
     super.dispose();
   }

@@ -1,0 +1,36 @@
+name: SWL V5.9 - Notificaciones PostgreSQL aislado
+on:
+  workflow_dispatch:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-notices-concurrency.yml'
+      - 'propuestas_lab/59_v59_notificaciones/**'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: swl_notice_isolated
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: PostgreSQL 17.11 con conexiones independientes
+        env:
+          SWL_ISOLATED_PG_URL: postgresql://postgres:local-fixture-only@127.0.0.1:5432/swl_notice_isolated
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/swl" pg@8.16.3
+          node propuestas_lab/59_v59_notificaciones/ensayo.mjs "$RUNNER_TEMP/swl/node_modules/pg/lib/index.js"
+      - name: Simulación FCM
+        run: node propuestas_lab/59_v59_notificaciones/worker/ensayo.mjs

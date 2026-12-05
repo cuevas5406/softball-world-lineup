@@ -1,6 +1,6 @@
 # V5.9 · Corrección 07 · Notificaciones deportivas
 
-Candidata exclusiva para LAB `wgeziptdoabyicufnrfk`. La [transacción propuesta](SWL-V59-Notificaciones-transaccion-LAB.sql) tiene SHA-256 `a1b27de50f3dc08beab2870bfe00b156d3c326e5b050f7149d3b358f8dd3b02f`. La [reversión](SWL-V59-Notificaciones-reversion-LAB.sql) tiene SHA-256 `c99370b804d58641e4f33d4b6d070b41e200e341c4f3466966a6d8dcb9d874cd`. Cada operación requiere autorización independiente.
+Candidata exclusiva para LAB `wgeziptdoabyicufnrfk`. La [transacción propuesta](SWL-V59-Notificaciones-transaccion-LAB.sql) tiene SHA-256 `571a48e9c82a4f2710aa33b5e699efddc3b48ec489c252b5381bd825b980ecbe`. La [reversión](SWL-V59-Notificaciones-reversion-LAB.sql) tiene SHA-256 `c99370b804d58641e4f33d4b6d070b41e200e341c4f3466966a6d8dcb9d874cd`. Cada operación requiere autorización independiente.
 
 ## Aplicación y destinatarios
 
@@ -14,7 +14,7 @@ Candidata exclusiva para LAB `wgeziptdoabyicufnrfk`. La [transacción propuesta]
 
 El centro requiere instalar la transacción. Para que los recordatorios aparezcan puntualmente, un servicio autorizado debe invocar `swl_v59_notice_tick()` periódicamente. El [worker de Edge Function](worker/index.ts) lo hace y entrega avisos por FCM HTTP v1. Una vez autorizado, desplegarlo solo en LAB y programar una llamada POST cada minuto con el secreto del worker. Verificar que la cola anterior de SWL carezca de un remitente activo antes de habilitar el nuevo, para evitar duplicidad entre sistemas.
 
-Confirmar que Firebase Android de LAB corresponde a la APK consolidada y que FCM HTTP v1 está habilitado en ese proyecto. Configurar como secretos del servidor `SWL_FIREBASE_SERVICE_ACCOUNT_JSON` y `SWL_NOTICE_WORKER_SECRET`. El entorno Supabase aporta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. El programador debe custodiar el secreto y no registrar cabeceras ni tokens. El remitente emite señales FCM de datos sin texto visible, con TTL cero y sesión destinataria. Flutter valida la sesión local antes de reaccionar. Esta candidata todavía no presenta avisos en la bandeja de Android en segundo plano.
+Confirmar que Firebase Android de LAB corresponde a la APK consolidada y que FCM HTTP v1 está habilitado en ese proyecto. Configurar como secretos del servidor `SWL_FIREBASE_SERVICE_ACCOUNT_JSON` y `SWL_NOTICE_WORKER_SECRET`. El entorno Supabase aporta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. El programador debe custodiar el secreto y no registrar cabeceras ni tokens. El remitente emite señales FCM de datos sin texto visible, con TTL cero y sesión destinataria. Flutter valida la sesión local antes de reaccionar. La revisión 07.2 añade la presentación nativa protegida por cuenta, sesión y vencimiento.
 
 El worker evita reintentar un envío de resultado incierto. Esto prioriza evitar duplicados y puede dejar un push sin entregar si se interrumpe el envío. El aviso ya registrado permanece en el centro. Los favoritos locales se importan desde la experiencia Fanático al abrirla por primera vez tras habilitar el backend. Las modificaciones posteriores intentan sincronizar el nuevo estado.
 
@@ -36,3 +36,11 @@ La revisión invalida avisos de alineación retirados o cancelados, conserva el 
 4. Para revertir el corte, pausar el cron, esperar el cese de envíos, conservar ambas colas y conciliar avisos pendientes antes de restaurar la versión anterior del remitente y reactivar un solo cron. Si corresponde, aplicar por separado el SQL de reversión.
 
 La validación de esta candidata incluye `ensayo.mjs`, `ensayo-motor.mjs` (triggers instalados sobre el fixture deportivo con RPC versionadas) y el remitente simulado. La regresión en dos conexiones PostgreSQL, la suite Flutter de este cambio y la validación física Android quedan pendientes. La bandeja en segundo plano requiere una presentación que compruebe la sesión activa antes de mostrar el aviso.
+
+## 07.2 · Presentación Android y pruebas aisladas
+
+El receptor Android acepta mensajes de datos de FCM mediante el permiso de Google Play Services. Compara cuenta, sesión y vencimiento con la vinculación local que Flutter activa después del registro confirmado. Presenta solamente un aviso genérico, usa el logo oficial existente como icono grande y un dibujo monocromático como icono pequeño. Android controla sonido y vibración desde el canal **Avisos deportivos SWL**. Al pulsar, la actividad y Flutter vuelven a comprobar la sesión antes de abrir el centro. El cierre de sesión limpia la bandeja local antes de solicitar la revocación remota.
+
+FCM usa prioridad alta y TTL cero para reducir señales tardías. Una entrega ya aceptada por el servicio externo no se puede retirar desde el remitente. La última comprobación de agenda y sesión ocurre antes de entregarla a FCM y el receptor vuelve a validar identidad local. Android requiere abrir la aplicación de nuevo tras detenerla forzosamente desde Ajustes. Estado cerrado normal, ahorro de batería, permisos, vibración y cambio de cuenta requieren pruebas físicas. El token o la vinculación vencidos impiden mostrar el aviso hasta restablecer el registro.
+
+El workflow PostgreSQL aislado usa dos clientes independientes sobre una instancia desechable y comprueba conflicto de registro, reclamación concurrente y revocación entre reclamo y autorización. El ensayo de participación, cancelación y reincorporación comprueba los cambios de estado secuencialmente en la misma instancia. Se conserva el procedimiento de transición 07.1 con un solo cron y el mismo remitente. No ejecutar en LAB sin autorización que identifique el nuevo commit y SHA-256.
