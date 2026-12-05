@@ -222,9 +222,9 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           _matches = teams.take(20).toList();
           _searching = false;
         });
-      } catch (e) {
+      } catch (_) {
         if (mounted && searchGeneration == _searchGeneration) {
-          setState(() { _searching = false; _error = 'Error buscando equipos: $e'; });
+          setState(() { _searching = false; _error = 'No se pudo buscar equipos. Inténtalo de nuevo.'; });
         }
       }
     });
@@ -263,8 +263,8 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       await _refreshGame(afterCurrent: true);
       if (_myTeamId(game) != null) await _loadSavedLineups();
       await _loadNames();
-    } catch (e) {
-      if (mounted) setState(() => _error = 'No se pudo completar la operación: $e');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo completar la operación. Inténtalo de nuevo.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1042,10 +1042,10 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         actions: [TextButton(onPressed: () => Navigator.pop(ctx),
           child: const Text('CERRAR'))],
       ));
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('No se pudo consultar el roster: $e')));
+        content: Text('No se pudo consultar el roster. Inténtalo de nuevo.')));
     }
   }
 
@@ -1278,7 +1278,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
                         ? 'La alineación cambió en otro dispositivo. Actualízala antes de guardar.'
                         : e.toString().contains('LINEUP_REVISION')
                   ? 'La alineación cambió en otro dispositivo. Actualízala antes de guardar.'
-                  : (_eligibilityMessage(e) ?? 'No se pudo confirmar la alineación: $e'))));
+                  : (_eligibilityMessage(e) ?? 'No se pudo confirmar la alineación. Revisa los cambios e inténtalo de nuevo.'))));
     } finally {
       if (mounted) setState(() => _savingLineup = false);
     }
@@ -1436,7 +1436,17 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         );
       } on StateError catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sustitución inválida: ${e.message}')));
+          SnackBar(content: Text(switch (e.message) {
+            'STALE_LINEUP_REVISION' || 'REVISION_REQUIRED' =>
+              'Actualiza la alineación antes de hacer el cambio.',
+            'INCOMING_PLAYER_NOT_ON_ACTIVE_ROSTER' =>
+              'El pelotero entrante debe estar activo en el roster.',
+            'INCOMING_PLAYER_ALREADY_IN_LINEUP' =>
+              'El pelotero entrante ya está en la alineación.',
+            'REENTRY_REQUIRES_EXPLICIT_RULE' =>
+              'Este cambio requiere una regla de reingreso habilitada.',
+            _ => 'Revisa el turno y los peloteros elegidos para la sustitución.',
+          })));
         return;
       }
       final version = (game['version'] as num?)?.toInt();
@@ -1486,7 +1496,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       if (!mounted || _game?['id']?.toString() != gameId) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_eligibilityMessage(e) ?? 'No se pudo verificar la sustitución. '
-            'Actualiza el partido y revisa la alineación antes de reintentar: $e')));
+            'Actualiza el partido y revisa la alineación antes de reintentar.')));
     } finally {
       if (mounted && _game?['id']?.toString() == gameId) {
         setState(() => _substitutionPending = false);

@@ -365,12 +365,16 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
       if (!mounted) return;
       setState(() {
         _createdTeamId = result.toString();
-        _notice = 'Solicitud completada. Equipo creado con ID: $_createdTeamId. Los permisos se verifican por separado.';
+        _notice = 'Equipo creado. Los permisos deportivos se verifican por separado.';
       });
       _reload();
     } on PostgrestException catch (e) {
       if (!mounted) return;
-      setState(() => _notice = 'Supabase rechazó la creación: ${e.message} (código: ${e.code ?? "sin código"}).');
+      setState(() => _notice = switch (e.code) {
+        '42501' => 'Esta cuenta no tiene permiso para crear un equipo.',
+        '23505' => 'Ya existe un equipo con estos datos.',
+        _ => 'No se pudo crear el equipo. Inténtalo de nuevo.',
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _notice = 'No se pudo confirmar la creación. Consulta tus equipos antes de volver a intentarlo.');
@@ -395,9 +399,9 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Equipos — Supabase LAB', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.amber)),
+            const Text('Equipos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.amber)),
             const SizedBox(height: 8),
-            const Text('Crea un equipo mediante la función segura swl_create_team. Crear un equipo no te convierte en mánager deportivo.'),
+            const Text('Los permisos de mánager se administran por separado.'),
             const SizedBox(height: 12),
             TextField(controller: _nameController, maxLength: 100, decoration: const InputDecoration(labelText: 'Nombre del equipo')),
             TextField(controller: _provinceController, maxLength: 100, decoration: const InputDecoration(labelText: 'Provincia o municipio')),
@@ -405,7 +409,7 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
             FilledButton.icon(
               onPressed: _creating ? null : _createTeam,
               icon: _creating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_circle_outline),
-              label: Text(_creating ? 'Creando equipo...' : 'Crear equipo en LAB'),
+              label: Text(_creating ? 'Creando equipo...' : 'Crear equipo'),
             ),
             if (_notice != null) ...[
               const SizedBox(height: 10),
@@ -1203,7 +1207,7 @@ class _FullTeamRegistrationSheetState extends State<FullTeamRegistrationSheet> {
 
         if (!mounted) return;
         if (response.session == null) {
-          _showMessage('Cuenta creada. Confirma el correo desde este teléfono para regresar a la aplicación. Si el enlace no abre la app, revisa Redirect URLs de Supabase LAB.');
+          _showMessage('Cuenta creada. Confirma el correo desde este teléfono para regresar a la aplicación. Si el enlace no abre la aplicación, vuelve a SWL después de confirmar el correo.');
         } else {
           _showMessage('Cuenta creada y autenticada. El perfil de la aplicación aún debe configurarse.');
         }
@@ -1217,9 +1221,16 @@ class _FullTeamRegistrationSheetState extends State<FullTeamRegistrationSheet> {
         // a construir el árbol por el propio listener de autenticación.
       }
     } on AuthException catch (e) {
-      _showMessage(e.message, error: true);
-    } on PostgrestException catch (e) {
-      _showMessage('Error de datos: ${e.message}', error: true);
+      _showMessage(switch (e.code) {
+        'invalid_credentials' => 'Revisa el correo y la contraseña.',
+        'email_not_confirmed' => 'Confirma tu correo para iniciar sesión.',
+        'weak_password' => 'Elige una contraseña más segura.',
+        'over_request_rate_limit' || 'over_email_send_rate_limit' =>
+          'Espera un momento antes de volver a intentarlo.',
+        _ => 'No se pudo completar el acceso. Inténtalo de nuevo.',
+      }, error: true);
+    } on PostgrestException {
+      _showMessage('No se pudieron consultar los datos de la cuenta.', error: true);
     } catch (e) {
       _showMessage('No se pudo completar la operación. Comprueba tu conexión e inténtalo de nuevo.', error: true);
       debugPrint('Error de autenticación: $e');
