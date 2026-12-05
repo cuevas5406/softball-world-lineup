@@ -37,7 +37,7 @@ jobs:
           SWL_EXPORT_SAMPLE_DIR: ${{ github.workspace }}/muestras-exportacion
         run: |
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
-          flutter test --no-pub --reporter expanded --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true
+          flutter test --no-pub --reporter expanded --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
           flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
           python3 -m unittest discover -s test -p 'test_*.py'
       - name: Compilar bundle interno sin firma
@@ -135,25 +135,21 @@ jobs:
             exit 1
           fi
           export SWL_LAB_SIGNING_CERT_SHA256="$expected"
-          original=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' entrega/certificado-lab-v58.txt | sort -u)
-          if [[ "$original" != "$expected" ]]; then
-            # Only prepare an emulator fixture when the original certificate differs.
-            "$apksigner" sign --ks "$SWL_LAB_SIGNING_STORE" \
-              --ks-key-alias "$SWL_LAB_SIGNING_KEY_ALIAS" \
-              --ks-pass env:SWL_LAB_SIGNING_STORE_PASSWORD \
-              --key-pass env:SWL_LAB_SIGNING_KEY_PASSWORD \
-              --out previous/compatible.apk previous/app-release.apk
-            bash scripts/swl_verify_lab_signature.sh previous/compatible.apk "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner"
-          fi
           chmod +x android/gradlew
-          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=3 \
+          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=4 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
-            --dart-define=SWL_V59_FIELDING_ENABLED=true
+            --dart-define=SWL_V59_FIELDING_ENABLED=true \
+            --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
           mkdir -p startup-evidence
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
             "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" > startup-evidence/lab-signing-sha256.txt
+      - name: Descargar APK original de V5.9 LAB
+        if: steps.lab_signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47165467380 --name SWL-V59-LAB-APK --dir previous-v59
       - name: Preparar prueba de arranque Android
         if: steps.lab_signing.outputs.ready == 'true'
         run: |
@@ -166,6 +162,15 @@ jobs:
           mkdir -p startup-evidence
           python3 scripts/swl_compare_apks.py previous/app-release.apk \
             build/app/outputs/flutter-apk/app-release.apk | tee startup-evidence/comparacion-apk.json
+          python3 scripts/swl_compare_apks.py previous-v59/app-release.apk \
+            build/app/outputs/flutter-apk/app-release.apk | tee startup-evidence/comparacion-apk-v59.json
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          sha256sum "$apk" | tee startup-evidence/apk-sha256.txt
+          stat -c %s "$apk" | tee startup-evidence/apk-bytes.txt
+          analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
+          package=$("$analyzer" manifest application-id "$apk")
+          test "$package" = 'com.softballworld.lineup.softball_world_lineup'
+          printf '%s\n' "$package" > startup-evidence/package.txt
       - name: Arranque limpio y actualización en Android
         if: steps.lab_signing.outputs.ready == 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -174,7 +179,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/swl_android_startup.sh verify-persistent previous/app-release.apk startup-evidence build/app/outputs/flutter-apk/app-release.apk previous/compatible.apk
+          script: bash scripts/swl_android_startup.sh verify-persistent previous-v59/app-release.apk startup-evidence build/app/outputs/flutter-apk/app-release.apk
       - name: Guardar Logcat y capturas de arranque
         if: always() && steps.lab_signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
