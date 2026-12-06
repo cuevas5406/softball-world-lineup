@@ -165,11 +165,13 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButton<int>).last);
+    await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PO 2').last);
+    await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, 'Asistencia').first);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Asistencia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('diamond-ss')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Registrar créditos'));
     await tester.pumpAndSettle();

@@ -18,7 +18,7 @@ void main() {
     ))));
     await tester.tap(find.text('Error defensivo'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Error'));
+    await tester.tap(find.byKey(const ValueKey('diamond-fielder')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Registrar créditos'));
     await tester.pumpAndSettle();

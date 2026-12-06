@@ -41,86 +41,191 @@ class _FieldingCapture extends StatefulWidget {
   State<_FieldingCapture> createState() => _FieldingCaptureState();
 }
 
+enum _Credit { putout, assist, error }
+
 class _FieldingCaptureState extends State<_FieldingCapture> {
-  final _putouts = <String, int>{};
-  final _assists = <String>{};
-  String? _errorFielder;
+  final _selection = <(SwlActiveFielder, _Credit)>[];
+  _Credit? _mode;
+
+  static const _positions = <String, Offset>{
+    'P': Offset(.50, .59), 'C': Offset(.50, .89),
+    '1B': Offset(.78, .64), '2B': Offset(.64, .47),
+    'SS': Offset(.36, .47), '3B': Offset(.22, .64),
+    'LF': Offset(.20, .27), 'CF': Offset(.50, .16),
+    'RF': Offset(.80, .27), 'SF': Offset(.50, .33),
+  };
+  static const _numbers = {
+    'P': 1, 'C': 2, '1B': 3, '2B': 4, '3B': 5, 'SS': 6,
+    'LF': 7, 'CF': 8, 'RF': 9, 'SF': 10,
+  };
+
+  int get _outs => _selection.where((e) => e.$2 == _Credit.putout).length;
+
+  void _select(SwlActiveFielder player, _Credit mode) {
+    if (mode == _Credit.putout && _outs == widget.outs) return;
+    if (mode == _Credit.assist && _selection.contains((player, mode))) return;
+    setState(() {
+      if (mode == _Credit.error && _selection.any((e) => e.$2 == mode)) return;
+      _selection.add((player, mode));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final total = _putouts.values.fold(0, (sum, value) => sum + value);
-    final result = [
+    final modes = [
+      if (widget.outs > 0) ...[_Credit.putout, _Credit.assist],
+      if (widget.canChargeError) _Credit.error,
+    ];
+    final mode = _mode ?? modes.firstOrNull;
+    final fielders = widget.fielders.where((p) => _positions.containsKey(p.position));
+    final credits = [
       for (final player in widget.fielders)
-        if ((_putouts[player.id] ?? 0) > 0 ||
-            _assists.contains(player.id) || player.id == _errorFielder)
+        if (_selection.any((e) => e.$1.id == player.id))
           <String, dynamic>{
             'player_id': player.id,
             'position': player.position,
-            'putouts': _putouts[player.id] ?? 0,
-            'assist': _assists.contains(player.id),
-            'errors': player.id == _errorFielder ? 1 : 0,
+            'putouts': _selection.where((e) => e.$1.id == player.id && e.$2 == _Credit.putout).length,
+            'assist': _selection.contains((player, _Credit.assist)),
+            'errors': _selection.contains((player, _Credit.error)) ? 1 : 0,
           },
     ];
-    final errorFielder = widget.errorFielderId ?? _errorFielder;
-    final assistConflict = _assists.contains(errorFielder) &&
-        (_putouts[errorFielder] ?? 0) == 0;
+    final conflict = credits.any((row) =>
+        (row['player_id'] == widget.errorFielderId || row['errors'] == 1) &&
+        row['assist'] == true && row['putouts'] == 0);
+    String label(_Credit mode) => switch (mode) {
+      _Credit.putout => 'Out (PO)',
+      _Credit.assist => 'Asistencia',
+      _Credit.error => 'Error',
+    };
     return AlertDialog(
       title: const Text('Créditos de defensa'),
       scrollable: true,
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Acredita a los defensores identificados o continúa solo con la jugada.'),
-        if (assistConflict)
-          const Text('El responsable del error requiere un PO para acreditar también una asistencia.'),
-        if (total > widget.outs)
-          const Text('Hay más outs acreditados que outs de la jugada.'),
-        for (final player in widget.fielders)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(swlFielderLabel(player)),
-            subtitle: Wrap(spacing: 4, children: [
-              if (widget.outs > 0) DropdownButton<int>(
-                value: _putouts[player.id] ?? 0,
-                items: [
-                  for (var value = 0; value <= widget.outs; value++)
-                    DropdownMenuItem(value: value, child: Text('PO $value')),
-                ],
-                onChanged: (value) => setState(() => _putouts[player.id] = value ?? 0),
-              ),
-              if (widget.outs > 0)
-                FilterChip(
-                  label: const Text('Asistencia'),
-                  selected: _assists.contains(player.id),
-                  onSelected: (selected) => setState(() {
-                    if (selected) {
-                      _assists.add(player.id);
-                    } else {
-                      _assists.remove(player.id);
-                    }
-                  }),
-                ),
-              if (widget.canChargeError)
-                FilterChip(
-                  label: const Text('Error'),
-                  selected: _errorFielder == player.id,
-                  onSelected: (selected) => setState(() {
-                    _errorFielder = selected ? player.id : null;
-                  }),
-                ),
+      content: SizedBox(
+        width: 510,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Elige el crédito y toca al defensor en el terreno.'),
+          if (modes.length > 1)
+            Wrap(spacing: 6, children: [
+              for (final option in modes)
+                ChoiceChip(label: Text(label(option)), selected: mode == option,
+                  onSelected: (_) => setState(() => _mode = option)),
             ]),
+          AspectRatio(
+            aspectRatio: 1.04,
+            child: LayoutBuilder(builder: (context, constraints) => Stack(children: [
+              Positioned.fill(child: CustomPaint(painter: _DiamondPainter([
+                for (final (player, _) in _selection)
+                  if (_positions[player.position] case final point?) point,
+              ]))),
+              for (final player in fielders)
+                Positioned(
+                  left: constraints.maxWidth * (_positions[player.position]!.dx - .12),
+                  top: constraints.maxHeight * _positions[player.position]!.dy - 22,
+                  width: constraints.maxWidth * .24,
+                  child: Builder(builder: (context) {
+                    final picked = [
+                      for (final (index, entry) in _selection.indexed)
+                        if (entry.$1.id == player.id) index + 1,
+                    ];
+                    return Semantics(
+                      button: true,
+                      label: swlFielderLabel(player),
+                      child: InkWell(
+                        key: ValueKey('diamond-${player.id}'),
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: mode == null ? null : () => _select(player, mode),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            color: picked.isEmpty ? const Color(0xee142f25) : Colors.amber,
+                            border: Border.all(color: Colors.white70),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text('${player.position} · #${player.jersey}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10, color: picked.isEmpty ? Colors.white : Colors.black)),
+                            Text(player.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10, color: picked.isEmpty ? Colors.white : Colors.black)),
+                            if (picked.isNotEmpty)
+                              Text(picked.join('·'), style: const TextStyle(fontSize: 9, color: Colors.black)),
+                          ]),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+            ])),
           ),
-      ]),
+          if (_selection.isNotEmpty)
+            Text(_selection.map((entry) =>
+              '${_numbers[entry.$1.position]} ${label(entry.$2)}').join(' → ')),
+          if (widget.outs > 0) Text('Outs acreditados: $_outs/${widget.outs}'),
+          if (conflict)
+            const Text('El responsable del error requiere un PO para acreditar también una asistencia.'),
+        ]),
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Volver')),
-        TextButton(
-          onPressed: () => Navigator.pop(context, <Map<String, dynamic>>[]),
-          child: const Text('Solo jugada'),
+        IconButton(
+          tooltip: 'Deshacer última selección',
+          onPressed: _selection.isEmpty ? null : () => setState(_selection.removeLast),
+          icon: const Icon(Icons.undo),
         ),
         FilledButton(
-          onPressed: result.isEmpty || total > widget.outs || assistConflict
-              ? null : () => Navigator.pop(context, result),
-          child: const Text('Registrar créditos'),
+          onPressed: conflict ? null : () => Navigator.pop(context, credits),
+          child: Text(credits.isEmpty ? 'Solo jugada' : 'Registrar créditos'),
         ),
       ],
     );
   }
+}
+
+class _DiamondPainter extends CustomPainter {
+  const _DiamondPainter(this.sequence);
+  final List<Offset> sequence;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset point(double x, double y) => Offset(x * size.width, y * size.height);
+    final surface = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14));
+    canvas.save();
+    canvas.clipRRect(surface);
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xff174630));
+    for (var i = 0; i < 8; i += 2) {
+      canvas.drawRect(Rect.fromLTWH(0, size.height * i / 8, size.width, size.height / 8),
+        Paint()..color = const Color(0xff1d5538));
+    }
+    final home = point(.50, .80);
+    final first = point(.73, .58);
+    final second = point(.50, .38);
+    final third = point(.27, .58);
+    final dirt = Path()..moveTo(home.dx, home.dy)
+      ..lineTo(first.dx, first.dy)..lineTo(second.dx, second.dy)
+      ..lineTo(third.dx, third.dy)..close();
+    canvas.drawPath(dirt, Paint()..color = const Color(0xffb7774e));
+    canvas.drawCircle(point(.50, .59), size.width * .048, Paint()..color = const Color(0xffd29861));
+    final chalk = Paint()..color = Colors.white70..strokeWidth = 1.5;
+    canvas.drawLine(home, point(.97, .34), chalk);
+    canvas.drawLine(home, point(.03, .34), chalk);
+    for (final base in [home, first, second, third]) {
+      canvas.save();
+      canvas.translate(base.dx, base.dy);
+      canvas.rotate(.785398);
+      canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: 10, height: 10),
+        Paint()..color = Colors.white);
+      canvas.restore();
+    }
+    final passes = Paint()..color = Colors.amberAccent..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    for (var i = 1; i < sequence.length; i++) {
+      canvas.drawLine(point(sequence[i-1].dx, sequence[i-1].dy),
+        point(sequence[i].dx, sequence[i].dy), passes);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DiamondPainter oldDelegate) => true;
 }

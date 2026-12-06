@@ -448,7 +448,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     required List<String> labels,
     bool header = false,
   }) {
-    final widths = [for (final label in labels) label == 'Participación' ? 104.0 : 44.0];
+    final hasTurn = labels.firstOrNull == 'Turno';
+    final visibleLabels = hasTurn ? labels.skip(1) : labels;
+    final visibleValues = hasTurn ? values.skip(1).toList() : values;
+    final widths = [for (final label in visibleLabels)
+      label == 'Participación' ? 104.0 : label == 'Rol' ? 80.0 : 44.0];
     final tableWidth = widths.fold(0.0, (sum, width) => sum + width);
     final style = header
         ? const TextStyle(
@@ -463,6 +467,9 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         height: header ? 31 : 27,
         child: Row(
           children: [
+            if (hasTurn)
+              SizedBox(width: 44, child: Text(values.first,
+                textAlign: TextAlign.center, style: style)),
             Expanded(
               flex: MediaQuery.sizeOf(context).width >= 600 ? 1 : 2,
               child: Padding(
@@ -510,7 +517,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                             bottom: 0,
                             child: Row(
                               children: [
-                                for (final (index, value) in values.indexed)
+                                for (final (index, value) in visibleValues.indexed)
                                   SizedBox(
                                     width: widths[index],
                                     child: Center(
@@ -564,6 +571,10 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         );
       }
     }
+    final firstChange = changes.where((row) => row['old_pitcher_id'] is String).toList()
+      ..sort((a, b) => swlStat(a['version']).compareTo(swlStat(b['version'])));
+    final starter = firstChange.firstOrNull?['old_pitcher_id'] ??
+        (changes.isEmpty ? lineup['pitcher_id'] : null);
     final orderedPitchers = pitchers.toList()
       ..sort(
         (a, b) => (firstAppearance[a] ?? 0x7fffffff).compareTo(
@@ -609,14 +620,15 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       ),
       (
         title: 'Pitcheo',
-        labels: SwlGameBoxData.pitchingLabels,
+        labels: const ['Rol', ...SwlGameBoxData.pitchingLabels],
         rows: [
           for (final id in orderedPitchers)
             (
               _name(id),
-              stats.pitchingLine(team, pitcher: id, runsAllowed: runsAllowed),
+              [starter == null ? '—' : id == starter ? 'Abridor' : 'Relevista',
+                ...stats.pitchingLine(team, pitcher: id, runsAllowed: runsAllowed)],
             ),
-          ('Total', stats.pitchingLine(team, runsAllowed: runsAllowed)),
+          ('Total', ['—', ...stats.pitchingLine(team, runsAllowed: runsAllowed)]),
         ],
       ),
       if (fielding != null)

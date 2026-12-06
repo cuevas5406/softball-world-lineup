@@ -82,6 +82,26 @@ with base.connect() as conn:
     assert conn.execute("SELECT name FROM public.swl_v59_fan_team_search('no coincide')").fetchall() == []
     conn.execute((proposal / "reversion.sql").read_text(), prepare=False)
     print("OK PF-16: nombre numérico, coincidencia exacta, acentos y reversión")
+    publication = parent / "63_pf_visibilidad"
+    conn.execute((publication / "instalacion.sql").read_text(), prepare=False)
+    player = "30000000-0000-0000-0000-000000000003"
+    home = "10000000-0000-0000-0000-000000000001"
+    conn.execute("""INSERT INTO public.rosters(team_id,player_id)
+      SELECT %s,%s WHERE NOT EXISTS(SELECT FROM public.rosters WHERE team_id=%s AND player_id=%s)""",
+      (home, player, home, player))
+    conn.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (base.manager,))
+    call = "SELECT public.swl_pf_publication(%s,%s,%s,%s,%s,'AUT-ABCDEFGH')"
+    assert conn.execute(call, ("status", player, home, False, False)).fetchone()[0] == "pending"
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players(p_player_id=>%s)", (player,)).fetchone()[0] == 0
+    conn.execute("SET ROLE authenticated")
+    assert conn.execute(call, ("authorize", player, home, True, True)).fetchone()[0] == "public"
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players(p_player_id=>%s)", (player,)).fetchone()[0] == 1
+    assert conn.execute(call, ("withdraw", player, home, False, False)).fetchone()[0] == "withdrawn"
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players(p_player_id=>%s)", (player,)).fetchone()[0] == 0
+    conn.execute("RESET ROLE")
+    conn.execute((publication / "reversion.sql").read_text(), prepare=False)
+    assert conn.execute("SELECT count(*) FROM swl_private.pf_publication_audit").fetchone()[0] == 2
+    print("OK PF-11: autorización desde roster, proyección y retiro sin borrar auditoría")
     conn.execute((folder / "SWL-V59-fanatico-reversion-LAB.sql").read_text(), prepare=False)
     assert conn.execute("""
       SELECT to_regprocedure('public.swl_v59_fan_game(uuid)') IS NULL

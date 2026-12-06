@@ -304,8 +304,14 @@ class SwlOfficialBoxScore {
             (
               title: report.title,
               rows: [
-                ['Pelotero', ...report.labels],
-                for (final (name, values) in report.rows) [_shirtFirst(name), ...values],
+                if (report.labels.firstOrNull == 'Turno') ...[
+                  ['Turno', 'Pelotero', ...report.labels.skip(1)],
+                  for (final (name, values) in report.rows)
+                    [values.first, _shirtFirst(name), ...values.skip(1)],
+                ] else ...[
+                  ['Pelotero', ...report.labels],
+                  for (final (name, values) in report.rows) [_shirtFirst(name), ...values],
+                ],
               ],
             ),
       ];
@@ -377,17 +383,18 @@ class SwlOfficialBoxScore {
         while (index < rows.length) {
           // Heading and labels consume two row units. Keep at least two data
           // rows together when the table would otherwise strand its total.
-          final firstCost = _rowUnits(rows[index]);
-          final nextCost = index + 1 < rows.length ? _rowUnits(rows[index + 1]) : 0;
+          final nameColumn = rows.first.first == 'Turno' ? 1 : 0;
+          final firstCost = _rowUnits(rows[index], nameColumn);
+          final nextCost = index + 1 < rows.length ? _rowUnits(rows[index + 1], nameColumn) : 0;
           if (blocks.isNotEmpty && available < 2 + firstCost + nextCost) nextPage();
           var end = index;
           var used = 2;
-          while (end < rows.length && used + _rowUnits(rows[end]) <= available) {
-            used += _rowUnits(rows[end++]);
+          while (end < rows.length && used + _rowUnits(rows[end], nameColumn) <= available) {
+            used += _rowUnits(rows[end++], nameColumn);
           }
           if (end == index) end++;
-          if (end == rows.length - 1 && rows.last.first == 'Total' && end > index + 1) {
-            used -= _rowUnits(rows[--end]);
+          if (end == rows.length - 1 && rows.last[nameColumn] == 'Total' && end > index + 1) {
+            used -= _rowUnits(rows[--end], nameColumn);
           }
           blocks.add((
             title: index == 1 ? section.title : '${section.title} · continuación',
@@ -405,8 +412,8 @@ class SwlOfficialBoxScore {
     return pages.isEmpty ? [(team: null, part: 1, tables: [])] : pages;
   }
 
-  static int _rowUnits(List<String> row) =>
-      max(1, (row.first.runes.length / (row.length > 11 ? 34 : 42)).ceil());
+  static int _rowUnits(List<String> row, int nameColumn) =>
+      max(1, (row[nameColumn].runes.length / (row.length > 11 ? 34 : 42)).ceil());
 
   Future<Uint8List> pdf({String? teamId}) async {
     final doc = pw.Document(title: 'Box Score $code', author: 'Softball World Lineup');
@@ -423,6 +430,7 @@ class SwlOfficialBoxScore {
     final pages = _pages(teamId: teamId, capacity: max(12, 48 - 4 * scoreBlocks.length));
     pw.Widget table(List<List<String>> rows) {
       final count = rows.first.length;
+      final nameColumn = rows.first.first == 'Turno' ? 1 : 0;
       return pw.TableHelper.fromTextArray(
         headers: rows.first,
         data: rows.skip(1).toList(),
@@ -430,17 +438,17 @@ class SwlOfficialBoxScore {
         headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 8),
         cellStyle: const pw.TextStyle(fontSize: 8),
         cellDecoration: (column, value, row) => pw.BoxDecoration(
-          color: row == rows.length - 1 && rows.last.first == 'Total'
+          color: row == rows.length - 1 && rows.last[nameColumn] == 'Total'
               ? const PdfColor.fromInt(0xffffefc2)
               : row.isEven ? PdfColors.grey100 : PdfColors.white,
         ),
-        cellAlignments: {0: pw.Alignment.centerLeft},
-        headerAlignments: {0: pw.Alignment.centerLeft},
+        cellAlignments: {nameColumn: pw.Alignment.centerLeft},
+        headerAlignments: {nameColumn: pw.Alignment.centerLeft},
         cellAlignment: pw.Alignment.center,
         cellPadding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 1.5),
         columnWidths: {
-          0: pw.FlexColumnWidth(count > 10 ? 6 : count < 5 ? 4 : 3.3),
-          for (var col = 1; col < count; col++) col: const pw.FlexColumnWidth(),
+          for (var col = 0; col < count; col++)
+            col: pw.FlexColumnWidth(col == nameColumn ? (count > 10 ? 6 : count < 5 ? 4 : 3.3) : 1),
         },
       );
     }
@@ -614,17 +622,18 @@ class SwlOfficialBoxScore {
     match.dispose();
 
     void table(List<List<String>> rows) {
+      final nameColumn = rows.first.first == 'Turno' ? 1 : 0;
       final columns = rows.first.length;
       final first = columns > 13 ? 310.0 : columns > 10 ? 336.0 : columns < 5 ? 484.0 : 300.0;
       final cell = (1024 - first) / (columns - 1);
       for (final (index, row) in rows.indexed) {
-        final total = index > 0 && row.first == 'Total';
+        final total = index > 0 && row[nameColumn] == 'Total';
         final ink = total ? navy : Colors.white;
         final layouts = [
           for (final (column, value) in row.indexed)
-            painter(value, (column == 0 ? first : cell) - 8, 20,
-              color: ink, align: column == 0 ? TextAlign.left : TextAlign.center,
-              singleLine: column > 0 && columns > 5),
+            painter(value, (column == nameColumn ? first : cell) - 8, 20,
+              color: ink, align: column == nameColumn ? TextAlign.left : TextAlign.center,
+              singleLine: column != nameColumn && columns > 5),
         ];
         final height = max(31.0, layouts.map((layout) => layout.height).reduce(max) + 6);
         canvas.drawRect(Rect.fromLTWH(28, y, 1024, height),
@@ -632,7 +641,7 @@ class SwlOfficialBoxScore {
               ? const Color(0xff385570)
               : index.isEven ? const Color(0xff1e3045) : const Color(0xff172638));
         for (final (column, layout) in layouts.indexed) {
-          final x = column == 0 ? 32.0 : 32 + first + (column - 1) * cell;
+          final x = 32 + column * cell + (column > nameColumn ? first - cell : 0);
           layout.paint(canvas, Offset(x, y + (height - layout.height) / 2));
           layout.dispose();
         }

@@ -11,6 +11,7 @@ import 'swl_role_screens.dart';
 import 'swl_push_notifications.dart';
 import 'swl_notification_center.dart';
 import 'swl_player_positions.dart';
+import 'swl_publication_settings.dart';
 import 'swl_player_invitation.dart';
 import 'swl_roster_repository.dart';
 import 'swl_team_settings.dart';
@@ -3106,6 +3107,22 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                       label: const Text('Editar posiciones'),
                     )
                   : const SizedBox.shrink(),
+              ),
+            if (teamId != null && playerId != null && player['is_refuerzo'] != true)
+              FutureBuilder<bool>(
+                future: _canRemovePlayer,
+                builder: (_, permission) => permission.data == true
+                    ? OutlinedButton.icon(
+                        icon: const Icon(Icons.visibility_outlined),
+                        label: const Text('Visibilidad deportiva'),
+                        onPressed: () => showDialog<void>(
+                          context: sheetContext,
+                          builder: (_) => SwlPublicationSettings(
+                            client: Supabase.instance.client, team: teamId, player: playerId,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             if (teamId != null && playerId != null && player['is_refuerzo'] != true)
               FutureBuilder<bool>(
