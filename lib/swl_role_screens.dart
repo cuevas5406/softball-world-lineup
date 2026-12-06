@@ -977,6 +977,18 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
     super.dispose();
   }
 
+  void _selectDestination(int index) {
+    final value = _destinations[index].$1;
+    if (value == 'search') {
+      setState(() {
+        if (!_showDirectory) _sections = PageStorageBucket();
+        _showDirectory = true;
+      });
+    } else {
+      _switchSection(value, keepTeam: true, reuse: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final games = _games ?? [];
@@ -1018,7 +1030,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               },
             ),
         Expanded(
-          child: PageStorage(bucket: _sections, child: _showDirectory
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (velocity.abs() < 300) return;
+              final selected = _destinations.indexWhere((item) => item.$1 == active);
+              final next = selected + (velocity < 0 ? 1 : -1);
+              if (next >= 0 && next < _destinations.length) _selectDestination(next);
+            },
+            child: PageStorage(bucket: _sections, child: _showDirectory
             ? _SwlFanDirectorySearch(_client, _favorites.containsKey, _toggleFavorite, _openDirectoryResult)
             : RefreshIndicator.noSpinner(
             onRefresh: _refresh,
@@ -1089,13 +1110,6 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
                       ),
                     ),
                   if (_section == 'IN_PROGRESS' && games.isNotEmpty) _gameTile(games.first),
-                  if (_section == 'IN_PROGRESS')
-                    SwlAdBanner(readOnly: true, publicCampaigns: true, scopes: {
-                      'team': {
-                        if (games.firstOrNull?['home_team_id'] case final String id) id,
-                        if (games.firstOrNull?['away_team_id'] case final String id) id,
-                      },
-                    }),
                   if (games.length > (_section == 'IN_PROGRESS' ? 1 : 0))
                     SwlCollapsibleSection(
                       title: switch (_section) {
@@ -1118,6 +1132,20 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               ],
             ),
           )),
+          ),
+        ),
+        SwlAdBanner(
+          readOnly: true,
+          publicCampaigns: true,
+          scopes: {
+            'team': {
+              if (_teamScope case final String id) id,
+              if (_section == 'IN_PROGRESS' && games.firstOrNull?['home_team_id'] is String)
+                games.first['home_team_id'] as String,
+              if (_section == 'IN_PROGRESS' && games.firstOrNull?['away_team_id'] is String)
+                games.first['away_team_id'] as String,
+            },
+          },
         ),
         NavigationBar(
           indicatorColor: Colors.amber,
@@ -1125,17 +1153,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               ? NavigationDestinationLabelBehavior.onlyShowSelected
               : NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _destinations.indexWhere((item) => item.$1 == active),
-          onDestinationSelected: (index) {
-            final value = _destinations[index].$1;
-            if (value == 'search') {
-              setState(() {
-                if (!_showDirectory) _sections = PageStorageBucket();
-                _showDirectory = true;
-              });
-            } else {
-              _switchSection(value, keepTeam: true, reuse: true);
-            }
-          },
+          onDestinationSelected: _selectDestination,
           destinations: [
             for (final (_, icon, label) in _destinations)
               NavigationDestination(icon: Icon(icon), selectedIcon: Icon(icon, color: Colors.black), label: label),

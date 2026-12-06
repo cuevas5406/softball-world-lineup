@@ -238,7 +238,10 @@ void main() {
           await tester.tap(find.byWidgetPredicate((widget) => widget is NavigationDestination && widget.label == label));
           await tester.pumpAndSettle();
         }
-        await navigate('Próximos');
+        await tester.fling(find.byType(ListView).first, const Offset(-260, 0), 900);
+        await tester.pumpAndSettle();
+        expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
+        expect(ad, findsOneWidget);
         await tester.tap(find.text('Próximos confirmados'));
         await tester.pumpAndSettle();
         final order = find.byWidgetPredicate((widget) => widget is Text &&
@@ -263,8 +266,11 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.search);
         await tester.pumpAndSettle();
         expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.text('SWL-EQUIPO'), findsOneWidget);
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Peloteros'));
+        await tester.pumpAndSettle();
         expect(find.text('SWL-EQUIPO'), findsNothing);
-        await tester.tap(find.text('Equipos'));
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Equipos'));
         await tester.pumpAndSettle();
         expect(find.text('SWL-EQUIPO'), findsOneWidget);
         expect(tester.takeException(), isNull);

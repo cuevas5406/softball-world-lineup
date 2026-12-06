@@ -212,6 +212,8 @@ void main() {
       ]) {
         final pdf = await report.pdf(teamId: team);
         expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
+        final pdfPages = RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf));
+        expect(pdfPages.length, pageCount);
         final pages = await report.images(teamId: team);
         expect(pages.length, pageCount);
         for (final (index, png) in pages.indexed) {
