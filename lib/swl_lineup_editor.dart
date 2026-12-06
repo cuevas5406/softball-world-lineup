@@ -15,6 +15,7 @@ Future<bool?> showSwlLineupEditor(
   Widget? matchDetails,
   SwlTemplateRequest? templates,
   Map<String, String> unavailable = const {},
+  bool templateOnly = false,
 }) {
   // Edit a detached copy: cancelling the dialog must never mutate the draft.
   final working = SwlLineupDraft(
@@ -78,7 +79,7 @@ Future<bool?> showSwlLineupEditor(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Elegir mi alineación · $teamName'),
+                Text(templateOnly ? 'Mis alineaciones · $teamName' : 'Elegir mi alineación · $teamName'),
                 if (matchDetails != null) matchDetails,
               ],
             ),
@@ -213,6 +214,7 @@ Future<bool?> showSwlLineupEditor(
                         templates: templates,
                         editingTemplate: editingTemplate,
                         editingRevision: editingRevision,
+                        templateOnly: templateOnly,
                       ),
                     ),
                   );
@@ -251,12 +253,14 @@ class _SwlBattingOrderPage extends StatefulWidget {
     this.templates,
     this.editingTemplate,
     this.editingRevision,
+    required this.templateOnly,
   });
 
   final Set<String> unavailable;
   final SwlTemplateRequest? templates;
   final String? editingTemplate;
   final int? editingRevision;
+  final bool templateOnly;
   final Widget? matchDetails;
   final SwlLineupDraft draft;
   final Map<String, SwlRosterPlayer> roster;
@@ -449,9 +453,9 @@ class _SwlBattingOrderPageState extends State<_SwlBattingOrderPage> {
               ),
             FilledButton(
               onPressed: error == null
-                  ? () => Navigator.pop(context, true)
+                  ? () => Navigator.pop(context, !widget.templateOnly)
                   : null,
-              child: const Text('GUARDAR ALINEACIÓN'),
+              child: Text(widget.templateOnly ? 'VOLVER AL EDITOR' : 'GUARDAR ALINEACIÓN'),
             ),
           ],
         ),

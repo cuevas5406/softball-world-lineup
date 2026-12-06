@@ -17,6 +17,9 @@ import 'swl_team_settings.dart';
 import 'swl_team_roles.dart';
 import 'swl_team_lookup.dart';
 import 'swl_live_lobby.dart';
+import 'swl_lineup_draft.dart';
+import 'swl_lineup_editor.dart';
+import 'swl_lineup_templates.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -3249,6 +3252,37 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
     await _reloadAuthorizedTeams();
   }
 
+  Future<void> _openLineupTemplates() async {
+    final teamId = _selectedTeamId;
+    final client = Supabase.instance.client;
+    final account = client.auth.currentUser?.id;
+    if (teamId == null || account == null) return;
+    try {
+      final allowed = await client.rpc('swl_can_manage_roster', params: {'p_team_id': teamId});
+      if (!mounted || _selectedTeamId != teamId || client.auth.currentUser?.id != account) return;
+      if (allowed != true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tu cuenta no puede administrar las alineaciones de este equipo.')),
+        );
+        return;
+      }
+      final players = await SwlRosterRepository(client).activePlayers(teamId);
+      if (!mounted || _selectedTeamId != teamId || client.auth.currentUser?.id != account) return;
+      await showSwlLineupEditor(
+        context,
+        teamName: _selectedTeamName ?? widget.teamName,
+        roster: {for (final player in players) player.playerId: player},
+        draft: SwlLineupDraft([], {}),
+        templates: swlLineupTemplates(client, teamId, null),
+        templateOnly: true,
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudieron abrir las alineaciones. Inténtalo de nuevo.')),
+      );
+    }
+  }
+
   Future<void> _openOfficialRoster() async {
     final teamId = _selectedTeamId;
     if (teamId == null) return;
@@ -3441,6 +3475,11 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
             label: const Text('Mis equipos'),
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _selectedTeamId == null ? null : _openLineupTemplates,
+            icon: const Icon(Icons.view_list_outlined),
+            label: const Text('Mis alineaciones'),
+          ),
           const Text('GESTIÓN DE PELOTEROS', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           OutlinedButton.icon(

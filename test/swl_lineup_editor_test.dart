@@ -158,6 +158,56 @@ void main() {
     expect(draft.pitcherId, '1');
     expect(draft.validate(), isNull);
   });
+  testWidgets('Mis alineaciones usa el editor sin confirmar un partido', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(850, 1300));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final roster = {
+      for (var i = 1; i <= 9; i++)
+        '$i': SwlRosterPlayer(
+          playerId: '$i',
+          universalId: 'SWL-$i',
+          name: 'Jugador $i',
+          number: '$i',
+          position: 'LF',
+          secondaryPosition: '1B',
+          isRefuerzo: false,
+        ),
+    };
+    final draft = SwlLineupDraft(roster.keys.toList(), {
+      for (var i = 1; i <= 9; i++) '$i': swlDefensivePositions[i - 1],
+    });
+    final requested = <String>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => ElevatedButton(
+        onPressed: () => showSwlLineupEditor(
+          context,
+          teamName: 'Equipo',
+          roster: roster,
+          draft: draft,
+          templateOnly: true,
+          templates: (operation, {revision, id, name, draft}) async {
+            requested.add(operation);
+            return {'revision': 0, 'templates': {}};
+          },
+        ),
+        child: const Text('ABRIR'),
+      ),
+    ))));
+    await tester.tap(find.text('ABRIR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mis alineaciones · Equipo'), findsOneWidget);
+    await tester.tap(find.text('CONTINUAR · 9 SELECCIONADOS'));
+    await tester.pumpAndSettle();
+    expect(find.text('GUARDAR ALINEACIÓN'), findsNothing);
+    final back = find.text('VOLVER AL EDITOR');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.text('Mis alineaciones · Equipo'), findsOneWidget);
+    expect(requested, isNotEmpty);
+    expect(requested, everyElement('read'));
+  });
+
   testWidgets('Cargar y sustituir un pelotero conserva la plantilla y los turnos 12 y 13', (tester) async {
     await tester.binding.setSurfaceSize(const Size(850, 1300));
     addTearDown(() => tester.binding.setSurfaceSize(null));

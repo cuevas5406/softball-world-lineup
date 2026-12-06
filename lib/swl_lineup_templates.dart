@@ -16,7 +16,7 @@ typedef SwlTemplateRequest = Future<Map<String, dynamic>> Function(
 SwlTemplateRequest swlLineupTemplates(
   SupabaseClient client,
   String team,
-  String game,
+  String? game,
 ) =>
     (operation, {revision, id, name, draft}) async => Map<String, dynamic>.from(
       await client
