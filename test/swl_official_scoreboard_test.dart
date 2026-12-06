@@ -400,21 +400,29 @@ void main() {
       'user': {'id': 'manager', 'aud': 'authenticated', 'created_at': '2026-11-29T00:00:00Z'},
     }));
     addTearDown(() => auth.signOut(scope: SignOutScope.local));
-    var registrations = 0, signings = 0;
+    final previous = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData({});
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
+    final registrationRequests = <String>[];
+    var signings = 0;
     respond = (request) async {
       switch (request.url.path.split('/').last) {
         case 'teams':
           return jsonResponse([{'id': 'home', 'name': 'Locales'}]);
         case 'swl_can_manage_roster':
           return jsonResponse(true);
-        case 'swl_register_player':
-          registrations++;
+        case 'swl_pf_register_and_sign':
           final params = jsonDecode(request.body) as Map;
+          registrationRequests.add(params['p_request_id'] as String);
           expect(params['p_first_name'], 'Ana');
           expect(params['p_last_name'], 'Cuevas');
           expect(params['p_jersey_number'], isEmpty);
           expect(params['p_photo_url'], isEmpty);
-          expect(params.containsKey('p_secondary_position'), isFalse);
+          expect(params['p_secondary_position'], isEmpty);
+          expect(params['p_primary_position'], 'EP');
+          if (registrationRequests.length == 1) {
+            return jsonResponse({'code':'XX000','message':'Sin respuesta'}, 500);
+          }
           return jsonResponse({'player_id': '11111111-1111-4111-8111-111111111111',
             'universal_id': 'SWL-0099'});
         case 'swl_sign_player':
@@ -447,11 +455,14 @@ void main() {
     expect(find.textContaining('Nombre y apellido obligatorios'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Nombre *'), 'Ana');
     await register();
-    expect(registrations, 0);
+    expect(registrationRequests, isEmpty);
     await tester.enterText(find.widgetWithText(TextField, 'Apellido *'), 'Cuevas');
     await register();
-    expect(registrations, 1);
-    expect(signings, 1);
+    expect(find.textContaining('Reintenta con los mismos datos'), findsOneWidget);
+    await register();
+    expect(registrationRequests, hasLength(2));
+    expect(registrationRequests.toSet(), hasLength(1));
+    expect(signings, 0);
     expect(notice, contains('SWL-0099'));
     expect(notice, isNot(contains('11111111')));
     expect(find.text('Abrir registro'), findsOneWidget);
