@@ -457,9 +457,16 @@ class SwlOfficialBoxScore {
         pageFormat: PdfPageFormat.a4,
         theme: theme,
         margin: const pw.EdgeInsets.fromLTRB(24, 22, 24, 22),
-        footer: (context) => pw.Align(
-          alignment: pw.Alignment.centerRight,
-          child: pw.Text('${context.pageNumber}', style: const pw.TextStyle(fontSize: 8)),
+        footer: (context) => pw.Row(
+          children: [
+            pw.Expanded(
+              child: page.tables.isEmpty ? pw.SizedBox() : pw.Text(
+                '≥ Mínimo confirmado   ·   — Dato indeterminado',
+                style: const pw.TextStyle(fontSize: 7),
+              ),
+            ),
+            pw.Text('${context.pageNumber}', style: const pw.TextStyle(fontSize: 8)),
+          ],
         ),
         build: (_) => [
           pw.Container(
@@ -498,10 +505,6 @@ class SwlOfficialBoxScore {
             pw.SizedBox(height: 2),
             table(block.rows),
           ],
-          if (page.tables.isNotEmpty) pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 5),
-            child: pw.Text('≥ Mínimo confirmado   ·   — Dato indeterminado', style: const pw.TextStyle(fontSize: 7)),
-          ),
         ],
       ));
     }

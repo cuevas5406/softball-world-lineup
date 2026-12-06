@@ -259,6 +259,20 @@ if (openConnection) {
     await Promise.all([left.end(),right.end()]);
   }
 }
+await db.exec(await artifact('../62_pf_inicio/instalacion.sql'));
+await db.query("UPDATE swl_live_games SET status='SCHEDULED' WHERE id=$1",[game]);
+await db.query("UPDATE swl_v56_challenges SET status='ACCEPTED', scheduled_at=now()+interval '31 minutes' WHERE id=$1",[challenge]);
+await assert.rejects(db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]),/SWL_EARLY_START_APPROVAL_REQUIRED/);
+await db.query("UPDATE swl_v56_challenges SET scheduled_at=now()+interval '30 minutes' WHERE id=$1",[challenge]);
+const fixtureReminder = await db.query(`INSERT INTO swl_private.v59_notice_inbox
+  (account,event_key,kind,title,body,game_id,challenge_id)
+  VALUES ($1,'fixture:pf21','REMINDER','Aviso','Ensayo',$2,$3) RETURNING id`,[fan,game,challenge]);
+await db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]);
+assert.ok((await db.query("SELECT invalidated_at FROM swl_private.v59_notice_inbox WHERE id=$1",[fixtureReminder.rows[0].id])).rows[0].invalidated_at);
+await db.exec(await artifact('../62_pf_inicio/reversion.sql'));
+await db.query("UPDATE swl_live_games SET status='SCHEDULED' WHERE id=$1",[game]);
+await assert.rejects(db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]),/SWL_EARLY_START_APPROVAL_REQUIRED/);
+console.log('OK PF-21: límite de 30 minutos, invalidación y reversión');
 await db.exec(await artifact('SWL-V59-Notificaciones-vigencia-reversion-LAB.sql'));
 assert.equal((await db.query("SELECT to_regprocedure('public.swl_v59_notice_window(uuid,uuid,uuid,text,boolean)') rpc")).rows[0].rpc,null);
 assert.equal((await db.query("SELECT count(*)::int n FROM swl_private.v59_notice_delivery")).rows[0].n>0,true);

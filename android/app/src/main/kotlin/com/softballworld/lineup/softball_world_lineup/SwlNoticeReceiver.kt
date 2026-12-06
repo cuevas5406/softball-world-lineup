@@ -173,7 +173,7 @@ class SwlNoticeReceiver : BroadcastReceiver() {
             .setContentTitle("Aviso deportivo de SWL")
             .setContentText("Abre SWL para consultar tu centro de notificaciones.")
             .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC).setContentIntent(tap)
-            .setOnlyAlertOnce(true).build()
+            .build()
         try {
             manager.notify(712, notice)
         } catch (_: SecurityException) {

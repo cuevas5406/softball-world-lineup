@@ -76,12 +76,17 @@ class _SwlAdvanceNoticeState extends State<SwlAdvanceNotice> {
     if (state == null || state.isEmpty) return const SizedBox.shrink();
     final date = DateTime.tryParse('${state['scheduled_at']}');
     final pending = state['pending'] == true;
+    // The server repeats this check using its transaction clock at start.
+    final needsApproval = date == null ||
+        date.isAfter(DateTime.now().add(const Duration(minutes: 30)));
     return SwlCollapsibleSection(
       title: 'Horario e inicio anticipado',
       children: [
         if (date != null) ListTile(title: Text(swlVenueDate(date))),
         if (_message case final String message)
           ListTile(subtitle: Text(message)),
+        if (!needsApproval && !pending)
+          const ListTile(subtitle: Text('Puedes iniciar cuando ambas alineaciones estén confirmadas.')),
         if (pending)
           const ListTile(subtitle: Text('Pendiente de aprobación del rival.')),
         Wrap(
@@ -91,7 +96,7 @@ class _SwlAdvanceNoticeState extends State<SwlAdvanceNotice> {
               onPressed: _busy ? null : () => _run('read'),
               child: const Text('Actualizar'),
             ),
-            if (!pending && state['can_request'] == true && _message == null)
+            if (needsApproval && !pending && state['can_request'] == true && _message == null)
               FilledButton(
                 onPressed: _busy ? null : () => _run('request'),
                 child: const Text('Solicitar adelanto'),

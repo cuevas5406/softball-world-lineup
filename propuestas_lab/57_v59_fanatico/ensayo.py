@@ -66,6 +66,15 @@ with base.connect() as conn:
     print("OK instalación sin cambios en tablas previas, secuencias ni funciones ajenas")
     conn.execute((folder / "regresion.sql").read_text(), prepare=False)
     print("OK proyección de Fanático, permisos, privacidad, buscador y señal de Realtime")
+    proposal = parent / "61_pf_busqueda"
+    conn.execute((proposal / "instalacion.sql").read_text(), prepare=False)
+    conn.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (base.manager,))
+    conn.execute("UPDATE public.teams SET name='Los 300' WHERE id=%s", (base.away,))
+    for term in ("300", "Los 300", "lós 300", "LOS 300"):
+        assert conn.execute("SELECT name FROM public.swl_v59_fan_team_search(%s)", (term,)).fetchall() == [("Los 300",)]
+    assert conn.execute("SELECT name FROM public.swl_v59_fan_team_search('no coincide')").fetchall() == []
+    conn.execute((proposal / "reversion.sql").read_text(), prepare=False)
+    print("OK PF-16: nombre numérico, coincidencia exacta, acentos y reversión")
     conn.execute((folder / "SWL-V59-fanatico-reversion-LAB.sql").read_text(), prepare=False)
     assert conn.execute("""
       SELECT to_regprocedure('public.swl_v59_fan_game(uuid)') IS NULL

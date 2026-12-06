@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_agenda_date.dart';
-import 'swl_collapsible_section.dart';
 import 'swl_push_notifications.dart';
 
 typedef SwlNoticeCall = Future<Map<String, dynamic>> Function(
@@ -96,13 +95,52 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
     }
   }
 
+  Future<void> _openPreferences() => showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (sheet) => StatefulBuilder(
+      builder: (sheet, refresh) {
+        final preferences = _state?['preferences'] as Map? ?? const {};
+        return ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Preferencias')),
+            for (final (key, label) in const [
+              ('reminders', 'Recordatorios de partidos'),
+              ('teams', 'Equipos favoritos'),
+              ('players', 'Peloteros favoritos'),
+              ('games', 'Inicio y resultados'),
+              ('push', 'Notificaciones push en Android'),
+            ])
+              SwitchListTile(
+                title: Text(label),
+                value: preferences[key] == true,
+                onChanged: _busy ? null : (value) async {
+                  final saved = _preference(key, value);
+                  refresh(() {});
+                  await saved;
+                  if (sheet.mounted) refresh(() {});
+                },
+              ),
+          ],
+        );
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final preferences = _state?['preferences'] as Map?;
+    final unread = _state?['unread'] as int? ?? 0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notificaciones'),
         actions: [
+          IconButton(
+            tooltip: 'Preferencias',
+            onPressed: _state?['preferences'] is Map ? _openPreferences : null,
+            icon: const Icon(Icons.settings_outlined),
+          ),
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _busy ? null : () => _run('read'),
@@ -131,32 +169,15 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                     'No se pudo actualizar el centro de notificaciones.',
                   ),
                 ),
-              if (preferences != null)
-                SwlCollapsibleSection(
-                  title: 'Preferencias',
-                  children: [
-                    for (final (key, label) in const [
-                      ('reminders', 'Recordatorios de partidos'),
-                      ('teams', 'Equipos favoritos'),
-                      ('players', 'Peloteros favoritos'),
-                      ('games', 'Inicio y resultados'),
-                      ('push', 'Notificaciones push en Android'),
-                    ])
-                      SwitchListTile(
-                        title: Text(label),
-                        value: preferences[key] == true,
-                        onChanged: _busy
-                            ? null
-                            : (value) => _preference(key, value),
-                      ),
-                  ],
+              if (unread > 0)
+                ListTile(
+                  leading: const Icon(Icons.notifications_active, color: Colors.red),
+                  title: Text(unread == 1 ? '1 aviso nuevo' : '$unread avisos nuevos'),
                 ),
               if (_state != null && _history.isEmpty)
                 const ListTile(title: Text('Aún no tienes notificaciones.')),
-              if (_history.isNotEmpty)
-                SwlCollapsibleSection(
-                  title: 'Historial',
-                  children: [
+              if (_history.isNotEmpty) ...[
+                const ListTile(title: Text('Historial')),
                     for (final row in _history.values)
                       ListTile(
                         leading: Icon(
@@ -200,8 +221,7 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                             : () => _run('read', {'before': before}),
                         child: const Text('Ver anteriores'),
                       ),
-                  ],
-                ),
+              ],
             ],
           ),
         ),

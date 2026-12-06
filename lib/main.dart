@@ -610,7 +610,10 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     try {
       final permitted = await Supabase.instance.client.rpc(
         'swl_can_manage_roster', params: {'p_team_id': team});
-      if (permitted != true) throw StateError('No tienes autorización activa para administrar ese roster.');
+      if (permitted != true) {
+        if (mounted) setState(() => _notice = 'Esta cuenta no tiene permiso para registrar en ese equipo.');
+        return;
+      }
       if (self) {
         final result = await Supabase.instance.client.rpc(
           'swl_v58_register_my_player',
@@ -630,14 +633,15 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         _loadRoster();
         return;
       }
+      final needsPositions = secondary.isNotEmpty || primary == 'DH';
       final data = await Supabase.instance.client.rpc(
-        secondary.isEmpty ? 'swl_register_player' : 'swl_v56_register_player_positions', params: {
+        needsPositions ? 'swl_v56_register_player_positions' : 'swl_register_player', params: {
         'p_first_name': first,
         'p_last_name': last,
         'p_jersey_number': _jersey.text.trim(),
         'p_primary_position': primary,
-        if (secondary.isNotEmpty) 'p_secondary_position': secondary,
-        if (secondary.isNotEmpty) 'p_team_id': team,
+        if (needsPositions) 'p_secondary_position': secondary,
+        if (needsPositions) 'p_team_id': team,
         'p_photo_url': _photo.text.trim(),
       });
       final row = data is List && data.isNotEmpty ? data.first : data;
@@ -674,6 +678,10 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
       if (!mounted) return;
       setState(() => _notice = createdId != null
         ? 'Pelotero registrado. Código: ${createdCode ?? "no disponible"}. Reintenta su fichaje desde este formulario.'
+        : e is PostgrestException && e.code == '42501'
+          ? 'Esta cuenta no tiene permiso para registrar en ese equipo.'
+        : e is PostgrestException && e.message.contains('posición principal')
+          ? 'El servidor no admite esa posición principal. Tu registro no fue guardado.'
         : secondary.isNotEmpty && e is PostgrestException && e.code == 'PGRST202'
           ? 'El servidor todavía no admite la posición secundaria. Quita ese campo si deseas registrar solo la principal.'
         : e is PostgrestException && e.code == '23505' &&
@@ -1531,7 +1539,8 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
 
   Widget _noticeButton() => IconButton(
     tooltip: 'Notificaciones',
-    icon: Badge(isLabelVisible: _unreadNotices > 0,
+    icon: Badge(backgroundColor: Colors.red, textColor: Colors.white,
+      isLabelVisible: _unreadNotices > 0,
       label: Text(_unreadNotices > 99 ? '99+' : '$_unreadNotices'),
       child: const Icon(Icons.notifications_none)),
     onPressed: _openNotices,
@@ -2766,7 +2775,14 @@ class MasterTeamTab extends StatefulWidget {
 
 class _MasterTeamTabState extends State<MasterTeamTab> {
   late Future<List<Map<String, dynamic>>> _teams;
-  Future<List<Map<String, dynamic>>>? _roster;
+  final _rosterChanges = ValueNotifier<Future<List<Map<String, dynamic>>>?>(null);
+  set _roster(Future<List<Map<String, dynamic>>>? value) => _rosterChanges.value;
+
+  @override
+  void dispose() {
+    _rosterChanges.dispose();
+    super.dispose();
+  }
   String? _selectedTeamId;
   String? _selectedTeamName;
   String? _selectedProvince;
@@ -3233,6 +3249,132 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
     await _reloadAuthorizedTeams();
   }
 
+  Future<void> _openOfficialRoster() async {
+    final teamId = _selectedTeamId;
+    if (teamId == null) return;
+    var term = '';
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StatefulBuilder(builder: (context, setLocal) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Roster oficial'),
+          actions: [IconButton(onPressed: _refreshRoster,
+            tooltip: 'Actualizar roster', icon: const Icon(Icons.refresh))],
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: ValueListenableBuilder(
+              valueListenable: _rosterChanges,
+              builder: (context, rosterFuture, _) {
+                if (_selectedTeamId != teamId) {
+                  return const Center(child: Text('El equipo activo cambió. Vuelve a abrir el roster.'));
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  TextField(
+                    decoration: const InputDecoration(labelText: 'Nombre, dorsal, código SWL o posición'),
+                    onChanged: (value) => setLocal(() => term = value),
+                  ),
+                  const SizedBox(height: 12),
+          FutureBuilder<bool>(
+            future: _canRemovePlayer,
+            builder: (context, permission) => Text(
+              permission.data == true
+                ? 'ROSTER REAL · DESLIZA A LA IZQUIERDA PARA RETIRAR'
+                : 'ROSTER REAL',
+              style: const TextStyle(color: Colors.white54, fontSize: 10),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(child: rosterFuture == null
+            ? const Center(child: Text('Selecciona un equipo para consultar su roster.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54)))
+            : FutureBuilder<List<Map<String, dynamic>>>(
+                future: rosterFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return const Center(child: Text('No se pudo consultar el roster.'));
+                  if (!snapshot.hasData) return const Center(
+                    child: Text('Consultando roster…'));
+                  final search = term.trim().toLowerCase();
+                  final roster = snapshot.data!.where((player) {
+                    return ['first_name', 'last_name', 'universal_id',
+                      'jersey_number', 'primary_position', 'secondary_position']
+                      .map((field) => player[field]?.toString() ?? '')
+                      .join(' ').toLowerCase().contains(search);
+                  }).toList();
+                  if (roster.isEmpty) return Center(child: Text(
+                    search.isEmpty ? 'Este equipo todavía no tiene peloteros fichados.'
+                    : 'No hay peloteros que coincidan con la búsqueda.',
+                    style: const TextStyle(color: Colors.white54)));
+                  return ListView.builder(
+                    itemCount: roster.length,
+                    itemBuilder: (context, index) {
+                      final p = roster[index];
+                      return FutureBuilder<bool>(
+                        future: _canRemovePlayer,
+                        builder: (context, permission) => Dismissible(
+                        key: ValueKey('roster-${_selectedTeamId}-${p['roster_id']}'),
+                        direction: permission.data == true && !_removalInProgress
+                            ? DismissDirection.endToStart
+                            : DismissDirection.none,
+                        confirmDismiss: (_) => _confirmRemovePlayer(p),
+                        background: Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          alignment: Alignment.centerRight,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF9E2929),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Row(mainAxisAlignment: MainAxisAlignment.end,
+                            children: [Icon(Icons.person_remove, color: Colors.white),
+                              SizedBox(width: 8),
+                              Text('Retirar', style: TextStyle(color: Colors.white,
+                                fontWeight: FontWeight.bold))]),
+                        ),
+                        child: Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: const Color(0xFF121B27),
+                          borderRadius: BorderRadius.circular(8)),
+                        child: InkWell(
+                        onTap: () => _showPlayerDetails(p),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Row(children: [
+                          CircleAvatar(backgroundColor: const Color(0xFF0F172A),
+                            radius: 16, child: Text('${p['jersey_number'] ?? '00'}',
+                              style: const TextStyle(color: Colors.amber, fontSize: 10))),
+                          const SizedBox(width: 10),
+                          Expanded(child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${p['first_name'] ?? ''} ${p['last_name'] ?? ''}',
+                                style: const TextStyle(color: Colors.white,
+                                  fontWeight: FontWeight.bold, fontSize: 12)),
+                              Text('${p['universal_id'] ?? ''} · ${swlPositionLabel(p['primary_position'], p['secondary_position'])}'
+                                '${p['is_refuerzo'] == true ? ' · Refuerzo' : ''}',
+                                style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                            ])),
+                          const Icon(Icons.chevron_right,
+                            color: Colors.white54, size: 18),
+                        ]),
+                        ),
+                        ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              )),
+                ]);
+              },
+            ),
+          ),
+        ),
+      )),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -3244,12 +3386,9 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
           child: Text(_selectedTeamName ?? widget.teamName,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
         ),
-        actions: [IconButton(onPressed: _refreshRoster,
-          tooltip: 'Actualizar roster', icon: const Icon(Icons.refresh))],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(14), children: [
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: const Color(0xFF121B27),
@@ -3318,90 +3457,11 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
               style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(height: 12),
-          FutureBuilder<bool>(
-            future: _canRemovePlayer,
-            builder: (context, permission) => Text(
-              permission.data == true
-                ? 'ROSTER REAL · DESLIZA A LA IZQUIERDA PARA RETIRAR'
-                : 'ROSTER REAL',
-              style: const TextStyle(color: Colors.white54, fontSize: 10),
-            ),
+          OutlinedButton.icon(
+            onPressed: _selectedTeamId == null ? null : _openOfficialRoster,
+            icon: const Icon(Icons.badge_outlined),
+            label: const Text('Roster oficial'),
           ),
-          const SizedBox(height: 8),
-          Expanded(child: _roster == null
-            ? const Center(child: Text('Selecciona un equipo para consultar su roster.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54)))
-            : FutureBuilder<List<Map<String, dynamic>>>(
-                future: _roster,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) return const Center(child: Text('No se pudo consultar el roster.'));
-                  if (!snapshot.hasData) return const Center(
-                    child: Text('Consultando roster…'));
-                  final roster = snapshot.data!;
-                  if (roster.isEmpty) return const Center(child: Text(
-                    'Este equipo todavía no tiene peloteros fichados.',
-                    style: TextStyle(color: Colors.white54)));
-                  return ListView.builder(
-                    itemCount: roster.length,
-                    itemBuilder: (context, index) {
-                      final p = roster[index];
-                      return FutureBuilder<bool>(
-                        future: _canRemovePlayer,
-                        builder: (context, permission) => Dismissible(
-                        key: ValueKey('roster-${_selectedTeamId}-${p['roster_id']}'),
-                        direction: permission.data == true && !_removalInProgress
-                            ? DismissDirection.endToStart
-                            : DismissDirection.none,
-                        confirmDismiss: (_) => _confirmRemovePlayer(p),
-                        background: Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          alignment: Alignment.centerRight,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF9E2929),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(mainAxisAlignment: MainAxisAlignment.end,
-                            children: [Icon(Icons.person_remove, color: Colors.white),
-                              SizedBox(width: 8),
-                              Text('Retirar', style: TextStyle(color: Colors.white,
-                                fontWeight: FontWeight.bold))]),
-                        ),
-                        child: Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: const Color(0xFF121B27),
-                          borderRadius: BorderRadius.circular(8)),
-                        child: InkWell(
-                        onTap: () => _showPlayerDetails(p),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Row(children: [
-                          CircleAvatar(backgroundColor: const Color(0xFF0F172A),
-                            radius: 16, child: Text('${p['jersey_number'] ?? '00'}',
-                              style: const TextStyle(color: Colors.amber, fontSize: 10))),
-                          const SizedBox(width: 10),
-                          Expanded(child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('${p['first_name'] ?? ''} ${p['last_name'] ?? ''}',
-                                style: const TextStyle(color: Colors.white,
-                                  fontWeight: FontWeight.bold, fontSize: 12)),
-                              Text('${p['universal_id'] ?? ''} · ${swlPositionLabel(p['primary_position'], p['secondary_position'])}'
-                                '${p['is_refuerzo'] == true ? ' · Refuerzo' : ''}',
-                                style: const TextStyle(color: Colors.white54, fontSize: 10)),
-                            ])),
-                          const Icon(Icons.chevron_right,
-                            color: Colors.white54, size: 18),
-                        ]),
-                        ),
-                        ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              )),
         ]),
       ),
     );

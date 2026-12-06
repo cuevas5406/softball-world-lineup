@@ -1348,13 +1348,19 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
   final _controller = TextEditingController();
   Future<List<Map<String, dynamic>>>? _teams;
   Future<List<Map<String, dynamic>>>? _players;
-  int _search = 0;
+  int _filter = 0;
+  Timer? _debounce;
 
-  void _submit(String value) {
+  void _queueSearch(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () => _submit(value));
+  }
+
+  void _submit(String value, {bool closeKeyboard = false}) {
     final term = value.trim();
-    FocusScope.of(context).unfocus();
+    _debounce?.cancel();
+    if (closeKeyboard) FocusScope.of(context).unfocus();
     setState(() {
-      _search++;
       _teams = term.length < 2 ? null : widget.client.rpc('swl_v59_fan_team_search',
         params: {'p_term': term}).timeout(const Duration(seconds: 12)).then(swlRows);
       _players = term.length < 2 ? null : _publicFanPlayers(widget.client, term: term);
@@ -1363,6 +1369,7 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -1372,20 +1379,30 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
     TextField(
       controller: _controller,
       textInputAction: TextInputAction.search,
-      onSubmitted: _submit,
+      onChanged: _queueSearch,
+      onSubmitted: (value) => _submit(value, closeKeyboard: true),
       decoration: InputDecoration(
         labelText: 'Nombre, código SWL o equipo',
         suffixIcon: IconButton(tooltip: 'Buscar', icon: const Icon(Icons.search),
-          onPressed: () => _submit(_controller.text)),
+          onPressed: () => _submit(_controller.text, closeKeyboard: true)),
       ),
     ),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final (index, label) in const [(0, 'Todos'), (1, 'Equipos'), (2, 'Peloteros')])
+          ChoiceChip(
+            label: Text(label),
+            selected: _filter == index,
+            onSelected: (_) => setState(() => _filter = index),
+          ),
+      ],
+    ),
     if (_teams == null)
-      const ListTile(subtitle: Text('Escribe dos caracteres o más y pulsa Buscar.'))
+      const ListTile(subtitle: Text('Escribe dos caracteres o más.'))
     else ...[
-      SwlCollapsibleSection(title: 'Equipos', storageId: 'fan-search-teams-$_search',
-        children: [_results(context, _teams!, isPlayer: false)]),
-      SwlCollapsibleSection(title: 'Peloteros', storageId: 'fan-search-players-$_search',
-        children: [_results(context, _players!, isPlayer: true)]),
+      Offstage(offstage: _filter == 2, child: _results(context, _teams!, isPlayer: false)),
+      Offstage(offstage: _filter == 1, child: _results(context, _players!, isPlayer: true)),
     ],
   ]);
 
@@ -1394,7 +1411,7 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
     future: future,
     builder: (_, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const ListTile(subtitle: Text('Consultando…'));
+        return const SizedBox.shrink();
       }
       if (snapshot.hasError) {
         return ListTile(subtitle: Text(isPlayer && _missingRpc(snapshot.error!)
@@ -1402,7 +1419,9 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
             : 'No se pudo completar esta búsqueda.'));
       }
       final rows = snapshot.data ?? [];
-      if (rows.isEmpty) return const ListTile(subtitle: Text('Sin coincidencias publicadas.'));
+      if (rows.isEmpty) return ListTile(
+        subtitle: Text(isPlayer ? 'Sin peloteros coincidentes.' : 'Sin equipos coincidentes.'),
+      );
       return Column(children: [
         for (final row in rows)
           ListTile(

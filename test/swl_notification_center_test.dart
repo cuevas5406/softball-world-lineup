@@ -47,9 +47,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Resultado oficial disponible'), findsNothing);
-      await tester.tap(find.text('Historial'));
-      await tester.pumpAndSettle();
+      expect(find.text('Resultado oficial disponible'), findsOneWidget);
+      expect(find.text('1 aviso nuevo'), findsOneWidget);
+      expect(find.byType(SwitchListTile), findsNothing);
       await tester.tap(find.byTooltip('Actualizar'));
       await tester.pump();
       expect(find.text('Resultado oficial disponible'), findsOneWidget);
@@ -59,7 +59,8 @@ void main() {
       await tester.tap(find.byTooltip('Marcar como leída'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Marcar como leída'), findsNothing);
-      await tester.tap(find.text('Preferencias'));
+      expect(find.text('1 aviso nuevo'), findsNothing);
+      await tester.tap(find.byTooltip('Preferencias'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(SwitchListTile, 'Equipos favoritos'),
