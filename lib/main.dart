@@ -506,6 +506,9 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   final _position = TextEditingController();
   final _secondaryPosition = TextEditingController();
   final _photo = TextEditingController();
+  final _publicationReference = TextEditingController();
+  bool _publishAdult = false;
+  bool _publicationConsent = false;
   final _searchCode = TextEditingController();
   Map<String, dynamic>? _selectedPlayer;
   bool _searching = false;
@@ -592,6 +595,12 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     final secondary = _secondaryPosition.text.trim().toUpperCase();
     final jersey = _jersey.text.trim();
     final photo = _photo.text.trim();
+    final publish = !self && _publishAdult && _publicationConsent;
+    final publicationReference = _publicationReference.text.trim().toUpperCase();
+    if (publish && !RegExp(r'^AUT-[A-Z2-9]{8,24}$').hasMatch(publicationReference)) {
+      setState(() => _notice = 'Indica un folio de autorización válido.');
+      return;
+    }
     final positionError = swlValidatePlayerPositions(primary, secondary);
     if (positionError != null) {
       setState(() => _notice = positionError);
@@ -650,7 +659,9 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         await preferences.setString(key, requestId);
       }
       if (!mounted || _teamId != team || client.auth.currentUser?.id != account) return;
-      final result = await client.rpc('swl_pf_register_and_sign', params: {
+      final result = await client.rpc(
+        publish ? 'swl_pf_register_public_player' : 'swl_pf_register_and_sign',
+        params: {
         'p_team_id': team,
         'p_request_id': requestId,
         'p_first_name': first,
@@ -659,6 +670,11 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         'p_primary_position': primary,
         'p_secondary_position': secondary,
         'p_photo_url': photo,
+        if (publish) ...{
+          'p_adult_verified': true,
+          'p_consent_verified': true,
+          'p_reference': publicationReference,
+        },
       });
       final code = result is Map ? result['universal_id'] : null;
       if (code is! String || code.isEmpty) throw StateError('Registro sin confirmar');
@@ -798,7 +814,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
 
   @override
   void dispose() {
-    for (final c in [_first, _last, _jersey, _position, _secondaryPosition, _photo, _searchCode]) {
+    for (final c in [_first, _last, _jersey, _position, _secondaryPosition, _photo, _publicationReference, _searchCode]) {
       c.dispose();
     }
     super.dispose();
@@ -834,6 +850,31 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             _positionSelector(_position, 'Posición principal (opcional)'),
             _positionSelector(_secondaryPosition, 'Posición secundaria (opcional)'),
             TextField(controller: _photo, decoration: const InputDecoration(labelText: 'URL de fotografía (opcional)')),
+            CheckboxListTile(
+              title: const Text('Verifiqué que el pelotero es mayor de edad'),
+              value: _publishAdult,
+              onChanged: _busy ? null : (value) => setState(() {
+                _publishAdult = value ?? false;
+                if (!_publishAdult) _publicationConsent = false;
+              }),
+            ),
+            if (_publishAdult)
+              CheckboxListTile(
+                title: const Text('Tengo su autorización para publicar la ficha deportiva'),
+                value: _publicationConsent,
+                onChanged: _busy ? null : (value) =>
+                    setState(() => _publicationConsent = value ?? false),
+              ),
+            if (_publishAdult && _publicationConsent)
+              TextField(
+                controller: _publicationReference,
+                enabled: !_busy,
+                maxLength: 28,
+                decoration: const InputDecoration(
+                  labelText: 'Folio de autorización (AUT-...)',
+                  helperText: 'Usa un folio interno sin datos personales.',
+                ),
+              ),
             FilledButton.icon(onPressed: _busy ? null : () => _register(),
                 icon: const Icon(Icons.person_add_alt_1), label: const Text('Registrar pelotero')),
             OutlinedButton(

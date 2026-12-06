@@ -7,6 +7,7 @@ on:
       - 'propuestas_lab/5*/**'
       - 'propuestas_lab/63_pf_visibilidad/**'
       - 'propuestas_lab/64_pf_invitacion/**'
+      - 'propuestas_lab/65_pf_visibilidad_alta/**'
 permissions:
   contents: read
 jobs:

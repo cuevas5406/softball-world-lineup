@@ -109,6 +109,41 @@ with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=int(sys.argv[1
                              (claimant,)).fetchone()[0] == 1
     connection.execute("DELETE FROM swl_private.player_identity WHERE account_id=%s", (claimant,))
     print("OK PF-02: el código solicita, el administrador aprueba y el rollback conserva el vínculo")
+    connection.execute("""
+      CREATE TABLE swl_private.v59_fan_adult_authorization(
+        player_id uuid PRIMARY KEY, evidence_ref text NOT NULL, revoked_at timestamptz);
+      CREATE TABLE swl_private.v59_public_player(player_id uuid PRIMARY KEY, listed boolean);
+      CREATE FUNCTION swl_private.v59_fan_can_list(p uuid) RETURNS boolean
+      LANGUAGE sql AS $$ SELECT EXISTS(SELECT FROM swl_private.v59_fan_adult_authorization
+        WHERE player_id=p AND revoked_at IS NULL) $$;
+    """)
+    visibility = directory.parent / "63_pf_visibilidad"
+    at_registration = directory.parent / "65_pf_visibilidad_alta"
+    for migration in (visibility, at_registration):
+        connection.execute((migration / "instalacion.sql").read_text(), prepare=False)
+    call = """SELECT public.swl_pf_register_public_player(
+      %s,'10000000-0000-4000-8000-000000000003','Adulto','Sintético','','DH','1B','',%s,true,'AUT-ABCDEFGH')"""
+    connection.execute("SET ROLE authenticated")
+    try:
+        connection.execute(call, (team_id, False))
+        raise AssertionError("Debe rechazar el alta pública sin mayoría de edad verificada")
+    except psycopg.errors.InvalidParameterValue:
+        pass
+    published = connection.execute(call, (team_id, True)).fetchone()[0]
+    assert published["publication"] == "public"
+    assert connection.execute(call, (team_id, True)).fetchone()[0] == published
+    connection.execute("SELECT public.swl_pf_publication('withdraw',%s,%s)",
+                       (published["player_id"], team_id))
+    assert connection.execute(call, (team_id, True)).fetchone()[0]["publication"] == "withdrawn"
+    connection.execute("RESET ROLE")
+    assert connection.execute("SELECT count(*) FROM swl_private.player_identity WHERE player_id=%s",
+                              (published["player_id"],)).fetchone()[0] == 0
+    assert connection.execute("SELECT count(*) FROM public.players WHERE first_name='Adulto'").fetchone()[0] == 1
+    for migration in (at_registration, visibility):
+        connection.execute((migration / "reversion.sql").read_text(), prepare=False)
+    assert connection.execute("SELECT count(*) FROM swl_private.pf_publication_audit WHERE player_id=%s",
+                              (published["player_id"],)).fetchone()[0] == 2
+    print("OK PF-11: alta pública atómica, reintento sin duplicar y retiro respetado")
     connection.execute((proposal / "reversion.sql").read_text(), prepare=False)
     assert connection.execute("SELECT primary_position FROM public.players WHERE id=%s",
                               (row["player_id"],)).fetchone()[0] == "DH"

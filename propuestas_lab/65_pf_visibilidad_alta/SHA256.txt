@@ -1,0 +1,2 @@
+407c4a3df3545790f636085973c4749f9de86c22442908c3f9d0cef435a99ee8  propuestas_lab/65_pf_visibilidad_alta/instalacion.sql
+a2b5553aa6ea8541663ac69f0319c55295b59e599375b007e5530db081deff47  propuestas_lab/65_pf_visibilidad_alta/reversion.sql
