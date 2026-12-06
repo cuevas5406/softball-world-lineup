@@ -2495,11 +2495,19 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               final minimum = MediaQuery.textScalerOf(context).scale(230);
               return SliverToBoxAdapter(child: SizedBox(
                 height: remaining >= minimum ? remaining : minimum,
-                child: watching && _spectatorSection != 0
-                  ? PageStorage(bucket: _spectatorGroups,
-                      child: _spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
-                  : Column(children: [
-                  Expanded(child: Container(
+                child: Column(children: [
+                  Expanded(child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: !watching ? null : (details) {
+                      final velocity = details.primaryVelocity ?? 0;
+                      if (velocity.abs() < 300) return;
+                      final next = _spectatorSection + (velocity < 0 ? 1 : -1);
+                      if (next >= 0 && next < 3) _selectSpectatorSection(next);
+                    },
+                    child: watching && _spectatorSection != 0
+                        ? PageStorage(bucket: _spectatorGroups,
+                            child: _spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
+                        : Container(
                 margin: const EdgeInsets.all(10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -2531,8 +2539,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                     ),
                   ],
                 ),
-              )),
-              if (widget.liveSnapshot case final snapshot? when !watching || _spectatorSection == 0)
+              ))),
+              if (widget.liveSnapshot case final snapshot?)
                 SwlAdBanner(
                   readOnly: watching,
                   publicCampaigns: watching,
@@ -2551,15 +2559,20 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   bool _isFavoritePlayer(String? id) =>
       id != null && (widget.spectator?.isFavorite('player:$id') ?? false);
 
+  void _selectSpectatorSection(int index) {
+    if (_spectatorSection == index) return;
+    setState(() {
+      _spectatorGroups = PageStorageBucket();
+      _spectatorSection = index;
+    });
+  }
+
   Widget _spectatorTabs() => Wrap(
     spacing: 6,
     children: [
       for (final (index, label) in ['Jugadas', 'Alineaciones', 'Estadísticas'].indexed)
         ChoiceChip(label: Text(label), selected: _spectatorSection == index,
-          onSelected: (_) => setState(() {
-            if (_spectatorSection != index) _spectatorGroups = PageStorageBucket();
-            _spectatorSection = index;
-          })),
+          onSelected: (_) => _selectSpectatorSection(index)),
     ],
   );
 
@@ -2731,6 +2744,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 
   Widget _buildMlbLineScore() {
     final int count = currentInningsCount;
+    final spectator = widget.spectator != null;
+    List<Widget> visibleTotals(List<Widget> cells) => spectator
+        ? [cells.first, ...cells.skip(count + 1), ...cells.skip(1).take(count)]
+        : cells;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2750,7 +2767,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             children: [
               TableRow(
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.white24))),
-                children: [
+                children: visibleTotals([
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                     child: Text("EQUIPO", style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.bold)),
@@ -2772,11 +2789,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("C", style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 12)))),
                   const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("H", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)))),
                   const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("E", style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold, fontSize: 12)))),
-                ],
+                ]),
               ),
               TableRow(
                 decoration: BoxDecoration(color: isTopInning ? Colors.white.withOpacity(0.04) : Colors.transparent),
-                children: [
+                children: visibleTotals([
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
                     child: Row(
@@ -2804,11 +2821,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("$visitorTotalRuns", style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w900, fontSize: 13)))),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("$visitorHits", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)))),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("$visitorErrors", style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold, fontSize: 12)))),
-                ],
+                ]),
               ),
               TableRow(
                 decoration: BoxDecoration(color: !isTopInning ? Colors.white.withOpacity(0.04) : Colors.transparent),
-                children: [
+                children: visibleTotals([
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
                     child: Row(
@@ -2836,7 +2853,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("$homeTotalRuns", style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w900, fontSize: 13)))),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("$homeHits", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)))),
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text("$homeErrors", style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold, fontSize: 12)))),
-                ],
+                ]),
               ),
             ],
           ),

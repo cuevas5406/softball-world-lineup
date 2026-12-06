@@ -101,6 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     final ad = find.text('Publicidad');
     expect(ad, findsOneWidget);
+    expect(tester.getTopLeft(find.text('E')).dx, lessThan(tester.getTopLeft(find.descendant(of: find.byType(Table), matching: find.text('1')).first).dx));
     expect(tester.getTopLeft(ad).dy,
       greaterThan(tester.getBottomLeft(find.text('Esperando primera jugada...')).dy));
     if (folder != null) {
@@ -119,7 +120,10 @@ void main() {
     }
     await tester.tap(find.text('Alineaciones'));
     await tester.pumpAndSettle();
-    expect(ad, findsNothing);
+    expect(ad, findsOneWidget);
+    await tester.tap(find.text('Estadísticas'));
+    await tester.pumpAndSettle();
+    expect(ad, findsOneWidget);
   });
 
   for (final size in [const Size(360, 800), const Size(1024, 900)]) {
