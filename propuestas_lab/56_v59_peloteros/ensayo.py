@@ -1,4 +1,5 @@
 """Run only against a fresh PostgreSQL 17 cluster in loopback."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
 import psycopg
@@ -38,12 +39,55 @@ with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=int(sys.argv[1
         raise AssertionError("La versión previa debe rechazar DH")
     except psycopg.errors.RaiseException as error:
         assert "posición principal" in str(error)
+    connection.execute("""
+      CREATE FUNCTION public.swl_sign_player(t uuid,p uuid,refuerzo boolean) RETURNS boolean
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF EXISTS (SELECT FROM public.players WHERE id=p AND first_name='Fallido') THEN
+          RAISE EXCEPTION 'Fichaje simulado rechazado';
+        END IF;
+        INSERT INTO public.rosters VALUES(t,p,refuerzo,NULL);
+        RETURN true;
+      END $$;
+    """)
     connection.execute((proposal / "instalacion.sql").read_text(), prepare=False)
     row = connection.execute(registration).fetchone()[0]
     assert row["universal_id"].startswith("SWL-")
     assert connection.execute("""
       SELECT jersey_number,primary_position,secondary_position FROM public.players WHERE id=%s
     """, (row["player_id"],)).fetchone() == ("90", "DH", "1B")
+    request = "10000000-0000-4000-8000-000000000001"
+    atomic = """
+      SELECT public.swl_pf_register_and_sign(t.id,%s,%s,'Prueba Dos','','DH','1B','')
+      FROM public.teams t LIMIT 1
+    """
+    try:
+        connection.execute(atomic, (request, "Fallido"))
+        raise AssertionError("El fichaje debe fallar en la fixture")
+    except psycopg.errors.RaiseException as error:
+        assert "Fichaje simulado" in str(error)
+    assert not connection.execute("SELECT EXISTS(SELECT FROM public.players WHERE first_name='Fallido')").fetchone()[0]
+    registered = connection.execute(atomic, (request, "Prueba")).fetchone()[0]
+    assert connection.execute(atomic, (request, "Prueba")).fetchone()[0] == registered
+    assert connection.execute("SELECT count(*) FROM public.rosters WHERE player_id=%s",
+                              (registered["player_id"],)).fetchone()[0] == 1
+    try:
+        connection.execute(atomic, (request, "Otro"))
+        raise AssertionError("El mismo recibo no puede cambiar de payload")
+    except psycopg.errors.InvalidParameterValue as error:
+        assert "PF_REGISTRATION_REPLAY_MISMATCH" in str(error)
+    actor = connection.execute("SELECT created_by FROM public.teams LIMIT 1").fetchone()[0]
+    def concurrent_registration(_):
+        with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
+                             dbname="swl_players_isolated", user="postgres", autocommit=True) as concurrent:
+            concurrent.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (str(actor),))
+            return concurrent.execute(atomic, ("10000000-0000-4000-8000-000000000002", "Concurrencia")).fetchone()[0]
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first, second = workers.map(concurrent_registration, range(2))
+    assert first == second
+    assert connection.execute("SELECT count(*) FROM public.rosters WHERE player_id=%s",
+                              (first["player_id"],)).fetchone()[0] == 1
+    print("OK PF-01: alta y fichaje atómicos, reintento sin duplicar y rechazo de datos distintos")
     connection.execute((proposal / "reversion.sql").read_text(), prepare=False)
     assert connection.execute("SELECT primary_position FROM public.players WHERE id=%s",
                               (row["player_id"],)).fetchone()[0] == "DH"

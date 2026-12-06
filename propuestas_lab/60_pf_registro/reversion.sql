@@ -1,5 +1,7 @@
 BEGIN;
 SET LOCAL lock_timeout='5s';
+DROP FUNCTION public.swl_pf_register_and_sign(uuid,uuid,text,text,text,text,text,text);
+-- Conservar recibos privados de altas ya aplicadas.
 create or replace function public.swl_v56_set_position_values(
   p_player_id uuid, p_primary_position text, p_secondary_position text
 ) returns void

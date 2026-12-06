@@ -21,6 +21,7 @@ import 'swl_lineup_draft.dart';
 import 'swl_lineup_editor.dart';
 import 'swl_lineup_templates.dart';
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -511,8 +512,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   bool _refuerzo = false;
   bool _busy = false;
   String? _notice;
-  Map<String, dynamic>? _pendingRegisteredPlayer;
-  String? _pendingTeamId;
   Future<List<Map<String, dynamic>>>? _teams;
   Future<List<Map<String, dynamic>>>? _roster;
 
@@ -582,10 +581,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
 
   Future<void> _register({bool self = false}) async {
     if (_busy) return;
-    if (_pendingRegisteredPlayer != null) {
-      setState(() => _notice = 'Ya hay un registro pendiente de confirmar. Reintenta su fichaje antes de crear otro pelotero.');
-      return;
-    }
     final first = _first.text.trim();
     final last = _last.text.trim();
     if (first.isEmpty || last.isEmpty || first.length > 100 || last.length > 100) {
@@ -594,6 +589,8 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     }
     final primary = swlPrimaryPositionForStorage(_position.text);
     final secondary = _secondaryPosition.text.trim().toUpperCase();
+    final jersey = _jersey.text.trim();
+    final photo = _photo.text.trim();
     final positionError = swlValidatePlayerPositions(primary, secondary);
     if (positionError != null) {
       setState(() => _notice = positionError);
@@ -608,22 +605,24 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         '¿Crear una ficha nueva para ti y vincularla a esta cuenta? Si ya tienes código SWL, pulsa Cancelar y usa Vincular mi ficha.')) return;
     if (!mounted || _busy || _teamId != team) return;
     setState(() { _busy = true; _notice = null; });
-    String? createdId;
-    String? createdCode;
+    final client = Supabase.instance.client;
+    final account = client.auth.currentUser?.id;
     try {
-      final permitted = await Supabase.instance.client.rpc(
+      if (account == null) return;
+      final permitted = await client.rpc(
         'swl_can_manage_roster', params: {'p_team_id': team});
       if (permitted != true) {
         if (mounted) setState(() => _notice = 'Esta cuenta no tiene permiso para registrar en ese equipo.');
         return;
       }
+      if (!mounted || _teamId != team || client.auth.currentUser?.id != account) return;
       if (self) {
-        final result = await Supabase.instance.client.rpc(
+        final result = await client.rpc(
           'swl_v58_register_my_player',
           params: {
             'p_team': team, 'p_first': first, 'p_last': last,
-            'p_jersey': _jersey.text.trim(), 'p_primary': primary,
-            'p_secondary': secondary, 'p_photo': _photo.text.trim(),
+            'p_jersey': jersey, 'p_primary': primary,
+            'p_secondary': secondary, 'p_photo': photo,
           },
         );
         if (!mounted) return;
@@ -636,110 +635,65 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         _loadRoster();
         return;
       }
-      final needsPositions = secondary.isNotEmpty || primary == 'DH';
-      final data = await Supabase.instance.client.rpc(
-        needsPositions ? 'swl_v56_register_player_positions' : 'swl_register_player', params: {
+      final preferences = SharedPreferencesAsync();
+      final key = 'swl.registration.$account.$team';
+      var requestId = await preferences.getString(key);
+      if (requestId == null) {
+        final random = Random.secure();
+        final bytes = List.generate(16, (_) => random.nextInt(256));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+        requestId = '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+            '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+        await preferences.setString(key, requestId);
+      }
+      if (!mounted || _teamId != team || client.auth.currentUser?.id != account) return;
+      final result = await client.rpc('swl_pf_register_and_sign', params: {
+        'p_team_id': team,
+        'p_request_id': requestId,
         'p_first_name': first,
         'p_last_name': last,
-        'p_jersey_number': _jersey.text.trim(),
+        'p_jersey_number': jersey,
         'p_primary_position': primary,
-        if (needsPositions) 'p_secondary_position': secondary,
-        if (needsPositions) 'p_team_id': team,
-        'p_photo_url': _photo.text.trim(),
+        'p_secondary_position': secondary,
+        'p_photo_url': photo,
       });
-      final row = data is List && data.isNotEmpty ? data.first : data;
-      if (row is! Map) throw StateError('Registro sin confirmar');
-      createdId = (row['v_player_id'] ?? row['player_id'] ?? row['id'])?.toString();
-      createdCode = (row['v_universal_id'] ?? row['universal_id'])?.toString();
-      if (createdId == null || !RegExp(r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$').hasMatch(createdId)) {
-        createdId = null;
-        throw StateError('Registro sin confirmar');
+      final code = result is Map ? result['universal_id'] : null;
+      if (code is! String || code.isEmpty) throw StateError('Registro sin confirmar');
+      // A stored token is safe to reuse even if a device fails to discard it.
+      try {
+        await preferences.remove(key);
+      } catch (_) {
+        // Keep the receipt so the same request can still be recovered.
       }
-      _pendingRegisteredPlayer = {
-        'player_id': createdId, 'first_name': first, 'last_name': last,
-        'universal_id': createdCode ?? '',
-      };
-      _pendingTeamId = team;
-      await Supabase.instance.client.rpc('swl_sign_player', params: {
-        'p_team_id': team,
-        'p_player_id': createdId,
-        'p_is_refuerzo': false,
-      });
-      if (!mounted) return;
-      final notice = 'Pelotero registrado y fichado. Código: ${createdCode ?? "no disponible"}.';
-      setState(() {
-        _pendingRegisteredPlayer = null;
-        _pendingTeamId = null;
-        _notice = notice;
-      });
+      if (!mounted || client.auth.currentUser?.id != account) return;
+      final notice = 'Pelotero registrado y fichado. Código: $code.';
+      setState(() => _notice = notice);
       if (widget.onRegistered case final callback?) {
         callback(notice);
         return;
       }
       _loadRoster();
-    } catch (e) {
+    } on PostgrestException catch (error) {
       if (!mounted) return;
-      setState(() => _notice = createdId != null
-        ? 'Pelotero registrado. Código: ${createdCode ?? "no disponible"}. Reintenta su fichaje desde este formulario.'
-        : e is PostgrestException && e.code == '42501'
-          ? 'Esta cuenta no tiene permiso para registrar en ese equipo.'
-        : e is PostgrestException && e.message.contains('posición principal')
-          ? 'El servidor no admite esa posición principal. Tu registro no fue guardado.'
-        : secondary.isNotEmpty && e is PostgrestException && e.code == 'PGRST202'
-          ? 'El servidor todavía no admite la posición secundaria. Quita ese campo si deseas registrar solo la principal.'
-        : e is PostgrestException && e.code == '23505' &&
-            e.message.contains('players_universal_id_key')
-          ? 'El servidor intentó asignar un código SWL que ya existe. El nuevo pelotero no se registró. El generador de códigos de LAB requiere revisión.'
-          : 'No se pudo confirmar el registro. Busca al pelotero antes de volver a registrarlo.');
+      setState(() => _notice = switch (error.code) {
+        '42501' => 'Esta cuenta no tiene permiso para registrar en ese equipo.',
+        'PGRST202' => 'El registro de peloteros aún no está disponible en este entorno.',
+        '23505' => 'Ya existe un registro con esos datos o código. Revisa el roster.',
+        '22023' when error.message == 'PF_REGISTRATION_REPLAY_MISMATCH' =>
+          'Hay un registro anterior en este equipo. Vuelve a enviar los mismos datos para confirmarlo.',
+        '22023' => 'Revisa el nombre, el apellido y las posiciones.',
+        _ => 'No se pudo confirmar el registro. Reintenta con los mismos datos.',
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _notice = 'No se pudo confirmar el registro. Reintenta con los mismos datos.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _retryPendingSign() async {
-    if (_busy) return;
-    final pending = _pendingRegisteredPlayer;
-    final team = _pendingTeamId;
-    if (pending == null || team == null) return;
-    if (!await _confirm('Reintentar fichaje',
-        'Se volverá a intentar el fichaje del jugador ya registrado. No se creará otro jugador. Comprueba antes el roster si hubo un error de conexión.')) return;
-    if (!mounted || _busy || !identical(_pendingRegisteredPlayer, pending)) return;
-    setState(() { _busy = true; _notice = null; });
-    try {
-      final permitted = await Supabase.instance.client.rpc(
-        'swl_can_manage_roster', params: {'p_team_id': team});
-      if (permitted != true) throw StateError('Ya no tienes permiso para este roster.');
-      final playerId = pending['player_id']?.toString() ?? '';
-      final alreadySigned = await _alreadyInRoster(team, playerId);
-      final String notice;
-      if (alreadySigned) {
-        notice = 'Fichaje ya confirmado en el roster.';
-      } else {
-        await Supabase.instance.client.rpc('swl_sign_player', params: {
-          'p_team_id': team,
-          'p_player_id': playerId,
-          'p_is_refuerzo': false,
-        });
-        notice = 'Fichaje confirmado.';
-      }
-      if (!mounted) return;
-      setState(() {
-        _pendingRegisteredPlayer = null;
-        _pendingTeamId = null;
-        _notice = notice;
-      });
-      if (widget.onRegistered case final callback?) {
-        callback(notice);
-        return;
-      }
-      _loadRoster();
-    } catch (e) {
-      if (mounted) setState(() => _notice =
-        'No se confirmó el fichaje. El pelotero sigue registrado; verifica el roster antes de reintentar.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
 
   Future<void> _findPlayerByCode() async {
     if (_busy || _searching) return;
@@ -879,22 +833,13 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             _positionSelector(_position, 'Posición principal (opcional)'),
             _positionSelector(_secondaryPosition, 'Posición secundaria (opcional)'),
             TextField(controller: _photo, decoration: const InputDecoration(labelText: 'URL de fotografía (opcional)')),
-            FilledButton.icon(onPressed: (_busy || _pendingRegisteredPlayer != null) ? null : () => _register(),
+            FilledButton.icon(onPressed: _busy ? null : () => _register(),
                 icon: const Icon(Icons.person_add_alt_1), label: const Text('Registrar pelotero')),
             OutlinedButton(
-              onPressed: (_busy || _pendingRegisteredPlayer != null)
+              onPressed: _busy
                   ? null : () => _register(self: true),
               child: const Text('Registrar y vincular mi propia ficha'),
             ),
-            if (_pendingRegisteredPlayer != null) ...[
-              const SizedBox(height: 8),
-              SelectableText('Registro creado: ${_pendingRegisteredPlayer!['first_name']} ${_pendingRegisteredPlayer!['last_name']} · Código: ${_pendingRegisteredPlayer!['universal_id']}'),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _retryPendingSign,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar fichaje sin duplicar registro'),
-              ),
-            ],
           ] else ...[
             const Text('Busca un pelotero registrado mediante su código SWL. Ejemplo: SWL-0002.'),
             _teamSelector(),
