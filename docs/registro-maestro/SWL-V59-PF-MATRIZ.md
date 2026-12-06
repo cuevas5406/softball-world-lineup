@@ -1,0 +1,29 @@
+# SWL V5.9 · Matriz de las 21 observaciones del piloto
+
+Las marcas de las columnas son independientes. «Parcial» indica que existe código o evidencia para una parte. «Por definir» en SQL indica que el diseño puede requerir una propuesta nueva. La prueba física se refiere al corte posterior al piloto.
+
+| PF | Incidencia | Corregida | Prueba automática | SQL pendiente | Física pendiente | Desarrollo pendiente |
+|---|---|---|---|---|---|---|
+| 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
+| 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | Sí | Sí | — |
+| 03 | Agenda y Pizarra por estados | Parcial | Agenda y clasificación de Pizarra | — | Sí | Encuentros externos y confirmación del orden por fecha deportiva en Pizarra |
+| 04 | Mis alineaciones y recuperación en partido | Parcial | Contratos de plantillas y flujo existente | — | Sí | Comprobar selección directa al preparar partido |
+| 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
+| 06 | Documento de identidad privado | — | — | Por definir | Sí | Permisos, consentimiento, custodia y retención |
+| 07 | Exportar roster para torneos | — | — | Por definir para documentos privados | Sí | Selección, PDF, Excel, WhatsApp y autorización privada |
+| 08 | Estadios, GPS y mapa | — | — | Por definir | Sí | Directorio, permisos, geolocalización y selección |
+| 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
+| 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
+| 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, autorización, privacidad, alta y retiro | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
+| 12 | Publicidad fija | Parcial | Fanático | — | Sí | Cobertura de Mánager y Pelotero |
+| 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | Integrar jugadas restantes y PO automático del receptor |
+| 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
+| 15 | Acumulados y gráficos | — | — | Por definir | Sí | Créditos defensivos, fórmulas y componentes comunes |
+| 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
+| 17 | Navegación horizontal | Parcial | Fanático | — | Sí | Extender a pantallas equivalentes de otros roles |
+| 18 | Rival externo | Parcial | — | Por definir | Sí | Alta, incorporación, aprobación y protección de alineaciones |
+| 19 | Backoffice web privado | — | — | Por definir | Sí | Portal, MFA, autorización del servidor y auditoría |
+| 20 | Eliminación controlada | Parcial | Flujo local; servidor pendiente | Por definir | Sí | Reglas por estado, doble aprobación, avisos y auditoría |
+| 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
+
+El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.

@@ -2,6 +2,7 @@ import 'swl_ad_banner.dart' show swlSponsorBackofficeEnabled;
 import 'swl_sponsor_backoffice.dart';
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
+import 'swl_scoreboard_game_status.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
@@ -2163,6 +2164,38 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
                   'Para crear uno, ve a Inicio → ¡A JUGAR AHORA!',
                   textAlign: TextAlign.center)));
             }
+            final groups = <SwlScoreboardGameStatus, List<Map<String, dynamic>>>{};
+            for (final game in games) {
+              final status = SwlScoreboardGameStatus.fromValue(game['status']);
+              (groups[status] ??= []).add(game);
+            }
+            Widget gameCard(Map<String, dynamic> game) {
+              final status = SwlScoreboardGameStatus.fromValue(game['status']);
+              final pin = game['game_pin']?.toString() ?? '';
+              final requester = game['swl_cancel_requested_by'];
+              final needsResponse = manager != null && requester != null &&
+                  requester != manager &&
+                  (manager == game['home_manager_id'] || manager == game['away_manager_id']) &&
+                  (status == SwlScoreboardGameStatus.scheduled ||
+                   status == SwlScoreboardGameStatus.active);
+              return Card(color: const Color(0xFF172334),
+                child: ListTile(
+                  leading: const Icon(Icons.sports_baseball, color: Colors.amber),
+                  title: Text('Partido $pin'),
+                  subtitle: Text(needsResponse
+                      ? 'Solicitud de cancelación pendiente · Toca para responder'
+                      : '${status.label}'
+                        ' · Entrada ${game['inning'] ?? 1} · '
+                    '${game['away_runs'] ?? 0} - ${game['home_runs'] ?? 0}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: pin.isEmpty ? null : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => SwlLiveLobby(
+                      authorizedTeams: widget.authorizedTeams,
+                      openGameId: game['id']?.toString(),
+                      preferredHomeId: widget.teamId,
+                    ))).then((_) { if (mounted) _refresh(); }),
+                ));
+            }
             return RefreshIndicator.noSpinner(onRefresh: () async {
               _refresh();
               try {
@@ -2170,36 +2203,21 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
               } catch (_) {
                 // The list displays the read error and the retry action.
               }
-            }, child: ListView.builder(
+            }, child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: games.length,
-              itemBuilder: (context, index) {
-                final game = games[index];
-                final status = game['status']?.toString() ?? 'SCHEDULED';
-                final pin = game['game_pin']?.toString() ?? '';
-                final requester = game['swl_cancel_requested_by'];
-                final needsResponse = manager != null && requester != null &&
-                    requester != manager &&
-                    (manager == game['home_manager_id'] || manager == game['away_manager_id']) &&
-                    (status == 'SCHEDULED' || status == 'IN_PROGRESS');
-                return Card(color: const Color(0xFF172334),
-                  child: ListTile(
-                    leading: const Icon(Icons.sports_baseball, color: Colors.amber),
-                    title: Text('Partido $pin'),
-                    subtitle: Text(needsResponse
-                        ? 'Solicitud de cancelación pendiente · Toca para responder'
-                        : '${status == 'CANCELLED' ? 'Cancelado por ambos mánagers' : status}'
-                          ' · Entrada ${game['inning'] ?? 1} · '
-                      '${game['away_runs'] ?? 0} - ${game['home_runs'] ?? 0}'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: pin.isEmpty ? null : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => SwlLiveLobby(
-                        authorizedTeams: widget.authorizedTeams,
-                        openGameId: game['id']?.toString(),
-                        preferredHomeId: widget.teamId,
-                      ))).then((_) { if (mounted) _refresh(); }),
-                  ));
-              },
+              children: [
+                if (groups[SwlScoreboardGameStatus.active] case final active?) ...[
+                  const ListTile(title: Text('En juego')),
+                  ...active.map(gameCard),
+                ],
+                for (final status in SwlScoreboardGameStatus.values.skip(1))
+                  if (groups[status] case final rows?)
+                    SwlCollapsibleSection(
+                      title: status.section,
+                      storageId: 'pizarra-${widget.teamId}-${status.name}',
+                      children: rows.map(gameCard).toList(),
+                    ),
+              ],
             ));
           },
         ),
