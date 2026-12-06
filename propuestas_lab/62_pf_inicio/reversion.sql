@@ -33,4 +33,28 @@ BEGIN
   END IF;
 END
 $check$;
+CREATE OR REPLACE FUNCTION public.swl_v59_notice_tick() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r record; processed integer:=0;
+BEGIN
+ FOR r IN SELECT n.*,c.home_team_id,c.away_team_id,c.game_id
+   FROM swl_private.v59_notice_reminders n JOIN public.swl_v56_challenges c ON c.id=n.challenge
+   LEFT JOIN public.swl_live_games g ON g.id=c.game_id
+   WHERE NOT n.emitted AND n.due_at<=now() AND n.starts_at>now()
+     AND c.status='ACCEPTED' AND c.scheduled_at=n.starts_at
+     AND (c.game_id IS NULL OR g.status='SCHEDULED')
+   ORDER BY n.due_at LIMIT 100 FOR UPDATE OF n SKIP LOCKED
+ LOOP
+   IF r.due_at >= now()-interval '5 minutes' THEN
+     PERFORM swl_private.v59_notice_emit(r.challenge||':reminder:'||extract(epoch FROM r.starts_at)||':'||r.minutes,
+       'REMINDER',CASE r.minutes WHEN 1440 THEN 'Partido en 24 horas' WHEN 60 THEN 'Partido en 1 hora'
+         ELSE 'Partido en 15 minutos' END,'Consulta los datos de la Agenda.',
+       r.home_team_id,r.away_team_id,r.game_id,r.challenge);
+   END IF;
+   UPDATE swl_private.v59_notice_reminders SET emitted=true WHERE challenge=r.challenge AND minutes=r.minutes;
+   processed:=processed+1;
+ END LOOP;
+ RETURN processed;
+END $$;
+
 COMMIT;

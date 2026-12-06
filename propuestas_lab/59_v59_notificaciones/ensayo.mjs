@@ -269,6 +269,44 @@ const fixtureReminder = await db.query(`INSERT INTO swl_private.v59_notice_inbox
   VALUES ($1,'fixture:pf21','REMINDER','Aviso','Ensayo',$2,$3) RETURNING id`,[fan,game,challenge]);
 await db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]);
 assert.ok((await db.query("SELECT invalidated_at FROM swl_private.v59_notice_inbox WHERE id=$1",[fixtureReminder.rows[0].id])).rows[0].invalidated_at);
+if (openConnection) {
+  const start = await openConnection();
+  const tick = await openConnection();
+  const startGame = client => client.query(
+    "UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]);
+  const runTick = async () => (await tick.query('SELECT swl_v59_notice_tick() count')).rows[0].count;
+  const schedule = async () => {
+    await db.query("UPDATE swl_live_games SET status='SCHEDULED' WHERE id=$1",[game]);
+    await db.query("UPDATE swl_v56_challenges SET scheduled_at=clock_timestamp()+interval '15 minutes' WHERE id=$1",[challenge]);
+    await db.query("UPDATE swl_private.v59_notice_reminders SET due_at=now()-interval '1 minute' WHERE challenge=$1",[challenge]);
+  };
+  const liveReminders = async () => (await db.query(
+    "SELECT count(*)::int n FROM swl_private.v59_notice_inbox WHERE game_id=$1 AND kind='REMINDER' AND invalidated_at IS NULL",
+    [game])).rows[0].n;
+  try {
+    await tick.query('SET ROLE service_role');
+    await schedule();
+    await start.query('BEGIN');
+    await startGame(start);
+    assert.equal(await runTick(),0);
+    await start.query('COMMIT');
+    assert.equal(await runTick(),0);
+    assert.equal(await liveReminders(),0);
+
+    await schedule();
+    await start.query('BEGIN');
+    await startGame(start);
+    assert.equal(await runTick(),0);
+    await start.query('ROLLBACK');
+    assert.equal(await runTick(),1);
+    assert.ok(await liveReminders()>0);
+    await startGame(start);
+    assert.equal(await liveReminders(),0);
+    console.log('OK PF-21: conexiones independientes, inicio confirmado e inicio revertido');
+  } finally {
+    await Promise.all([start.end(),tick.end()]);
+  }
+}
 await db.exec(await artifact('../62_pf_inicio/reversion.sql'));
 await db.query("UPDATE swl_live_games SET status='SCHEDULED' WHERE id=$1",[game]);
 await assert.rejects(db.query("UPDATE swl_live_games SET status='IN_PROGRESS' WHERE id=$1",[game]),/SWL_EARLY_START_APPROVAL_REQUIRED/);
