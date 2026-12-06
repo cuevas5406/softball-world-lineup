@@ -326,3 +326,5 @@ El primer corte de código pasó 302 pruebas Flutter, 88 contratos Python y las 
 ### Continuidad de correcciones físicas V5.9
 
 La lectura autorizada de LAB confirmó los recuentos y registró secuencias y huellas en el [dossier PF-01, PF-16 y PF-21](SWL-V59-PF-INVENTARIO-LAB.md). Las tres propuestas permanecen pendientes de instalación. Se prepararon el flujo de solicitud PF-02 con código SWL y revisión privada, y el registro de autorización PF-11 desde el roster, con [procedimiento de fichas sintéticas](../../propuestas_lab/63_pf_visibilidad/README.md). Se añadieron el diamante interactivo de captura explícita y cambios en el orden de columnas del Box Score. No se emitió una APK.
+
+Los 88 contratos Python del segundo corte pasaron. El primer ensayo PF-11 detectó un identificador reservado en PostgreSQL y se corrigió en `87c664d`. Los nuevos ensayos PF-02 y PF-11 se ejecutan por cambios en sus propuestas SQL. Quedan pendientes las confirmaciones de CI y del piloto. PF-15 continúa abierto. La autorización PF-11 está disponible al gestionar el roster y aún falta incorporarla al registro inicial.

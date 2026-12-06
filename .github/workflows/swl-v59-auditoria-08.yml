@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/swl-v59-auditoria-08.yml'
       - 'propuestas_lab/5*/**'
+      - 'propuestas_lab/63_pf_visibilidad/**'
+      - 'propuestas_lab/64_pf_invitacion/**'
 permissions:
   contents: read
 jobs:
