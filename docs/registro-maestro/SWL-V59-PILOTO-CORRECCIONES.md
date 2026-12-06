@@ -17,6 +17,7 @@ El catálogo de LAB `wgeziptdoabyicufnrfk` registró 23 partidos, 559 jugadas, 2
 | 12/17 | El inicio de Fanático comparte un banner fijo entre destinos y permite cambiar de destino con gestos o barra inferior. Faltan el recinto del partido, otros roles y las comprobaciones físicas de gesto, anuncios y estado. |
 | 14 | La aclaración del PDF va en el pie de página y no puede originar una página exclusiva de nota. Falta reexportar SWL-723115 y revisar tablas y estadísticas. |
 | 16 | Resultados visibles y filtros, consulta al escribir sin indicador. La propuesta segura corrige nombres numéricos y acentos conservando acreditación, privacidad y roster activo. El directorio seguirá filtrando una ficha no acreditada. |
+| 20 | El borrador local no enviado puede descartarse tras una confirmación. La eliminación en servidor, la doble aprobación y el flujo de limpieza auditada quedan pendientes. |
 | 21 | Flutter muestra el umbral de 30 minutos. La propuesta mantiene los permisos y requisitos previos de inicio, cambia el límite del disparador e invalida avisos pendientes al comenzar. El ensayo verifica 31 minutos, el límite de 30 e invalidación. |
 
 ## Propuestas separadas

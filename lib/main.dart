@@ -2333,6 +2333,24 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
   }
 
+  Future<void> _removeUnsentDraft(Map<String, String> draft) async {
+    final teamId = widget.teamId;
+    if (_changingChallenge || teamId == null || draft['homeId'] != teamId) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('¿Eliminar borrador?'),
+        content: const Text('Este borrador todavía no se envió ni está registrado en la Agenda compartida.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Eliminar borrador')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _changingChallenge || widget.teamId != teamId) return;
+    setState(() => matches.remove(draft));
+  }
+
   Future<void> _sendChallenge(Map<String, String> draft) async {
     if (_changingChallenge || widget.teamId != draft['homeId']) return;
     final teamAtStart = widget.teamId;
@@ -2717,6 +2735,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                       TextButton(
                         onPressed: _changingChallenge ? null : () => _sendChallenge(m),
                         child: Text(m['awayId'] == null ? 'PROGRAMAR EXTERNO' : 'ENVIAR RETO'),
+                      ),
+                      TextButton(
+                        onPressed: _changingChallenge ? null : () => _removeUnsentDraft(m),
+                        child: const Text('Eliminar borrador'),
                       ),
                       if (m['play']?.isNotEmpty == true)
                         Text(m['play']!, style: const TextStyle(color: Colors.white70)),
