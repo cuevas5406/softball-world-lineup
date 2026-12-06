@@ -2259,7 +2259,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       final directGames = <Map<String, dynamic>>[];
       for (var offset = 0;; offset += 60) {
         final page = await _client.from('swl_live_games')
-            .select('id,game_pin,status,home_team_id,away_team_id,created_at')
+            .select('id,game_pin,status,home_team_id,away_team_id,created_at,home_runs,away_runs')
             .or('home_team_id.eq.$team,away_team_id.eq.$team')
             .order('created_at', ascending: false).order('id')
             .range(offset, offset + 59).timeout(const Duration(seconds: 12));
@@ -2268,7 +2268,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       }
       final linkedGames = <String, Map<String, dynamic>>{};
       for (var i = 0; i < linkedIds.length; i += 60) {
-        final linked = await _client.from('swl_live_games').select('id,status,created_at')
+        final linked = await _client.from('swl_live_games').select('id,status,created_at,game_pin,home_runs,away_runs')
             .inFilter('id', linkedIds.skip(i).take(60).toList())
             .timeout(const Duration(seconds: 12));
         for (final game in linked) {
@@ -2303,7 +2303,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           for (final row in rows)
             {...row,
               if (linkedGames[row['game_id']?.toString()] case final game?)
-                ...{'linked_game_status': game['status'], 'created_at': game['created_at']},
+                ...{
+                  'linked_game_status': game['status'], 'created_at': game['created_at'],
+                  'game_pin': game['game_pin'], 'home_runs': game['home_runs'], 'away_runs': game['away_runs'],
+                },
             },
         ];
         _agendaTeams = {for (final item in teams) item['id'].toString(): item};
@@ -2459,6 +2462,9 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     return Card(child: Column(children: [
       ListTile(leading: SwlTeamBadge(url: swlTeamLogo(awayTeam)), title: Text('$home vs $away'),
         subtitle: Text([label, if (date.isNotEmpty) date,
+          if (challenge['game_pin'] case final String pin) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
+          if (challenge['home_runs'] is num && challenge['away_runs'] is num)
+            '${challenge['home_runs']}–${challenge['away_runs']}',
           if (challenge['stadium'] case final String stadium when stadium.isNotEmpty) stadium,
         ].join(' · '))),
       Wrap(children: [
@@ -2573,10 +2579,20 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final challenges = <Map<String, dynamic>>[];
     final results = <Map<String, dynamic>>[];
     final external = <Map<String, dynamic>>[];
+    final active = <Map<String, dynamic>>[];
+    final cancelled = <Map<String, dynamic>>[];
+    final finished = <Map<String, dynamic>>[];
     for (final item in _inbox) {
       final linked = item['linked_game_status'];
-      if (linked == 'OFFICIAL' || linked == 'FINAL') {
+      if (linked == 'IN_PROGRESS') {
+        active.add(item);
+      } else if (linked == 'CANCELLED' || linked == 'CANCELED' ||
+          item['status'] == 'CANCELLED' || item['status'] == 'REJECTED') {
+        cancelled.add(item);
+      } else if (linked == 'OFFICIAL') {
         results.add(item);
+      } else if (linked == 'FINAL') {
+        finished.add(item);
       } else if (item['status'] == 'EXTERNAL') {
         external.add(item);
       } else if (item['status'] == 'ACCEPTED' &&
@@ -2590,6 +2606,33 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     external.sort(swlCompareScheduled);
     results.sort(swlCompareRecentGames);
     challenges.sort(swlCompareRecentGames);
+    active.sort(swlCompareRecentGames);
+    cancelled.sort(swlCompareRecentGames);
+    finished.sort(swlCompareRecentGames);
+    final directActive = _directGames.where((game) => game['status'] == 'IN_PROGRESS');
+    Widget directCard(Map<String, dynamic> game) {
+      final pin = game['game_pin'];
+      final date = swlGameDate(game);
+      final status = switch (game['status']) {
+        'SCHEDULED' => 'Sin programación confirmada',
+        'IN_PROGRESS' => 'En juego',
+        'FINAL' => 'Finalizado',
+        'OFFICIAL' => 'Resultado oficial',
+        'CANCELLED' || 'CANCELED' => 'Cancelado',
+        _ => 'Estado pendiente',
+      };
+      return Card(child: ListTile(
+        leading: SwlTeamBadge(url: swlTeamLogo(_agendaTeams[game['away_team_id']])),
+        title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
+        subtitle: Text([
+          status,
+          if (date != null) swlVenueDate(date),
+          if (pin is String) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
+          if (game['home_runs'] is num && game['away_runs'] is num) '${game['away_runs']}–${game['home_runs']}',
+        ].join(' · ')),
+        onTap: pin is String ? () => widget.onOpenLinkedGame(pin) : null,
+      ));
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF080D14),
       appBar: AppBar(
@@ -2614,11 +2657,17 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           if (_agendaError != null) ListTile(title: Text(_agendaError!)),
           if (_agendaError == null && teamMatches.isEmpty && _inbox.isEmpty && _directGames.isEmpty && !_loadingAgenda)
             const ListTile(title: Text('Tu equipo aún no tiene encuentros en la Agenda.')),
+          if (active.isNotEmpty || directActive.isNotEmpty)
+            const ListTile(title: Text('En juego')),
+          for (final item in active) _challengeCard(item),
+          for (final game in directActive) directCard(game),
           for (final (title, rows) in [
             ('Próximos confirmados', upcoming),
-            ('Retos y otros estados', challenges),
-            ('Encuentros externos', external),
+            ('Pendientes', challenges),
+            ('Encuentros externos pendientes de incorporación', external),
+            ('Finalizados', finished),
             ('Resultados', results),
+            ('Cancelados o rechazados', cancelled),
           ])
             if (rows.isNotEmpty)
               SwlCollapsibleSection(title: title, children: [
@@ -2631,24 +2680,17 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                   ]);
                 }),
               ]),
-          if (_directGames.isNotEmpty)
-            SwlCollapsibleSection(title: 'Otros partidos registrados', children: [
-          for (final game in _directGames)
-            Card(child: ListTile(
-              leading: SwlTeamBadge(url: swlTeamLogo(_agendaTeams[game['away_team_id']])),
-              title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
-              subtitle: Text('${game['game_pin']} · ${switch (game['status']) {
-                'SCHEDULED' => 'Sin programación confirmada',
-                'IN_PROGRESS' => 'En vivo',
-                'FINAL' => 'Finalizado',
-                'OFFICIAL' => 'Resultado oficial',
-                'CANCELLED' || 'CANCELED' => 'Cancelado',
-                _ => 'Estado pendiente',
-              }}'),
-              onTap: game['game_pin'] is String
-                  ? () => widget.onOpenLinkedGame(game['game_pin'] as String) : null,
-            )),
-            ]),
+          for (final (title, states) in const [
+            ('Resultados sin reto vinculado', {'OFFICIAL'}),
+            ('Finalizados sin reto vinculado', {'FINAL'}),
+            ('Cancelados sin reto vinculado', {'CANCELLED', 'CANCELED'}),
+            ('Otros partidos registrados', {'SCHEDULED'}),
+          ])
+            if (_directGames.any((game) => states.contains(game['status'])))
+              SwlCollapsibleSection(title: title, children: [
+                for (final game in _directGames.where((game) => states.contains(game['status'])))
+                  directCard(game),
+              ]),
           if (teamMatches.isNotEmpty)
             SwlCollapsibleSection(title: 'Borradores', children: [
           for (final m in teamMatches)

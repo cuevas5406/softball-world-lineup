@@ -307,6 +307,8 @@ void main() {
             ('first', '2026-12-08T18:00:00-04:00', null),
             ('older', '2026-12-02T18:00:00-04:00', 'older-game'),
             ('newer', '2026-12-03T18:00:00-04:00', 'newer-game'),
+            ('playing', '2026-12-03T18:00:00-04:00', 'playing-game'),
+            ('cancelled', '2026-12-03T18:00:00-04:00', 'cancelled-game'),
           ])
             {'id': id, 'scheduled_at': scheduled, 'game_id': game,
               'status': 'ACCEPTED', 'home_team_id': 'home', 'away_team_id': id},
@@ -314,11 +316,15 @@ void main() {
         'swl_live_games' => jsonResponse([
           {'id': 'older-game', 'status': 'OFFICIAL', 'created_at': '2026-12-03T20:00:00Z'},
           {'id': 'newer-game', 'status': 'OFFICIAL', 'created_at': '2026-12-01T20:00:00Z'},
+          {'id': 'playing-game', 'status': 'IN_PROGRESS', 'game_pin': '010101', 'home_runs': 2, 'away_runs': 1},
+          {'id': 'cancelled-game', 'status': 'CANCELLED', 'game_pin': '020202'},
+
         ]),
         'teams' => jsonResponse([
           for (final (id, name) in [
             ('home', 'Locales'), ('far', 'Lejanos'), ('near', 'Cercanos'),
             ('first', 'Primeros'), ('older', 'Anteriores'), ('newer', 'Recientes'),
+            ('playing', 'En cancha'), ('cancelled', 'Cancelado'),
           ]) {'id': id, 'name': name},
         ]),
         _ => jsonResponse([]),
@@ -332,6 +338,9 @@ void main() {
       final near = find.text('Locales vs Cercanos');
       final far = find.text('Locales vs Lejanos');
       expect(first, findsNothing);
+      expect(find.text('Locales vs En cancha'), findsOneWidget);
+      expect(find.textContaining('SWL-010101'), findsOneWidget);
+      expect(find.text('Locales vs Cancelado'), findsNothing);
       await tester.tap(find.text('Próximos confirmados'));
       await tester.pumpAndSettle();
       void expectBefore(Finder earlier, Finder later) {
