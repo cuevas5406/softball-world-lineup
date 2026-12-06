@@ -72,6 +72,13 @@ with base.connect() as conn:
     conn.execute("UPDATE public.teams SET name='Los 300' WHERE id=%s", (base.away,))
     for term in ("300", "Los 300", "lós 300", "LOS 300"):
         assert conn.execute("SELECT name FROM public.swl_v59_fan_team_search(%s)", (term,)).fetchall() == [("Los 300",)]
+    conn.execute("UPDATE public.teams SET name='Los Jodones' WHERE id=%s", ("10000000-0000-0000-0000-000000000001",))
+    for term in ("Jodones", "Jodo", "JÓDO"):
+        assert conn.execute("SELECT name FROM public.swl_v59_fan_team_search(%s)", (term,)).fetchall() == [("Los Jodones",)]
+    assert {row[0] for row in conn.execute("SELECT name FROM public.swl_v59_fan_team_search('Los')")} == {"Los 300", "Los Jodones"}
+    conn.execute("UPDATE public.players SET universal_id='SWL-0033' WHERE first_name='Martina'")
+    for term in ("0033", "SWL-0033", "martína", "rivera", "Los Jodones"):
+        assert conn.execute("SELECT code FROM public.swl_v59_fan_players(%s)", (term,)).fetchall() == [("SWL-0033",)]
     assert conn.execute("SELECT name FROM public.swl_v59_fan_team_search('no coincide')").fetchall() == []
     conn.execute((proposal / "reversion.sql").read_text(), prepare=False)
     print("OK PF-16: nombre numérico, coincidencia exacta, acentos y reversión")

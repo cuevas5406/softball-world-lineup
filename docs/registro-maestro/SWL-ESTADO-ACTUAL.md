@@ -320,3 +320,5 @@ La autorización del propietario deja la ejecución `47514493810` como evidencia
 ### Primera ronda física V5.9 · Correcciones en curso
 
 La base del piloto fue la ejecución 47548561321. El inventario actualizado registra 23 partidos, 559 jugadas, 34 peloteros, 2 equipos, 4 usuarios, 4 identidades Auth y 1 vinculación deportiva. El diagnóstico de registro, las propuestas separadas, su reversión y los pendientes están en el [primer corte del piloto](SWL-V59-PILOTO-CORRECCIONES.md). Se conservan SWL-192233, SWL-044847 y SWL-723115. No se instaló SQL en LAB ni se compiló una APK intermedia.
+
+El primer corte de código pasó 302 pruebas Flutter, 88 contratos Python y las regresiones aisladas. LAB confirmó en registros que el rechazo de PF-01 provino de la validación de posición principal. El alta atómica, las correcciones de búsqueda y el inicio anticipado cuentan con propuestas SQL independientes pendientes de autorización. La ficha pública sigue sujeta a acreditación y LAB registra cero acreditaciones activas. Véase el inventario, la evidencia y el alcance pendiente en [Correcciones del piloto](SWL-V59-PILOTO-CORRECCIONES.md).
