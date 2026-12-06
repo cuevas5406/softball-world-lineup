@@ -95,11 +95,15 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
       _Credit.assist => 'Asistencia',
       _Credit.error => 'Error',
     };
+    final viewport = MediaQuery.sizeOf(context);
+    final fieldWidth = (viewport.width - 88).clamp(0.0, 510.0).toDouble();
+    final fieldHeight = (fieldWidth / 1.04)
+        .clamp(0.0, viewport.height * .58).toDouble();
     return AlertDialog(
       title: const Text('Créditos de defensa'),
       scrollable: true,
       content: SizedBox(
-        width: 510,
+        width: fieldWidth,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Elige el crédito y toca al defensor en el terreno.'),
           if (modes.length > 1)
@@ -108,18 +112,19 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                 ChoiceChip(label: Text(label(option)), selected: mode == option,
                   onSelected: (_) => setState(() => _mode = option)),
             ]),
-          AspectRatio(
-            aspectRatio: 1.04,
-            child: LayoutBuilder(builder: (context, constraints) => Stack(children: [
+          SizedBox(
+            width: fieldWidth,
+            height: fieldHeight,
+            child: Stack(children: [
               Positioned.fill(child: CustomPaint(painter: _DiamondPainter([
                 for (final (player, _) in _selection)
                   if (_positions[player.position] case final point?) point,
               ]))),
               for (final player in fielders)
                 Positioned(
-                  left: constraints.maxWidth * (_positions[player.position]!.dx - .12),
-                  top: constraints.maxHeight * _positions[player.position]!.dy - 22,
-                  width: constraints.maxWidth * .24,
+                  left: fieldWidth * (_positions[player.position]!.dx - .12),
+                  top: fieldHeight * _positions[player.position]!.dy - 22,
+                  width: fieldWidth * .24,
                   child: Builder(builder: (context) {
                     final picked = [
                       for (final (index, entry) in _selection.indexed)
@@ -154,7 +159,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                     );
                   }),
                 ),
-            ])),
+            ]),
           ),
           if (_selection.isNotEmpty)
             Text(_selection.map((entry) =>
