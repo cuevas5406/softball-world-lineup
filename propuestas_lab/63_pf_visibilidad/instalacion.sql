@@ -21,7 +21,7 @@ AS $publication$
 DECLARE
   actor uuid := auth.uid();
   own_profile boolean;
-  authorization swl_private.v59_fan_adult_authorization%ROWTYPE;
+  recorded_authorization swl_private.v59_fan_adult_authorization%ROWTYPE;
 BEGIN
   IF actor IS NULL OR p_player IS NULL THEN
     RAISE EXCEPTION 'PF_PUBLICATION_ACCESS' USING ERRCODE='42501';
@@ -38,19 +38,19 @@ BEGIN
       AND r.removed_at IS NULL AND r.is_refuerzo IS FALSE FOR SHARE;
     IF NOT FOUND THEN RAISE EXCEPTION 'PF_PUBLICATION_ACCESS' USING ERRCODE='42501'; END IF;
   END IF;
-  SELECT * INTO authorization FROM swl_private.v59_fan_adult_authorization a
+  SELECT * INTO recorded_authorization FROM swl_private.v59_fan_adult_authorization a
     WHERE a.player_id=p_player FOR UPDATE;
   IF p_action='status' THEN
-    RETURN CASE WHEN authorization.revoked_at IS NOT NULL THEN 'withdrawn'
+    RETURN CASE WHEN recorded_authorization.revoked_at IS NOT NULL THEN 'withdrawn'
       WHEN swl_private.v59_fan_can_list(p_player) THEN 'public'
-      WHEN authorization.player_id IS NOT NULL THEN 'hidden' ELSE 'pending' END;
+      WHEN recorded_authorization.player_id IS NOT NULL THEN 'hidden' ELSE 'pending' END;
   ELSIF p_action='authorize' THEN
-    IF authorization.revoked_at IS NOT NULL OR EXISTS(
+    IF recorded_authorization.revoked_at IS NOT NULL OR EXISTS(
       SELECT FROM swl_private.v59_public_player v WHERE v.player_id=p_player AND NOT v.listed
     ) THEN
       RAISE EXCEPTION 'PF_PUBLICATION_WITHDRAWN' USING ERRCODE='42501';
     END IF;
-    IF authorization.player_id IS NOT NULL THEN RETURN 'public'; END IF;
+    IF recorded_authorization.player_id IS NOT NULL THEN RETURN 'public'; END IF;
     IF p_adult_verified IS NOT TRUE OR p_consent_verified IS NOT TRUE OR
        coalesce(p_reference,'') !~ '^AUT-[A-Z2-9]{8,24}$' THEN
       RAISE EXCEPTION 'PF_PUBLICATION_EVIDENCE' USING ERRCODE='22023';
@@ -58,8 +58,8 @@ BEGIN
     INSERT INTO swl_private.v59_fan_adult_authorization(player_id,evidence_ref)
       VALUES(p_player,p_reference);
   ELSIF p_action='withdraw' THEN
-    IF authorization.player_id IS NULL THEN RETURN 'pending'; END IF;
-    IF authorization.revoked_at IS NOT NULL THEN RETURN 'withdrawn'; END IF;
+    IF recorded_authorization.player_id IS NULL THEN RETURN 'pending'; END IF;
+    IF recorded_authorization.revoked_at IS NOT NULL THEN RETURN 'withdrawn'; END IF;
     UPDATE swl_private.v59_fan_adult_authorization
       SET revoked_at=now() WHERE player_id=p_player;
   ELSE
