@@ -88,6 +88,27 @@ with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=int(sys.argv[1
     assert connection.execute("SELECT count(*) FROM public.rosters WHERE player_id=%s",
                               (first["player_id"],)).fetchone()[0] == 1
     print("OK PF-01: alta y fichaje atómicos, reintento sin duplicar y rechazo de datos distintos")
+    invitation = directory.parent / "64_pf_invitacion"
+    connection.execute((invitation / "instalacion.sql").read_text(), prepare=False)
+    claimant = connection.execute("""INSERT INTO auth.users VALUES
+      (gen_random_uuid(),'pf-claimant@example.invalid',now()) RETURNING id""").fetchone()[0]
+    connection.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (str(claimant),))
+    assert connection.execute("SELECT public.swl_pf_link_request('request',%s)",
+                              (registered["universal_id"],)).fetchone()[0] == {"state": "requested"}
+    assert connection.execute("SELECT count(*) FROM swl_private.player_identity WHERE account_id=%s",
+                              (claimant,)).fetchone()[0] == 0
+    connection.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (str(actor),))
+    team_id = connection.execute("SELECT id FROM public.teams LIMIT 1").fetchone()[0]
+    pending = connection.execute("SELECT public.swl_pf_link_request('status',NULL,%s,%s)",
+                                 (team_id, registered["player_id"])).fetchone()[0]["requests"]
+    assert len(pending) == 1 and pending[0]["email"] == "pf-claimant@example.invalid"
+    assert connection.execute("SELECT public.swl_pf_link_request('approve',NULL,%s,%s,%s)",
+                             (team_id, registered["player_id"], pending[0]["id"])).fetchone()[0] == {"state": "linked"}
+    connection.execute((invitation / "reversion.sql").read_text(), prepare=False)
+    assert connection.execute("SELECT count(*) FROM swl_private.player_identity WHERE account_id=%s",
+                             (claimant,)).fetchone()[0] == 1
+    connection.execute("DELETE FROM swl_private.player_identity WHERE account_id=%s", (claimant,))
+    print("OK PF-02: el código solicita, el administrador aprueba y el rollback conserva el vínculo")
     connection.execute((proposal / "reversion.sql").read_text(), prepare=False)
     assert connection.execute("SELECT primary_position FROM public.players WHERE id=%s",
                               (row["player_id"],)).fetchone()[0] == "DH"

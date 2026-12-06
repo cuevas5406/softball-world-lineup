@@ -86,8 +86,8 @@ with base.connect() as conn:
     conn.execute((publication / "instalacion.sql").read_text(), prepare=False)
     player = "30000000-0000-0000-0000-000000000003"
     home = "10000000-0000-0000-0000-000000000001"
-    conn.execute("""INSERT INTO public.rosters(team_id,player_id)
-      SELECT %s,%s WHERE NOT EXISTS(SELECT FROM public.rosters WHERE team_id=%s AND player_id=%s)""",
+    conn.execute("""INSERT INTO public.rosters(team_id,player_id,is_refuerzo)
+      SELECT %s,%s,false WHERE NOT EXISTS(SELECT FROM public.rosters WHERE team_id=%s AND player_id=%s)""",
       (home, player, home, player))
     conn.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (base.manager,))
     call = "SELECT public.swl_pf_publication(%s,%s,%s,%s,%s,'AUT-ABCDEFGH')"

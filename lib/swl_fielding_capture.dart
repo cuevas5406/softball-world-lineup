@@ -64,10 +64,8 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   void _select(SwlActiveFielder player, _Credit mode) {
     if (mode == _Credit.putout && _outs == widget.outs) return;
     if (mode == _Credit.assist && _selection.contains((player, mode))) return;
-    setState(() {
-      if (mode == _Credit.error && _selection.any((e) => e.$2 == mode)) return;
-      _selection.add((player, mode));
-    });
+    if (mode == _Credit.error && _selection.any((e) => e.$2 == mode)) return;
+    setState(() => _selection.add((player, mode)));
   }
 
   @override
@@ -227,5 +225,7 @@ class _DiamondPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DiamondPainter oldDelegate) => true;
+  bool shouldRepaint(_DiamondPainter oldDelegate) =>
+      oldDelegate.sequence.length != sequence.length ||
+      sequence.indexed.any((entry) => entry.$2 != oldDelegate.sequence[entry.$1]);
 }

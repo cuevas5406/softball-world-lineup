@@ -56,48 +56,45 @@ void main() {
     expect(find.text('Revocar invitación'), findsNothing);
   });
 
-  testWidgets('WhatsApp permite solicitar sin enviar correo ni código SWL', (tester) async {
-    final token = List.filled(64, 'a').join();
-    final challenge = List.filled(64, 'b').join();
+  testWidgets('El código público solo solicita revisión y exige aceptar compartir el correo', (tester) async {
     final calls = <(String, String?)>[];
     await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: SwlWhatsAppInvitationDialog(recipient: true, run: (action, secret) async {
-        calls.add((action, secret));
-        return {'state': 'review', 'challenge': challenge};
+      body: SwlWhatsAppInvitationDialog(recipient: true, run: (action, value) async {
+        calls.add((action, value));
+        return {'state': 'requested'};
       }),
     )));
+    await tester.enterText(find.byType(TextField), 'swl-0033');
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'SWL-0033');
+    final submit = find.widgetWithText(FilledButton, 'Solicitar vínculo');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.widgetWithText(
-      FilledButton, 'Solicitar vínculo')).onPressed, isNull);
-    await tester.enterText(find.byType(TextField), token);
+    await tester.tap(submit);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Solicitar vínculo'));
-    await tester.pumpAndSettle();
-    expect(find.text(challenge), findsOneWidget);
     expect(find.text('Ficha vinculada.'), findsNothing);
-    expect(calls, [('request', token)]);
+    expect(calls, [('request', 'SWL-0033')]);
   });
 
-  testWidgets('el emisor confirma el secreto recibido del destinatario', (tester) async {
-    final challenge = List.filled(64, 'b').join();
+  testWidgets('La revisión del mánager requiere confirmación expresa y usa un ID interno', (tester) async {
     final calls = <(String, String?)>[];
     await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: SwlWhatsAppInvitationDialog(run: (action, secret) async {
-        calls.add((action, secret));
-        return {'state': action == 'approve' ? 'linked' : 'review'};
+      body: SwlWhatsAppInvitationDialog(run: (action, value) async {
+        calls.add((action, value));
+        return action == 'approve' ? {'state': 'linked'} : {
+          'state': 'review',
+          'requests': [{'id': 'privado', 'email': 'pelotero@example.invalid'}],
+        };
       }),
     )));
     await tester.pumpAndSettle();
-    expect(find.text('Correo verificado'), findsNothing);
-    await tester.enterText(find.byType(TextField), challenge);
+    expect(find.text('privado'), findsNothing);
+    await tester.tap(find.text('Verificar'));
     await tester.pumpAndSettle();
-    final button = find.text('Confirmar identidad y vincular');
-    await tester.ensureVisible(button);
-    await tester.tap(button);
+    expect(calls, [('status', null)]);
+    await tester.tap(find.text('Ya verifiqué su identidad'));
     await tester.pumpAndSettle();
-    expect(calls, [('status', null), ('approve', challenge)]);
+    expect(calls, [('status', null), ('approve', 'privado')]);
     expect(find.text('Ficha vinculada.'), findsOneWidget);
   });
 }

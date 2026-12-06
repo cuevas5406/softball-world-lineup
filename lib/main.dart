@@ -3136,6 +3136,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                           builder: (_) => SwlPlayerInvitationDialog(
                             playerName: name,
                             playerCode: field('universal_id'),
+                            teamName: teamName,
                             run: (action, email) => swlRosterInvitation(
                               teamId, playerId, action, email,
                             ),

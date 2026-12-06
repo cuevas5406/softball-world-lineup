@@ -31,12 +31,14 @@ class SwlPlayerInvitationDialog extends StatefulWidget {
     required this.playerCode,
     required this.run,
     this.runWhatsApp,
+    this.teamName,
   });
 
   final String playerName;
   final String playerCode;
   final SwlInvitationAction run;
   final SwlInvitationAction? runWhatsApp;
+  final String? teamName;
 
   @override
   State<SwlPlayerInvitationDialog> createState() =>
@@ -159,14 +161,27 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
             onPressed: _busy ? null : () => _perform('revoke'),
             child: const Text('Revocar invitación'),
           ),
-        if (widget.runWhatsApp case final run?)
+        if (widget.runWhatsApp case final run?) ...[
           OutlinedButton(
+            onPressed: _busy || _state == 'linked' ? null : () => swlShareMessage(
+              context,
+              subject: 'Activa tu ficha deportiva SWL',
+              message: '${widget.playerName} · ${widget.teamName ?? "tu equipo"}\n'
+                  'Código deportivo: ${widget.playerCode}\n'
+                  'Descarga Softball World Lineup cuando esté disponible. '
+                  'Abre Pelotero, verifica tu correo y elige Usar invitación de WhatsApp. '
+                  'Escribe tu código deportivo para solicitar el vínculo a tu mánager.',
+            ),
+            child: const Text('Compartir código deportivo'),
+          ),
+          TextButton(
             onPressed: _busy || _state == 'linked' ? null : () => showDialog<void>(
               context: context,
               builder: (_) => SwlWhatsAppInvitationDialog(run: run),
             ),
-            child: const Text('Invitar por WhatsApp sin correo'),
+            child: const Text('Revisar solicitudes'),
           ),
+        ],
         if (!_busy && _state == null)
           TextButton(
             onPressed: () => _perform('status'),
@@ -184,22 +199,18 @@ class _SwlPlayerInvitationDialogState extends State<SwlPlayerInvitationDialog> {
 }
 
 Future<Map<String, dynamic>> swlWhatsAppInvitation(
-  SupabaseClient client,
-  String action,
-  String? secret, {
-  String? teamId,
-  String? playerId,
+  SupabaseClient client, String action, String? value, {
+  String? teamId, String? playerId,
 }) async {
-  final row = await client.rpc('swl_v59_whatsapp_invitation', params: {
+  final row = await client.rpc('swl_pf_link_request', params: {
     'p_action': action,
     if (teamId != null) 'p_team': teamId,
     if (playerId != null) 'p_player': playerId,
-    if (secret != null) 'p_secret': secret,
+    if (action == 'request') 'p_code': value,
+    if (action == 'approve' || action == 'reject') 'p_request': value,
   }).timeout(const Duration(seconds: 12));
   return Map<String, dynamic>.from(row as Map);
 }
-
-bool swlIsInvitationSecret(String value) => RegExp(r'^[a-f0-9]{64}$').hasMatch(value);
 
 class SwlWhatsAppInvitationDialog extends StatefulWidget {
   const SwlWhatsAppInvitationDialog({
@@ -214,11 +225,12 @@ class SwlWhatsAppInvitationDialog extends StatefulWidget {
 }
 
 class _SwlWhatsAppInvitationDialogState extends State<SwlWhatsAppInvitationDialog> {
-  String _state = 'unlinked';
-  String _input = '';
-  String? _secret;
+  String _state = '';
+  String _code = '';
   String? _error;
   bool _busy = false;
+  bool _allowReview = false;
+  List<Map> _requests = [];
 
   @override
   void initState() {
@@ -226,107 +238,71 @@ class _SwlWhatsAppInvitationDialogState extends State<SwlWhatsAppInvitationDialo
     if (!widget.recipient) _perform('status');
   }
 
-  Future<void> _perform(String action, [String? secret]) async {
+  Future<void> _perform(String action, [String? value]) async {
     if (_busy) return;
     setState(() { _busy = true; _error = null; });
     try {
-      final result = await widget.run(action, secret);
+      final result = await widget.run(action, value);
       if (!mounted) return;
       setState(() {
         _state = result['state'] as String;
-        _secret = (result['token'] ?? result['challenge']) as String?;
-        _input = '';
+        _requests = (result['requests'] as List? ?? const []).whereType<Map>().toList();
       });
-    } catch (error) {
-      if (mounted) setState(() => _error = error is PostgrestException &&
-          (error.code == 'PGRST202' || error.code == '42883')
-          ? 'Las invitaciones sin correo todavía no están disponibles.'
-          : switch (action) {
-              'request' => 'No se aceptó la invitación. Confirma el correo de tu cuenta y verifica con tu mánager que la invitación siga vigente.',
-              'approve' => 'No se confirmó el vínculo. Revisa el código, su vigencia y si ya hay una invitación por correo.',
-              _ => 'No se pudo confirmar la operación. Revisa tus permisos y actualiza el estado.',
-            });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo confirmar la operación. Revisa la cuenta, el código o la vigencia de la solicitud.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _share(String secret) async {
-    final message = 'Invitación de Softball World Lineup, válida por 24 horas. '
-        'Crea una cuenta si aún no tienes una, confirma tu correo e inicia sesión. '
-        'En Pelotero, elige «Usar invitación de WhatsApp» y pega este código:\n$secret';
-    try {
-      if (await launchUrl(Uri.https('wa.me', '/', {'text': message}),
-          mode: LaunchMode.externalApplication)) return;
-    } catch (_) {
-      // El código también se puede copiar directamente.
-    }
-    if (mounted) setState(() => _error = 'No se pudo abrir WhatsApp. Puedes copiar el código.');
+  Future<void> _review(Map request) async {
+    final verified = await showDialog<bool>(context: context, builder: (dialog) =>
+      AlertDialog(
+        title: const Text('Comprobar identidad'),
+        content: Text('Confirma con el pelotero, en persona o por un canal conocido, '
+            'que el correo verificado ${request['email']} le pertenece y que solicitó el vínculo.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Ya verifiqué su identidad')),
+        ],
+      ));
+    if (mounted && verified == true) await _perform('approve', request['id'] as String);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final recipient = widget.recipient;
-    final reviewing = _state == 'review';
-    final linked = _state == 'linked';
-    final showInput = recipient ? !reviewing : reviewing;
-    return AlertDialog(
-      title: Text(recipient ? 'Usar invitación de WhatsApp' : 'Invitar por WhatsApp sin correo'),
-      scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (recipient && !reviewing)
-            const Text('Pega el código que te envió tu mánager. Tu cuenta debe tener el correo verificado.'),
-          if (recipient && reviewing)
-            const Text('Envía este código de confirmación a tu mánager en la conversación de WhatsApp donde recibiste la invitación. La ficha aparecerá al confirmar el vínculo y actualizar el perfil.'),
-          if (!recipient && reviewing)
-            const Text('Confirma la identidad del pelotero en la conversación de WhatsApp donde lo invitaste. Pídele que te envíe su código de confirmación por ese chat.'),
-          if (!recipient && _state == 'pending')
-            const Text('Invitación pendiente. Vence en 24 horas desde su emisión.'),
-          if (linked) const Text('Ficha vinculada.'),
-          if (_error != null) Text(_error!),
-          if (_busy) const LinearProgressIndicator(),
-          if (showInput)
-            TextField(
-              key: ValueKey(_state),
-              enabled: !_busy,
-              autocorrect: false,
-              enableSuggestions: false,
-              maxLength: 64,
-              decoration: InputDecoration(labelText: recipient ? 'Código de invitación' : 'Código de confirmación'),
-              onChanged: (value) => setState(() => _input = value.trim().toLowerCase()),
-            ),
-          if (showInput)
-            FilledButton(
-              onPressed: _busy || !swlIsInvitationSecret(_input) ? null
-                  : () => _perform(recipient ? 'request' : 'approve', _input),
-              child: Text(recipient ? 'Solicitar vínculo' : 'Confirmar identidad y vincular'),
-            ),
-          if (_secret case final String secret) ...[
-            SelectableText(secret),
-            if (!recipient)
-              FilledButton(onPressed: _busy ? null : () => _share(secret),
-                child: const Text('Abrir WhatsApp')),
-          ],
-          if (!recipient && !linked) ...[
-            FilledButton(
-              onPressed: _busy ? null : () => _perform('issue'),
-              child: Text(_state == 'unlinked' ? 'Emitir invitación' : 'Renovar invitación'),
-            ),
-            if (_state != 'unlinked')
-              TextButton(onPressed: _busy ? null : () => _perform('revoke'),
-                child: const Text('Revocar invitación')),
-            TextButton(onPressed: _busy ? null : () => _perform('status'),
-              child: const Text('Actualizar estado')),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cerrar')),
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.recipient ? 'Solicitar vínculo deportivo' : 'Revisar solicitudes'),
+    scrollable: true,
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (_error case final error?) Text(error),
+      if (_state == 'linked') const Text('Ficha vinculada.'),
+      if (widget.recipient && _state != 'linked') ...[
+        if (_state == 'requested')
+          const Text('Si la ficha reúne las condiciones, el mánager podrá revisar tu solicitud.'),
+        TextField(
+          enabled: !_busy,
+          decoration: const InputDecoration(labelText: 'Código SWL'),
+          onChanged: (value) => setState(() => _code = value.trim().toUpperCase()),
+        ),
+        CheckboxListTile(
+          title: const Text('Comparto mi correo verificado con el administrador del equipo para que confirme mi identidad.'),
+          value: _allowReview,
+          onChanged: _busy ? null : (value) => setState(() => _allowReview = value == true),
+        ),
+        FilledButton(
+          onPressed: _busy || !_allowReview || !RegExp(r'^SWL-[A-Z0-9]{2,24}$').hasMatch(_code)
+              ? null : () => _perform('request', _code),
+          child: const Text('Solicitar vínculo'),
+        ),
+      ] else if (_state != 'linked') ...[
+        if (!_busy && _requests.isEmpty) const Text('No hay solicitudes pendientes.'),
+        for (final request in _requests)
+          ListTile(title: Text(request['email'] as String),
+            trailing: TextButton(onPressed: _busy ? null : () => _review(request),
+              child: const Text('Verificar'))),
+        TextButton(onPressed: _busy ? null : () => _perform('status'), child: const Text('Actualizar')),
       ],
-    );
-  }
+    ]),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+  );
 }

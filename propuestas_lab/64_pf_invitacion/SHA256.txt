@@ -1,0 +1,2 @@
+6b122bed0ef2ca5fe498ac2ca3880728fc8878752c3b410c39f19405c69f3ebf  propuestas_lab/64_pf_invitacion/instalacion.sql
+20384125cf3571f316bffa004088764220db5774f408fe7712fc711680e1782a  propuestas_lab/64_pf_invitacion/reversion.sql

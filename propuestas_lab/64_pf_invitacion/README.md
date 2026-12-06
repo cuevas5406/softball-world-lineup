@@ -1,0 +1,5 @@
+# PF-02 · Solicitud con código deportivo SWL
+
+El código público identifica la ficha y solo inicia una solicitud. El reclamante autenticado requiere correo verificado y acepta mostrarlo en la revisión privada del administrador. Se almacena una huella de ese correo y la confirmación la vuelve a comparar con la cuenta. El administrador activo del roster verifica por un canal conocido y confirma expresamente. Puede ver solamente reclamaciones para la ficha y equipo que administra. Los identificadores de las solicitudes se usan internamente.
+
+La solicitud vence a las 24 horas. El cerrojo común serializa la aprobación con los contratos anteriores y se comprueban vínculos e invitaciones vigentes al aprobar. La instalación no borra los vínculos ni revoca invitaciones anteriores. Para el piloto de extremo a extremo se requieren dos cuentas y confirmar que las políticas administrativas para resolver identidad fuera de la app se aplican. El rollback retira el punto de entrada y las solicitudes pendientes de este flujo. Conserva vínculos y auditoría oficial, por lo que requiere autorización aparte.
