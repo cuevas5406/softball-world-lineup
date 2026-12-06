@@ -6,7 +6,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
 | 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | Sí | Sí | — |
-| 03 | Agenda y Pizarra por estados | Parcial | Agenda y clasificación de Pizarra | — | Sí | Encuentros externos y confirmación del orden por fecha deportiva en Pizarra |
+| 03 | Agenda y Pizarra por estados | Parcial | Agenda, clasificación y orden por programación en Pizarra | — | Sí | Encuentros externos y fecha real de juego para históricos sin programación registrada |
 | 04 | Mis alineaciones y recuperación en partido | Parcial | Contratos de plantillas y flujo existente | — | Sí | Comprobar selección directa al preparar partido |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
 | 06 | Documento de identidad privado | — | — | Por definir | Sí | Permisos, consentimiento, custodia y retención |

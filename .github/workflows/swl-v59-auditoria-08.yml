@@ -8,6 +8,7 @@ on:
       - 'propuestas_lab/63_pf_visibilidad/**'
       - 'propuestas_lab/64_pf_invitacion/**'
       - 'propuestas_lab/65_pf_visibilidad_alta/**'
+      - 'propuestas_lab/66_pf_consolidada/**'
 permissions:
   contents: read
 jobs:
@@ -17,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [motor-sintetico, motor, deshacer, peloteros, fanatico, plantillas, notificaciones]
+        suite: [motor-sintetico, motor, deshacer, peloteros, fanatico, plantillas, notificaciones, pf-consolidada]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +31,7 @@ jobs:
           set -euo pipefail
           db=swl_v59_isolated
           case "$SUITE" in
-            peloteros) db=swl_players_isolated ;;
+            peloteros|pf-consolidada) db=swl_players_isolated ;;
             notificaciones) db=swl_notice_isolated ;;
           esac
           container=swl-audit-db
@@ -56,13 +57,14 @@ jobs:
               grep -Fxq 'SWL_V59_LAB_CLOSE_FROM_PLAY_VERIFIED' evidencia/motor.txt
               bash propuestas_lab/54_v59_privada/concurrencia.sh "$container" evidencia
               ;;
-            deshacer|peloteros|fanatico)
+            deshacer|peloteros|fanatico|pf-consolidada)
               python3 -m venv "$RUNNER_TEMP/swl-venv"
               "$RUNNER_TEMP/swl-venv/bin/pip" install 'psycopg[binary]==3.2.13'
               case "$SUITE" in
                 deshacer) proposal=55_v59_deshacer_cancelacion ;;
                 peloteros) proposal=56_v59_peloteros ;;
                 fanatico) proposal=57_v59_fanatico ;;
+                pf-consolidada) proposal=66_pf_consolidada ;;
               esac
               "$RUNNER_TEMP/swl-venv/bin/python" "propuestas_lab/$proposal/ensayo.py" 5432
               ;;

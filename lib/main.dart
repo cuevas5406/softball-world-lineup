@@ -2114,18 +2114,64 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
   Future<List<Map<String, dynamic>>> _fetchGames(String id) async {
     const columns = 'id,game_pin,home_team_id,away_team_id,status,inning,is_top,'
         'home_runs,away_runs,created_at,home_manager_id,away_manager_id';
-    Future<List<Map<String, dynamic>>> read(String projection) async =>
-        Supabase.instance.client.from('swl_live_games')
+    final client = Supabase.instance.client;
+    Future<List<Map<String, dynamic>>> read(String projection) async {
+      const pageSize = 60;
+      final rows = <Map<String, dynamic>>[];
+      for (var offset = 0;; offset += pageSize) {
+        final page = await client.from('swl_live_games')
             .select(projection)
             .or('home_team_id.eq.$id,away_team_id.eq.$id')
-            .order('created_at', ascending: false).limit(100)
+            .order('created_at', ascending: false).order('id')
+            .range(offset, offset + pageSize - 1)
             .timeout(const Duration(seconds: 15));
-    try {
-      return await read('$columns,swl_cancel_requested_by');
-    } on PostgrestException catch (error) {
-      if (error.code != '42703' && error.code != 'PGRST204') rethrow;
-      return read(columns);
+        rows.addAll(page);
+        if (page.length < pageSize) return rows;
+      }
     }
+    final games = await (() async {
+      try {
+        return await read('$columns,swl_cancel_requested_by');
+      } on PostgrestException catch (error) {
+        if (error.code != '42703' && error.code != 'PGRST204') rethrow;
+        return read(columns);
+      }
+    })();
+    if (games.isEmpty) return games;
+    final gameIds = [for (final game in games) game['id']];
+    final teamIds = {
+      for (final game in games)
+        for (final side in ['home', 'away'])
+          if (game['${side}_team_id'] case final String team) team,
+    }.toList();
+    final challenges = <Map<String, dynamic>>[];
+    for (var first = 0; first < gameIds.length; first += 60) {
+      challenges.addAll(await client.from('swl_v56_challenges')
+          .select('id,game_id,scheduled_at')
+          .inFilter('status', ['ACCEPTED', 'CANCELLED', 'CANCELED'])
+          .inFilter('game_id', gameIds.skip(first).take(60).toList())
+          .order('scheduled_at', ascending: false, nullsFirst: false)
+          .order('id').timeout(const Duration(seconds: 12)));
+    }
+    final teams = <Map<String, dynamic>>[];
+    for (var first = 0; first < teamIds.length; first += 60) {
+      teams.addAll(await client.from('teams').select('id,name')
+          .inFilter('id', teamIds.skip(first).take(60).toList())
+          .timeout(const Duration(seconds: 12)));
+    }
+    final dates = <Object?, Object?>{};
+    for (final row in challenges) {
+      dates.putIfAbsent(row['game_id'], () => row['scheduled_at']);
+    }
+    final names = {for (final team in teams) team['id']: team['name']};
+    return [
+      for (final game in games) {
+        ...game,
+        'scheduled_at': dates[game['id']],
+        'home_name': names[game['home_team_id']],
+        'away_name': names[game['away_team_id']],
+      },
+    ];
   }
 
   void _refresh() => setState(_reload);
@@ -2172,6 +2218,7 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
             Widget gameCard(Map<String, dynamic> game) {
               final status = SwlScoreboardGameStatus.fromValue(game['status']);
               final pin = game['game_pin']?.toString() ?? '';
+              final date = swlGameDate(game);
               final requester = game['swl_cancel_requested_by'];
               final needsResponse = manager != null && requester != null &&
                   requester != manager &&
@@ -2181,12 +2228,19 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
               return Card(color: const Color(0xFF172334),
                 child: ListTile(
                   leading: const Icon(Icons.sports_baseball, color: Colors.amber),
-                  title: Text('Partido $pin'),
-                  subtitle: Text(needsResponse
-                      ? 'Solicitud de cancelación pendiente · Toca para responder'
-                      : '${status.label}'
-                        ' · Entrada ${game['inning'] ?? 1} · '
-                    '${game['away_runs'] ?? 0} - ${game['home_runs'] ?? 0}'),
+                  title: Text('${game['away_name'] ?? 'Visitante'} vs ${game['home_name'] ?? 'Local'}'),
+                  isThreeLine: true,
+                  subtitle: Text([
+                    if (pin.isNotEmpty) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
+                    if (date != null) swlVenueDate(date),
+                    if (needsResponse)
+                      'Solicitud de cancelación pendiente · Toca para responder'
+                    else status.label,
+                    if (status == SwlScoreboardGameStatus.active)
+                      'Entrada ${game['inning'] ?? 1}',
+                    if (game['away_runs'] is num && game['home_runs'] is num)
+                      '${game['away_runs']}–${game['home_runs']}',
+                  ].join(' · ')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: pin.isEmpty ? null : () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => SwlLiveLobby(
@@ -2208,14 +2262,14 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
               children: [
                 if (groups[SwlScoreboardGameStatus.active] case final active?) ...[
                   const ListTile(title: Text('En juego')),
-                  ...active.map(gameCard),
+                  ...(active..sort(swlCompareRecentGames)).map(gameCard),
                 ],
                 for (final status in SwlScoreboardGameStatus.values.skip(1))
                   if (groups[status] case final rows?)
                     SwlCollapsibleSection(
                       title: status.section,
                       storageId: 'pizarra-${widget.teamId}-${status.name}',
-                      children: rows.map(gameCard).toList(),
+                      children: (rows..sort(status.compareGames)).map(gameCard).toList(),
                     ),
               ],
             ));

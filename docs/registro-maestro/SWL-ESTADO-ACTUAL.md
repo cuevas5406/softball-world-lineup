@@ -344,3 +344,9 @@ La matriz 47701545608 aprobó sus siete trabajos sobre `30e2c6e`. El paso Flutte
 El [dossier único](SWL-V59-PF-DOSSIER-AUTORIZACION.md) reúne los seis pares de archivos, hashes calculados sobre Git y el orden de instalación. La [matriz PF-01 a PF-21](SWL-V59-PF-MATRIZ.md) separa código, pruebas, SQL, validación física y desarrollo pendiente. Pizarra prioriza partidos en juego y agrupa en desplegables programados, finalizados, resultados oficiales, cancelados y otros, con etiquetas en español. La consulta conserva su orden por creación hasta integrar la fecha deportiva. No se ejecutó SQL en LAB.
 
 La ejecución 47702760764 del commit `f4a9124` aprobó 304 pruebas Flutter, la comprobación independiente de la bandera defensiva y 88 contratos Python. Analyze terminó con 61 hallazgos bajo los umbrales vigentes. La validación física de Pizarra sigue pendiente.
+
+### Consolidación SQL y continuidad del piloto
+
+Los [archivos consolidados](../../propuestas_lab/66_pf_consolidada/README.md) conservan el orden acordado y se ensayaron juntos en PostgreSQL 17.11. Se validaron ROLLBACK ante pérdida inyectada de una jugada, alta concurrente, consulta de Fanático independiente, carrera de inicio con recordatorios y reversión conjunta. La línea base se toma dentro de cada transacción y se valida antes del COMMIT. Queda pendiente la comprobación previa del catálogo exacto e inventario actualizado en LAB con autorización.
+
+Pizarra muestra equipos, código, fecha del estadio y marcador. Usa la programación de retos vinculados y orden ascendente para próximos y descendente para histórico. Los encuentros sin programación registrada recurren a su fecha de creación en el historial. Conserva la prioridad de los activos y las secciones desplegables. No se ejecutó SQL en LAB ni se generó APK. La [matriz de las 21 incidencias](SWL-V59-PF-MATRIZ.md) sigue abierta.

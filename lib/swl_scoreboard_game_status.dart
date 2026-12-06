@@ -1,3 +1,5 @@
+import 'swl_agenda_date.dart';
+
 enum SwlScoreboardGameStatus {
   active('En juego', 'En juego'),
   scheduled('Programado', 'Partidos programados'),
@@ -10,6 +12,10 @@ enum SwlScoreboardGameStatus {
 
   final String label;
   final String section;
+
+  int compareGames(Map<String, dynamic> left, Map<String, dynamic> right) =>
+      this == scheduled ? swlCompareScheduled(left, right)
+          : swlCompareRecentGames(left, right);
 
   static SwlScoreboardGameStatus fromValue(Object? value) =>
       switch (value?.toString().trim().toUpperCase()) {
