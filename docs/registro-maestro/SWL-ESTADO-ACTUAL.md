@@ -363,3 +363,8 @@ La línea base registró 23 partidos, 559 jugadas, 34 peloteros, 2 equipos, 36 e
 ### Resolución aislada de PF-02
 
 El ensayo consolidado de PostgreSQL 17.11 reproduce los cuerpos LAB de `v58_check_link_issuer` y `v58_owner`, valida sus huellas y comprueba el acceso efectivo desde anon, authenticated y service_role. Un equipo sintético con propietario designado distinto del creador verificó la regla especial para solicitantes mánager. Pasaron los rechazos por usuario ajeno, fanático, correo sin verificar o cambiado, autoaprobación y revocación de administración. Dos solicitudes de la misma cuenta dejaron una sola pendiente. Dos aprobaciones dejaron un solo vínculo. Se conservaron el vínculo y las identidades anteriores al revertir. La discrepancia correspondía a la fixture anterior. Los bytes de los archivos autorizados siguen idénticos. LAB se consultó exclusivamente en lectura y la instalación sigue pendiente.
+
+
+### Intento de instalación consolidada
+
+La prevalidación confirmó PostgreSQL 17.11, el SHA-256 autorizado, los cuerpos PF-02 y las nueve huellas de los partidos protegidos. Se observaron cero sesiones activas y SWL-509854 en juego sin jugadas. El entorno se desconectó durante la llamada de instalación y no devolvió un resultado. Una consulta independiente confirmó que la RPC PF-02 y la tabla de auditoría seguían ausentes, con 23 partidos, 559 jugadas y 34 peloteros. No se confirmó el COMMIT. La matriz sigue en SQL pendiente. La desconexión también impidió continuar la implementación independiente.
