@@ -389,3 +389,10 @@ PF-15 comparte las gráficas AVE y ERA entre el perfil de equipo de Mánager y F
 
 
 El paso Flutter, Analyze y contratos aprobó sobre `7522bcc` en [GitHub Actions 47839207195](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47839207195), incluidas las regresiones de Excel, PDF y exclusión de históricos incompletos en las gráficas. La prueba física de compartir y la autorización de documentos privados siguen pendientes. No se ejecutó SQL en LAB.
+
+
+### Cierre de alcance y ejecución por bloques
+
+V5.9 conserva las 21 observaciones aprobadas. Orden de trabajo: motor y estadísticas; registro, vinculación y proyección deportiva; gestión de roster y encuentros; interfaz de roles; notificaciones; Backoffice; integración y auditoría. PF-02 sigue pendiente de instalación y prueba física, con reintentos suspendidos. Los SQL conservan sus autorizaciones específicas.
+
+En PF-15, el acumulado incluye las apariciones de sustitutos que tienen créditos defensivos vigentes aunque no figuren en la alineación final. Los perfiles muestran cuántos partidos aportan créditos. Se añadió una regresión para comparar Pelotero y Equipo y excluir un out deshecho. Los créditos siguen expresados como mínimos confirmados. Este avance no cierra todavía el motor, Box Score ni las pruebas físicas. No hubo SQL en LAB ni compilación de APK.
