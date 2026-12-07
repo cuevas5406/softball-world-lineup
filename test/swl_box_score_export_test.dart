@@ -80,6 +80,21 @@ void main() {
     expect(bytes.length, greaterThan(1000));
   });
 
+  testWidgets('PDF e imagen de un equipo excluyen pitcheo sin equipo confirmado', (tester) async {
+    await tester.runAsync(() async {
+      final sample = result()..['pitching'] = [
+        {'name': 'Local identificado', 'team_id': 'h', 'outs': 3},
+        {'name': 'Visitante identificado', 'team_name': 'Visitante', 'outs': 3},
+        {'name': 'Histórico sin equipo', 'outs': 3},
+      ];
+      final score = SwlOfficialBoxScore(sample);
+      final pdf = await score.pdf(teamId: 'h');
+      expect(RegExp(r'/Type\s*/Page\b').allMatches(String.fromCharCodes(pdf)), hasLength(1));
+      expect(await score.images(teamId: 'h'), hasLength(1));
+      expect(await score.images(), hasLength(3));
+    });
+  });
+
   testWidgets('exporta equipo, global y marcador con paginación compacta', (
     tester,
   ) async {

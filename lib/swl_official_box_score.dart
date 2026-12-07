@@ -335,11 +335,23 @@ class SwlOfficialBoxScore {
               ],
           ],
         ),
+      ..._legacyPitching(id),
     ];
   }
 
-  List<_ExportTable> _legacyPitching() {
-    final pitching = swlRows(data['pitching']).where((row) => row['name'] != null);
+  String? _pitchingTeam(Map<String, dynamic> row) {
+    final teams = [side('away'), side('home')];
+    if (row['team_id'] case final String id) {
+      return teams.any((team) => team['id'] == id) ? id : null;
+    }
+    final matches = teams.where((team) =>
+      row['team_name'] != null && team['name'] == row['team_name']).toList();
+    return matches.length == 1 ? matches.single['id'] as String? : null;
+  }
+
+  List<_ExportTable> _legacyPitching(String? teamId) {
+    final pitching = swlRows(data['pitching']).where((row) =>
+      row['name'] != null && _pitchingTeam(row) == teamId);
     if (reports.isNotEmpty || pitching.isEmpty) return [];
     return [
       (
@@ -407,7 +419,7 @@ class SwlOfficialBoxScore {
       }
       if (blocks.isNotEmpty) nextPage();
     }
-    final legacy = _legacyPitching();
+    final legacy = teamId == null ? _legacyPitching(null) : const <_ExportTable>[];
     if (legacy.isNotEmpty) pages.add((team: null, part: 1, tables: legacy));
     return pages.isEmpty ? [(team: null, part: 1, tables: [])] : pages;
   }
