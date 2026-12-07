@@ -386,3 +386,6 @@ PF-02 conserva implementación, ensayos y SHA-256. Su instalación y validación
 ### Estadísticas compartidas y exportación de roster
 
 PF-15 comparte las gráficas AVE y ERA entre el perfil de equipo de Mánager y Fanático y la vista de Pelotero. Los puntos proceden de resultados oficiales y omiten tasas indeterminadas. El perfil de equipo muestra PO, asistencias, errores y doble plays acreditados como mínimos disponibles. PF-07 permite seleccionar participantes del roster activo, añadir el nombre de un torneo y compartir PDF con logo oficial o un libro Excel por el menú del sistema. La exportación solo incluye campos deportivos y se verifica la autorización de roster antes de leer y antes de compartir. Quedan pendientes validación física, documento privado opcional, metadatos de gerente y logo de equipo, y la verificación del flujo WhatsApp. PF-02 continúa suspendida con su archivo autorizado intacto.
+
+
+El paso Flutter, Analyze y contratos aprobó sobre `7522bcc` en [GitHub Actions 47839207195](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47839207195), incluidas las regresiones de Excel, PDF y exclusión de históricos incompletos en las gráficas. La prueba física de compartir y la autorización de documentos privados siguen pendientes. No se ejecutó SQL en LAB.
