@@ -1,3 +1,4 @@
+import 'swl_stadium_directory.dart';
 import 'swl_private_fielding.dart';
 import 'swl_fielding_stats.dart';
 import 'dart:async';
@@ -1090,6 +1091,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                 tooltip: 'Revisar evidencia de CL',
                 icon: const Icon(Icons.fact_check_outlined),
               ),
+            IconButton(
+              onPressed: () => swlShowGameStadium(context, _client, widget.gameId),
+              tooltip: 'Ubicación del estadio',
+              icon: const Icon(Icons.place_outlined),
+            ),
             IconButton(
               onPressed: _read,
               tooltip: 'Actualizar',

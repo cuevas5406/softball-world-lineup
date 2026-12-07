@@ -1,0 +1,7 @@
+# PF-08 · Estadio vinculado al encuentro
+
+Instalar solo después del directorio 69 y de comprobar el contrato real de swl_v56_send_challenge y swl_v56_challenges. La nueva RPC reutiliza permisos, validación y creación de retos de V5.6. Crea el vínculo con un estadio aprobado en la misma transacción. El reto con texto libre conserva el flujo anterior. El vínculo sigue al reto cuando obtiene game_id. Las filas existentes y sus campos de texto se conservan.
+
+El dato proyectado a cuentas autenticadas se limita a ubicación, nombre, dirección y foto revisada. Se muestra en un partido iniciado, finalizado, oficial o cancelado. Los programados requieren reto aceptado. El cliente móvil no puede aprobar estadios. La RPC administrativa es exclusiva de service_role y registra folio, decisión y fecha. Se admite la URL HTTPS opcional de una foto revisada. Publicar exclusivamente fotos autorizadas, con URL pública estable y sin personas identificables sin consentimiento. La UI de carga de fotos y de revisión administrativa queda pendiente.
+
+El retorno deja intactos vínculos, fotos y auditoría. Retirar esta capa antes de retirar el directorio. No ejecutar sin autorización. El ensayo PostgreSQL 17.11 utiliza el contrato archivado de retos, datos sintéticos y comprueba los roles, el vínculo atómico, la visibilidad por estado, foto aprobada, revocación y reversión. Queda pendiente el cotejo exacto de LAB.

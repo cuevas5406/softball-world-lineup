@@ -417,3 +417,7 @@ PF-06 ya ofrece captura privada en la ficha de Mi Equipo para el mánager autori
 
 
 El paso Flutter, Analyze y contratos pasó en [47912302596](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47912302596) sobre `03c9003a9fbdf109021a19dfe03a26f7ff3ea77c`. El ensayo aislado PostgreSQL 17.11 de la propuesta 70 aprobó captura sin cuenta vinculada, separación de alcances, revocación, auditoría y reversión. El uso de Waze, PDF y Excel requiere validación física. PF-11, PF-18 y PF-20 no avanzaron en este corte.
+
+### Estadio persistente y consulta compartida
+
+PF-08 conserva el identificador del estadio elegido al enviar un reto desde Agenda. La transacción propuesta guarda esa referencia junto con el nuevo reto. La ficha de partido de los tres roles consulta la ubicación proyectada, con foto opcional aprobada y enlaces Google Maps, Waze y compartir. Un estadio pendiente solo se puede consultar en el directorio del equipo autorizado. La aprobación y la revocación pasan por una RPC de servidor con auditoría. El ensayo aislado cubrió permisos, vínculo atómico, estados de publicación, foto, revocación y conservación al revertir. Quedan pendientes el mapa interactivo, carga de fotos y la interfaz de revisión en Backoffice. El código exige instalar 69 y luego 71 para activar el flujo persistente en LAB. No se ejecutó SQL en LAB ni se generó APK.

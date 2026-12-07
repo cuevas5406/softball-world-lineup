@@ -8,4 +8,9 @@ void main() {
     expect(map.host, 'www.google.com');
     expect(map.queryParameters, {'api': '1', 'query': '18.51,-69.82'});
   });
+  test('Waze y Maps usan las mismas coordenadas de destino', () {
+    final route = swlStadiumWaze(18.51, -69.82);
+    expect(route.host, 'waze.com');
+    expect(route.queryParameters, {'ll': '18.51,-69.82', 'navigate': 'yes'});
+  });
 }

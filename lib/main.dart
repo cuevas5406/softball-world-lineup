@@ -2473,12 +2473,14 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final teamAtStart = widget.teamId;
     setState(() => _changingChallenge = true);
     try {
-      await _client.rpc('swl_v56_send_challenge', params: {
+      final stadiumId = draft['stadiumId'];
+      await _client.rpc(stadiumId == null
+          ? 'swl_v56_send_challenge' : 'swl_pf_send_challenge_at_stadium', params: {
         'p_home_team_id': draft['homeId'],
         'p_away_team_id': draft['awayId'],
         'p_external_team_name': draft['awayId'] == null ? draft['away'] : null,
         'p_scheduled_at': draft['scheduledAt'],
-        'p_stadium': draft['play'],
+        if (stadiumId == null) 'p_stadium': draft['play'] else 'p_stadium_id': stadiumId,
       }).timeout(const Duration(seconds: 12));
       if (!mounted || widget.teamId != teamAtStart) return;
       setState(() => matches.remove(draft));
@@ -2623,7 +2625,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     var rival = '';
     Map<String, dynamic>? rivalTeam;
     var stadium = '';
-    String? stadiumFromDirectory;
+    SwlStadiumSelection? stadiumFromDirectory;
     final today = DateUtils.dateOnly(swlVenueClock(DateTime.now()));
     var date = today;
     var time = TimeOfDay.fromDateTime(swlVenueClock(DateTime.now()));
@@ -2641,7 +2643,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             })),
             TextFormField(
               key: ValueKey(stadiumFromDirectory),
-              initialValue: stadiumFromDirectory,
+              initialValue: stadiumFromDirectory?.name,
               onChanged: (value) => stadium = value.trim(),
               decoration: const InputDecoration(labelText: 'Estadio'),
             ),
@@ -2649,7 +2651,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
               final selected = await swlChooseStadium(ctx, _client, homeId);
               if (selected != null && ctx.mounted) update(() {
                 stadiumFromDirectory = selected;
-                stadium = selected;
+                stadium = selected.name;
               });
             }, icon: const Icon(Icons.place_outlined), label: const Text('Buscar estadio')),
             TextButton(
@@ -2688,6 +2690,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                 'home': widget.myTeamName,
                 'homeId': homeId,
                 'play': stadium,
+                if (stadiumFromDirectory case final selection? when selection.name == stadium)
+                  'stadiumId': selection.id,
                 });
               },
               child: const Text('GUARDAR BORRADOR'),

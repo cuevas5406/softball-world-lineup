@@ -12,8 +12,10 @@ Uri swlStadiumWaze(num latitude, num longitude) => Uri.https(
   'waze.com', '/ul', {'ll': '$latitude,$longitude', 'navigate': 'yes'},
 );
 
-Future<String?> swlChooseStadium(BuildContext context, SupabaseClient client, String team) =>
-  showDialog<String>(context: context, builder: (_) => _StadiumDirectory(client, team));
+typedef SwlStadiumSelection = ({String id, String name});
+
+Future<SwlStadiumSelection?> swlChooseStadium(BuildContext context, SupabaseClient client, String team) =>
+  showDialog<SwlStadiumSelection>(context: context, builder: (_) => _StadiumDirectory(client, team));
 
 class _StadiumDirectory extends StatefulWidget {
   const _StadiumDirectory(this.client, this.team);
@@ -60,9 +62,10 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
               title: Text('${row['name']}'),
               subtitle: Text('${row['municipality']}, ${row['province']}'
                 '${row['approved'] == true ? '' : ' · Pendiente de revisión'}'),
-              onTap: () => Navigator.pop(context, row['name'] as String),
+              onTap: row['approved'] == true ? () => Navigator.pop(context,
+                (id: row['id'] as String, name: row['name'] as String)) : null,
               trailing: IconButton(icon: const Icon(Icons.location_on_outlined),
-                tooltip: 'Ubicación', onPressed: () => _location(row)),
+                tooltip: 'Ubicación', onPressed: () => swlShowStadiumLocation(context, row)),
             ),
         ]);
       })),
@@ -77,21 +80,44 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
     ],
   );
 
-  Future<void> _location(Map row) async {
-    final url = swlStadiumMap(row['latitude'] as num, row['longitude'] as num);
-    await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
-      title: Text('${row['name']}'),
-      content: Text('${row['address']}\n${row['latitude']}, ${row['longitude']}'),
-      actions: [
-        TextButton(onPressed: () => launchUrl(url, mode: LaunchMode.externalApplication),
-          child: const Text('Google Maps')),
-        TextButton(onPressed: () => launchUrl(
-          swlStadiumWaze(row['latitude'] as num, row['longitude'] as num),
-          mode: LaunchMode.externalApplication), child: const Text('Waze')),
-        TextButton(onPressed: () => SharePlus.instance.share(
-          ShareParams(text: '${row['name']}\n$url')), child: const Text('Compartir')),
-      ],
-    ));
+}
+
+Future<void> swlShowStadiumLocation(BuildContext context, Map row) async {
+  final url = swlStadiumMap(row['latitude'] as num, row['longitude'] as num);
+  await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+    title: Text('${row['name']}'),
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (row['photo_url'] case final String photo)
+        Image.network(photo, height: 112, width: double.infinity, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const SizedBox.shrink()),
+      Text('${row['address']}\n${row['latitude']}, ${row['longitude']}'),
+    ]),
+    actions: [
+      TextButton(onPressed: () => launchUrl(url, mode: LaunchMode.externalApplication),
+        child: const Text('Google Maps')),
+      TextButton(onPressed: () => launchUrl(
+        swlStadiumWaze(row['latitude'] as num, row['longitude'] as num),
+        mode: LaunchMode.externalApplication), child: const Text('Waze')),
+      TextButton(onPressed: () => SharePlus.instance.share(
+        ShareParams(text: '${row['name']}\n$url')), child: const Text('Compartir')),
+    ],
+  ));
+}
+
+Future<void> swlShowGameStadium(BuildContext context, SupabaseClient client, String gameId) async {
+  try {
+    final result = await client.rpc('swl_pf_game_stadium', params: {'p_game_id': gameId})
+        .timeout(const Duration(seconds: 10));
+    if (!context.mounted) return;
+    if (result is Map && result['latitude'] is num && result['longitude'] is num) {
+      await swlShowStadiumLocation(context, result);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Este partido no tiene un estadio confirmado.')));
+    }
+  } catch (_) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo consultar la ubicación del partido.')));
   }
 }
 
