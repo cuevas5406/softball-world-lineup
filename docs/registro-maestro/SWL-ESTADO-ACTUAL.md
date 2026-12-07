@@ -414,3 +414,6 @@ El paso Flutter, Analyze y contratos pasó en [47862783477](https://github.com/c
 ### Consentimiento y exportación privada
 
 PF-06 ya ofrece captura privada en la ficha de Mi Equipo para el mánager autorizado, incluso sin cuenta vinculada del pelotero. PF-07 incorpora los escudos oficiales en PDF y Excel cuando está disponible el del equipo. La exportación privada es optativa, exige autorización de exportación vigente para todos los seleccionados y conserva el menú de compartir. La propuesta 70 separa captura y exportación, cifra y audita sin almacenar el número en la auditoría. Pasó el ensayo aislado. Queda pendiente la configuración operativa de Vault, la política de retención y la interfaz de revisión de consentimientos. PF-08 incorpora Waze junto a Google Maps y compartir. Mapa embebido, foto, revisión y vínculo persistente siguen pendientes. No se ejecutó SQL en LAB ni se generó APK.
+
+
+El paso Flutter, Analyze y contratos pasó en [47912302596](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47912302596) sobre `03c9003a9fbdf109021a19dfe03a26f7ff3ea77c`. El ensayo aislado PostgreSQL 17.11 de la propuesta 70 aprobó captura sin cuenta vinculada, separación de alcances, revocación, auditoría y reversión. El uso de Waze, PDF y Excel requiere validación física. PF-11, PF-18 y PF-20 no avanzaron en este corte.
