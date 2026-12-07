@@ -4033,18 +4033,23 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                   'Esta jugada admite un solo out de corredor.',
                   style: TextStyle(color: Colors.amber, fontSize: 12)),
               if (defensiveError && fielders.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: errorFielder,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Responsable del error'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Sin identificar · solo error de equipo')),
-                    for (final player in fielders)
-                      DropdownMenuItem(value: player.id, child: Text(
-                        swlFielderLabel(player), overflow: TextOverflow.ellipsis,
-                      )),
-                  ],
-                  onChanged: (value) => update(() => errorFielder = value),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.sports_baseball_outlined),
+                  title: const Text('Responsable del error'),
+                  subtitle: Text(errorFielder == null
+                      ? 'Seleccionar en el diamante'
+                      : errorFielder!.isEmpty
+                          ? 'Sin identificar · solo error de equipo'
+                          : swlFielderLabel(fielders.firstWhere((p) => p.id == errorFielder))),
+                  onTap: () async {
+                    final credits = await swlChooseFieldingCredits(
+                      context, fielders: fielders, outs: 0, canChargeError: true,
+                    );
+                    if (!context.mounted || credits == null) return;
+                    update(() => errorFielder =
+                        credits.firstOrNull?['player_id'] as String? ?? '');
+                  },
                 ),
               if (clEnabled)
                 SwlClEvidenceFields(

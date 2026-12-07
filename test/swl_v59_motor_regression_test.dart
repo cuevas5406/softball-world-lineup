@@ -128,7 +128,9 @@ void main() {
     );
     await tester.tap(find.text('Responsable del error'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('SS · Gabriel Rosario · #24').last);
+    await tester.tap(find.byKey(const ValueKey('diamond-ss')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar créditos'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('REGISTRAR ERROR'));
     await tester.pumpAndSettle();

@@ -1,0 +1,8 @@
+# V5.9 · Inventario de transacciones pendientes del piloto
+
+| Orden | Instalación | Requisitos | Estado |
+|---|---|---|---|
+| 1 | [Consolidada PF-01, PF-02, PF-11 roster y alta, PF-16, PF-21](../../propuestas_lab/66_pf_consolidada/instalacion.sql) | PostgreSQL 17.11, equivalencia del contrato de LAB y ventana de baja actividad. Orden interno fijado en el archivo. | Autorizada en el commit a951c8b1eb7e8260e97c7936ee44f33cfb9ed3ce, SHA-256 6ee363c4fcc0d4354e94f42dbe3c3f8bf5932b08c996e3a756cc440a5c1e973b. Ensayo aprobado. Reintentos suspendidos por el propietario. |
+| Independiente | [PF-13 · Crédito automático al receptor](../../propuestas_lab/67_pf_ponche/instalacion.sql) | Motor defensivo V5.9 con tabla privada de créditos, eventos de conteo y alineaciones vigentes. No depende de la consolidada PF. | Ensayo aislado aprobado. Pendiente de cotejar el catálogo de LAB, autorización específica, instalación y prueba física. [SHA-256](../../propuestas_lab/67_pf_ponche/SHA256.txt) · [Reversión](../../propuestas_lab/67_pf_ponche/reversion.sql) |
+
+Las seis propuestas originales se conservan como referencia en el [dossier](SWL-V59-PF-DOSSIER-AUTORIZACION.md). Su modalidad autorizada es el archivo consolidado. El procedimiento para fichas sintéticas de PF-11 depende de la instalación y exige autorización independiente. PF-06, PF-07, PF-08, PF-10, PF-15, PF-18, PF-19 y PF-20 todavía tienen trabajo de diseño e implementación sin una nueva transacción lista para autorizar.

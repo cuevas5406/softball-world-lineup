@@ -16,7 +16,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
 | 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, autorización, privacidad, alta y retiro | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
 | 12 | Publicidad fija | Parcial | Fanático | — | Sí | Cobertura de Mánager y Pelotero |
-| 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | Integrar jugadas restantes y PO automático del receptor |
+| 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | PO automático en propuesta ensayada; completar jugadas restantes y validar en LAB |
 | 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
 | 15 | Acumulados y gráficos | — | — | Por definir | Sí | Créditos defensivos, fórmulas y componentes comunes |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |

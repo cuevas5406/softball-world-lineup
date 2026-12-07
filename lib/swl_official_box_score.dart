@@ -4,13 +4,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'swl_agenda_date.dart';
 import 'swl_pitching_stats.dart';
 import 'swl_finish_label.dart';
 import 'swl_team_lookup.dart';
@@ -154,10 +154,10 @@ class SwlOfficialBoxScore {
       Map<String, dynamic>.from(data[key] as Map);
   String get code => _display(data['code']);
   String get date {
-    final parsed = DateTime.tryParse(_display(data['date']));
+    final parsed = swlParseGameInstant(data['date']);
     return parsed == null
         ? '-'
-        : DateFormat('dd/MM/yyyy HH:mm').format(parsed.toLocal());
+        : swlVenueDate(parsed);
   }
 
   List<List<List<String>>> get tables => _scoreboardTables(9);
