@@ -41,6 +41,34 @@ SwlOfficialStatsGame fixture(String id, int hits, int outs, {
 const all = (from: null, until: null, teamId: null);
 
 void main() {
+  test('los créditos de un sustituto cuentan solo si la jugada sigue vigente', () {
+    SwlOfficialStatsGame game({required bool undone}) {
+      final base = fixture('defense', 0, 0);
+      return SwlOfficialStatsGame.fromJson({
+        'game': base.game,
+        'lineups': base.lineups,
+        'events': [
+          {'version': 1, 'event_type': 'OUT', 'batting_team_id': 'away',
+            'event_data': {'batter_id': 'opponent', 'fielding_credits': [
+              {'player_id': 'sub', 'position': 'C', 'putouts': 1,
+                'assist': false, 'errors': 0},
+            ]}},
+          if (undone)
+            {'version': 2, 'event_type': 'UNDO_OUT', 'batting_team_id': 'away',
+              'event_data': {'reverts_version': 1}},
+        ],
+      });
+    }
+    final player = SwlAccumulatedStats([game(undone: false)], playerId: 'sub', filter: all);
+    final team = SwlAccumulatedStats([game(undone: false)], teamId: 'home', filter: all);
+    final reverted = SwlAccumulatedStats([game(undone: true)], teamId: 'home', filter: all);
+    expect(player.fieldingAppearances, 1);
+    expect(player.fieldingGamesWithCredits, 1);
+    expect(team.fieldingCreditLabel, 'PO ≥1 · A — · E — · DP —');
+    expect(reverted.fieldingGamesWithCredits, 0);
+    expect(reverted.fielding.putouts, 0);
+  });
+
   test('gráfico compartido excluye oficiales incompletos y partidos abiertos', () {
     final games = [
       fixture('partial', 2, 3, inconsistent: true),
