@@ -121,6 +121,13 @@ class SwlAccumulatedStats {
     const SwlFieldingLine(), (total, line) => total + line,
   );
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
+  int fieldingGamesWithCredits = 0;
+  String get fieldingCreditLabel => [
+    'PO ${SwlFieldingLine.minimumLabel(fielding.putouts)}',
+    'A ${SwlFieldingLine.minimumLabel(fielding.assists)}',
+    'E ${SwlFieldingLine.minimumLabel(fielding.errors)}',
+    'DP ${SwlFieldingLine.minimumLabel(fielding.doublePlays)}',
+  ].join(' · ');
   int battingCycles = 0, multiHomeRunGames = 0, fourHitGames = 0;
   int fiveStrikeoutGames = 0, tenStrikeoutGames = 0;
   int _pitchOuts = 0;
@@ -153,19 +160,24 @@ class SwlAccumulatedStats {
       } else {
         _knownTeamErrors = false;
       }
-    } else if (row.lineups.any((r) => r['team_id'] == team &&
-        (r['pitcher_id'] == player ||
-         (r['defensive_positions'] is Map && r['defensive_positions'].containsKey(player))))) {
-      fieldingAppearances++;
     }
-    final credits = box.fielding[team];
-    if (credits != null) {
-      for (final entry in credits.entries) {
-        final (id, position) = entry.key;
-        if (player != null && id != player) continue;
+    final credits = box.fielding[team]?.entries
+        .where((entry) => player == null || entry.key.$1 == player);
+    if (credits != null && credits.isNotEmpty) {
+      fieldingGamesWithCredits++;
+      for (final entry in credits) {
+        final (_, position) = entry.key;
         fieldingByPosition.update(position, (line) => line + entry.value,
             ifAbsent: () => entry.value);
       }
+    }
+    // Substitutes with a recorded credit also participated defensively.
+    if (player != null &&
+        (credits?.isNotEmpty == true || row.lineups.any((r) =>
+          r['team_id'] == team && (r['pitcher_id'] == player ||
+            (r['defensive_positions'] is Map &&
+             r['defensive_positions'].containsKey(player)))))) {
+      fieldingAppearances++;
     }
     final allBatting = box.batting[team] ?? {};
     final collective = SwlGameBoxData.total(allBatting.values, 11);
