@@ -318,7 +318,8 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
               1 => _statSection('Rendimiento en el círculo', stats.pitchingLabel),
               _ => SwlCollapsibleSection(title: 'Créditos individuales', children: [
                 _metricGrid([
-                  ('Partidos con posición', '${stats.fieldingAppearances}'),
+                  ('Partidos en defensa', '${stats.fieldingAppearances}'),
+                  ('Partidos con créditos', '${stats.fieldingGamesWithCredits}'),
                   ('PO', SwlFieldingLine.minimumLabel(stats.fielding.putouts)),
                   ('Asistencias', SwlFieldingLine.minimumLabel(stats.fielding.assists)),
                   ('Errores individuales', SwlFieldingLine.minimumLabel(stats.fielding.errors)),
