@@ -373,3 +373,8 @@ La prevalidación confirmó PostgreSQL 17.11, el SHA-256 autorizado, los cuerpos
 ### Reintento de instalación consolidada
 
 La prevalidación en solo lectura confirmó PostgreSQL 17.11, ausencia de PF-02, equivalencia de las dos funciones de vinculación y coincidencia de las nueve huellas protegidas. Se recalculó el SHA-256 del archivo exacto del commit autorizado. El conector respondió `declined` a la nueva solicitud. La lectura independiente posterior coincidió con la línea base: 14 huellas de tablas, las nueve huellas de los partidos y seis secuencias. La RPC PF-02 sigue ausente. No se confirmó COMMIT y la matriz sigue en SQL pendiente. No se ejecutó la reversión ni se generó APK.
+
+
+### Verificación tras respuesta vacía del conector
+
+LAB en PostgreSQL 17.11 conservó las 14 huellas de tablas, las nueve de SWL-192233, SWL-044847 y SWL-723115, y las seis secuencias. Las funciones y ACL consultadas permanecían en el estado previo a la propuesta. Las cuatro RPC nuevas y las tablas privadas PF estaban ausentes. Al enviar dos veces la transacción exacta con el SHA-256 autorizado, el conector devolvió `expired` de inmediato en ambas llamadas. La comprobación independiente volvió a confirmar ausencia de PF-02 y de su tabla de solicitudes. Instalación pendiente, sin COMMIT aplicado ni APK.
