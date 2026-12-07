@@ -33,6 +33,21 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('Box Score conserva totales oficiales y distingue la atribución parcial', () {
+    final match = game(awayRuns: 3)..['away_hits'] = 4;
+    final events = [play(1, 'HIT', {'batter_id': 'p', 'batter_base': 1})];
+    final stats = SwlGameBoxData(match, events, []);
+    expect(stats.battingReportLine(match, 'away')[2], '3');
+    expect(stats.battingReportLine(match, 'away')[3], '4');
+    expect(stats.battingReportLine(match, 'away', player: 'p')[3], '≥1');
+    expect(stats.battingReportLine(match, 'away', player: 'p').last, '—');
+    expect(stats.battingReportLine(match, 'away', player: 'unrecorded')[3], '—');
+
+    final conflicting = {...match, 'away_hits': 0};
+    expect(stats.battingReportLine(conflicting, 'away', player: 'p')[3], '—');
+    expect(stats.battingReportLine({...match, 'away_hits': 1}, 'away', player: 'p')[3], '1');
+  });
+
   test('error con dos outs acredita el contacto a un pitcher y una PA', () {
     final stats = SwlGameBoxData(
       game(),

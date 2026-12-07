@@ -73,6 +73,43 @@ class SwlGameBoxData {
     'SF',
     'AVE',
   ];
+  bool hasCompleteBattingHits(SwlRow game, String team) {
+    final side = team == game['home_team_id'] ? 'home' : 'away';
+    final official = game['${side}_hits'];
+    return official is int &&
+        official == total(batting[team]?.values ?? const [], 11)[3];
+  }
+
+  bool hasConflictingBattingHits(SwlRow game, String team) {
+    final side = team == game['home_team_id'] ? 'home' : 'away';
+    final official = game['${side}_hits'];
+    return official is int &&
+        total(batting[team]?.values ?? const [], 11)[3] > official;
+  }
+
+  List<String> battingReportLine(SwlRow game, String team, {String? player}) {
+    final side = team == game['home_team_id'] ? 'home' : 'away';
+    final rows = batting[team] ?? const <String, List<int>>{};
+    final values = player == null ? total(rows.values, 11)
+        : rows[player] ?? List<int>.filled(11, 0);
+    final complete = hasCompleteBattingHits(game, team);
+    final conflicting = hasConflictingBattingHits(game, team);
+    return [
+      for (final (index, value) in values.indexed)
+        switch (index) {
+          2 when player == null => game['${side}_runs']?.toString() ?? '—',
+          3 when player == null => game['${side}_hits']?.toString() ??
+              SwlFieldingLine.minimumLabel(value),
+          2 when incompleteRuns.contains(team) => '—',
+          7 when incompleteRbi.contains(team) => '—',
+          _ when conflicting => '—',
+          _ when !complete => SwlFieldingLine.minimumLabel(value),
+          _ => '$value',
+        },
+      complete ? average(values) : '—',
+    ];
+  }
+
   static const pitchingLabels = [
     'IP',
     'H',

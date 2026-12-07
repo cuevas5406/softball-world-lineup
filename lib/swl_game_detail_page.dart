@@ -284,14 +284,16 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     }
   }
 
-  String _name(String id) {
+  String _name(String id, {String? suffix}) {
     final player = _players[id];
-    if (player == null) return 'Pelotero';
     final name = [
-      player['first_name'],
-      player['last_name'],
+      player?['first_name'],
+      player?['last_name'],
     ].whereType<String>().join(' ');
-    return '${name.isEmpty ? "Pelotero" : name}${player['jersey_number'] == null ? "" : " · #${player['jersey_number']}"}';
+    final jersey = player?['jersey_number'];
+    return '${name.isEmpty ? "Pelotero" : name}'
+        '${suffix == null ? "" : " · $suffix"}'
+        '${jersey == null ? "" : " · #$jersey"}';
   }
 
   List<SwlRow> _substitutions(String team) => _events
@@ -583,20 +585,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       );
     final isHome = team == game['home_team_id'];
     final runsAllowed = swlStat(game[isHome ? 'away_runs' : 'home_runs']);
-    final runs = swlStat(game[isHome ? 'home_runs' : 'away_runs']);
-    final bTotal = SwlGameBoxData.total(bats.values, 11);
-    bTotal[2] = runs;
-    List<String> battingLine(List<int> row, {bool total = false}) => [
-      for (var i = 0; i < row.length; i++)
-        if ((i == 2 && !total && stats.incompleteRuns.contains(team)) ||
-            (i == 7 && stats.incompleteRbi.contains(team)))
-          '—'
-        else
-          '${row[i]}',
-      SwlGameBoxData.average(row),
-    ];
     final positions = lineup['defensive_positions'];
     final fielding = stats.fielding[team];
+    final defensiveTotal = fielding?.values.fold(
+      const SwlFieldingLine(), (sum, line) => sum + line,
+    );
     final entrants = _byId(substitutions, 'incoming_player_id');
     final departed = _byId(substitutions, 'outgoing_player_id');
     String role(String id) =>
@@ -611,11 +604,12 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         labels: const ['Turno', ...SwlGameBoxData.battingLabels],
         rows: [
           for (final batter in batters)
-            (_name(batter.playerId), [
+            (_name(batter.playerId,
+              suffix: entrants.contains(batter.playerId) ? 'Sustituto' : null), [
               batter.order?.toString() ?? '—',
-              ...battingLine(bats[batter.playerId] ?? List.filled(11, 0)),
+              ...stats.battingReportLine(game, team, player: batter.playerId),
             ]),
-          ('Total', ['—', ...battingLine(bTotal, total: true)]),
+          ('Total', ['—', ...stats.battingReportLine(game, team)]),
         ],
       ),
       (
@@ -631,7 +625,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
           ('Total', ['—', ...stats.pitchingLine(team, runsAllowed: runsAllowed)]),
         ],
       ),
-      if (fielding != null)
+      if (fielding != null && fielding.isNotEmpty && defensiveTotal != null)
         (
           title: 'Créditos defensivos confirmados',
           labels: const ['POS', 'PO', 'A', 'E', 'DP'],
@@ -644,6 +638,15 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
                 SwlFieldingLine.minimumLabel(entry.value.errors),
                 SwlFieldingLine.minimumLabel(entry.value.doublePlays),
               ]),
+            ('Total', [
+              '—',
+              for (final total in [
+                defensiveTotal.putouts,
+                defensiveTotal.assists,
+                defensiveTotal.errors,
+                defensiveTotal.doublePlays,
+              ]) SwlFieldingLine.minimumLabel(total),
+            ]),
           ],
         ),
       (
@@ -734,8 +737,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       slivers: [
         if (stats.incompleteRuns.contains(team) ||
             stats.incompleteRbi.contains(team) ||
-            SwlGameBoxData.total(stats.batting[team]?.values ?? const [], 11)[3] !=
-                swlStat(game[team == game['home_team_id'] ? 'home_hits' : 'away_hits']))
+            !stats.hasCompleteBattingHits(game, team))
           const SliverToBoxAdapter(
             child: Text(
               'El historial no permite atribuir todos los resultados a peloteros individuales.',

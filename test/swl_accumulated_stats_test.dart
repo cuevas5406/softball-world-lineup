@@ -165,7 +165,12 @@ void main() {
   test('un total de hits que no concilia conserva incertidumbre', () {
     final stats = SwlAccumulatedStats([fixture('000001', 1, 1, inconsistent: true)],
       playerId: 'p', filter: all);
-    expect(stats.battingLabel, '—');
+    expect(stats.battingLabel, contains('H ≥1'));
+    expect(stats.battingLabel, contains('AVE —'));
+    final team = SwlAccumulatedStats([fixture('000001', 1, 1, inconsistent: true)],
+      teamId: 'home', filter: all);
+    expect(team.battingLabel, contains('H 2'));
+    expect(team.battingLabel, contains('AVE —'));
   });
   test('conserva mínimos confirmados cuando el abridor no tiene planilla histórica', () {
     final modern = fixture('000010', 1, 3);

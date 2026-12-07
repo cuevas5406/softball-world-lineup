@@ -137,6 +137,8 @@ class SwlAccumulatedStats {
   final _minimumPitchColumns = <int>{};
   int _teamErrors = 0;
   bool _knownTeamErrors = true;
+  int _officialTeamHits = 0;
+  bool _teamHitsKnown = true, _collective = false, _battingConflict = false;
   bool _battingIncomplete = false, _runsIncomplete = false, _rbiIncomplete = false;
   bool _whipIncomplete = false, _outsIncomplete = false, _decisionIncomplete = false;
   bool ambiguousParticipation = false;
@@ -148,6 +150,12 @@ class SwlAccumulatedStats {
     final runs = row.game['${side}_runs'];
     final allowed = row.game['${opposite}_runs'];
     if (player == null) {
+      _collective = true;
+      if (row.game['${side}_hits'] case final int hits) {
+        _officialTeamHits += hits;
+      } else {
+        _teamHitsKnown = false;
+      }
       if (runs is int && allowed is int) {
         if (runs > allowed) { wins++; }
         else if (runs < allowed) { losses++; }
@@ -191,7 +199,8 @@ class SwlAccumulatedStats {
     for (var i = 0; i < batting.length; i++) {
       batting[i] += values?[i] ?? 0;
     }
-    _battingIncomplete |= row.game['${side}_hits'] != collective[3];
+    _battingIncomplete |= !box.hasCompleteBattingHits(row.game, team);
+    _battingConflict |= box.hasConflictingBattingHits(row.game, team);
     _runsIncomplete |= box.incompleteRuns.contains(team);
     _rbiIncomplete |= box.incompleteRbi.contains(team);
     final data = box.pitching[team];
@@ -251,11 +260,19 @@ class SwlAccumulatedStats {
   }
 
   String get battingLabel {
-    if (history.isEmpty || ambiguousParticipation || _battingIncomplete) return '—';
+    if (history.isEmpty || ambiguousParticipation) return '—';
+    String value(int i) => switch (i) {
+      3 when _collective && _teamHitsKnown => '$_officialTeamHits',
+      2 when _runsIncomplete => '—',
+      7 when _rbiIncomplete => '—',
+      _ when _battingConflict => '—',
+      _ when _battingIncomplete => SwlFieldingLine.minimumLabel(batting[i]),
+      _ => '${batting[i]}',
+    };
     return [
       for (final (i, label) in SwlGameBoxData.battingLabels.take(11).indexed)
-        '$label ${(i == 2 && _runsIncomplete || i == 7 && _rbiIncomplete) ? '—' : batting[i]}',
-      'AVE ${SwlGameBoxData.average(batting)}',
+        '$label ${value(i)}',
+      'AVE ${_battingIncomplete ? '—' : SwlGameBoxData.average(batting)}',
     ].join(' · ');
   }
 
