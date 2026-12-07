@@ -10,7 +10,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 04 | Mis alineaciones y recuperación en partido | Parcial | Contratos de plantillas y flujo existente | — | Sí | Comprobar selección directa al preparar partido |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
 | 06 | Documento de identidad privado | — | — | Por definir | Sí | Permisos, consentimiento, custodia y retención |
-| 07 | Exportar roster para torneos | — | — | Por definir para documentos privados | Sí | Selección, PDF, Excel, WhatsApp y autorización privada |
+| 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX añadidas | Por definir para documentos privados | Sí | Logo de equipo, metadatos del mánager, documento privado y validación WhatsApp |
 | 08 | Estadios, GPS y mapa | — | — | Por definir | Sí | Directorio, permisos, geolocalización y selección |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
@@ -18,7 +18,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 12 | Publicidad fija | Parcial | Fanático | — | Sí | Cobertura de Mánager y Pelotero |
 | 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | PO automático en propuesta ensayada; completar jugadas restantes y validar en LAB |
 | 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
-| 15 | Acumulados y gráficos | — | — | Por definir | Sí | Créditos defensivos, fórmulas y componentes comunes |
+| 15 | Acumulados y gráficos | Parcial | Regresión de datos oficiales e históricos incompletos añadida | Por definir para ampliar cobertura histórica | Sí | Completar cobertura y tasas defensivas cuando los datos lo permitan |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Parcial | Fanático | — | Sí | Extender a pantallas equivalentes de otros roles |
 | 18 | Rival externo | Parcial | — | Por definir | Sí | Alta, incorporación, aprobación y protección de alineaciones |

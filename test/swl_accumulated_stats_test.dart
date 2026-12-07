@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_accumulated_stats.dart';
+import 'package:softball_world_lineup/swl_stats_performance.dart';
 
 SwlOfficialStatsGame fixture(String id, int hits, int outs, {
   String team = 'home', String status = 'OFFICIAL', int month = 11,
@@ -40,6 +41,20 @@ SwlOfficialStatsGame fixture(String id, int hits, int outs, {
 const all = (from: null, until: null, teamId: null);
 
 void main() {
+  test('gráfico compartido excluye oficiales incompletos y partidos abiertos', () {
+    final games = [
+      fixture('partial', 2, 3, inconsistent: true),
+      fixture('live', 2, 3, status: 'IN_PROGRESS'),
+      fixture('official', 2, 3),
+    ];
+    final team = SwlAccumulatedStats(games, teamId: 'home', filter: all);
+    final player = SwlAccumulatedStats(games, playerId: 'p', filter: all);
+    for (final (stats, id) in [(team, null), (player, 'p')]) {
+      expect(swlPerformancePoints(stats, playerId: id, pitching: false),
+        [('SWL-official', 0.667)]);
+    }
+  });
+
   test('perfil y Box Score coinciden en un oficial con defensa acreditada', () {
     final game = fixture('000101', 2, 3);
     final player = SwlAccumulatedStats([game], playerId: 'p', filter: all);

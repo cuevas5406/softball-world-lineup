@@ -14,6 +14,7 @@ import 'swl_notification_center.dart';
 import 'swl_player_positions.dart';
 import 'swl_publication_settings.dart';
 import 'swl_player_invitation.dart';
+import 'swl_roster_export.dart';
 import 'swl_roster_repository.dart';
 import 'swl_team_settings.dart';
 import 'swl_team_roles.dart';
@@ -3423,6 +3424,27 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
     }
   }
 
+  Future<void> _exportOfficialRoster(String teamId) async {
+    final client = Supabase.instance.client;
+    final account = client.auth.currentUser?.id;
+    bool sameTeam() => mounted && _selectedTeamId == teamId &&
+        account != null && client.auth.currentUser?.id == account;
+    Future<bool> canShare() async => sameTeam() &&
+        await client.rpc('swl_can_manage_roster', params: {'p_team_id': teamId}) == true &&
+        sameTeam();
+    try {
+      if (!await canShare()) return;
+      final roster = await SwlRosterRepository(client).activePlayers(teamId);
+      if (!sameTeam() || !mounted) return;
+      await swlShareRoster(context, _selectedTeamName ?? widget.teamName, roster,
+        canShare: canShare);
+    } catch (_) {
+      if (sameTeam() && mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo compartir el roster.')),
+      );
+    }
+  }
+
   Future<void> _openOfficialRoster() async {
     final teamId = _selectedTeamId;
     if (teamId == null) return;
@@ -3431,8 +3453,12 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
       builder: (_) => StatefulBuilder(builder: (context, setLocal) => Scaffold(
         appBar: AppBar(
           title: const Text('Roster oficial'),
-          actions: [IconButton(onPressed: _refreshRoster,
-            tooltip: 'Actualizar roster', icon: const Icon(Icons.refresh))],
+          actions: [
+            IconButton(onPressed: () => _exportOfficialRoster(teamId),
+              tooltip: 'Exportar roster', icon: const Icon(Icons.ios_share)),
+            IconButton(onPressed: _refreshRoster,
+              tooltip: 'Actualizar roster', icon: const Icon(Icons.refresh)),
+          ],
         ),
         body: SafeArea(
           child: Padding(

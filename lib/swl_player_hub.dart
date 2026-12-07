@@ -1,4 +1,5 @@
 import 'swl_fielding_stats.dart';
+import 'swl_stats_performance.dart';
 import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'dart:ui' as ui;
@@ -338,7 +339,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
                     ].join(' · ')),
                   ),
               ]),
-            if (_discipline != 2) _performance(source, stats),
+            if (_discipline != 2)
+              SwlStatsPerformance(stats: stats, playerId: source.playerId,
+                pitching: _discipline == 1),
             if (_discipline != 2) _achievements(stats),
           ]),
           SwlCollapsibleSection(title: 'Historial oficial', children: [
@@ -370,29 +373,6 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           trailing: Text('$count', style: const TextStyle(
             color: _yellow, fontSize: 20, fontWeight: FontWeight.w900)),
         ),
-    ]);
-  }
-
-  Widget _performance(SwlStatsProfile source, SwlAccumulatedStats stats) {
-    final player = source.playerId;
-    if (player == null || stats.ambiguousParticipation || stats.history.length < 3) {
-      return const SizedBox.shrink();
-    }
-    final metric = _discipline == 0 ? 'AVE' : 'ERA';
-    final points = <(String, double)>[];
-    for (final (game, team) in stats.history) {
-      final single = SwlAccumulatedStats([game], playerId: player,
-        filter: (from: null, until: null, teamId: team));
-      final label = _discipline == 0 ? single.battingLabel : single.pitchingLabel;
-      final value = double.tryParse(_metrics(label)[metric] ?? '');
-      if (value != null && value.isFinite && value >= 0) {
-        points.add((game.code, value));
-        if (points.length == 6) break;
-      }
-    }
-    if (points.length < 3) return const SizedBox.shrink();
-    return SwlCollapsibleSection(title: 'Evolución de $metric', children: [
-      _PerformanceChart(metric: metric, points: points.reversed.toList()),
     ]);
   }
 
@@ -757,37 +737,6 @@ Widget _metricGrid(List<(String, String)> metrics, {bool compact = false}) => La
     ]);
   },
 );
-
-class _PerformanceChart extends StatelessWidget {
-  const _PerformanceChart({required this.metric, required this.points});
-  final String metric;
-  final List<(String, double)> points;
-
-  @override
-  Widget build(BuildContext context) {
-    final ceiling = points.fold<double>(0, (max, point) => point.$2 > max ? point.$2 : max);
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('$metric por partido', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        for (final (code, value) in points)
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
-            SizedBox(width: 83, child: Text(code, style: const TextStyle(fontSize: 11, color: _muted))),
-            Expanded(child: LinearProgressIndicator(
-              value: ceiling == 0 ? 0 : value / ceiling,
-              minHeight: 7, color: _yellow, backgroundColor: _line,
-              borderRadius: BorderRadius.circular(5),
-              semanticsLabel: '$metric en $code',
-              semanticsValue: value.toStringAsFixed(metric == 'AVE' ? 3 : 2),
-            )),
-            SizedBox(width: 54, child: Text(value.toStringAsFixed(metric == 'AVE' ? 3 : 2),
-              textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold))),
-          ])),
-      ],
-    )));
-  }
-}
 
 class _PlayerIdentity extends StatelessWidget {
   const _PlayerIdentity({required this.profile, this.card = false});
