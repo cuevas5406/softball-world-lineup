@@ -9,9 +9,9 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 03 | Agenda y Pizarra por estados | Parcial | Agenda, clasificación y orden por programación en Pizarra | — | Sí | Encuentros externos y fecha real de juego para históricos sin programación registrada |
 | 04 | Mis alineaciones y recuperación en partido | Parcial | Contratos de plantillas y flujo existente | — | Sí | Comprobar selección directa al preparar partido |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
-| 06 | Documento de identidad privado | — | — | Por definir | Sí | Permisos, consentimiento, custodia y retención |
-| 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX añadidas | Por definir para documentos privados | Sí | Logo de equipo, metadatos del mánager, documento privado y validación WhatsApp |
-| 08 | Estadios, GPS y mapa | — | — | Por definir | Sí | Directorio, permisos, geolocalización y selección |
+| 06 | Documento de identidad privado | Parcial | Cifrado, alcance y reversión en PostgreSQL 17.11 | Sí | Sí | Configurar Vault y acordar retención y exportación consentida |
+| 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX | Por definir para documentos privados | Sí | Logo de equipo, documento privado y validación WhatsApp |
+| 08 | Estadios, GPS y mapa | Parcial | Seguridad, búsqueda y duplicados en PostgreSQL 17.11 | Sí | Sí | Mapa embebido, foto, vínculo persistente y revisión Backoffice |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
 | 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, autorización, privacidad, alta y retiro | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |

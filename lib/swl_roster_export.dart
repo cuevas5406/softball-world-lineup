@@ -12,14 +12,16 @@ import 'package:share_plus/share_plus.dart';
 import 'swl_roster_repository.dart';
 
 class SwlRosterExport {
-  const SwlRosterExport(this.team, this.event, this.players);
+  const SwlRosterExport(this.team, this.event, this.players, {this.manager = '', this.date = ''});
 
-  final String team, event;
+  final String team, event, manager, date;
   final List<SwlRosterPlayer> players;
 
   List<List<String>> get rows => [
     ['Roster', team],
     if (event.isNotEmpty) ['Torneo', event],
+    if (date.isNotEmpty) ['Fecha', date],
+    if (manager.isNotEmpty) ['Mánager', manager],
     ['Pelotero', 'Dorsal', 'Código SWL', 'Posición', 'Condición'],
     for (final player in players)
       [player.name, player.number, player.universalId, player.positionLabel,
@@ -35,7 +37,7 @@ class SwlRosterExport {
       bold: pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Bold.ttf')),
     ));
     final values = rows;
-    final header = event.isEmpty ? 1 : 2;
+    final header = values.indexWhere((row) => row.length == 5);
     doc.addPage(pw.MultiPage(
       header: (_) => pw.Row(children: [
         pw.Image(pw.MemoryImage(logo.buffer.asUint8List(logo.offsetInBytes, logo.lengthInBytes)),
@@ -44,6 +46,8 @@ class SwlRosterExport {
         pw.Expanded(child: pw.Text(event.isEmpty ? 'Roster de $team' : '$team · $event')),
       ]),
       build: (_) => [
+        for (final row in values.take(header).skip(1))
+          pw.Text('${row.first}: ${row.last}'),
         pw.SizedBox(height: 12),
         pw.TableHelper.fromTextArray(headers: values[header], data: values.skip(header + 1).toList()),
       ],
@@ -88,7 +92,7 @@ class SwlRosterExport {
 }
 
 Future<void> swlShareRoster(BuildContext context, String team,
-    List<SwlRosterPlayer> players, {required Future<bool> Function() canShare}) async {
+    List<SwlRosterPlayer> players, {required Future<bool> Function() canShare, String manager = '', String date = ''}) async {
   if (players.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No hay peloteros para exportar.')));
     return;
@@ -120,7 +124,8 @@ Future<void> swlShareRoster(BuildContext context, String team,
       actions: [
         for (final (label, pdf) in [('Compartir PDF', true), ('Compartir Excel', false)])
           TextButton(onPressed: selected.isEmpty ? null : () => Navigator.pop(dialog, (
-            SwlRosterExport(team, event, players.where((p) => selected.contains(p.playerId)).toList()),
+            SwlRosterExport(team, event, players.where((p) => selected.contains(p.playerId)).toList(),
+              manager: manager, date: date),
             pdf,
           )), child: Text(label)),
       ],

@@ -403,3 +403,7 @@ Box Score y sus exportaciones comparten el detalle de bateo: conservan hits y ca
 
 
 El paso [Flutter, Analyze y contratos 47851685389](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47851685389) aprobó en `e5d9450`. La regresión de exportación confirma que el PDF y la imagen por equipo excluyen pitcheo sin equipo confirmado. El informe global conserva ese histórico. Continúan pendientes la comprobación física, la habilitación autorizada del crédito automático al receptor y la conciliación de los registros de LAB que carecen de evidencia. PF-02 permanece suspendida.
+
+### Gestión deportiva independiente
+
+PF-06 incorpora el documento opcional en Mi perfil de Pelotero. El contrato guarda el número cifrado y solo devuelve tipo y estado a su titular. PF-07 añade la fecha del estadio y el nombre del mánager a PDF y Excel. PF-08 incorpora un directorio en Agenda con consulta, registro pendiente de revisión, ubicación compartible y captura puntual por GPS Android. Pasó el ensayo de PostgreSQL 17.11 en una base desechable con datos sintéticos. Quedan pendientes las pruebas físicas de GPS, PDF y WhatsApp, la autorización de las propuestas, el logo de equipo en el roster, la exportación privada consentida de documentos, las fotografías, el mapa embebido y la integración persistente del estadio con los partidos. El bloque 1 conserva pendientes el SQL del receptor y validación física. PF-02 sigue suspendida. No se instaló SQL ni se generó APK.

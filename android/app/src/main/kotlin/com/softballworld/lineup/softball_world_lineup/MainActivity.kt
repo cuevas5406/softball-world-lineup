@@ -6,6 +6,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private val stadiumGps by lazy { SwlStadiumGps(this) }
     private var noticeChannel: MethodChannel? = null
 
     private fun takeNotice(): Map<String, String>? {
@@ -22,6 +23,11 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "swl/stadium_gps")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "locate") stadiumGps.locate(result)
+                else result.notImplemented()
+            }
         noticeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "swl/android_notices")
         noticeChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -37,6 +43,18 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        stadiumGps.permissionsResolved(requestCode)
+    }
+
+    override fun onDestroy() {
+        stadiumGps.close()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

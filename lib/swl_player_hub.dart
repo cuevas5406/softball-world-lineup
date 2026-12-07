@@ -1,3 +1,4 @@
+import 'swl_identity_document.dart';
 import 'swl_fielding_stats.dart';
 import 'swl_stats_performance.dart';
 import 'swl_agenda_date.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_accumulated_stats.dart';
 import 'swl_game_box_data.dart';
@@ -562,6 +564,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
                 'pending' => 'Visibilidad deportiva · Pendiente',
                 _ => 'Visibilidad deportiva',
               })),
+          OutlinedButton.icon(
+            onPressed: () => swlShowIdentityDocument(context, Supabase.instance.client),
+            icon: const Icon(Icons.lock_outline), label: const Text('Documento privado')),
           FilledButton.icon(onPressed: _openCard, icon: const Icon(Icons.badge_outlined), label: const Text('Tarjeta deportiva')),
         ]),
       ]),

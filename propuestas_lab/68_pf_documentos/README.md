@@ -1,0 +1,5 @@
+# PF-06 · Documento privado opcional
+
+Requiere la identidad deportiva vinculada existente y una clave de al menos 32 caracteres configurada por un operador en Vault bajo el nombre swl_pf_document_key. Verificar catálogo de Vault, pgcrypto en extensions, propietario y privilegios antes de autorizar. La instalación no crea la clave. El ensayo usa pgcrypto real, una tabla local que reproduce la vista Vault y datos sintéticos.
+
+El número entra por la RPC autenticada y se cifra con AES-256. El cliente solo recibe el estado y el tipo. La tabla queda bajo RLS y sin acceso directo para roles de aplicación. La eliminación voluntaria requiere confirmación y solo afecta el documento de la identidad vinculada. La reversión retira la RPC y conserva el registro cifrado. Antes de instalar, confirmar manejo de clave, acceso operativo, retención y que los registros de infraestructura no capturen los parámetros sensibles. La inclusión en exportaciones privadas todavía requiere una política y un flujo de consentimiento específicos. No habilitar exportación de documentos con esta propuesta.

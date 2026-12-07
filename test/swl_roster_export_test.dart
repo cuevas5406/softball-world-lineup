@@ -11,7 +11,7 @@ void main() {
   const report = SwlRosterExport('Equipo & Amigos', 'Torneo', [
     SwlRosterPlayer(playerId: 'uuid-privado', universalId: 'SWL-001',
       name: '=1+1 & Peña', number: '07', position: 'C', isRefuerzo: false),
-  ]);
+  ], manager: 'Mánager de prueba', date: 'lunes, 07/12/2026');
 
   test('Excel genera un libro y escribe los valores como texto deportivo', () {
     final archive = ZipDecoder().decodeBytes(report.xlsx());
@@ -21,6 +21,8 @@ void main() {
     expect(sheet, contains('=1+1 &amp; Peña'));
     expect(sheet, contains('>07</t>'));
     expect(sheet, contains('SWL-001'));
+    expect(sheet, contains('Mánager de prueba'));
+    expect(sheet, contains('07/12/2026'));
     expect(sheet, isNot(contains('<f>')));
     expect(sheet, isNot(contains('uuid-privado')));
   });

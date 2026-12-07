@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Future<void> swlShowIdentityDocument(BuildContext context, SupabaseClient client) =>
+    showDialog<void>(context: context, builder: (_) => _DocumentDialog(client));
+
+class _DocumentDialog extends StatefulWidget {
+  const _DocumentDialog(this.client);
+  final SupabaseClient client;
+
+  @override
+  State<_DocumentDialog> createState() => _DocumentDialogState();
+}
+
+class _DocumentDialogState extends State<_DocumentDialog> {
+  final _number = TextEditingController();
+  String _kind = 'cedula';
+  String? _account;
+  String? _message;
+  bool _registered = false;
+  bool _available = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _account = widget.client.auth.currentUser?.id;
+    _call('status');
+  }
+
+  @override
+  void dispose() {
+    _number.dispose();
+    super.dispose();
+  }
+
+  Future<void> _call(String action) async {
+    if (_busy || _account == null || widget.client.auth.currentUser?.id != _account) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final response = await widget.client.rpc('swl_pf_my_identity_document', params: {
+        'p_action': action,
+        if (action == 'save') ...{'p_kind': _kind, 'p_number': _number.text.trim()},
+      }).timeout(const Duration(seconds: 12));
+      if (!mounted || widget.client.auth.currentUser?.id != _account) return;
+      setState(() {
+        _available = true;
+        _registered = response is Map && response['registered'] == true;
+        if (response is Map && const ['cedula', 'pasaporte', 'otro'].contains(response['kind'])) {
+          _kind = response['kind'] as String;
+        }
+        _number.clear();
+      });
+    } on PostgrestException catch (error) {
+      if (mounted) setState(() => _message = switch (error.code) {
+        'PGRST202' => 'Documentos privados todavía no están habilitados.',
+        '42501' => 'Esta opción requiere tu perfil de pelotero vinculado.',
+        '22023' => 'Revisa el tipo y el número del documento.',
+        _ => 'No se pudo confirmar el cambio.',
+      });
+    } catch (_) {
+      if (mounted) setState(() => _message = 'No se pudo consultar el documento.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Documento privado'),
+    scrollable: true,
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('Este dato es opcional. Se guarda cifrado y queda fuera del perfil público y de las exportaciones.'),
+      if (_available) ...[
+        Text(_registered ? 'Documento registrado' : 'Sin documento registrado'),
+        DropdownButtonFormField<String>(
+          key: ValueKey(_kind), initialValue: _kind,
+          items: const [
+            DropdownMenuItem(value: 'cedula', child: Text('Cédula')),
+            DropdownMenuItem(value: 'pasaporte', child: Text('Pasaporte')),
+            DropdownMenuItem(value: 'otro', child: Text('Otro documento')),
+          ],
+          onChanged: _busy ? null : (value) { if (value != null) setState(() => _kind = value); },
+        ),
+        TextField(controller: _number, obscureText: true, enableSuggestions: false,
+          autocorrect: false, enabled: !_busy, maxLength: 40,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: _registered ? 'Nuevo número' : 'Número del documento')),
+      ],
+      if (_message != null) Text(_message!),
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+      if (_available && _registered)
+        TextButton(onPressed: _busy ? null : () async {
+          final confirmed = await showDialog<bool>(context: context, builder: (dialog) =>
+            AlertDialog(title: const Text('¿Quitar tu documento privado?'), actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Quitar')),
+            ]));
+          if (mounted && confirmed == true) await _call('remove');
+        }, child: const Text('Quitar')),
+      if (_available)
+        FilledButton(onPressed: _busy || _number.text.trim().length < 3 ? null : () => _call('save'),
+          child: const Text('Guardar')),
+    ],
+  );
+}

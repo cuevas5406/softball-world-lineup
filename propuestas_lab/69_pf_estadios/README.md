@@ -1,0 +1,5 @@
+# PF-08 · Directorio de estadios
+
+Propuesta independiente de PF-06 y PF-02. Requiere public.teams, auth.uid y swl_can_manage_roster. El mánager puede registrar y consultar los estadios de su equipo pendientes de revisión. Los estadios aprobados son consultables por cuentas autenticadas. El cliente no puede aprobar ni acceder directamente a la tabla. Los campos de nombre y ubicación se normalizan y las coordenadas se limitan y redondean con una restricción de unicidad. El expediente y los partidos existentes se conservan al revertir.
+
+El ensayo local PostgreSQL 17.11 comprueba roles, duplicados, coordenadas, búsqueda, aprobación sintética y reversión. Flutter selecciona desde Agenda, permite compartir la ubicación y usa GPS Android solo al pulsar el botón. En Android anterior a API 30 solo usa una lectura reciente del proveedor disponible. La selección de punto en un mapa embebido, el vínculo persistente de la ubicación con el encuentro, la fotografía y la revisión desde Backoffice quedan pendientes.

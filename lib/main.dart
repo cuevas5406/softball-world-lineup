@@ -1,3 +1,4 @@
+import 'swl_stadium_directory.dart';
 import 'swl_ad_banner.dart' show swlSponsorBackofficeEnabled;
 import 'swl_sponsor_backoffice.dart';
 import 'swl_share_message.dart';
@@ -2621,6 +2622,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     var rival = '';
     Map<String, dynamic>? rivalTeam;
     var stadium = '';
+    String? stadiumFromDirectory;
     final today = DateUtils.dateOnly(swlVenueClock(DateTime.now()));
     var date = today;
     var time = TimeOfDay.fromDateTime(swlVenueClock(DateTime.now()));
@@ -2636,10 +2638,19 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
               rival = name;
               rivalTeam = team;
             })),
-            TextField(
+            TextFormField(
+              key: ValueKey(stadiumFromDirectory),
+              initialValue: stadiumFromDirectory,
               onChanged: (value) => stadium = value.trim(),
               decoration: const InputDecoration(labelText: 'Estadio'),
             ),
+            TextButton.icon(onPressed: () async {
+              final selected = await swlChooseStadium(ctx, _client, homeId);
+              if (selected != null && ctx.mounted) update(() {
+                stadiumFromDirectory = selected;
+                stadium = selected;
+              });
+            }, icon: const Icon(Icons.place_outlined), label: const Text('Buscar estadio')),
             TextButton(
               onPressed: () async {
                 final value = await showDatePicker(context: ctx, initialDate: date,
@@ -3437,7 +3448,8 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
       final roster = await SwlRosterRepository(client).activePlayers(teamId);
       if (!sameTeam() || !mounted) return;
       await swlShareRoster(context, _selectedTeamName ?? widget.teamName, roster,
-        canShare: canShare);
+        canShare: canShare, manager: widget.userName,
+        date: swlVenueDate(DateTime.now(), withTime: false));
     } catch (_) {
       if (sameTeam() && mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo compartir el roster.')),
