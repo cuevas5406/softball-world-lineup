@@ -1,3 +1,4 @@
+import 'swl_identity_document.dart';
 import 'swl_stadium_directory.dart';
 import 'swl_ad_banner.dart' show swlSponsorBackofficeEnabled;
 import 'swl_sponsor_backoffice.dart';
@@ -3233,6 +3234,18 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                     )
                   : const SizedBox.shrink(),
               ),
+            if (teamId != null && playerId != null)
+              FutureBuilder<bool>(
+                future: _canRemovePlayer,
+                builder: (_, permission) => permission.data == true
+                    ? OutlinedButton.icon(
+                        icon: const Icon(Icons.lock_outline),
+                        label: const Text('Registrar documento privado'),
+                        onPressed: () => swlShowManagedIdentityDocument(
+                          sheetContext, Supabase.instance.client, teamId, playerId),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             if (teamId != null && playerId != null && player['is_refuerzo'] != true)
               FutureBuilder<bool>(
                 future: _canRemovePlayer,
@@ -3446,10 +3459,22 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
     try {
       if (!await canShare()) return;
       final roster = await SwlRosterRepository(client).activePlayers(teamId);
+      final teams = await _teams;
+      final logo = swlTeamLogo(teams.where((team) => team['id']?.toString() == teamId).firstOrNull);
       if (!sameTeam() || !mounted) return;
       await swlShareRoster(context, _selectedTeamName ?? widget.teamName, roster,
-        canShare: canShare, manager: widget.userName,
-        date: swlVenueDate(DateTime.now(), withTime: false));
+        canShare: canShare, manager: widget.userName, teamLogoUrl: logo,
+        date: swlVenueDate(DateTime.now(), withTime: false),
+        readAuthorizedDocument: (playerId) async {
+          if (!await canShare()) throw StateError('Permiso no vigente');
+          final data = await client.rpc('swl_pf_team_document', params: {
+            'p_team': teamId, 'p_player': playerId, 'p_action': 'export',
+          }).timeout(const Duration(seconds: 12));
+          if (!sameTeam() || data is! Map || data['number'] is! String) {
+            throw StateError('Documento no disponible');
+          }
+          return '${data['kind']}: ${data['number']}';
+        });
     } catch (_) {
       if (sameTeam() && mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo compartir el roster.')),

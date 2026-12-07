@@ -8,6 +8,10 @@ Uri swlStadiumMap(num latitude, num longitude) => Uri.https(
   'www.google.com', '/maps/search/', {'api': '1', 'query': '$latitude,$longitude'},
 );
 
+Uri swlStadiumWaze(num latitude, num longitude) => Uri.https(
+  'waze.com', '/ul', {'ll': '$latitude,$longitude', 'navigate': 'yes'},
+);
+
 Future<String?> swlChooseStadium(BuildContext context, SupabaseClient client, String team) =>
   showDialog<String>(context: context, builder: (_) => _StadiumDirectory(client, team));
 
@@ -80,7 +84,10 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
       content: Text('${row['address']}\n${row['latitude']}, ${row['longitude']}'),
       actions: [
         TextButton(onPressed: () => launchUrl(url, mode: LaunchMode.externalApplication),
-          child: const Text('Cómo llegar')),
+          child: const Text('Google Maps')),
+        TextButton(onPressed: () => launchUrl(
+          swlStadiumWaze(row['latitude'] as num, row['longitude'] as num),
+          mode: LaunchMode.externalApplication), child: const Text('Waze')),
         TextButton(onPressed: () => SharePlus.instance.share(
           ShareParams(text: '${row['name']}\n$url')), child: const Text('Compartir')),
       ],

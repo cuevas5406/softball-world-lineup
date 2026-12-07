@@ -11,3 +11,5 @@ Las seis propuestas originales se conservan como referencia en el [dossier](SWL-
 
 - [PF-06](../../propuestas_lab/68_pf_documentos/README.md). Instalación y reversión independientes. Requiere Vault, pgcrypto y la identidad deportiva vinculada de V5.8. Verificar clave y política antes de autorizar. [SHA-256](../../propuestas_lab/68_pf_documentos/SHA256.txt)
 - [PF-08](../../propuestas_lab/69_pf_estadios/README.md). Instalación y reversión independientes. Requiere el contrato vigente de administración de roster y equipos. No depende de PF-06 ni de la consolidada. [SHA-256](../../propuestas_lab/69_pf_estadios/SHA256.txt)
+
+- [PF-06 y PF-07 · Consentimiento de roster](../../propuestas_lab/70_pf_consentimiento_documentos/README.md). Requiere el contrato de administración del roster y el secreto de Vault compartido con PF-06. El SQL es independiente de la propuesta 68. Pendiente de autorización e instalación. [SHA-256](../../propuestas_lab/70_pf_consentimiento_documentos/SHA256.txt)

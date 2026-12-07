@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,20 @@ void main() {
     expect(sheet, contains('07/12/2026'));
     expect(sheet, isNot(contains('<f>')));
     expect(sheet, isNot(contains('uuid-privado')));
+  });
+
+  test('Excel incrusta los dos escudos y los documentos quedan optativos', () {
+    final bytes = Uint8List.fromList([137, 80, 78, 71]);
+    final decorated = SwlRosterExport(report.team, report.event, report.players,
+      documents: {'uuid-privado': 'SYN-1234'});
+    final excel = ZipDecoder().decodeBytes(decorated.xlsx(officialLogo: bytes, teamLogo: bytes));
+    expect(excel.findFile('xl/media/logo1.png'), isNotNull);
+    expect(excel.findFile('xl/media/logo2.png'), isNotNull);
+    expect(excel.findFile('xl/drawings/drawing1.xml'), isNotNull);
+    final sheet = utf8.decode(excel.findFile('xl/worksheets/sheet1.xml')!.content);
+    expect(sheet, contains('Documento privado'));
+    expect(sheet, contains('SYN-1234'));
+    expect(report.rows.expand((row) => row), isNot(contains('Documento privado')));
   });
 
   test('PDF genera un documento con el logo oficial empaquetado', () async {

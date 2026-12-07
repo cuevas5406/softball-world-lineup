@@ -410,3 +410,7 @@ PF-06 incorpora el documento opcional en Mi perfil de Pelotero. El contrato guar
 
 
 El paso Flutter, Analyze y contratos pasó en [47862783477](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47862783477) sobre `1ba810c39616bb1649d49fd2c993cd587738dac3`. El ensayo de PF-06 y PF-08 corrió localmente en PostgreSQL 17.11. Los manifiestos SHA-256 corresponden a la instalación y reversión de cada propuesta en ese commit. No se validó el GPS en Android físico ni se ejecutó una compilación de APK. PF-11, PF-18 y PF-20 siguen pendientes de continuación.
+
+### Consentimiento y exportación privada
+
+PF-06 ya ofrece captura privada en la ficha de Mi Equipo para el mánager autorizado, incluso sin cuenta vinculada del pelotero. PF-07 incorpora los escudos oficiales en PDF y Excel cuando está disponible el del equipo. La exportación privada es optativa, exige autorización de exportación vigente para todos los seleccionados y conserva el menú de compartir. La propuesta 70 separa captura y exportación, cifra y audita sin almacenar el número en la auditoría. Pasó el ensayo aislado. Queda pendiente la configuración operativa de Vault, la política de retención y la interfaz de revisión de consentimientos. PF-08 incorpora Waze junto a Google Maps y compartir. Mapa embebido, foto, revisión y vínculo persistente siguen pendientes. No se ejecutó SQL en LAB ni se generó APK.

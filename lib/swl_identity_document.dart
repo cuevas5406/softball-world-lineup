@@ -4,8 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 Future<void> swlShowIdentityDocument(BuildContext context, SupabaseClient client) =>
     showDialog<void>(context: context, builder: (_) => _DocumentDialog(client));
 
+Future<void> swlShowManagedIdentityDocument(
+  BuildContext context, SupabaseClient client, String team, String player,
+) => showDialog<void>(context: context,
+  builder: (_) => _DocumentDialog(client, team: team, player: player));
+
 class _DocumentDialog extends StatefulWidget {
-  const _DocumentDialog(this.client);
+  const _DocumentDialog(this.client, {this.team, this.player});
+  final String? team, player;
   final SupabaseClient client;
 
   @override
@@ -25,7 +31,11 @@ class _DocumentDialogState extends State<_DocumentDialog> {
   void initState() {
     super.initState();
     _account = widget.client.auth.currentUser?.id;
-    _call('status');
+    if (widget.team == null) {
+      _call('status');
+    } else {
+      _available = true;
+    }
   }
 
   @override
@@ -38,8 +48,11 @@ class _DocumentDialogState extends State<_DocumentDialog> {
     if (_busy || _account == null || widget.client.auth.currentUser?.id != _account) return;
     setState(() { _busy = true; _message = null; });
     try {
-      final response = await widget.client.rpc('swl_pf_my_identity_document', params: {
-        'p_action': action,
+      final managed = widget.team != null;
+      final response = await widget.client.rpc(
+        managed ? 'swl_pf_team_document' : 'swl_pf_my_identity_document', params: {
+        'p_action': managed ? 'capture' : action,
+        if (managed) ...{'p_team': widget.team, 'p_player': widget.player},
         if (action == 'save') ...{'p_kind': _kind, 'p_number': _number.text.trim()},
       }).timeout(const Duration(seconds: 12));
       if (!mounted || widget.client.auth.currentUser?.id != _account) return;
@@ -54,7 +67,9 @@ class _DocumentDialogState extends State<_DocumentDialog> {
     } on PostgrestException catch (error) {
       if (mounted) setState(() => _message = switch (error.code) {
         'PGRST202' => 'Documentos privados todavía no están habilitados.',
-        '42501' => 'Esta opción requiere tu perfil de pelotero vinculado.',
+        '42501' => widget.team == null
+          ? 'Esta opción requiere tu perfil de pelotero vinculado.'
+          : 'Se requiere un consentimiento vigente de captura para este pelotero.',
         '22023' => 'Revisa el tipo y el número del documento.',
         _ => 'No se pudo confirmar el cambio.',
       });
@@ -70,7 +85,9 @@ class _DocumentDialogState extends State<_DocumentDialog> {
     title: const Text('Documento privado'),
     scrollable: true,
     content: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('Este dato es opcional. Se guarda cifrado y queda fuera del perfil público y de las exportaciones.'),
+      Text(widget.team == null
+        ? 'Este dato es opcional. Se guarda cifrado y queda fuera del perfil público.'
+        : 'Registra el documento solo con consentimiento del pelotero verificado por el operador.'),
       if (_available) ...[
         Text(_registered ? 'Documento registrado' : 'Sin documento registrado'),
         DropdownButtonFormField<String>(
@@ -91,7 +108,7 @@ class _DocumentDialogState extends State<_DocumentDialog> {
     ]),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
-      if (_available && _registered)
+      if (_available && _registered && widget.team == null)
         TextButton(onPressed: _busy ? null : () async {
           final confirmed = await showDialog<bool>(context: context, builder: (dialog) =>
             AlertDialog(title: const Text('¿Quitar tu documento privado?'), actions: [
