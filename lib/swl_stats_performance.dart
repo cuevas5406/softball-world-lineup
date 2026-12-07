@@ -4,7 +4,7 @@ import 'swl_accumulated_stats.dart';
 import 'swl_collapsible_section.dart';
 
 List<(String, double)> swlPerformancePoints(
-  SwlAccumulatedStats stats, {String? playerId, required bool pitching},
+  SwlAccumulatedStats stats, {String? playerId, required bool pitching}
 ) {
   if (stats.ambiguousParticipation) return const [];
   final metric = pitching ? 'ERA' : 'AVE';
