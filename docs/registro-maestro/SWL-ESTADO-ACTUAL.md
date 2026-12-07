@@ -368,3 +368,8 @@ El ensayo consolidado de PostgreSQL 17.11 reproduce los cuerpos LAB de `v58_chec
 ### Intento de instalación consolidada
 
 La prevalidación confirmó PostgreSQL 17.11, el SHA-256 autorizado, los cuerpos PF-02 y las nueve huellas de los partidos protegidos. Se observaron cero sesiones activas y SWL-509854 en juego sin jugadas. El entorno se desconectó durante la llamada de instalación y no devolvió un resultado. Una consulta independiente confirmó que la RPC PF-02 y la tabla de auditoría seguían ausentes, con 23 partidos, 559 jugadas y 34 peloteros. No se confirmó el COMMIT. La matriz sigue en SQL pendiente. La desconexión también impidió continuar la implementación independiente.
+
+
+### Reintento de instalación consolidada
+
+La prevalidación en solo lectura confirmó PostgreSQL 17.11, ausencia de PF-02, equivalencia de las dos funciones de vinculación y coincidencia de las nueve huellas protegidas. Se recalculó el SHA-256 del archivo exacto del commit autorizado. El conector respondió `declined` a la nueva solicitud. La lectura independiente posterior coincidió con la línea base: 14 huellas de tablas, las nueve huellas de los partidos y seis secuencias. La RPC PF-02 sigue ausente. No se confirmó COMMIT y la matriz sigue en SQL pendiente. No se ejecutó la reversión ni se generó APK.
