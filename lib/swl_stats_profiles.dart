@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_stats_performance.dart';
-import 'swl_fielding_stats.dart';
 import 'swl_accumulated_stats.dart';
 import 'swl_game_box_data.dart';
 import 'swl_roster_repository.dart';
@@ -343,12 +342,9 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             ? '${stats.fieldingAppearances} partidos con posición registrada'
             : '${stats.teamErrors} errores oficiales del equipo')),
           ListTile(title: const Text('Créditos individuales disponibles'),
-            subtitle: Text([
-              'PO ${SwlFieldingLine.minimumLabel(stats.fielding.putouts)}',
-              'A ${SwlFieldingLine.minimumLabel(stats.fielding.assists)}',
-              'E ${SwlFieldingLine.minimumLabel(stats.fielding.errors)}',
-              'DP ${SwlFieldingLine.minimumLabel(stats.fielding.doublePlays)}',
-            ].join(' · '))),
+            subtitle: Text(stats.fieldingCreditLabel)),
+          ListTile(subtitle: Text('${stats.fieldingGamesWithCredits} de '
+            '${stats.history.length} partidos con créditos disponibles')),
           const ListTile(subtitle: Text('≥ Mínimo confirmado. — Sin dato confirmado.')),
         ]),
         SwlCollapsibleSection(title: 'Historial de partidos oficiales', children: [
