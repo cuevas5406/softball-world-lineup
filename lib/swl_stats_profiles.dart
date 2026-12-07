@@ -341,7 +341,7 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
         SwlCollapsibleSection(title: 'Defensa', children: [
           ListTile(subtitle: Text(widget.teamId == null
             ? '${stats.fieldingAppearances} partidos con posición registrada'
-            : '${stats.teamErrors} errores colectivos oficiales')),
+            : '${stats.teamErrors} errores oficiales del equipo')),
           ListTile(title: const Text('Créditos individuales disponibles'),
             subtitle: Text([
               'PO ${SwlFieldingLine.minimumLabel(stats.fielding.putouts)}',
