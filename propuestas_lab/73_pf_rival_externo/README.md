@@ -1,0 +1,7 @@
+# PF-18 · Rival externo y alineación anticipada
+
+Requiere el contrato de retos V5.6, el permiso de administración de roster y la función privada de validación de plantillas instalada por la propuesta 58. No requiere la cadena de estadios. La instalación no edita datos existentes.
+
+El organizador puede guardar una copia de su alineación con el reto EXTERNAL antes de que exista un partido. La RPC valida integrantes y posiciones con el mismo contrato de plantillas. El código SWL no es el PIN del partido. Solo permite solicitar la incorporación para un equipo administrado. El organizador aprueba o rechaza. Al aprobar, el mismo reto pasa a SENT para que el rival acepte por el mecanismo existente. Se preservan fecha, estadio, vínculo de estadio y borrador al crear el partido. El editor del local recupera ese borrador solo si no tiene alineación guardada ni borrador local. El rival no recibe el borrador del local por esta RPC.
+
+Los códigos se generan en servidor y se rotan al rechazar. Se procesan con el reto bloqueado, y el código deja de ser utilizable al incorporarse el rival o vencer el horario. Probar el ciclo completo, enlace de compartir mediante WhatsApp y recuperación en Android después de la instalación autorizada. No publicar códigos fuera de destinatarios previstos. La reversión retira las RPC y conserva los retos, códigos y borradores. Antes de autorizar, cotejar funciones, propietarios, permisos y triggers actuales de LAB. El ensayo en PostgreSQL 17.11 usa el contrato archivado de creación y un partido sintético para comprobar la recuperación.

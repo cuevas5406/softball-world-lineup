@@ -431,3 +431,7 @@ PF-08 incorpora selección en mapa desde el formulario, foto opcional recodifica
 
 
 El paso Flutter, Analyze y contratos aprobó en [47966621199](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47966621199) sobre `b9a35ed24e8b0c0061d93fafd130cf3e54c059d9`. También se repitió y aprobó el ensayo de consentimiento de la propuesta 70 en una segunda instancia PostgreSQL 17.11. El mapa, consentimiento y compartir requieren verificación física. PF-11, PF-18 y PF-20 no avanzaron en este corte.
+
+### Encuentros externos y cadena de estadios
+
+PF-18 añade preparación de alineación local vinculada al reto, código SWL compartible, solicitud por el rival y aprobación del organizador. El reto aprobado vuelve al flujo de aceptación del rival. El editor del encuentro recupera el borrador conservando precedencia de alineaciones ya guardadas y de borradores locales. Pasó el ensayo aislado en PostgreSQL 17.11 con el contrato archivado de retos y con la validación existente de plantillas. Pendiente de autorización SQL y prueba física. El inventario fija rutas, commits, huellas y seguridad de 69 → 71 → 72. PF-06 y PF-07 conservan sus pendientes operativos. La revisión de estadios debe pasar al Backoffice web definitivo. No se ejecutó SQL en LAB ni se generó APK.

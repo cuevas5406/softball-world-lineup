@@ -2568,6 +2568,115 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
   }
 
+  Future<void> _prepareExternalLineup(Map<String, dynamic> challenge) async {
+    final team = widget.teamId;
+    final account = _client.auth.currentUser?.id;
+    if (team == null || account == null || _changingChallenge) return;
+    setState(() => _changingChallenge = true);
+    try {
+      final players = await SwlRosterRepository(_client).activePlayers(team);
+      final roster = {for (final player in players) player.playerId: player};
+      final args = <String, dynamic>{'p_team': team, 'p_challenge': challenge['id']};
+      final data = await _client.rpc('swl_pf_external_lineup', params: args)
+          .timeout(const Duration(seconds: 12));
+      if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account) return;
+      final draft = data is Map
+        ? SwlLineupDraft.fromLocalJson(Map<String, dynamic>.from(data), roster.keys.toSet())
+        : SwlLineupDraft([], {});
+      final saved = await showSwlLineupEditor(
+        context, teamName: widget.myTeamName, roster: roster, draft: draft,
+        templates: swlLineupTemplates(_client, team, null),
+      );
+      if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account || saved != true) return;
+      await _client.rpc('swl_pf_external_lineup', params: {...args, 'p_draft': draft.toLocalJson()})
+          .timeout(const Duration(seconds: 12));
+      if (mounted && widget.teamId == team) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Alineación guardada para este encuentro.')));
+    } catch (error) {
+      if (mounted && widget.teamId == team) _showAgendaActionError(error);
+    } finally {
+      if (mounted) setState(() => _changingChallenge = false);
+    }
+  }
+
+  Future<void> _externalInvite(Map<String, dynamic> challenge) async {
+    final team = widget.teamId;
+    if (team == null || _changingChallenge) return;
+    setState(() => _changingChallenge = true);
+    try {
+      final data = await _client.rpc('swl_pf_external_challenge', params: {
+        'p_action': 'invite', 'p_team': team, 'p_challenge': challenge['id'],
+      }).timeout(const Duration(seconds: 12));
+      if (!mounted || widget.teamId != team || data is! Map) return;
+      final code = data['code'] as String;
+      final rival = data['rival'] as String?;
+      final action = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+        title: const Text('Invitar rival externo'),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          SelectableText(code),
+          if (rival != null) Text('Solicitud de $rival'),
+          const Text('El equipo invitado debe solicitar la incorporación y luego aceptar el reto.'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cerrar')),
+          TextButton(onPressed: () => Navigator.pop(dialog, 'share'), child: const Text('Compartir')),
+          if (rival != null) ...[
+            TextButton(onPressed: () => Navigator.pop(dialog, 'reject'), child: const Text('Rechazar')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, 'approve'), child: const Text('Aprobar rival')),
+          ],
+        ],
+      ));
+      if (!mounted || widget.teamId != team) return;
+      if (action == 'share') {
+        await swlShareMessage(context, subject: 'Invitación a un partido SWL',
+          message: 'Te invita ${widget.myTeamName}. En Agenda, elige «Usar código de rival» e introduce $code.');
+      } else if (action != null) {
+        await _client.rpc('swl_pf_external_challenge', params: {
+          'p_action': action, 'p_team': team, 'p_challenge': challenge['id'],
+        }).timeout(const Duration(seconds: 12));
+        if (mounted && widget.teamId == team) await _refreshAgenda();
+      }
+    } catch (error) {
+      if (mounted && widget.teamId == team) _showAgendaActionError(error);
+    } finally {
+      if (mounted) setState(() => _changingChallenge = false);
+    }
+  }
+
+  Future<void> _requestExternalMatch() async {
+    final team = widget.teamId;
+    if (team == null || _changingChallenge) return;
+    var code = '';
+    final confirmed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Usar código de rival'),
+      content: TextField(onChanged: (value) => code = value.trim().toUpperCase(),
+        maxLength: 36, textCapitalization: TextCapitalization.characters,
+        decoration: const InputDecoration(labelText: 'Código SWL')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Volver')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Solicitar')),
+      ],
+    ));
+    if (!mounted || widget.teamId != team || confirmed != true || _changingChallenge) return;
+    if (!RegExp(r'^SWL-[A-F0-9]{32}$').hasMatch(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Revisa el código SWL.')));
+      return;
+    }
+    setState(() => _changingChallenge = true);
+    try {
+      await _client.rpc('swl_pf_external_challenge', params: {
+        'p_action': 'request', 'p_team': team, 'p_code': code,
+      }).timeout(const Duration(seconds: 12));
+      if (mounted && widget.teamId == team) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Solicitud enviada. Espera la aprobación del organizador.')));
+    } catch (error) {
+      if (mounted && widget.teamId == team) _showAgendaActionError(error);
+    } finally {
+      if (mounted) setState(() => _changingChallenge = false);
+    }
+  }
+
   Widget _challengeCard(Map<String, dynamic> challenge) {
     final isHome = challenge['home_team_id'] == widget.teamId;
     final status = challenge['status'];
@@ -2605,6 +2714,12 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           if (challenge['stadium'] case final String stadium when stadium.isNotEmpty) stadium,
         ].join(' · '))),
       Wrap(children: [
+        if (status == 'EXTERNAL' && isHome) ...[
+          TextButton(onPressed: _changingChallenge ? null : () => _externalInvite(challenge),
+            child: const Text('INVITAR RIVAL')),
+          TextButton(onPressed: _changingChallenge ? null : () => _prepareExternalLineup(challenge),
+            child: const Text('PREPARAR ALINEACIÓN')),
+        ],
         if (status == 'SENT' && !isHome) ...[
           action('ACEPTAR', 'ACCEPT'), action('RECHAZAR', 'REJECT'),
         ],
@@ -2788,6 +2903,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         backgroundColor: const Color(0xFF0F1722),
         title: const Text("📅 AGENDA & RETOS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
         actions: [
+          IconButton(tooltip: 'Usar código de rival',
+            onPressed: _changingChallenge || widget.teamId == null ? null : _requestExternalMatch,
+            icon: const Icon(Icons.qr_code_outlined)),
+
           IconButton(onPressed: _refreshAgenda, tooltip: 'Actualizar Agenda', icon: const Icon(Icons.refresh)),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4)),

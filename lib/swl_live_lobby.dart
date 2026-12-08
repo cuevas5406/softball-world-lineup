@@ -1190,6 +1190,19 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       } catch (_) {
         // La edición sigue disponible si falla el almacenamiento del teléfono.
       }
+      if (saved == null && previous == null && teamId == game['home_team_id']) {
+        try {
+          final external = await _client.rpc('swl_pf_external_lineup', params: {
+            'p_team': teamId, 'p_game': game['id'],
+          }).timeout(const Duration(seconds: 5));
+          if (external is Map) {
+            draft = SwlLineupDraft.fromLocalJson(
+              Map<String, dynamic>.from(external), roster.keys.toSet());
+          }
+        } catch (_) {
+          // El editor sigue disponible para partidos sin borrador previo.
+        }
+      }
       if (!mounted || _game?['id'] != game['id'] ||
           _client.auth.currentUser?.id != myId) return;
       Future<void> pendingDraftWrite = Future.value();

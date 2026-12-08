@@ -17,3 +17,21 @@ Las seis propuestas originales se conservan como referencia en el [dossier](SWL-
 - [PF-08 · Estadio vinculado al reto](../../propuestas_lab/71_pf_estadio_partido/README.md). Instalar después del directorio 69. Requiere contrato de retos V5.6. Ensayo PostgreSQL 17.11 aprobado. [SHA-256](../../propuestas_lab/71_pf_estadio_partido/SHA256.txt)
 
 - [PF-08 · Foto y revisión](../../propuestas_lab/72_pf_revision_estadios/README.md). Instalar después de 69 y 71. El operador debe aprovisionar revisores con autorización independiente. [SHA-256](../../propuestas_lab/72_pf_revision_estadios/SHA256.txt)
+
+## Cadena PF-08 para revisión previa a LAB
+
+Orden **69 → 71 → 72**, con autorización específica. Revertir en orden inverso si se autoriza.
+
+- Commit `1ba810c39616bb1649d49fd2c993cd587738dac3`.
+  - `propuestas_lab/69_pf_estadios/instalacion.sql` · `409c4affc3577e4bb93b3559ec1fa60cbd67075bbc982e773feb702c97a4d508`
+  - `propuestas_lab/69_pf_estadios/reversion.sql` · `91eb5103bd39d5fde71678baf94f94fa75800bccc640097cbf7eb3d7019df102`
+- Commit `4603df42f885a33043eefecd14af8e951a34b4e1`.
+  - `propuestas_lab/71_pf_estadio_partido/instalacion.sql` · `93f40216c2a568cd5d45dc59601378395f10845598adf7bc8b1d5ade50392eb4`
+  - `propuestas_lab/71_pf_estadio_partido/reversion.sql` · `bf109c803dd50cf05fc23a66ca66bfd9e8230a90a753b3404a8315d28ca50079`
+- Commit `b9a35ed24e8b0c0061d93fafd130cf3e54c059d9`.
+  - `propuestas_lab/72_pf_revision_estadios/instalacion.sql` · `9191949e86636eef93767620ce844dd9a98198dfc301056255e88f96743b7938`
+  - `propuestas_lab/72_pf_revision_estadios/reversion.sql` · `ad21b046e831845874f00fc868ca319c6e87b375fe7361dc07c4664ed4637bda`
+
+69 requiere equipos, identidad autenticada y permisos de roster. 71 requiere 69, RPC de retos y aprobación de estadio. 72 requiere 69 y 71, alta autorizada de revisores, control de fotos y auditoría privada. En cada paso verificar RLS, permisos efectivos, funciones existentes y conservación de vínculos.
+
+[PF-18 · Rival externo](../../propuestas_lab/73_pf_rival_externo/README.md) requiere retos V5.6, permisos de roster y la función de plantillas de 58. La propuesta no se ha instalado. [SHA-256](../../propuestas_lab/73_pf_rival_externo/SHA256.txt)
