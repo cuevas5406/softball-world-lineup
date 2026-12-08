@@ -20,7 +20,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
 | 15 | Acumulados y gráficos | Parcial | Regresión de datos oficiales e históricos incompletos añadida | Por definir para ampliar cobertura histórica | Sí | Completar cobertura y tasas defensivas cuando los datos lo permitan |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
-| 17 | Navegación horizontal | Parcial | Fanático | — | Sí | Extender a pantallas equivalentes de otros roles |
+| 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático añadida, CI pendiente | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Parcial | — | Por definir | Sí | Alta, incorporación, aprobación y protección de alineaciones |
 | 19 | Backoffice web privado | — | — | Por definir | Sí | Portal, MFA, autorización del servidor y auditoría |
 | 20 | Eliminación controlada | Parcial | Flujo local; servidor pendiente | Por definir | Sí | Reglas por estado, doble aprobación, avisos y auditoría |

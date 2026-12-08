@@ -3,6 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_tab_pages.dart';
 
 void main() {
+  test('El gesto del Fanático respeta teclado, límites y velocidad', () {
+    int? adjacent(int index, double speed, {bool keyboard = false}) =>
+        swlAdjacentTab(index: index, count: 5, velocity: speed,
+          keyboardVisible: keyboard);
+    expect(adjacent(2, -600), 3);
+    expect(adjacent(2, 600), 1);
+    expect(adjacent(0, 600), isNull);
+    expect(adjacent(4, -600), isNull);
+    expect(adjacent(2, 299), isNull);
+    expect(adjacent(4, 800, keyboard: true), isNull);
+    expect(adjacent(2, double.nan), isNull);
+  });
+
   testWidgets('Las pestañas siguen el gesto y preservan su estado', (tester) async {
     await tester.binding.setSurfaceSize(const Size(412, 875));
     addTearDown(() => tester.binding.setSurfaceSize(null));

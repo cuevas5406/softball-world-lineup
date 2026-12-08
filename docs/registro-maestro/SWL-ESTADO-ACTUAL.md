@@ -442,3 +442,7 @@ Flutter, Analyze y contratos pasaron en [47968572095](https://github.com/cuevas5
 ### PF-12 · Banner fijo compartido en Mánager y Pelotero
 
 Se incorpora el banner compacto existente encima de la navegación de ambos hubs, fuera del contenido desplazable. Mánager deja de usar el carrusel de patrocinadores codificados; conserva el acceso a jugar y el banner usa campañas autorizadas del equipo activo. Pelotero usa el ámbito de sus equipos en el perfil. La pizarra de anotación no cambia y conserva su publicidad pasiva. Se añade una comprobación de presencia del banner en el ensayo del Pelotero y una salida segura cuando Supabase no está inicializado. Pendientes CI, validación física de tamaño, consentimiento, cambio de equipo y contacto. No se ejecutó SQL ni se solicitó compilación de APK.
+
+### PF-17 · Protección de navegación horizontal
+
+Se confirmó el PageView compartido de Mánager y Pelotero con conservación de páginas y bloqueo cuando se muestra el teclado. Fanático conserva su navegación por gesto, ahora también la deshabilita con teclado visible y comparte una función de transición acotada. Se añadió prueba de dirección, límites, velocidad y teclado. CI de este cambio y pruebas físicas pendientes. El paso Flutter, Analyze y contratos de PF-12 pasó en la ejecución 48120265920; el resto de esa ejecución estaba en curso al cotejar. No se ejecutó SQL ni se solicitó APK.

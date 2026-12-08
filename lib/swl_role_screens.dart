@@ -1,4 +1,5 @@
 import 'swl_notification_center.dart';
+import 'swl_tab_pages.dart';
 import 'swl_ad_banner.dart';
 import 'swl_favorite_button.dart';
 import 'swl_fan_source.dart';
@@ -1032,12 +1033,14 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              if (velocity.abs() < 300) return;
-              final selected = _destinations.indexWhere((item) => item.$1 == active);
-              final next = selected + (velocity < 0 ? 1 : -1);
-              if (next >= 0 && next < _destinations.length) _selectDestination(next);
+            onHorizontalDragEnd: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : (details) {
+              final next = swlAdjacentTab(
+                index: _destinations.indexWhere((item) => item.$1 == active),
+                count: _destinations.length,
+                velocity: details.primaryVelocity ?? 0,
+                keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
+              );
+              if (next != null) _selectDestination(next);
             },
             child: PageStorage(bucket: _sections, child: _showDirectory
             ? _SwlFanDirectorySearch(_client, _favorites.containsKey, _toggleFavorite, _openDirectoryResult)
