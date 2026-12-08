@@ -428,3 +428,6 @@ Flutter, Analyze y contratos pasaron en [47918692806](https://github.com/cuevas5
 ### Selector de mapa, fotos y revisión de estadios
 
 PF-08 incorpora selección en mapa desde el formulario, foto opcional recodificada a PNG y revisión desde Backoffice V5.9. La propuesta 72 mantiene privadas las fotos pendientes y reserva decisiones a revisores habilitados. El ensayo de PostgreSQL 17.11 verificó rechazo de archivo inválido, acceso privado, aprobación, revocación, auditoría y conservación al revertir. La cadena 69 → 71 → 72 requiere autorizaciones específicas. Quedan pendientes validaciones físicas, aprovisionamiento autorizado de revisores y traslado al Backoffice web cuando se implemente. PF-06 y PF-07 conservan la propuesta 70 y sus pruebas previas. No se modificó LAB ni se generó APK.
+
+
+El paso Flutter, Analyze y contratos aprobó en [47966621199](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47966621199) sobre `b9a35ed24e8b0c0061d93fafd130cf3e54c059d9`. También se repitió y aprobó el ensayo de consentimiento de la propuesta 70 en una segunda instancia PostgreSQL 17.11. El mapa, consentimiento y compartir requieren verificación física. PF-11, PF-18 y PF-20 no avanzaron en este corte.
