@@ -435,3 +435,6 @@ El paso Flutter, Analyze y contratos aprobó en [47966621199](https://github.com
 ### Encuentros externos y cadena de estadios
 
 PF-18 añade preparación de alineación local vinculada al reto, código SWL compartible, solicitud por el rival y aprobación del organizador. El reto aprobado vuelve al flujo de aceptación del rival. El editor del encuentro recupera el borrador conservando precedencia de alineaciones ya guardadas y de borradores locales. Pasó el ensayo aislado en PostgreSQL 17.11 con el contrato archivado de retos y con la validación existente de plantillas. Pendiente de autorización SQL y prueba física. El inventario fija rutas, commits, huellas y seguridad de 69 → 71 → 72. PF-06 y PF-07 conservan sus pendientes operativos. La revisión de estadios debe pasar al Backoffice web definitivo. No se ejecutó SQL en LAB ni se generó APK.
+
+
+Flutter, Analyze y contratos pasaron en [47968572095](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47968572095) sobre `0c02705c9a1c63cd19ce7171c8b5c097eae5c2d1`. PF-18 sigue pendiente de cotejo e instalación de la propuesta 73 y prueba física. PF-11, PF-20 y los bloques posteriores no se modificaron en este corte.
