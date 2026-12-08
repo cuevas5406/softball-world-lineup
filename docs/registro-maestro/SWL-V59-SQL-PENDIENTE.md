@@ -15,3 +15,5 @@ Las seis propuestas originales se conservan como referencia en el [dossier](SWL-
 - [PF-06 y PF-07 · Consentimiento de roster](../../propuestas_lab/70_pf_consentimiento_documentos/README.md). Requiere el contrato de administración del roster y el secreto de Vault compartido con PF-06. El SQL es independiente de la propuesta 68. Pendiente de autorización e instalación. [SHA-256](../../propuestas_lab/70_pf_consentimiento_documentos/SHA256.txt)
 
 - [PF-08 · Estadio vinculado al reto](../../propuestas_lab/71_pf_estadio_partido/README.md). Instalar después del directorio 69. Requiere contrato de retos V5.6. Ensayo PostgreSQL 17.11 aprobado. [SHA-256](../../propuestas_lab/71_pf_estadio_partido/SHA256.txt)
+
+- [PF-08 · Foto y revisión](../../propuestas_lab/72_pf_revision_estadios/README.md). Instalar después de 69 y 71. El operador debe aprovisionar revisores con autorización independiente. [SHA-256](../../propuestas_lab/72_pf_revision_estadios/SHA256.txt)

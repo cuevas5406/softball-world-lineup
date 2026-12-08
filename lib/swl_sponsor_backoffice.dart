@@ -1,3 +1,4 @@
+import 'swl_stadium_review.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -57,6 +58,10 @@ class _SwlSponsorBackofficeState extends State<SwlSponsorBackoffice> {
     appBar: AppBar(
       title: const Text('Campañas publicitarias'),
       actions: [
+        IconButton(tooltip: 'Revisar estadios',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const SwlStadiumReview())),
+          icon: const Icon(Icons.place_outlined)),
         IconButton(tooltip: 'Actualizar', onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh)),
       ],

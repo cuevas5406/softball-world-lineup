@@ -424,3 +424,7 @@ PF-08 conserva el identificador del estadio elegido al enviar un reto desde Agen
 
 
 Flutter, Analyze y contratos pasaron en [47918692806](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47918692806) sobre `4603df42f885a33043eefecd14af8e951a34b4e1`. El ensayo aislado de PostgreSQL 17.11 pasó con el contrato archivado de retos. Las huellas SHA-256 de instalación y reversión figuran en la propuesta 71. Quedan pendientes la comprobación física y las autorizaciones SQL. PF-11, PF-18 y PF-20 no avanzaron en este corte.
+
+### Selector de mapa, fotos y revisión de estadios
+
+PF-08 incorpora selección en mapa desde el formulario, foto opcional recodificada a PNG y revisión desde Backoffice V5.9. La propuesta 72 mantiene privadas las fotos pendientes y reserva decisiones a revisores habilitados. El ensayo de PostgreSQL 17.11 verificó rechazo de archivo inválido, acceso privado, aprobación, revocación, auditoría y conservación al revertir. La cadena 69 → 71 → 72 requiere autorizaciones específicas. Quedan pendientes validaciones físicas, aprovisionamiento autorizado de revisores y traslado al Backoffice web cuando se implemente. PF-06 y PF-07 conservan la propuesta 70 y sus pruebas previas. No se modificó LAB ni se generó APK.

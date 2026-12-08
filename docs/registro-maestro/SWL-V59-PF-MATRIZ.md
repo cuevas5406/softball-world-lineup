@@ -11,7 +11,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
 | 06 | Documento de identidad privado | Parcial | Cifrado, alcance y reversión en PostgreSQL 17.11 | Sí | Sí | Configurar Vault y acordar retención y exportación consentida |
 | 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX | Por definir para documentos privados | Sí | Logo de equipo, documento privado y validación WhatsApp |
-| 08 | Estadios, GPS y mapa | Parcial | Seguridad, búsqueda y duplicados en PostgreSQL 17.11 | Sí | Sí | Mapa embebido, foto, vínculo persistente y revisión Backoffice |
+| 08 | Estadios, GPS, mapa y revisión | Parcial | Ensayos 69, 71 y 72 de búsqueda, vínculo, fotos y permisos | Sí | Sí | Instalación autorizada, revisores y validación física |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
 | 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, autorización, privacidad, alta y retiro | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
