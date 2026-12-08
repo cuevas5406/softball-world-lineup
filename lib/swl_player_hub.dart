@@ -1,4 +1,5 @@
 import 'swl_identity_document.dart';
+import 'swl_ad_banner.dart';
 import 'swl_fielding_stats.dart';
 import 'swl_stats_performance.dart';
 import 'swl_agenda_date.dart';
@@ -644,16 +645,27 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
   Widget build(BuildContext context) => Theme(
     data: _theme,
     child: Scaffold(
-      body: SafeArea(top: false, bottom: false, child: PageStorage(bucket: _sections, child: SwlTabPages(
-        index: _tab, count: 5, onChanged: _select,
-        buildPage: (_, index) => SwlSectionVisibility(visible: index == _tab, child: switch (index) {
-          1 => _statistics(),
-          2 => _agenda(),
-          3 => _myTeams(),
-          4 => _profile(),
-          _ => _home(),
-        }),
-      ))),
+      body: SafeArea(top: false, bottom: false, child: Column(children: [
+        Expanded(child: PageStorage(bucket: _sections, child: SwlTabPages(
+          index: _tab, count: 5, onChanged: _select,
+          buildPage: (_, index) => SwlSectionVisibility(visible: index == _tab, child: switch (index) {
+            1 => _statistics(),
+            2 => _agenda(),
+            3 => _myTeams(),
+            4 => _profile(),
+            _ => _home(),
+          }),
+        ))),
+        SwlAdBanner(
+          key: const ValueKey('player-fixed-ad'),
+          readOnly: true,
+          publicCampaigns: true,
+          scopes: {'team': {
+            for (final team in swlRows(widget.profile['teams']))
+              if (team['id']?.toString() case final String id when id.isNotEmpty) id,
+          }},
+        ),
+      ])),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) => _select(index),

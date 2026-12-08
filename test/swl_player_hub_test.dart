@@ -115,6 +115,8 @@ void main() {
       )),
     ));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('player-fixed-ad')), findsOneWidget);
+    expect(find.text('Publicidad'), findsOneWidget);
 
     Future<void> capture(String name) async {
       if (samples == null) return;

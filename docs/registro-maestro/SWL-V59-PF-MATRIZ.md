@@ -15,7 +15,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
 | 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, autorización, privacidad, alta y retiro | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
-| 12 | Publicidad fija | Parcial | Fanático | — | Sí | Cobertura de Mánager y Pelotero |
+| 12 | Publicidad fija | Parcial | Fanático; prueba de presencia Pelotero añadida, CI pendiente | — | Sí | Verificar banner fijo Mánager/Pelotero, consentimiento y contacto |
 | 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | PO automático en propuesta ensayada; completar jugadas restantes y validar en LAB |
 | 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
 | 15 | Acumulados y gráficos | Parcial | Regresión de datos oficiales e históricos incompletos añadida | Por definir para ampliar cobertura histórica | Sí | Completar cobertura y tasas defensivas cuando los datos lo permitan |

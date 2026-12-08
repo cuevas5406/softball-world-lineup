@@ -57,7 +57,12 @@ class SwlSponsor {
   static void invalidateRemoteCampaigns() => _campaignCache.clear();
 
   static Future<List<SwlSponsor>> remoteCampaigns(Set<String> ids) {
-    final client = Supabase.instance.client;
+    final SupabaseClient client;
+    try {
+      client = Supabase.instance.client;
+    } catch (_) {
+      return Future.value(const <SwlSponsor>[]);
+    }
     final teams = ids.toList()..sort();
     final key = '${client.auth.currentUser?.id}:${teams.join(",")}';
     final now = DateTime.now();

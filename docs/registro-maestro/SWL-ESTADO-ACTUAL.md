@@ -438,3 +438,7 @@ PF-18 añade preparación de alineación local vinculada al reto, código SWL co
 
 
 Flutter, Analyze y contratos pasaron en [47968572095](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47968572095) sobre `0c02705c9a1c63cd19ce7171c8b5c097eae5c2d1`. PF-18 sigue pendiente de cotejo e instalación de la propuesta 73 y prueba física. PF-11, PF-20 y los bloques posteriores no se modificaron en este corte.
+
+### PF-12 · Banner fijo compartido en Mánager y Pelotero
+
+Se incorpora el banner compacto existente encima de la navegación de ambos hubs, fuera del contenido desplazable. Mánager deja de usar el carrusel de patrocinadores codificados; conserva el acceso a jugar y el banner usa campañas autorizadas del equipo activo. Pelotero usa el ámbito de sus equipos en el perfil. La pizarra de anotación no cambia y conserva su publicidad pasiva. Se añade una comprobación de presencia del banner en el ensayo del Pelotero y una salida segura cuando Supabase no está inicializado. Pendientes CI, validación física de tamaño, consentimiento, cambio de equipo y contacto. No se ejecutó SQL ni se solicitó compilación de APK.

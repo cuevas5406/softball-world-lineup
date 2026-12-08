@@ -1,6 +1,6 @@
 import 'swl_identity_document.dart';
 import 'swl_stadium_directory.dart';
-import 'swl_ad_banner.dart' show swlSponsorBackofficeEnabled;
+import 'swl_ad_banner.dart' show SwlAdBanner, swlSponsorBackofficeEnabled;
 import 'swl_sponsor_backoffice.dart';
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
@@ -1781,14 +1781,24 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
           const SizedBox(width: 4),
         ],
       ),
-      body: SwlTabPages(
-        index: _currentIndex,
-        count: screens.length,
-        buildPage: (_, index) => SwlSectionVisibility(
-          visible: index == _currentIndex, child: screens[index],
+      body: Column(children: [
+        Expanded(child: SwlTabPages(
+          index: _currentIndex,
+          count: screens.length,
+          buildPage: (_, index) => SwlSectionVisibility(
+            visible: index == _currentIndex, child: screens[index],
+          ),
+          onChanged: (index) => setState(() => _currentIndex = index),
+        )),
+        SwlAdBanner(
+          key: const ValueKey('manager-fixed-ad'),
+          readOnly: true,
+          publicCampaigns: true,
+          scopes: {'team': {
+            if (_activeTeam?['id']?.toString() case final String id when id.isNotEmpty) id,
+          }},
         ),
-        onChanged: (index) => setState(() => _currentIndex = index),
-      ),
+      ]),
       bottomNavigationBar: NavigationBar(
         backgroundColor: const Color(0xFF0F1722),
         indicatorColor: Colors.amber,
@@ -1818,28 +1828,6 @@ class MasterHomeTab extends StatefulWidget {
 }
 
 class _MasterHomeTabState extends State<MasterHomeTab> {
-  final PageController _bannerController = PageController();
-  int _currentBanner = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 3500), (t) {
-      if (_bannerController.hasClients) {
-        _currentBanner = (_currentBanner + 1) % 3;
-        _bannerController.animateToPage(_currentBanner, duration: const Duration(milliseconds: 600), curve: Curves.easeInOut);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _bannerController.dispose();
-    super.dispose();
-  }
-
   // DIÁLOGO PARA GENERAR PIN O ENLAZAR CON PIN (Punto 3)
   void _openPlayDialog() {
     final pinCtrl = TextEditingController();
@@ -1926,51 +1914,6 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
         children: [
           const SizedBox(height: 10),
 
-          // CARRUSEL: PATROCINADORES CON CLIC REAL A WHATSAPP O WEB (Punto 1)
-          SizedBox(
-            height: 120,
-            child: PageView(
-              controller: _bannerController,
-              onPageChanged: (i) => setState(() => _currentBanner = i),
-              children: [
-                // ALEX MONO -> ABRE WHATSAPP
-                _sponsorCard(
-                  title: "PRESTAMOS ALEX MONO",
-                  subtitle: "Las mejores condiciones de pago en RD",
-                  color: const Color(0xFF2563EB),
-                  bg: Colors.black,
-                  icon: "🐵",
-                  btnText: "WHATSAPP",
-                  onTap: () => openExternalUrl("https://api.whatsapp.com/send?text=Hola%20Alex%20Mono%20solicito%20informacion%20de%20prestamo"),
-                ),
-                // CREDIGO -> ABRE SU PÁGINA WEB
-                _sponsorCard(
-                  title: "CrediGo",
-                  subtitle: "Celulares a crédito sin papeleo en RD",
-                  color: const Color(0xFF0FA0EA),
-                  bg: Colors.white,
-                  isDark: true,
-                  icon: "📱",
-                  btnText: "VER WEB",
-                  onTap: () => openExternalUrl("https://credigo.do"),
-                ),
-                // DYNASTY -> ABRE SU PÁGINA
-                _sponsorCard(
-                  title: "DYNASTY",
-                  subtitle: "Nuts & Fruit Lovers · El snack oficial del play",
-                  color: const Color(0xFFDC2626),
-                  bg: const Color(0xFFFFFBEB),
-                  isDark: true,
-                  icon: "👑",
-                  btnText: "CONOCER",
-                  onTap: () => openExternalUrl("https://instagram.com"),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
           // BOTÓN ¡A JUGAR AHORA!
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -2008,34 +1951,7 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
     );
   }
 
-  Widget _sponsorCard({required String title, required String subtitle, required Color color, required Color bg, required String icon, required String btnText, required VoidCallback onTap, bool isDark = false}) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: color, width: 1.5)),
-      child: Row(
-        children: [
-          Text(icon, style: const TextStyle(fontSize: 26)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(color: isDark ? Colors.black : Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
-                Text(subtitle, style: TextStyle(color: isDark ? Colors.black54 : Colors.white70, fontSize: 9)),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-            onPressed: onTap,
-            child: Text(btnText, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
+
 }
 
 // =========================================================================
