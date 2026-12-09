@@ -2517,13 +2517,14 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   Future<void> _externalInvite(Map<String, dynamic> challenge) async {
     final team = widget.teamId;
-    if (team == null || _changingChallenge) return;
+    final account = _client.auth.currentUser?.id;
+    if (team == null || account == null || _changingChallenge) return;
     setState(() => _changingChallenge = true);
     try {
       final data = await _client.rpc('swl_pf_external_challenge', params: {
         'p_action': 'invite', 'p_team': team, 'p_challenge': challenge['id'],
       }).timeout(const Duration(seconds: 12));
-      if (!mounted || widget.teamId != team || data is! Map) return;
+      if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account || data is! Map) return;
       final code = data['code'] as String;
       final rival = data['rival'] as String?;
       final action = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
@@ -2543,18 +2544,19 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           ],
         ],
       ));
-      if (!mounted || widget.teamId != team) return;
+      if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account) return;
       if (action == 'share') {
         await swlShareMessage(context, subject: 'Invitación a un partido SWL',
           message: 'Te invita ${widget.myTeamName}. En Agenda, elige «Usar código de rival» e introduce $code.');
       } else if (action != null) {
         await _client.rpc('swl_pf_external_challenge', params: {
           'p_action': action, 'p_team': team, 'p_challenge': challenge['id'],
+          'p_code': code,
         }).timeout(const Duration(seconds: 12));
-        if (mounted && widget.teamId == team) await _refreshAgenda();
+        if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) await _refreshAgenda();
       }
     } catch (error) {
-      if (mounted && widget.teamId == team) _showAgendaActionError(error);
+      if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) _showAgendaActionError(error);
     } finally {
       if (mounted) setState(() => _changingChallenge = false);
     }
@@ -2562,7 +2564,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   Future<void> _requestExternalMatch() async {
     final team = widget.teamId;
-    if (team == null || _changingChallenge) return;
+    final account = _client.auth.currentUser?.id;
+    if (team == null || account == null || _changingChallenge) return;
     var code = '';
     final confirmed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
       title: const Text('Usar código de rival'),
@@ -2574,7 +2577,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Solicitar')),
       ],
     ));
-    if (!mounted || widget.teamId != team || confirmed != true || _changingChallenge) return;
+    if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account || confirmed != true || _changingChallenge) return;
     if (!RegExp(r'^SWL-[A-F0-9]{32}$').hasMatch(code)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Revisa el código SWL.')));
       return;
@@ -2584,10 +2587,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       await _client.rpc('swl_pf_external_challenge', params: {
         'p_action': 'request', 'p_team': team, 'p_code': code,
       }).timeout(const Duration(seconds: 12));
-      if (mounted && widget.teamId == team) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Solicitud enviada. Espera la aprobación del organizador.')));
     } catch (error) {
-      if (mounted && widget.teamId == team) _showAgendaActionError(error);
+      if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) _showAgendaActionError(error);
     } finally {
       if (mounted) setState(() => _changingChallenge = false);
     }
