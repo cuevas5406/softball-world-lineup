@@ -12,9 +12,9 @@ class AgendaAsyncFeedback(unittest.TestCase):
 
     def test_action_error_only_for_original_team(self):
         start = UI.index('Future<void> _changeChallenge(')
-        end = UI.index('Widget _challengeCard(', start)
+        end = UI.index('Future<void> _prepareExternalLineup(', start)
         block = UI[start:end]
-        self.assertIn('if (mounted && widget.teamId == team) {', block)
+        self.assertIn('if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) {', block)
         self.assertIn('_showAgendaActionError(error);', block)
 
 if __name__ == '__main__': unittest.main()

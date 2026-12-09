@@ -462,3 +462,7 @@ Se añadió ensayo con PostgreSQL 17.11 desechable, workflow sin credenciales LA
 ### Regresión Agenda Fanático y evidencia PF-20
 
 El ensayo aislado 48330235197 de propuesta 74 pasó. La regresión general 48330234870 registró 314 pruebas Flutter aprobadas y dos fallos de orden de favoritos en 360 y 1024 dp. El fixture anterior usaba swl.favorites.null sin sesión, incompatible con el aislamiento por cuenta. Se corrige el fixture mediante sesión sintética y favoritos de esa cuenta, añadiendo claves ajenas y anónimas que no deben influir en el orden esperado. No se relaja la protección de producción. Reejecución pendiente. No se instaló SQL ni se solicitó APK.
+
+### PF-20 · Concurrencia y contrato de cuenta
+
+La ejecución 48335707510 superó Flutter, pero falló un contrato Python que esperaba una guardia antigua sin cuenta. Se actualiza esa aserción para exigir equipo y cuenta y delimitar el método. El ensayo 74 ahora incluye dos conexiones independientes en competencia por solicitud y por respuesta aceptar/rechazar, verificando una sola decisión y auditoría. Resultados de esta ampliación pendientes. No se ejecutó SQL LAB ni se solicitó APK.
