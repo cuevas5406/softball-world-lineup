@@ -96,4 +96,35 @@ END
 $rpc$;
 REVOKE ALL ON FUNCTION public.swl_pf20_challenge_cancel(uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.swl_pf20_challenge_cancel(uuid,uuid,text,uuid) TO authenticated;
+-- Integracion con el emisor V5.9 existente (sin nuevo cron).
+CREATE FUNCTION swl_private.pf20_cancel_notice() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $notice$
+DECLARE target uuid;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    target := CASE WHEN NEW.requester_team = NEW.home_team_id THEN NEW.away_team_id ELSE NEW.home_team_id END;
+    PERFORM swl_private.v59_notice_emit(NEW.id::text || ':pf20:request',
+      'CANCEL_REQUEST','Solicitud de cancelación','Consulta la Agenda para responder.',
+      NEW.home_team_id,NEW.away_team_id,NULL::uuid,NEW.challenge_id,true,target);
+  ELSIF NEW.decision IS DISTINCT FROM OLD.decision THEN
+    UPDATE swl_private.v59_notice_inbox SET invalidated_at = clock_timestamp()
+      WHERE challenge_id = NEW.challenge_id AND event_key = NEW.id::text || ':pf20:request'
+        AND invalidated_at IS NULL;
+    IF NEW.decision = 'REJECTED' THEN
+      PERFORM swl_private.v59_notice_emit(NEW.id::text || ':pf20:rejected',
+        'CANCEL_REQUEST','Cancelación rechazada','El encuentro sigue confirmado.',
+        NEW.home_team_id,NEW.away_team_id,NULL::uuid,NEW.challenge_id,true,NEW.requester_team);
+    ELSIF NEW.decision = 'APPROVED' THEN
+      UPDATE swl_private.v59_notice_inbox SET invalidated_at = clock_timestamp()
+        WHERE challenge_id = NEW.challenge_id AND kind IN ('CONFIRMED','REMINDER','CHANGE','LINEUP')
+          AND invalidated_at IS NULL;
+      -- El trigger V5.9 de retos emite CANCELLED y retira recordatorios.
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$notice$;
+REVOKE ALL ON FUNCTION swl_private.pf20_cancel_notice() FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER pf20_cancel_notice AFTER INSERT OR UPDATE OF decision ON swl_private.pf20_cancel_request
+  FOR EACH ROW EXECUTE FUNCTION swl_private.pf20_cancel_notice();
 COMMIT;
