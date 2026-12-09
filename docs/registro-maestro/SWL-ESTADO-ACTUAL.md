@@ -502,3 +502,7 @@ Candidata versionada: métricas agregadas de tick, OAuth, claim, ventana de auto
 ### PF-19 · Contrato inicial de autorización del portal
 
 Candidata 75 de RPC separadas por permiso, AAL2, sesión vigente y auditoría de mutaciones. Se conserva el Backoffice móvil y las rutas antiguas hasta el corte probado; no se declara MFA global mientras sigan disponibles. Dependencia 72, ensayo, interfaz web y reversión pendientes. CI general y medición simulada del commit d0fcef0 aprobadas. No SQL ni APK solicitadas.
+
+### PF-19 · Ensayo aislado de autorización
+
+CI general 48375465793 aprobada. Se añade workflow PostgreSQL 17.11 desechable y prueba de AAL, sesión, roles separados, revisión de campaña, auditoría y reversión sin perder registros. El backend de estadios y Auth son fixtures; las campañas usan contrato archivado. Pendientes CI, portal y protección de rutas heredadas. No SQL ni APK solicitadas.

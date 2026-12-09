@@ -22,7 +22,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Parcial | Ensayo 73 y contrato aprobación aprobados | Sí, propuesta 73 | Sí | Cotejo e instalación autorizada |
-| 19 | Backoffice web privado | — | — | Por definir | Sí | Portal, MFA, autorización del servidor y auditoría |
+| 19 | Backoffice web privado | Parcial | Ensayo de autorización 75 preparado | Candidata 75 | Sí | Portal, MFA real, rutas heredadas y auditoría integral |
 | 20 | Eliminación controlada | Parcial | Flujo local; ensayos 74 de concurrencia, avisos y reversión aprobados | Candidata parcial no autorizable | Sí | Cotejo LAB, consolidación y limpieza administrativa |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 

@@ -1,0 +1,27 @@
+name: SWL V5.9 - PF19 autorizacion aislada
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - 'propuestas_lab/75_pf_backoffice/**'
+      - '.github/workflows/swl-v59-pf19.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensayo PostgreSQL 17.11 sin LAB
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name pf19-db --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_players_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop pf19-db >/dev/null' EXIT
+          for i in {1..30}; do
+            if docker exec pf19-db pg_isready -h 127.0.0.1 -U postgres -d swl_players_isolated; then break; fi
+            sleep 1
+          done
+          python3 -m venv "$RUNNER_TEMP/pf19"
+          "$RUNNER_TEMP/pf19/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/pf19/bin/python" propuestas_lab/75_pf_backoffice/ensayo.py 5432
