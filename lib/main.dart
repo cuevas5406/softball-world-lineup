@@ -2600,6 +2600,78 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
   }
 
+  Future<void> _jointChallengeCancellation(Map<String, dynamic> challenge) async {
+    final team = widget.teamId;
+    final account = _client.auth.currentUser?.id;
+    if (team == null || account == null || _changingChallenge ||
+        challenge['status'] != 'ACCEPTED' || challenge['game_id'] != null) return;
+    bool current() => mounted && widget.teamId == team &&
+        _client.auth.currentUser?.id == account;
+    setState(() => _changingChallenge = true);
+    try {
+      final args = <String, dynamic>{
+        'p_challenge': challenge['id'], 'p_team': team,
+      };
+      final pending = await _client.rpc('swl_pf20_challenge_cancel',
+        params: {...args, 'p_action': 'read'}).timeout(const Duration(seconds: 12));
+      if (!current()) return;
+      if (pending != null && (pending is! Map ||
+          pending['request_id'] is! String || pending['requester_team'] is! String ||
+          pending['decision'] != 'PENDING')) {
+        throw StateError('Respuesta de cancelación incompleta.');
+      }
+      final request = pending is Map ? pending : null;
+      final own = request != null && request['requester_team'] == team;
+      final action = await showDialog<String>(context: context, builder: (dialog) =>
+        AlertDialog(
+          title: const Text('Cancelación conjunta'),
+          content: Text(request == null
+            ? 'El encuentro seguirá confirmado hasta que el rival acepte la solicitud.'
+            : own ? 'Tu equipo ya solicitó cancelar. Espera la respuesta del rival.'
+            : 'El rival solicita cancelar este encuentro. ¿Aceptas o rechazas?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Volver')),
+            if (request == null)
+              FilledButton(onPressed: () => Navigator.pop(dialog, 'request'),
+                child: const Text('Solicitar cancelación')),
+            if (request != null && !own) ...[
+              TextButton(onPressed: () => Navigator.pop(dialog, 'reject'),
+                child: const Text('Rechazar')),
+              FilledButton(onPressed: () => Navigator.pop(dialog, 'approve'),
+                child: const Text('Aceptar cancelación')),
+            ],
+          ],
+        ));
+      if (!current() || action == null) return;
+      final result = await _client.rpc('swl_pf20_challenge_cancel', params: {
+        ...args, 'p_action': action,
+        if (request != null) 'p_request': request['request_id'],
+      }).timeout(const Duration(seconds: 12));
+      if (!current()) return;
+      final expected = switch (action) {
+        'request' => 'PENDING', 'approve' => 'APPROVED', 'reject' => 'REJECTED',
+        _ => '',
+      };
+      if (result is! Map || result['decision'] != expected) {
+        throw StateError('No se confirmó la decisión.');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        switch (action) {
+          'request' => 'Solicitud enviada. Espera la respuesta del rival.',
+          'approve' => 'Encuentro cancelado de común acuerdo.',
+          _ => 'Solicitud rechazada. El encuentro sigue confirmado.',
+        })));
+      await _refreshAgenda();
+    } catch (error) {
+      if (current()) {
+        _showAgendaActionError(error);
+        await _refreshAgenda();
+      }
+    } finally {
+      if (mounted) setState(() => _changingChallenge = false);
+    }
+  }
+
   Widget _challengeCard(Map<String, dynamic> challenge) {
     final isHome = challenge['home_team_id'] == widget.teamId;
     final status = challenge['status'];
@@ -2650,8 +2722,11 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           action('ABRIR PARTIDO', 'OPEN')
         else ...[
           if (isHome && status == 'ACCEPTED') action('PREPARAR PARTIDO EN VIVO', 'PREPARE'),
-          if (isHome && ['SENT', 'ACCEPTED', 'EXTERNAL'].contains(status))
-            action('CANCELAR ENCUENTRO', 'CANCEL'),
+          if (status == 'ACCEPTED' && challenge['game_id'] == null)
+            TextButton(onPressed: _changingChallenge ? null : () => _jointChallengeCancellation(challenge),
+              child: const Text('CANCELACIÓN CONJUNTA')),
+          if (isHome && ['SENT', 'EXTERNAL'].contains(status))
+            action('RETIRAR ENCUENTRO', 'CANCEL'),
         ],
       ]),
     ]));
