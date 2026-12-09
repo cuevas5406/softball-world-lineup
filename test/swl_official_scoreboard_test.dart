@@ -130,9 +130,22 @@ void main() {
     testWidgets('Agenda Fanático conserva la navegación en ${size.width} dp', (tester) async {
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      final auth = Supabase.instance.client.auth;
+      final expiry = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+      final payload = base64Url.encode(utf8.encode(jsonEncode({'exp': expiry})));
+      await auth.recoverSession(jsonEncode({
+        'access_token': 'e30.$payload.signature',
+        'refresh_token': 'test-token',
+        'token_type': 'bearer',
+        'user': {'id': 'fan-fixture', 'aud': 'authenticated', 'created_at': '2026-11-29T00:00:00Z'},
+      }));
+      addTearDown(() => auth.signOut(scope: SignOutScope.local));
       final previous = SharedPreferencesAsyncPlatform.instance;
       SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData({
-        'swl.favorites.null': ['team:favorite', 'Favoritos'],
+        'swl.favorites.fan-fixture': ['team:favorite', 'Favoritos'],
+        'swl.favorites.fan-fixture.noticeImported': true,
+        'swl.favorites.null': ['team:home', 'Sin cuenta'],
+        'swl.favorites.other-fixture': ['team:home', 'Otra cuenta'],
       });
       addTearDown(() => SharedPreferencesAsyncPlatform.instance = previous);
       final folder = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];

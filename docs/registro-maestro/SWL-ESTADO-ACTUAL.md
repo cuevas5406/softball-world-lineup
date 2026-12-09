@@ -458,3 +458,7 @@ Se encontró una interfaz previa que llamaba a swl_pf20_challenge_cancel con ide
 ### PF-20 · Ensayo aislado y reversión candidata
 
 Se añadió ensayo con PostgreSQL 17.11 desechable, workflow sin credenciales LAB y reversión que conserva auditoría y rechaza solicitudes pendientes. CI pendiente; aún faltan pruebas con conexiones independientes, avisos y cotejo LAB. Propuesta 74 no autorizable todavía. No se ejecutó SQL remoto ni se solicitó APK.
+
+### Regresión Agenda Fanático y evidencia PF-20
+
+El ensayo aislado 48330235197 de propuesta 74 pasó. La regresión general 48330234870 registró 314 pruebas Flutter aprobadas y dos fallos de orden de favoritos en 360 y 1024 dp. El fixture anterior usaba swl.favorites.null sin sesión, incompatible con el aislamiento por cuenta. Se corrige el fixture mediante sesión sintética y favoritos de esa cuenta, añadiendo claves ajenas y anónimas que no deben influir en el orden esperado. No se relaja la protección de producción. Reejecución pendiente. No se instaló SQL ni se solicitó APK.
