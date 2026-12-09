@@ -71,10 +71,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Identidad autorizada'), findsOneWidget);
     expect(historyReads, 2);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    // Android first loses focus; frames are still enabled in inactive.
+    // A paused app does not render frames until it returns to the foreground.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(find.text('Identidad autorizada'), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     allowed = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(find.text('Ficha pública no disponible'), findsOneWidget);

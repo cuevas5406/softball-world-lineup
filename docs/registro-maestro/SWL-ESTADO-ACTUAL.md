@@ -482,3 +482,7 @@ CI general 48350530565 y ensayo aislado 48350530499 del commit 5b3d096 aprobados
 ### PF-11 · Revalidación de fichas públicas al retornar a la aplicación
 
 CI general 48352260799 aprobada. Se protege la ficha pública también al suspender Android: oculta identidad e historial, descarta respuestas anteriores a la suspensión y revalida al regresar. Se añade prueba widget de revocación periódica, restauración autorizada y regreso con permiso revocado. CI pendiente. No cambia la proyección SQL ni se instala SQL. Validación física independiente pendiente.
+
+### PF-11 · Ajuste del ensayo de ciclo de vida
+
+CI 48354223947: 316 pruebas Flutter pasaron y una falló al esperar un nuevo frame después de entrar directamente en paused. Se ajusta el ensayo a la secuencia de estados de Android y se comprueba ocultación en inactive, cuando los frames siguen habilitados, y revocación al volver a resumed. No se relaja la protección del código. Causa propuesta pendiente de confirmar con nueva CI. No se ejecutó SQL ni se solicitó APK.
