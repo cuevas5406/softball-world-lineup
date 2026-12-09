@@ -931,10 +931,13 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 
   Future<void> _openFavoritePlayer(String id, String name) {
-    Future<Map<String, dynamic>?>? identity;
-    Future<Map<String, dynamic>?> loadIdentity() =>
-        identity ??= _publicFanPlayers(_client, playerId: id)
-            .then((rows) => rows.firstOrNull);
+    final account = _client.auth.currentUser?.id;
+    Future<Map<String, dynamic>?> loadIdentity() async {
+      if (!mounted || _client.auth.currentUser?.id != account) return null;
+      final rows = await _publicFanPlayers(_client, playerId: id);
+      if (!mounted || _client.auth.currentUser?.id != account) return null;
+      return rows.firstOrNull;
+    }
     return swlShowQuickPlayerCard(
       context,
       name: 'Ficha del pelotero',
@@ -1302,13 +1305,47 @@ class _SwlFavoritePlayerName extends StatefulWidget {
 }
 
 class _SwlFavoritePlayerNameState extends State<_SwlFavoritePlayerName> {
-  late final _profile = swlFanDirectory(widget.client, playerId: widget.playerId);
+  late Future<List<Map<String, dynamic>>> _profile;
+  Timer? _refreshTimer;
+  late final String? _account;
+  bool get _current => mounted && widget.client.auth.currentUser?.id == _account;
+
+  @override
+  void initState() {
+    super.initState();
+    _account = widget.client.auth.currentUser?.id;
+    _profile = swlFanDirectory(widget.client, playerId: widget.playerId);
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!_current) return;
+      setState(() => _profile = swlFanDirectory(widget.client, playerId: widget.playerId));
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SwlFavoritePlayerName oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playerId != widget.playerId || oldWidget.client != widget.client) {
+      _profile = swlFanDirectory(widget.client, playerId: widget.playerId);
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
     future: _profile,
-    builder: (_, snapshot) => Text(snapshot.data?.firstOrNull?['name']?.toString()
-        ?? (snapshot.connectionState == ConnectionState.done
-             ? 'Ficha pública no disponible' : 'Pelotero favorito')),
+    builder: (_, snapshot) {
+      if (!_current || snapshot.hasError) return const Text('Ficha pública no disponible');
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Text('Pelotero favorito');
+      }
+      return Text(snapshot.data?.firstOrNull?['name']?.toString()
+          ?? 'Ficha pública no disponible');
+    },
   );
 }
 
