@@ -64,6 +64,16 @@ BEGIN
  VALUES(auth.uid(),CASE WHEN p_approved THEN 'stadium_approve' ELSE 'stadium_private' END,p_stadium);
 END $$;
 
+CREATE FUNCTION public.swl_pf_backoffice_stadium_picture(p_stadium uuid)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ PERFORM swl_private.pf_backoffice_require('stadiums');
+ RETURN public.swl_pf_stadium_picture(p_stadium,NULL);
+END $;
+
+REVOKE ALL ON FUNCTION public.swl_pf_backoffice_stadium_picture(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.swl_pf_backoffice_stadium_picture(uuid) TO authenticated;
+
 REVOKE ALL ON FUNCTION public.swl_pf_backoffice_capabilities(),
  public.swl_pf_backoffice_sponsors(uuid,integer,jsonb),public.swl_pf_backoffice_stadiums(),
  public.swl_pf_backoffice_stadium_decision(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;

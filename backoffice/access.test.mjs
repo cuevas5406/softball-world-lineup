@@ -21,4 +21,13 @@ client.rpc=async(name,args)=>{if(name.endsWith('capabilities'))return {data:{spo
 assert.equal((await a.saveCampaign(campaign,{id:'campaign',revision:2})).revision,3);
 assert.equal(saved.p_revision,2);assert.equal(saved.p_data.whatsapp,'18095550123');
 allowed=false;saved=null;await assert.rejects(()=>a.saveCampaign(campaign));assert.equal(saved,null);
-console.log('PF19 portal access and campaign fixture passed');
+let stadiumAllowed=true;const stadiumCalls=[];
+client.rpc=async(name,args)=>{stadiumCalls.push(name);if(name.endsWith('capabilities'))return {data:{sponsors:false,stadiums:stadiumAllowed}};if(name.endsWith('picture'))return {data:'iVBORw0KGgo='};return {data:null};};
+assert.equal(await a.stadiumPicture('stadium'),'iVBORw0KGgo=');
+await a.decideStadium('stadium',true);
+stadiumAllowed=false;
+await assert.rejects(()=>a.stadiumPicture('stadium'));
+await assert.rejects(()=>a.decideStadium('stadium',false));
+assert.equal(stadiumCalls.filter(n=>n.endsWith('picture')).length,1);
+assert.equal(stadiumCalls.filter(n=>n.endsWith('decision')).length,1);
+console.log('PF19 portal access, campaign and stadium fixtures passed');

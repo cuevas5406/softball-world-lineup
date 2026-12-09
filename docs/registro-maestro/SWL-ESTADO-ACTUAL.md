@@ -522,3 +522,7 @@ CI portal 48385619110 y general 48385618752 aprobadas. Se implementa guardado de
 ### PF-19 · Formulario web de campañas
 
 CI portal 48386356836 aprobada. Formulario de alta y edición conectado a la capa de acceso, WhatsApp sin web obligatoria, vigencia en hora dominicana, revisión y ámbito de equipo conservados, bloqueo de guardado repetido y reconsulta ante fallo. Prueba de conversión horaria añadida. Pendientes nueva CI, pruebas navegador/SDK real y revisión de estadios. No SQL LAB ni APK.
+
+### PF-19 · Revisión web de estadios
+
+CI 48386681374 general y 48386681422 portal aprobadas para formulario de campañas. Se incorpora consulta de fotografía con RPC AAL2 y permiso de estadios, aprobación tras carga válida en navegador y opción mantener privado, confirmación y reconsulta. Se amplían ensayos sintéticos JS y PostgreSQL y reversión. Pendientes CI, foto real, SDK, pruebas navegador y protección de caminos heredados; no se declara completado PF-19. No SQL LAB ni APK.

@@ -17,6 +17,30 @@ if(client) {
   for(const key of ['starts_at','ends_at'])form.elements[key].value=venueInput(row?.[key]);
   form.elements.enabled.checked=row?.enabled===true;form.hidden=false;
  }
+ async function reviewStadium(row,li){
+  const stamp=++version;el('results').replaceChildren(li);
+  li.replaceChildren(document.createTextNode(String(row.name??'Estadio')+' · '+String(row.municipality??'')+' · '+String(row.address??'')));
+  let canApprove=row.has_photo!==true;
+  if(row.has_photo===true){
+   try{const photo=await access.stadiumPicture(row.id);if(stamp!==version)return;
+    const img=document.createElement('img');img.alt='Fotografía del estadio';img.style.maxWidth='100%';
+    img.onload=()=>{if(stamp===version){canApprove=true;approve.disabled=false;}};
+    img.src='data:image/png;base64,'+photo;li.append(img);
+   }catch{if(stamp!==version)return;li.append(' · Foto no verificada');}
+  }
+  if(stamp!==version)return;
+  const approve=document.createElement('button');approve.textContent='Aprobar estadio';approve.disabled=!canApprove;
+  const keep=document.createElement('button');keep.textContent='Mantener privado';
+  async function decision(value){
+   if(stamp!==version||(value&&!canApprove))return;
+   if(!globalThis.confirm(value?'¿Aprobar este estadio?':'¿Mantener este estadio privado?'))return;
+   const operation=++version;hide();
+   try{await access.decideStadium(row.id,value);if(operation!==version)return;
+    const state=await access.inspect();if(operation!==version)return;show(state);el('status').textContent='Revisión confirmada.';await load('stadiums');
+   }catch{if(operation===version){hide();el('logout').hidden=false;el('status').textContent='Revisión no confirmada. Vuelve a consultar antes de reintentar.';}}
+  }
+  approve.onclick=()=>void decision(true);keep.onclick=()=>void decision(false);li.append(approve,keep);
+ }
  async function load(scope){
   const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
   try{
@@ -24,6 +48,7 @@ if(client) {
    el('newCampaign').hidden=scope!=='sponsors';
    for(const row of rows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
     if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row);li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
+    if(scope==='stadiums'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
     el('results').append(li);
    }
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}

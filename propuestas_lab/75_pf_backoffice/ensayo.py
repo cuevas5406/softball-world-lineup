@@ -18,6 +18,9 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
     CREATE FUNCTION public.swl_pf_stadium_review_queue()
     RETURNS TABLE(id uuid,approved boolean) LANGUAGE sql AS
       $$ SELECT id,approved FROM swl_private.fixture_stadium $$;
+    CREATE FUNCTION public.swl_pf_stadium_picture(p_stadium uuid,p_game uuid)
+    RETURNS text LANGUAGE sql AS
+      $ SELECT 'iVBORw0KGgo='::text WHERE EXISTS(SELECT FROM swl_private.fixture_stadium WHERE id=p_stadium) $;
     CREATE FUNCTION public.swl_pf_stadium_review_decision(p_stadium uuid,p_approved boolean)
     RETURNS void LANGUAGE sql AS
       $$ UPDATE swl_private.fixture_stadium SET approved=p_approved WHERE id=p_stadium $$;
@@ -61,6 +64,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
     as_user(sponsor)
     assert caps()=={"sponsors":True,"stadiums":False}
     denied("SELECT swl_pf_backoffice_stadium_decision(%s,true)",(stadium,))
+    denied("SELECT swl_pf_backoffice_stadium_picture(%s)",(stadium,))
     data={"name":"Ensayo","image_url":"https://example.invalid/banner.png","whatsapp":"18095550123",
           "enabled":False,"starts_at":"2026-12-01T00:00:00Z","ends_at":"2027-01-01T00:00:00Z"}
     created=db.execute("SELECT swl_pf_backoffice_sponsors(NULL,NULL,%s)",(Jsonb(data),)).fetchone()[0]
@@ -70,6 +74,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
     as_user(reviewer)
     assert caps()=={"sponsors":False,"stadiums":True}
     denied("SELECT swl_pf_backoffice_sponsors()")
+    assert db.execute("SELECT swl_pf_backoffice_stadium_picture(%s)",(stadium,)).fetchone()[0]=="iVBORw0KGgo="
     db.execute("SELECT swl_pf_backoffice_stadium_decision(%s,true)",(stadium,))
     db.execute("RESET ROLE")
     assert db.execute("SELECT approved FROM swl_private.fixture_stadium WHERE id=%s",(stadium,)).fetchone()[0]

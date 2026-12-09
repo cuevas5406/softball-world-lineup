@@ -52,8 +52,22 @@ export function createAccess(client) {
     if(result.error||epoch!==generation||!result.data?.id) throw Error('Guardado no confirmado; actualiza antes de reintentar');
     return result.data;
   }
+  async function stadiumPicture(id) {
+    const state=await inspect();const epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.stadiums||typeof id!=='string') throw Error('Sin permiso');
+    const result=await client.rpc('swl_pf_backoffice_stadium_picture',{p_stadium:id});
+    if(result.error||epoch!==generation||typeof result.data!=='string'||result.data.length>327680||
+       !result.data.startsWith('iVBORw0KGgo')||!/^[A-Za-z0-9+/]+={0,2}$/.test(result.data)) throw Error('Foto no verificada');
+    return result.data;
+  }
+  async function decideStadium(id,approved) {
+    const state=await inspect();const epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.stadiums||typeof id!=='string'||typeof approved!=='boolean') throw Error('Sin permiso');
+    const result=await client.rpc('swl_pf_backoffice_stadium_decision',{p_stadium:id,p_approved:approved});
+    if(result.error||epoch!==generation) throw Error('Revisión no confirmada');
+  }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,verify,read,saveCampaign,logout,clear};
+  return {inspect,login,verify,read,saveCampaign,stadiumPicture,decideStadium,logout,clear};
 }
 
 export function validateCampaign(input) {
