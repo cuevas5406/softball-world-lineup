@@ -530,3 +530,7 @@ CI 48386681374 general y 48386681422 portal aprobadas para formulario de campañ
 ### PF-19 · Corrección de delimitadores y foto no decodificable
 
 CI 48401753477 y 48401753691 aprobadas; ensayo 48401753527 falló por delimitador de cuerpo SQL de un solo dólar, detectado también en candidata. Se usan delimitadores etiquetados en ambos archivos y se refuerza el bloqueo de aprobación ante error de decodificación de la imagen. Nueva CI pendiente. No SQL LAB, despliegue ni APK.
+
+### PF-19 · Identidad oficial del portal
+
+Se reutiliza exactamente el blob del icono oficial Android 48b99883500ce55798407aa7484a47c3607f433e como backoffice/logo.png, sin modificar el archivo original ni crear un diseño nuevo. CI 48405427595, 48405427572 y 48405427632 aprobadas. Pendiente integración SDK real, rutas heredadas y navegador. No SQL LAB, APK ni despliegue.
