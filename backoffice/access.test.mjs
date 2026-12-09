@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createAccess} from './access.mjs';
+let aal='aal1',allowed=true,session=true;const calls=[];
+const client={auth:{getSession:async()=>({data:{session:session?{}:null}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:aal}}),listFactors:async()=>({data:{totp:[{id:'factor',status:'verified'}]}}),challengeAndVerify:async()=>{aal='aal2';return{};}},signOut:async()=>{session=false;return{};}},rpc:async(name)=>{calls.push(name);return {data:name.endsWith('capabilities')?{sponsors:allowed,stadiums:false}:[]};}};
+const a=createAccess(client);
+assert.equal((await a.inspect()).stage,'mfa');assert.equal(calls.length,0);
+await assert.rejects(()=>a.read('sponsors'));assert.equal(calls.length,0);
+assert.equal((await a.verify('123456')).stage,'ready');
+await a.read('sponsors');await assert.rejects(()=>a.read('stadiums'));
+assert.ok(!calls.includes('swl_pf_backoffice_stadiums'));
+allowed=false;await assert.rejects(()=>a.read('sponsors'));
+await a.logout();assert.equal((await a.inspect()).stage,'login');
+console.log('PF19 portal access fixture passed');

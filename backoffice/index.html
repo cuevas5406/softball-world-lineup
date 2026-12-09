@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>SWL | Backoffice privado</title><link rel="stylesheet" href="./style.css"></head>
+<body><main><h1>Softball World Lineup</h1><h2>Backoffice privado</h2><p id="status" role="status">Portal sin configurar.</p>
+<form id="login" hidden><label>Correo <input name="email" type="email" autocomplete="username" required></label><label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label><button>Iniciar sesión</button></form>
+<form id="mfa" hidden><label>Código de autenticación <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label><button>Verificar</button></form>
+<button id="logout" hidden>Cerrar sesión</button><section id="modules" hidden><button id="sponsors" hidden>Campañas publicitarias</button><button id="stadiums" hidden>Revisión de estadios</button><ul id="results"></ul></section></main><script type="module" src="./app.mjs"></script></body></html>

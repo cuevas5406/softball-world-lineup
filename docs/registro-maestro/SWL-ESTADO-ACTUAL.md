@@ -510,3 +510,7 @@ CI general 48375465793 aprobada. Se añade workflow PostgreSQL 17.11 desechable 
 ### PF-19 · Corrección del primer ensayo
 
 El ensayo 48377963357 falló al compilar la condición PL/pgSQL CASE de la guardia de autorización. Se añade paréntesis explícito alrededor de CASE sin modificar permisos ni reglas. Nueva ejecución pendiente. No SQL LAB ni APK solicitadas.
+
+### PF-19 · Portal web inicial
+
+Se añade interfaz web independiente con cliente inyectado, MFA TOTP de factor previamente inscrito, consulta de capacidades del servidor y módulos de lectura separados. Sin despliegue; falta integración del SDK, inscripción MFA, edición y revisión, pruebas reales y protección de rutas antiguas. Ensayo SQL 48378264685 aprobado. No SQL LAB ni APK.

@@ -1,0 +1,16 @@
+name: SWL V5.9 portal fixture
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['backoffice/**', '.github/workflows/swl-v59-portal.yml']
+permissions:
+  contents: read
+jobs:
+  access:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check backoffice/app.mjs && node backoffice/access.test.mjs
