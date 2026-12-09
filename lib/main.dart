@@ -2368,7 +2368,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   Future<void> _removeUnsentDraft(Map<String, String> draft) async {
     final teamId = widget.teamId;
-    if (_changingChallenge || teamId == null || draft['homeId'] != teamId) return;
+    final account = _client.auth.currentUser?.id;
+    if (_changingChallenge || teamId == null || account == null || draft['homeId'] != teamId) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -2380,7 +2381,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         ],
       ),
     );
-    if (confirmed != true || !mounted || _changingChallenge || widget.teamId != teamId) return;
+    if (confirmed != true || !mounted || _changingChallenge || widget.teamId != teamId ||
+        _client.auth.currentUser?.id != account || !matches.contains(draft)) return;
     setState(() => matches.remove(draft));
   }
 
@@ -2419,6 +2421,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
   Future<void> _changeChallenge(Map<String, dynamic> challenge, String action) async {
     if (_changingChallenge) return;
     final team = widget.teamId;
+    final account = _client.auth.currentUser?.id;
+    if (team == null || account == null) return;
     setState(() => _changingChallenge = true);
     if (action == 'CANCEL') {
       final confirmed = await showDialog<bool>(
@@ -2433,7 +2437,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         ),
       );
       if (!mounted) return;
-      if (confirmed != true || widget.teamId != team) {
+      if (confirmed != true || widget.teamId != team || _client.auth.currentUser?.id != account) {
         setState(() => _changingChallenge = false);
         return;
       }
@@ -2446,7 +2450,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           await _client.rpc('swl_v56_act_challenge', params: {
             'p_id': challenge['id'], 'p_action': action,
           }).timeout(const Duration(seconds: 12));
-      if (!mounted || widget.teamId != team) return;
+      if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account) return;
       final row = result is List ? (result.length == 1 ? result.first : null) : result;
       if (row is! Map) throw StateError('Respuesta de Agenda incompleta.');
       final gameId = row['game_id']?.toString();
@@ -2457,16 +2461,16 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         }
         final game = await _client.from('swl_live_games').select('game_pin')
             .eq('id', gameId).single().timeout(const Duration(seconds: 12));
-        if (!mounted || widget.teamId != team) return;
+        if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account) return;
         final pin = game['game_pin']?.toString().trim();
         if (pin == null || pin.isEmpty) {
           throw StateError('El partido vinculado todavía no tiene un PIN disponible.');
         }
         widget.onOpenLinkedGame(pin);
       }
-      if (mounted && widget.teamId == team) await _refreshAgenda();
+      if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) await _refreshAgenda();
     } catch (error) {
-      if (mounted && widget.teamId == team) {
+      if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) {
         if (preparedOnServer) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(
             'El partido se preparó, pero no se pudo abrir. Actualiza la Agenda y usa ABRIR PARTIDO; no lo prepares otra vez.',
