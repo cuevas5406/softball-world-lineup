@@ -3566,14 +3566,20 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final id = playerId;
       if (id == null) return;
       final client = Supabase.instance.client;
-      final identity = swlFanDirectory(client, playerId: id).then((rows) => rows.firstOrNull);
+      final account = client.auth.currentUser?.id;
+      Future<Map<String, dynamic>?> identity() async {
+        if (!mounted || client.auth.currentUser?.id != account) return null;
+        final rows = await swlFanDirectory(client, playerId: id);
+        if (!mounted || client.auth.currentUser?.id != account) return null;
+        return rows.firstOrNull;
+      }
       unawaited(swlShowQuickPlayerCard(context, name: 'Ficha del pelotero',
-        matchStats: stats, teamLogo: teamLogo, loadIdentity: () => identity,
+        matchStats: stats, teamLogo: teamLogo, loadIdentity: identity, revalidatePublic: true,
         isFavorite: () => view.isFavorite('player:$id'),
         toggleFavorite: view.toggleFavorite == null ? null
             : () => view.toggleFavorite!('player:$id', name),
         load: () async {
-          if (await identity == null) throw StateError('Ficha no publicada');
+          if (await identity() == null) throw StateError('Ficha no publicada');
           return SwlStatsRepository(client).load(publicPlayerId: id,
             filter: swlStatsCurrentYear(), requirePublicListing: true);
         }));
