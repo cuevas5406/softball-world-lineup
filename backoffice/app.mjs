@@ -1,16 +1,43 @@
+import {campaignInput,venueInput} from './campaign-form.mjs';
 import {createAccess} from './access.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
- const access=createAccess(client); let version=0;
+ const access=createAccess(client); let version=0; let editing=null;
  const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Se requiere un factor TOTP inscrito por el administrador.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
- function hide(){for(const id of ['login','mfa','logout','modules','sponsors','stadiums'])el(id).hidden=true;el('results').replaceChildren();}
+ function hide(){for(const id of ['login','mfa','logout','modules','sponsors','stadiums','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
  function show(state){hide();el('status').textContent=labels[state.stage];el('login').hidden=state.stage!=='login';el('mfa').hidden=state.stage!=='mfa';el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
  el('mfa').onsubmit=e=>{e.preventDefault();const code=new FormData(e.target).get('code');e.target.reset();void run(()=>access.verify(code));};
  el('logout').onclick=()=>void run(async()=>{await access.logout();return {stage:'login'};});
- for(const scope of ['sponsors','stadiums'])el(scope).onclick=async()=>{const stamp=++version;el('results').replaceChildren();try{const rows=await access.read(scope);if(stamp!==version)return;for(const row of rows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');el('results').append(li);}}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}};
+ function openCampaign(row=null){
+  editing=row;const form=el('campaign');form.reset();el('campaignTitle').textContent=row?'Editar campaña':'Nueva campaña';
+  for(const key of ['name','image_url','whatsapp','phone','website','contact_url'])form.elements[key].value=row?.[key]??'';
+  for(const key of ['starts_at','ends_at'])form.elements[key].value=venueInput(row?.[key]);
+  form.elements.enabled.checked=row?.enabled===true;form.hidden=false;
+ }
+ async function load(scope){
+  const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
+  try{
+   const rows=await access.read(scope);if(stamp!==version)return;
+   el('newCampaign').hidden=scope!=='sponsors';
+   for(const row of rows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
+    if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row);li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
+    el('results').append(li);
+   }
+  }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}
+ }
+ for(const scope of ['sponsors','stadiums'])el(scope).onclick=()=>void load(scope);
+ el('newCampaign').onclick=()=>openCampaign();
+ el('cancelCampaign').onclick=()=>{editing=null;el('campaign').reset();el('campaign').hidden=true;};
+ el('campaign').onsubmit=async e=>{
+  e.preventDefault();const form=e.target;const stamp=++version;const row=editing;
+  const fields=Object.fromEntries(new FormData(form));fields.enabled=form.elements.enabled.checked;
+  hide();try{const data=campaignInput(fields,row);await access.saveCampaign(data,row);
+   if(stamp!==version)return;const state=await access.inspect();if(stamp!==version)return;show(state);el('status').textContent='Guardado confirmado.';await load('sponsors');
+  }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Guardado no confirmado. Actualiza las campañas antes de reintentar.';const state=await access.inspect().catch(()=>null);if(stamp===version&&state?.stage==='ready'){show(state);el('status').textContent='Guardado no confirmado. Consulta las campañas antes de reintentar.';}}}
+ };
  client.auth.onAuthStateChange(event=>{if(['SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED'].includes(event)){access.clear();version++;hide();queueMicrotask(()=>void run(()=>access.inspect()));}});
  void run(()=>access.inspect());
 }

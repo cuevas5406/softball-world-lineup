@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check backoffice/app.mjs && node backoffice/access.test.mjs
+      - run: node --check backoffice/app.mjs && node backoffice/access.test.mjs && node backoffice/campaign-form.test.mjs

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {campaignInput,venueInput} from './campaign-form.mjs';
+assert.equal(venueInput('2026-12-10T02:00:00Z'),'2026-12-09T22:00');
+const fields={starts_at:'2026-12-09T22:00',ends_at:'2026-12-10T01:00',enabled:false};
+const data=campaignInput(fields,{team_id:'team'});
+assert.equal(data.starts_at,'2026-12-10T02:00:00.000Z');
+assert.equal(data.ends_at,'2026-12-10T05:00:00.000Z');
+assert.equal(data.team_id,'team');
+assert.equal(campaignInput(fields).team_id,null);
+assert.throws(()=>campaignInput({...fields,starts_at:'2026-02-30T10:00'}));
+console.log('PF19 campaign form time contract passed');
