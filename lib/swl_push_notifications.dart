@@ -35,6 +35,15 @@ class SwlPushNotifications {
     }
   }
 
+  Future<bool> openAndroidNoticeSettings() async {
+    if (!_android) return false;
+    try {
+      return await _tray.invokeMethod<bool>('openSettings') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> takeTrayOpen() async {
     if (!_android || _suspended) return false;
     final tap = await _tray.invokeMapMethod<String, String>('takeOpen');

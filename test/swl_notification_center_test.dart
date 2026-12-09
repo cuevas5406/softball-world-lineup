@@ -12,6 +12,7 @@ void main() {
       final actions = <String>[];
       var read = false;
       var teams = true;
+      var soundSettingsOpened = false;
       Map<String, dynamic> snapshot() => {
         'unread': read ? 0 : 1,
         'preferences': {
@@ -35,6 +36,7 @@ void main() {
         MaterialApp(
           home: SwlNotificationCenter(
             onOpen: (_) {},
+            openSoundSettings: () async { soundSettingsOpened = true; return true; },
             call: (action, data) async {
               actions.add(action);
               if (actions.length == 2 && action == 'read')
@@ -74,6 +76,9 @@ void main() {
             .value,
         false,
       );
+      await tester.tap(find.text('Sonido y vibración'));
+      await tester.pumpAndSettle();
+      expect(soundSettingsOpened, isTrue);
       expect(actions, ['read', 'read', 'mark', 'preferences']);
     },
   );

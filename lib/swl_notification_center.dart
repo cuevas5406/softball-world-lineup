@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_agenda_date.dart';
@@ -27,9 +28,11 @@ class SwlNotificationCenter extends StatefulWidget {
     super.key,
     required this.onOpen,
     this.call = swlNoticeRpc,
+    this.openSoundSettings,
   });
   final ValueChanged<Map<String, dynamic>> onOpen;
   final SwlNoticeCall call;
+  final Future<bool> Function()? openSoundSettings;
 
   @override
   State<SwlNotificationCenter> createState() => _SwlNotificationCenterState();
@@ -106,6 +109,22 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
           shrinkWrap: true,
           children: [
             const ListTile(title: Text('Preferencias')),
+            if (widget.openSoundSettings != null ||
+                (!kIsWeb && defaultTargetPlatform == TargetPlatform.android))
+              ListTile(
+                leading: const Icon(Icons.volume_up_outlined),
+                title: const Text('Sonido y vibración'),
+                subtitle: const Text('Configurar en Android'),
+                onTap: () async {
+                  final opened = await (widget.openSoundSettings ??
+                      SwlPushNotifications.instance.openAndroidNoticeSettings)();
+                  if (!opened && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Abre los ajustes de Android para configurar los avisos SWL.'),
+                    ));
+                  }
+                },
+              ),
             for (final (key, label) in const [
               ('reminders', 'Recordatorios de partidos'),
               ('teams', 'Equipos favoritos'),

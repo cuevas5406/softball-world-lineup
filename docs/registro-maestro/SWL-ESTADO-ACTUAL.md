@@ -490,3 +490,7 @@ CI 48354223947: 316 pruebas Flutter pasaron y una falló al esperar un nuevo fra
 ### PF-03 · Fecha deportiva y fecha de registro
 
 CI 48356014733 aprobada: 317 Flutter, 90 contratos Python, 69 observaciones Analyze no bloqueantes. Agenda y Pizarra del Mánager distinguen fecha programada de fecha de registro y ausencia de fecha. Se conserva el orden cronológico existente; no se inventa fecha real de juego para históricos. Pendiente fuente verificable de inicio real y prueba del nuevo commit. No SQL ni APK solicitadas.
+
+### PF-10 · Sonido y vibración desde preferencias
+
+CI 48368697893 aprobada para PF-03. Se centraliza el canal Android existente y se configura el sonido de notificación del sistema para nuevas instalaciones, sin crear un canal nuevo ni intentar sobrescribir las preferencias del usuario. Centro de notificaciones ofrece acceso directo a los ajustes Android del canal, con fallback de ajustes de aplicación para versiones antiguas. Se amplía prueba widget. Validación CI y física del sonido pendientes; despacho inmediato no medido. No SQL ni APK solicitadas.

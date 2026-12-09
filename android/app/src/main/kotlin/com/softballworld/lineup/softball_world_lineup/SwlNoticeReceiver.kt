@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.media.AudioAttributes
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import java.net.URL
@@ -18,6 +20,23 @@ import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
+
+internal const val SWL_NOTICE_CHANNEL = "swl_sports_notices_v592"
+
+internal fun ensureSwlNoticeChannel(context: Context) {
+    if (Build.VERSION.SDK_INT >= 26) {
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(SWL_NOTICE_CHANNEL, "Avisos deportivos SWL",
+                NotificationManager.IMPORTANCE_DEFAULT).apply {
+                enableVibration(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setSound(Settings.System.DEFAULT_NOTIFICATION_URI,
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            }
+        )
+    }
+}
 
 private fun noticePreferences(context: Context) =
     context.getSharedPreferences("swl_notice_binding", Context.MODE_PRIVATE)
@@ -150,13 +169,7 @@ class SwlNoticeReceiver : BroadcastReceiver() {
         if (!binding.edit().putStringSet("seen", seen).commit()) return
 
         val manager = context.getSystemService(NotificationManager::class.java)
-        val channel = "swl_sports_notices_v592"
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(channel, "Avisos deportivos SWL", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { enableVibration(true); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
-            )
-        }
+        ensureSwlNoticeChannel(context)
         val launch = Intent(context, MainActivity::class.java).apply {
             action = "swl.notice.OPEN"
             putExtra("session", receipt.session)
@@ -166,7 +179,7 @@ class SwlNoticeReceiver : BroadcastReceiver() {
         val tap = PendingIntent.getActivity(context, 712, launch,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         @Suppress("DEPRECATION")
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, SWL_NOTICE_CHANNEL)
             else Notification.Builder(context).setDefaults(Notification.DEFAULT_SOUND or Notification.DEFAULT_VIBRATE)
         val notice = builder.setSmallIcon(R.drawable.ic_swl_notice)
             .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
