@@ -1,0 +1,73 @@
+-- Candidata PF-19. No instalar sin autorización; depende de 72.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+CREATE TABLE swl_private.pf_backoffice_audit(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ account_id uuid NOT NULL, action text NOT NULL,
+ target_id uuid, recorded_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE swl_private.pf_backoffice_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON swl_private.pf_backoffice_audit FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION swl_private.pf_backoffice_require(p_scope text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NULL OR coalesce(auth.jwt()->>'aal','') <> 'aal2'
+ OR NOT EXISTS(SELECT FROM auth.sessions s WHERE s.user_id=auth.uid()
+     AND s.id::text=auth.jwt()->>'session_id'
+     AND (s.not_after IS NULL OR s.not_after>now()))
+ OR NOT CASE p_scope
+   WHEN 'sponsors' THEN EXISTS(SELECT FROM swl_private.v59_ad_admin WHERE user_id=auth.uid())
+   WHEN 'stadiums' THEN EXISTS(SELECT FROM swl_private.pf_stadium_reviewer WHERE account_id=auth.uid())
+   ELSE false END
+ THEN RAISE EXCEPTION 'PF_BACKOFFICE_ACCESS' USING ERRCODE='42501'; END IF;
+END $$;
+REVOKE ALL ON FUNCTION swl_private.pf_backoffice_require(text) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.swl_pf_backoffice_capabilities()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE sponsors boolean := false; stadiums boolean := false;
+BEGIN
+ BEGIN PERFORM swl_private.pf_backoffice_require('sponsors'); sponsors:=true;
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM swl_private.pf_backoffice_require('stadiums'); stadiums:=true;
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RETURN jsonb_build_object('sponsors',sponsors,'stadiums',stadiums);
+END $$;
+
+CREATE FUNCTION public.swl_pf_backoffice_sponsors(p_id uuid DEFAULT NULL,p_revision integer DEFAULT NULL,p_data jsonb DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE result jsonb;
+BEGIN
+ PERFORM swl_private.pf_backoffice_require('sponsors');
+ result:=public.swl_v59_manage_sponsor(p_id,p_revision,p_data);
+ IF p_data IS NOT NULL THEN
+ INSERT INTO swl_private.pf_backoffice_audit(account_id,action,target_id)
+ VALUES(auth.uid(),CASE WHEN p_id IS NULL THEN 'sponsor_create' ELSE 'sponsor_update' END,(result->>'id')::uuid);
+ END IF;
+ RETURN result;
+END $$;
+
+CREATE FUNCTION public.swl_pf_backoffice_stadiums()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ PERFORM swl_private.pf_backoffice_require('stadiums');
+ RETURN coalesce((SELECT jsonb_agg(to_jsonb(q)) FROM public.swl_pf_stadium_review_queue() q),'[]'::jsonb);
+END $$;
+
+CREATE FUNCTION public.swl_pf_backoffice_stadium_decision(p_stadium uuid,p_approved boolean)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ PERFORM swl_private.pf_backoffice_require('stadiums');
+ PERFORM public.swl_pf_stadium_review_decision(p_stadium,p_approved);
+ INSERT INTO swl_private.pf_backoffice_audit(account_id,action,target_id)
+ VALUES(auth.uid(),CASE WHEN p_approved THEN 'stadium_approve' ELSE 'stadium_private' END,p_stadium);
+END $$;
+
+REVOKE ALL ON FUNCTION public.swl_pf_backoffice_capabilities(),
+ public.swl_pf_backoffice_sponsors(uuid,integer,jsonb),public.swl_pf_backoffice_stadiums(),
+ public.swl_pf_backoffice_stadium_decision(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.swl_pf_backoffice_capabilities(),
+ public.swl_pf_backoffice_sponsors(uuid,integer,jsonb),public.swl_pf_backoffice_stadiums(),
+ public.swl_pf_backoffice_stadium_decision(uuid,boolean) TO authenticated;
+COMMIT;

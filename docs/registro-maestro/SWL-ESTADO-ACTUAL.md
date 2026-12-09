@@ -498,3 +498,7 @@ CI 48368697893 aprobada para PF-03. Se centraliza el canal Android existente y s
 ### PF-10 · Instrumentación de latencia del despachador
 
 Candidata versionada: métricas agregadas de tick, OAuth, claim, ventana de autorización y FCM, duración total y resultado de la ejecución. No se registran tokens, recibos ni cuentas. Se conserva respuesta HTTP, cron, límites y reglas de envío. Ensayo simulado ampliado; pendiente ejecución y despliegue autorizado. No mide todavía espera previa al cron ni recepción física Android. No se ejecutó SQL ni se solicitó APK.
+
+### PF-19 · Contrato inicial de autorización del portal
+
+Candidata 75 de RPC separadas por permiso, AAL2, sesión vigente y auditoría de mutaciones. Se conserva el Backoffice móvil y las rutas antiguas hasta el corte probado; no se declara MFA global mientras sigan disponibles. Dependencia 72, ensayo, interfaz web y reversión pendientes. CI general y medición simulada del commit d0fcef0 aprobadas. No SQL ni APK solicitadas.
