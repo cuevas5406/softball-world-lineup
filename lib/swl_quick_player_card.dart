@@ -41,7 +41,7 @@ class _QuickPlayerCard extends StatefulWidget {
   State<_QuickPlayerCard> createState() => _QuickPlayerCardState();
 }
 
-class _QuickPlayerCardState extends State<_QuickPlayerCard> {
+class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingObserver {
   Future<SwlStatsProfile>? _history;
   int _discipline = 0;
   Future<Map<String, dynamic>?>? _identity;
@@ -49,6 +49,7 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
   void initState() {
     super.initState();
     if (widget.revalidatePublic) {
+      WidgetsBinding.instance.addObserver(this);
       unawaited(_verifyPublic());
       _publicTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_verifyPublic()));
     } else {
@@ -60,14 +61,19 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
   Timer? _publicTimer;
   bool _checkingPublic = false;
   bool _publicAllowed = false;
+  int _publicEpoch = 0;
+  bool _publicSuspended = false;
+  bool _publicCheckQueued = false;
 
   Future<void> _verifyPublic() async {
-    if (!mounted || _checkingPublic) return;
+    if (!mounted || _publicSuspended) return;
+    if (_checkingPublic) { _publicCheckQueued = true; return; }
+    final epoch = _publicEpoch;
     _checkingPublic = true;
     setState(() => _publicAllowed = false);
     try {
       final row = await widget.loadIdentity?.call();
-      if (!mounted) return;
+      if (!mounted || _publicSuspended || epoch != _publicEpoch) return;
       if (row == null) {
         setState(() { _identity = null; _history = null; });
         return;
@@ -78,14 +84,32 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
         _publicAllowed = true;
       });
     } catch (_) {
-      if (mounted) setState(() { _identity = null; _history = null; });
+      if (mounted && epoch == _publicEpoch) setState(() { _identity = null; _history = null; });
     } finally {
       _checkingPublic = false;
+      if (_publicCheckQueued && mounted && !_publicSuspended) {
+        _publicCheckQueued = false;
+        unawaited(_verifyPublic());
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!widget.revalidatePublic || !mounted) return;
+    if (state == AppLifecycleState.resumed) {
+      _publicSuspended = false;
+      unawaited(_verifyPublic());
+    } else {
+      _publicEpoch++;
+      _publicSuspended = true;
+      setState(() { _publicAllowed = false; _identity = null; _history = null; });
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _publicTimer?.cancel();
     super.dispose();
   }

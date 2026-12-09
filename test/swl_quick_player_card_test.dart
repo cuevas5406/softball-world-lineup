@@ -41,4 +41,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sin estadísticas verificadas para este período.'), findsOneWidget);
   });
+
+  testWidgets('Ficha pública oculta identidad y estadísticas al revocar y al volver a la app', (tester) async {
+    var allowed = true;
+    var historyReads = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => swlShowQuickPlayerCard(context,
+          name: 'Ficha pública', matchStats: 'AB 2 · H 1', revalidatePublic: true,
+          loadIdentity: () async => allowed ? {'name': 'Identidad autorizada', 'code': 'SWL-0099'} : null,
+          load: () async {
+            historyReads++;
+            return const SwlStatsProfile([], {}, playerId: 'player');
+          }),
+        child: const Text('Abrir')),
+    ))));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Identidad autorizada'), findsOneWidget);
+    expect(historyReads, 1);
+    allowed = false;
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.text('Identidad autorizada'), findsNothing);
+    expect(find.text('AB 2 · H 1'), findsNothing);
+    expect(find.text('Ficha pública no disponible'), findsOneWidget);
+    allowed = true;
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.text('Identidad autorizada'), findsOneWidget);
+    expect(historyReads, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(find.text('Identidad autorizada'), findsNothing);
+    allowed = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Ficha pública no disponible'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar ficha'));
+    await tester.pumpAndSettle();
+  });
 }

@@ -478,3 +478,7 @@ El complemento invalida avisos de solicitud al aceptar o rechazar la revisión, 
 ### PF-20 · Avisos y corrección de acciones Flutter
 
 CI general 48350530565 y ensayo aislado 48350530499 del commit 5b3d096 aprobados, incluidos avisos con emisor archivado e invalidación. Revisión adicional detectó dos etiquetas de acción intercambiadas en Flutter: aprobar rival externo debe enviar approve y aceptar cancelación conjunta debe enviar accept. Se corrigen ambas y se añade contrato de regresión específico. Validación del nuevo commit pendiente. FCM físico, cotejo LAB y autorización siguen pendientes. No se ejecutó SQL LAB ni se solicitó APK.
+
+### PF-11 · Revalidación de fichas públicas al retornar a la aplicación
+
+CI general 48352260799 aprobada. Se protege la ficha pública también al suspender Android: oculta identidad e historial, descarta respuestas anteriores a la suspensión y revalida al regresar. Se añade prueba widget de revocación periódica, restauración autorizada y regreso con permiso revocado. CI pendiente. No cambia la proyección SQL ni se instala SQL. Validación física independiente pendiente.
