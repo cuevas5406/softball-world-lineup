@@ -506,3 +506,7 @@ Candidata 75 de RPC separadas por permiso, AAL2, sesión vigente y auditoría de
 ### PF-19 · Ensayo aislado de autorización
 
 CI general 48375465793 aprobada. Se añade workflow PostgreSQL 17.11 desechable y prueba de AAL, sesión, roles separados, revisión de campaña, auditoría y reversión sin perder registros. El backend de estadios y Auth son fixtures; las campañas usan contrato archivado. Pendientes CI, portal y protección de rutas heredadas. No SQL ni APK solicitadas.
+
+### PF-19 · Corrección del primer ensayo
+
+El ensayo 48377963357 falló al compilar la condición PL/pgSQL CASE de la guardia de autorización. Se añade paréntesis explícito alrededor de CASE sin modificar permisos ni reglas. Nueva ejecución pendiente. No SQL LAB ni APK solicitadas.

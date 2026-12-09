@@ -16,10 +16,10 @@ BEGIN
  OR NOT EXISTS(SELECT FROM auth.sessions s WHERE s.user_id=auth.uid()
      AND s.id::text=auth.jwt()->>'session_id'
      AND (s.not_after IS NULL OR s.not_after>now()))
- OR NOT CASE p_scope
+ OR NOT (CASE p_scope
    WHEN 'sponsors' THEN EXISTS(SELECT FROM swl_private.v59_ad_admin WHERE user_id=auth.uid())
    WHEN 'stadiums' THEN EXISTS(SELECT FROM swl_private.pf_stadium_reviewer WHERE account_id=auth.uid())
-   ELSE false END
+   ELSE false END)
  THEN RAISE EXCEPTION 'PF_BACKOFFICE_ACCESS' USING ERRCODE='42501'; END IF;
 END $$;
 REVOKE ALL ON FUNCTION swl_private.pf_backoffice_require(text) FROM PUBLIC,anon,authenticated,service_role;
