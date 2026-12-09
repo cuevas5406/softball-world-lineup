@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'swl_favorite_button.dart';
 import 'swl_share_message.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ Future<void> swlShowQuickPlayerCard(
   required Future<SwlStatsProfile> Function()? load,
   Future<Map<String, dynamic>?> Function()? loadIdentity,
   String? teamLogo,
+  bool revalidatePublic = false,
   bool Function()? isFavorite,
   Future<void> Function()? toggleFavorite,
 }) async {
@@ -20,12 +23,13 @@ Future<void> swlShowQuickPlayerCard(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity, teamLogo: teamLogo,
-      isFavorite: isFavorite, toggleFavorite: toggleFavorite),
+      isFavorite: isFavorite, toggleFavorite: toggleFavorite, revalidatePublic: revalidatePublic),
   );
 }
 
 class _QuickPlayerCard extends StatefulWidget {
-  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo, this.isFavorite, this.toggleFavorite});
+  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo, this.isFavorite, this.toggleFavorite, this.revalidatePublic = false});
+  final bool revalidatePublic;
   final String name;
   final String? matchStats;
   final bool Function()? isFavorite;
@@ -44,8 +48,46 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
   @override
   void initState() {
     super.initState();
-    _identity = widget.loadIdentity == null ? null : Future.sync(widget.loadIdentity!);
-    _history = widget.load == null ? null : Future.sync(widget.load!);
+    if (widget.revalidatePublic) {
+      unawaited(_verifyPublic());
+      _publicTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_verifyPublic()));
+    } else {
+      _identity = widget.loadIdentity == null ? null : Future.sync(widget.loadIdentity!);
+      _history = widget.load == null ? null : Future.sync(widget.load!);
+    }
+  }
+
+  Timer? _publicTimer;
+  bool _checkingPublic = false;
+  bool _publicAllowed = false;
+
+  Future<void> _verifyPublic() async {
+    if (!mounted || _checkingPublic) return;
+    _checkingPublic = true;
+    setState(() => _publicAllowed = false);
+    try {
+      final row = await widget.loadIdentity?.call();
+      if (!mounted) return;
+      if (row == null) {
+        setState(() { _identity = null; _history = null; });
+        return;
+      }
+      setState(() {
+        _identity = Future.value(row);
+        _history ??= widget.load == null ? null : Future.sync(widget.load!);
+        _publicAllowed = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() { _identity = null; _history = null; });
+    } finally {
+      _checkingPublic = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _publicTimer?.cancel();
+    super.dispose();
   }
 
   Widget _achievements(SwlAccumulatedStats stats) {
@@ -97,7 +139,10 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) => widget.revalidatePublic && !_publicAllowed
+      ? SafeArea(child: ListTile(title: Text(_checkingPublic ? 'Verificando ficha pública…' : 'Ficha pública no disponible'),
+          trailing: IconButton(tooltip: 'Cerrar ficha', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))))
+      : SafeArea(
     child: FractionallySizedBox(
       heightFactor: .8,
       child: ListView(
