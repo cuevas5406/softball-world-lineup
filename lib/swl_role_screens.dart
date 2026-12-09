@@ -602,11 +602,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   String _section = 'IN_PROGRESS';
   int _revision = 0;
   late final String _key;
+  late final String? _favoriteAccount;
+  bool get _favoriteAccountCurrent => mounted && _favoriteAccount != null &&
+      _client.auth.currentUser?.id == _favoriteAccount;
 
   @override
   void initState() {
     super.initState();
-    _key = 'swl.favorites.${_client.auth.currentUser?.id}';
+    _favoriteAccount = _client.auth.currentUser?.id;
+    _key = 'swl.favorites.$_favoriteAccount';
     _loadFavorites();
     _channel = _client
         .channel('swl-fan-games-${identityHashCode(this)}')
@@ -634,9 +638,10 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 
   Future<void> _loadFavorites() async {
+    if (!_favoriteAccountCurrent) return;
     try {
       final saved = await _preferences.getStringList(_key) ?? [];
-      if (!mounted) return;
+      if (!_favoriteAccountCurrent) return;
       setState(() {
         for (var i = 0; i + 1 < saved.length; i += 2) {
           _favorites[saved[i]] = saved[i + 1];
@@ -646,7 +651,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       unawaited(_refresh());
       unawaited(_importNoticeFavorites());
     } catch (_) {
-      if (mounted)
+      if (_favoriteAccountCurrent)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -658,15 +663,15 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 
   Future<void> _importNoticeFavorites() async {
-    if (_client.auth.currentUser == null || _favorites.isEmpty) return;
+    if (!_favoriteAccountCurrent || _favorites.isEmpty) return;
     final marker = '$_key.noticeImported';
     try {
-      if (await _preferences.getBool(marker) == true || !mounted) return;
+      if (await _preferences.getBool(marker) == true || !_favoriteAccountCurrent) return;
       for (final key in _favorites.keys.toList()) {
-        if (!mounted) return;
+        if (!_favoriteAccountCurrent) return;
         await _syncNoticeFavorite(key, true, propagate: true);
       }
-      await _preferences.setBool(marker, true);
+      if (_favoriteAccountCurrent) await _preferences.setBool(marker, true);
     } catch (_) {
       // Conservar los favoritos locales y volver a intentar al reabrir.
     }
@@ -674,7 +679,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
 
   Future<void> _syncNoticeFavorite(String favorite, bool enabled, {bool propagate = false}) async {
     final parts = favorite.split(':');
-    if (parts.length != 2) return;
+    if (!_favoriteAccountCurrent || parts.length != 2) return;
     try {
       await swlNoticeRpc('favorite', {'kind': parts.first, 'target': parts.last, 'enabled': enabled});
     } catch (_) {
@@ -684,7 +689,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
   }
 
   Future<void> _toggleFavorite(String key, String label) async {
-    if (!_favoritesReady || _savingFavorites.isNotEmpty) return;
+    if (!_favoriteAccountCurrent || !_favoritesReady || _savingFavorites.isNotEmpty) return;
     final next = {..._favorites};
     if (next.remove(key) == null) next[key] = key.startsWith('player:') ? 'Pelotero' : label;
     setState(() => _savingFavorites.add(key));
@@ -692,24 +697,24 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       await _preferences.setStringList(_key, [
         for (final item in next.entries) ...[item.key, item.value],
       ]);
-      if (mounted)
+      if (_favoriteAccountCurrent)
         setState(() {
           _favorites.clear();
           _favorites.addAll(next);
           _sectionCache.clear();
           _revision++;
         });
-      if (mounted) {
+      if (_favoriteAccountCurrent) {
         unawaited(_refresh());
         unawaited(_syncNoticeFavorite(key, next.containsKey(key)));
       }
     } catch (_) {
-      if (mounted)
+      if (_favoriteAccountCurrent)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No se pudo guardar el favorito.')),
         );
     } finally {
-      if (mounted) setState(() => _savingFavorites.remove(key));
+      if (_favoriteAccountCurrent) setState(() => _savingFavorites.remove(key));
     }
   }
 
