@@ -1364,15 +1364,43 @@ class _SwlFanRoster extends StatefulWidget {
 }
 
 class _SwlFanRosterState extends State<_SwlFanRoster> {
-  late final Future<List<Map<String, dynamic>>> _rows = _load();
+  late Future<List<Map<String, dynamic>>> _rows;
+  Timer? _refreshTimer;
+  late final String? _account;
+  bool _reading = false;
+  bool get _current => mounted && widget.client.auth.currentUser?.id == _account;
+
+  @override
+  void initState() {
+    super.initState();
+    _account = widget.client.auth.currentUser?.id;
+    _rows = _load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_current && !_reading) setState(() => _rows = _load());
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final players = <Map<String, dynamic>>[];
-    while (true) {
-      final page = await swlFanDirectory(widget.client, teamId: widget.teamId,
-        offset: players.length);
-      players.addAll(page);
-      if (page.length < 25 || !mounted) return players;
+    _reading = true;
+    try {
+      final players = <Map<String, dynamic>>[];
+      final team = widget.teamId;
+      while (_current && widget.teamId == team) {
+        final page = await swlFanDirectory(widget.client, teamId: team,
+          offset: players.length);
+        if (!_current || widget.teamId != team) return [];
+        players.addAll(page);
+        if (page.length < 25) return players;
+      }
+      return [];
+    } finally {
+      _reading = false;
     }
   }
 
@@ -1380,8 +1408,8 @@ class _SwlFanRosterState extends State<_SwlFanRoster> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Roster público')),
     body: FutureBuilder<List<Map<String, dynamic>>>(future: _rows, builder: (_, snapshot) {
-      if (snapshot.hasError) return const Center(child: Text('Roster público no disponible.'));
-      if (!snapshot.hasData) return const Center(child: Text('Consultando roster…'));
+      if (!_current || snapshot.hasError) return const Center(child: Text('Roster público no disponible.'));
+      if (snapshot.connectionState != ConnectionState.done || !snapshot.hasData) return const SizedBox.shrink();
       final rows = snapshot.data!;
       if (rows.isEmpty) return const Center(child: Text('Sin fichas públicas.'));
       return ListView(children: [SwlCollapsibleSection(title: 'Peloteros del equipo', children: [
