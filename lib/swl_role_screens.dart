@@ -942,6 +942,7 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
       context,
       name: 'Ficha del pelotero',
       loadIdentity: loadIdentity,
+      revalidatePublic: true,
       isFavorite: () => _favorites.containsKey('player:$id'),
       toggleFavorite: () => _toggleFavorite('player:$id', name),
       load: () async {
