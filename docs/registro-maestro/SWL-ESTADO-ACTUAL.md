@@ -450,3 +450,7 @@ Se confirmó el PageView compartido de Mánager y Pelotero con conservación de 
 ### PF-20 · Candidata de doble aprobación previa al partido
 
 Propuesta 74 parcial: guardia de cancelación unilateral de retos aceptados sin partido, solicitud y respuesta con revisión, bloqueo de preparación mientras se decide y auditoría privada. No es autorizable todavía: faltan cotejo de contratos LAB, ensayo aislado, integración Flutter, avisos y reversión. No se ejecutó SQL ni se solicitó APK.
+
+### PF-20 · Integración de Agenda con candidata 74
+
+Se encontró una interfaz previa que llamaba a swl_pf20_challenge_cancel con identificador de solicitud, incompatible con la candidata 74. Se armonizó la RPC, revisión y estados, con comprobación de respuesta y protección adicional para CANCEL histórico de reto aceptado. No se instala la propuesta ni se habilita una ruta alternativa cuando falta. Pendientes avisos, ensayo PostgreSQL, reversión, CI y prueba física. No se ejecutó SQL ni se solicitó APK.

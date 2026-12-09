@@ -23,7 +23,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático añadida, CI pendiente | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Parcial | — | Por definir | Sí | Alta, incorporación, aprobación y protección de alineaciones |
 | 19 | Backoffice web privado | — | — | Por definir | Sí | Portal, MFA, autorización del servidor y auditoría |
-| 20 | Eliminación controlada | Parcial | Flujo local; ensayo de propuesta 74 pendiente | Candidata parcial no autorizable | Sí | Integrar doble aprobación, avisos, auditoría y limpieza administrativa |
+| 20 | Eliminación controlada | Parcial | Flujo local; ensayo de propuesta 74 pendiente | Candidata parcial no autorizable | Sí | Integración Agenda publicada; faltan ensayo, avisos, reversión y limpieza administrativa |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.

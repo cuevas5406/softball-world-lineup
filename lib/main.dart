@@ -2420,6 +2420,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   Future<void> _changeChallenge(Map<String, dynamic> challenge, String action) async {
     if (_changingChallenge) return;
+    if (action == 'CANCEL' && challenge['status'] == 'ACCEPTED') {
+      if (challenge['game_id'] == null) await _jointChallengeCancellation(challenge);
+      return;
+    }
     final team = widget.teamId;
     final account = _client.auth.currentUser?.id;
     if (team == null || account == null) return;
@@ -2544,7 +2548,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           TextButton(onPressed: () => Navigator.pop(dialog, 'share'), child: const Text('Compartir')),
           if (rival != null) ...[
             TextButton(onPressed: () => Navigator.pop(dialog, 'reject'), child: const Text('Rechazar')),
-            FilledButton(onPressed: () => Navigator.pop(dialog, 'approve'), child: const Text('Aprobar rival')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, 'accept'), child: const Text('Aprobar rival')),
           ],
         ],
       ));
@@ -2612,15 +2616,20 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       final args = <String, dynamic>{
         'p_challenge': challenge['id'], 'p_team': team,
       };
-      final pending = await _client.rpc('swl_pf20_challenge_cancel',
+      final pending = await _client.rpc('swl_pf_challenge_cancel',
         params: {...args, 'p_action': 'read'}).timeout(const Duration(seconds: 12));
       if (!current()) return;
-      if (pending != null && (pending is! Map ||
-          pending['request_id'] is! String || pending['requester_team'] is! String ||
-          pending['decision'] != 'PENDING')) {
+      if (pending is! Map || pending['available'] != true ||
+          ![null, 'PENDING', 'REJECTED'].contains(pending['state'])) {
+        throw StateError('El encuentro ya no admite esta operación.');
+      }
+      final revision = pending['revision'] ?? 0;
+      if (revision is! int || revision < 0 ||
+          (pending['state'] == 'PENDING' &&
+            (revision == 0 || pending['requester_team'] is! String))) {
         throw StateError('Respuesta de cancelación incompleta.');
       }
-      final request = pending is Map ? pending : null;
+      final request = pending['state'] == 'PENDING' ? pending : null;
       final own = request != null && request['requester_team'] == team;
       final action = await showDialog<String>(context: context, builder: (dialog) =>
         AlertDialog(
@@ -2643,22 +2652,22 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           ],
         ));
       if (!current() || action == null) return;
-      final result = await _client.rpc('swl_pf20_challenge_cancel', params: {
+      final result = await _client.rpc('swl_pf_challenge_cancel', params: {
         ...args, 'p_action': action,
-        if (request != null) 'p_request': request['request_id'],
+        'p_revision': revision,
       }).timeout(const Duration(seconds: 12));
       if (!current()) return;
       final expected = switch (action) {
-        'request' => 'PENDING', 'approve' => 'APPROVED', 'reject' => 'REJECTED',
+        'request' => 'PENDING', 'accept' => 'ACCEPTED', 'reject' => 'REJECTED',
         _ => '',
       };
-      if (result is! Map || result['decision'] != expected) {
+      if (result is! Map || result['state'] != expected) {
         throw StateError('No se confirmó la decisión.');
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         switch (action) {
           'request' => 'Solicitud enviada. Espera la respuesta del rival.',
-          'approve' => 'Encuentro cancelado de común acuerdo.',
+          'accept' => 'Encuentro cancelado de común acuerdo.',
           _ => 'Solicitud rechazada. El encuentro sigue confirmado.',
         })));
       await _refreshAgenda();
