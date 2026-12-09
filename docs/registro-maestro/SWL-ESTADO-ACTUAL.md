@@ -446,3 +446,7 @@ Se incorpora el banner compacto existente encima de la navegación de ambos hubs
 ### PF-17 · Protección de navegación horizontal
 
 Se confirmó el PageView compartido de Mánager y Pelotero con conservación de páginas y bloqueo cuando se muestra el teclado. Fanático conserva su navegación por gesto, ahora también la deshabilita con teclado visible y comparte una función de transición acotada. Se añadió prueba de dirección, límites, velocidad y teclado. CI de este cambio y pruebas físicas pendientes. El paso Flutter, Analyze y contratos de PF-12 pasó en la ejecución 48120265920; el resto de esa ejecución estaba en curso al cotejar. No se ejecutó SQL ni se solicitó APK.
+
+### PF-20 · Candidata de doble aprobación previa al partido
+
+Propuesta 74 parcial: guardia de cancelación unilateral de retos aceptados sin partido, solicitud y respuesta con revisión, bloqueo de preparación mientras se decide y auditoría privada. No es autorizable todavía: faltan cotejo de contratos LAB, ensayo aislado, integración Flutter, avisos y reversión. No se ejecutó SQL ni se solicitó APK.
