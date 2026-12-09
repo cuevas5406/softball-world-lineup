@@ -526,3 +526,7 @@ CI portal 48386356836 aprobada. Formulario de alta y edición conectado a la cap
 ### PF-19 · Revisión web de estadios
 
 CI 48386681374 general y 48386681422 portal aprobadas para formulario de campañas. Se incorpora consulta de fotografía con RPC AAL2 y permiso de estadios, aprobación tras carga válida en navegador y opción mantener privado, confirmación y reconsulta. Se amplían ensayos sintéticos JS y PostgreSQL y reversión. Pendientes CI, foto real, SDK, pruebas navegador y protección de caminos heredados; no se declara completado PF-19. No SQL LAB ni APK.
+
+### PF-19 · Corrección de delimitadores y foto no decodificable
+
+CI 48401753477 y 48401753691 aprobadas; ensayo 48401753527 falló por delimitador de cuerpo SQL de un solo dólar, detectado también en candidata. Se usan delimitadores etiquetados en ambos archivos y se refuerza el bloqueo de aprobación ante error de decodificación de la imagen. Nueva CI pendiente. No SQL LAB, despliegue ni APK.

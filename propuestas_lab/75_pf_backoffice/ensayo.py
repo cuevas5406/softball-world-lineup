@@ -20,7 +20,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
       $$ SELECT id,approved FROM swl_private.fixture_stadium $$;
     CREATE FUNCTION public.swl_pf_stadium_picture(p_stadium uuid,p_game uuid)
     RETURNS text LANGUAGE sql AS
-      $ SELECT 'iVBORw0KGgo='::text WHERE EXISTS(SELECT FROM swl_private.fixture_stadium WHERE id=p_stadium) $;
+      $fixture$ SELECT 'iVBORw0KGgo='::text WHERE EXISTS(SELECT FROM swl_private.fixture_stadium WHERE id=p_stadium) $fixture$;
     CREATE FUNCTION public.swl_pf_stadium_review_decision(p_stadium uuid,p_approved boolean)
     RETURNS void LANGUAGE sql AS
       $$ UPDATE swl_private.fixture_stadium SET approved=p_approved WHERE id=p_stadium $$;

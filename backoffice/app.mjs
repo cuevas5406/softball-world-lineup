@@ -21,15 +21,16 @@ if(client) {
   const stamp=++version;el('results').replaceChildren(li);
   li.replaceChildren(document.createTextNode(String(row.name??'Estadio')+' · '+String(row.municipality??'')+' · '+String(row.address??'')));
   let canApprove=row.has_photo!==true;
+  const approve=document.createElement('button');approve.textContent='Aprobar estadio';approve.disabled=!canApprove;
   if(row.has_photo===true){
    try{const photo=await access.stadiumPicture(row.id);if(stamp!==version)return;
     const img=document.createElement('img');img.alt='Fotografía del estadio';img.style.maxWidth='100%';
     img.onload=()=>{if(stamp===version){canApprove=true;approve.disabled=false;}};
+    img.onerror=()=>{if(stamp===version){canApprove=false;approve.disabled=true;li.append(' · Foto no verificada');}};
     img.src='data:image/png;base64,'+photo;li.append(img);
    }catch{if(stamp!==version)return;li.append(' · Foto no verificada');}
   }
   if(stamp!==version)return;
-  const approve=document.createElement('button');approve.textContent='Aprobar estadio';approve.disabled=!canApprove;
   const keep=document.createElement('button');keep.textContent='Mantener privado';
   async function decision(value){
    if(stamp!==version||(value&&!canApprove))return;

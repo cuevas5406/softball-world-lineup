@@ -65,11 +65,11 @@ BEGIN
 END $$;
 
 CREATE FUNCTION public.swl_pf_backoffice_stadium_picture(p_stadium uuid)
-RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $picture$
 BEGIN
  PERFORM swl_private.pf_backoffice_require('stadiums');
  RETURN public.swl_pf_stadium_picture(p_stadium,NULL);
-END $;
+END $picture$;
 
 REVOKE ALL ON FUNCTION public.swl_pf_backoffice_stadium_picture(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.swl_pf_backoffice_stadium_picture(uuid) TO authenticated;
