@@ -474,3 +474,7 @@ Los workflows 48340324634 (PostgreSQL aislado) y 48340324469 (regresión general
 ### PF-20 · Vigencia de solicitudes de cancelación
 
 El complemento invalida avisos de solicitud al aceptar o rechazar la revisión, conservando el historial. Se amplía el ensayo aislado con el emisor y trigger archivados de la propuesta 59, verificando destinos, invalidación y ausencia de confirmaciones duplicadas. Pendiente resultado CI, cotejo LAB y transporte FCM. No se ejecutó SQL LAB ni se solicitó APK.
+
+### PF-20 · Avisos y corrección de acciones Flutter
+
+CI general 48350530565 y ensayo aislado 48350530499 del commit 5b3d096 aprobados, incluidos avisos con emisor archivado e invalidación. Revisión adicional detectó dos etiquetas de acción intercambiadas en Flutter: aprobar rival externo debe enviar approve y aceptar cancelación conjunta debe enviar accept. Se corrigen ambas y se añade contrato de regresión específico. Validación del nuevo commit pendiente. FCM físico, cotejo LAB y autorización siguen pendientes. No se ejecutó SQL LAB ni se solicitó APK.

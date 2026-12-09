@@ -2548,7 +2548,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           TextButton(onPressed: () => Navigator.pop(dialog, 'share'), child: const Text('Compartir')),
           if (rival != null) ...[
             TextButton(onPressed: () => Navigator.pop(dialog, 'reject'), child: const Text('Rechazar')),
-            FilledButton(onPressed: () => Navigator.pop(dialog, 'accept'), child: const Text('Aprobar rival')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, 'approve'), child: const Text('Aprobar rival')),
           ],
         ],
       ));
@@ -2646,7 +2646,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             if (request != null && !own) ...[
               TextButton(onPressed: () => Navigator.pop(dialog, 'reject'),
                 child: const Text('Rechazar')),
-              FilledButton(onPressed: () => Navigator.pop(dialog, 'approve'),
+              FilledButton(onPressed: () => Navigator.pop(dialog, 'accept'),
                 child: const Text('Aceptar cancelación')),
             ],
           ],
