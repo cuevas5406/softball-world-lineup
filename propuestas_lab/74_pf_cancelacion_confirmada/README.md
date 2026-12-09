@@ -7,3 +7,5 @@ Pendientes obligatorios: cotejar el contrato real LAB y triggers, integrar Flutt
 La interfaz Agenda se armoniza con `swl_pf_challenge_cancel`, usando estado y revisión del servidor. No usa la RPC histórica CANCEL para retos aceptados. Si falta el backend, no se ejecuta una cancelación alternativa. Pendiente CI y ensayo integral.
 
 Se añadió un ensayo reproducible de roles, rechazo, revisión, bloqueo de preparación, cancelación heredada, preservación de un partido oficial y reversión. CI pendiente. La reversión conserva tablas y rechaza solicitudes pendientes; retira la protección nueva, por lo que no debe aplicarse sin evaluación del flujo heredado. Falta concurrencia con conexiones independientes y notificaciones.
+
+El complemento avisos-candidata.sql reutiliza v59_notice_emit con clave por reto/revisión/acción y destino del otro equipo; la aceptación utiliza exclusivamente el aviso CANCELLED del trigger existente. Requiere cotejar definición instalada, vigencia de avisos y ensayo con el motor completo. Revertir complemento antes de la candidata principal. No autorizable todavía.

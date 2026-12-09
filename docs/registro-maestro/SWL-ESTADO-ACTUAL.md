@@ -466,3 +466,7 @@ El ensayo aislado 48330235197 de propuesta 74 pasó. La regresión general 48330
 ### PF-20 · Concurrencia y contrato de cuenta
 
 La ejecución 48335707510 superó Flutter, pero falló un contrato Python que esperaba una guardia antigua sin cuenta. Se actualiza esa aserción para exigir equipo y cuenta y delimitar el método. El ensayo 74 ahora incluye dos conexiones independientes en competencia por solicitud y por respuesta aceptar/rechazar, verificando una sola decisión y auditoría. Resultados de esta ampliación pendientes. No se ejecutó SQL LAB ni se solicitó APK.
+
+### PF-20 · Evidencia de concurrencia y candidata de avisos
+
+Los workflows 48340324634 (PostgreSQL aislado) y 48340324469 (regresión general) finalizaron con éxito sobre d231062. Se publica un complemento candidato de avisos de solicitud y rechazo que reutiliza v59_notice_emit y no emite un segundo aviso de aceptación. Pendientes ensayo con motor de avisos real, invalidación de solicitudes resueltas, cotejo del contrato LAB y reversión conjunta. No se ejecutó SQL LAB ni se solicitó APK.
