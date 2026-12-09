@@ -69,6 +69,9 @@ globalThis.fetch = async (url, params) => {
   }
   throw Error(url);
 };
+const metrics=[];
+const originalInfo=console.info;
+console.info=(line)=>{metrics.push(JSON.parse(line));};
 await import('./index.ts');
 const request=(headers,receipt=false)=>handle(new Request('https://worker.example'+(receipt?'?receipt=1':''),{method:'POST',headers}));
 const invoke=(secret,receipt=false)=>request({Authorization:'Bearer '+secret},receipt);
@@ -82,6 +85,17 @@ config.FCM_SERVICE_ACCOUNT_JSON=credentials;
 assert.deepEqual(await (await invoke(config.SWL_PUSH_DISPATCH_SECRET)).json(),{processed:3});
 assert.deepEqual(actions.map(x=>x.p_state).sort(),['REJECTED','SENT','UNKNOWN']);
 assert.deepEqual(await (await invoke(config.SWL_PUSH_DISPATCH_SECRET)).json(),{processed:0});
+const dispatch=metrics.find(row=>row.completed && row.processed===3);
+assert.ok(dispatch);
+assert.equal(dispatch.event,'swl_dispatch_timing');
+assert.equal(dispatch.phases.window.count,3);
+assert.equal(dispatch.phases.fcm.count,2);
+assert.equal(dispatch.phases.oauth.count,1);
+assert.ok(dispatch.totalMs>=0);
+assert.ok(!JSON.stringify(metrics).includes('device-'));
+assert.ok(!JSON.stringify(metrics).includes('simulated-secret'));
+assert.ok(!JSON.stringify(metrics).includes(attempts[0].account));
+console.info=originalInfo;
 for (const proof of proofs) assert.equal((await invoke(proof,true)).status,204);
 assert.equal((await invoke(proofs[0])).status,403);
 assert.equal((await invoke(proofs[0].replace(/^[^.]+/,uuid(3)),true)).status,403);

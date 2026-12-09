@@ -1,0 +1,19 @@
+name: SWL V5.9 - PF10 medicion simulada
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - 'propuestas_lab/59_v59_notificaciones/worker/**'
+      - '.github/workflows/swl-v59-pf10-metrics.yml'
+permissions:
+  contents: read
+jobs:
+  simulated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types propuestas_lab/59_v59_notificaciones/worker/ensayo.mjs

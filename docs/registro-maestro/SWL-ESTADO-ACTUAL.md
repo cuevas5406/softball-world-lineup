@@ -494,3 +494,7 @@ CI 48356014733 aprobada: 317 Flutter, 90 contratos Python, 69 observaciones Anal
 ### PF-10 · Sonido y vibración desde preferencias
 
 CI 48368697893 aprobada para PF-03. Se centraliza el canal Android existente y se configura el sonido de notificación del sistema para nuevas instalaciones, sin crear un canal nuevo ni intentar sobrescribir las preferencias del usuario. Centro de notificaciones ofrece acceso directo a los ajustes Android del canal, con fallback de ajustes de aplicación para versiones antiguas. Se amplía prueba widget. Validación CI y física del sonido pendientes; despacho inmediato no medido. No SQL ni APK solicitadas.
+
+### PF-10 · Instrumentación de latencia del despachador
+
+Candidata versionada: métricas agregadas de tick, OAuth, claim, ventana de autorización y FCM, duración total y resultado de la ejecución. No se registran tokens, recibos ni cuentas. Se conserva respuesta HTTP, cron, límites y reglas de envío. Ensayo simulado ampliado; pendiente ejecución y despliegue autorizado. No mide todavía espera previa al cron ni recepción física Android. No se ejecutó SQL ni se solicitó APK.

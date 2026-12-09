@@ -95,22 +95,39 @@ Deno.serve(async (request) => {
 
   if (!configuration || !cutover || !Number.isFinite(Date.parse(cutover)) ||
       Date.parse(cutover) > Date.now()) return new Response(null, {status: 503});
+  const started = performance.now();
+  const timings: Record<string, {count: number; totalMs: number; maxMs: number}> = {};
+  async function measure<T>(phase: string, work: () => Promise<T>): Promise<T> {
+    const begin = performance.now();
+    try {
+      return await work();
+    } finally {
+      const ms = Math.max(0, Math.round(performance.now() - begin));
+      const item = timings[phase] ??= {count: 0, totalMs: 0, maxMs: 0};
+      item.count++;
+      item.totalMs += ms;
+      item.maxMs = Math.max(item.maxMs, ms);
+    }
+  }
+  let processed = 0;
+  let completed = false;
   try {
     const account = JSON.parse(configuration);
     if (account.project_id !== "softball-world-lineup") return new Response(null, {status: 503});
-    await rpc("swl_v59_notice_tick");
-    const bearer = await accessToken(account);
-    const attempts = await rpc("swl_v59_notice_claim", {p_not_before: cutover}) as Array<{notice: string; token: string; session_id: string; account: string}>;
+    await measure("tick", () => rpc("swl_v59_notice_tick"));
+    const bearer = await measure("oauth", () => accessToken(account));
+    const attempts = await measure("claim", () => rpc("swl_v59_notice_claim", {p_not_before: cutover})) as Array<{notice: string; token: string; session_id: string; account: string}>;
+    processed = attempts.length;
     for (let offset = 0; offset < attempts.length; offset += 5) {
       await Promise.all(attempts.slice(offset, offset + 5).map(async (attempt) => {
         let state = "UNKNOWN";
         let invalid = false;
         try {
           const device = hex(await crypto.subtle.digest("SHA-256", encoder.encode(attempt.token)));
-          const until = await rpc("swl_v59_notice_window", {
+          const until = await measure("window", () => rpc("swl_v59_notice_window", {
             p_notice: attempt.notice, p_account: attempt.account, p_session: attempt.session_id,
             p_device_hash: device, p_receipt: false,
-          });
+          }));
           if (typeof until !== "number" || until <= nowSeconds()) {
             await rpc("swl_v59_notice_ack", {
               p_notice: attempt.notice, p_token: attempt.token, p_state: "REJECTED",
@@ -126,7 +143,7 @@ Deno.serve(async (request) => {
             });
             return;
           }
-          const response = await fetch(
+          const response = await measure("fcm", () => fetch(
             `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(account.project_id)}/messages:send`, {
               method: "POST", signal: AbortSignal.timeout(6000),
               headers: {Authorization: `Bearer ${bearer}`, "Content-Type": "application/json"},
@@ -135,7 +152,7 @@ Deno.serve(async (request) => {
                 data: {screen: "notifications", receipt: proof},
                 android: {ttl: `${ttl}s`, priority: "HIGH"},
               }}),
-            });
+            }));
           state = response.ok ? "SENT" : response.status < 500 ? "REJECTED" : "UNKNOWN";
           if (!response.ok) {
             const error = await response.json().catch(() => ({}));
@@ -150,8 +167,13 @@ Deno.serve(async (request) => {
         });
       }));
     }
+    completed = true;
     return Response.json({processed: attempts.length});
   } catch (_) {
     return new Response(null, {status: 503});
+  } finally {
+    // Aggregate durations only: never log tokens, receipts, identities or payloads.
+    console.info(JSON.stringify({event: "swl_dispatch_timing", processed, completed,
+      totalMs: Math.max(0, Math.round(performance.now() - started)), phases: timings}));
   }
 });
