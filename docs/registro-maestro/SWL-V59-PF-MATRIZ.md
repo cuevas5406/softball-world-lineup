@@ -14,16 +14,16 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 08 | Estadios, GPS, mapa y revisión | Parcial | Ensayos 69, 71 y 72 de búsqueda, vínculo, fotos y permisos | Sí | Sí | Instalación autorizada, revisores y validación física |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
-| 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, autorización, privacidad, alta y retiro | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
-| 12 | Publicidad fija | Parcial | Fanático; prueba de presencia Pelotero añadida, CI pendiente | — | Sí | Verificar banner fijo Mánager/Pelotero, consentimiento y contacto |
+| 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, privacidad, alta y retiro; ciclo de vida Flutter aprobado | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
+| 12 | Publicidad fija | Parcial | Fanático y presencia Pelotero; CI aprobada | — | Sí | Verificar banner fijo Mánager/Pelotero, consentimiento y contacto |
 | 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | PO automático en propuesta ensayada; completar jugadas restantes y validar en LAB |
 | 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
 | 15 | Acumulados y gráficos | Parcial | Regresión de datos oficiales e históricos incompletos añadida | Por definir para ampliar cobertura histórica | Sí | Completar cobertura y tasas defensivas cuando los datos lo permitan |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
-| 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático añadida, CI pendiente | — | Sí | Comprobar gestos en dispositivos y formularios |
-| 18 | Rival externo | Parcial | — | Por definir | Sí | Alta, incorporación, aprobación y protección de alineaciones |
+| 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
+| 18 | Rival externo | Parcial | Ensayo 73 y contrato aprobación aprobados | Sí, propuesta 73 | Sí | Cotejo e instalación autorizada |
 | 19 | Backoffice web privado | — | — | Por definir | Sí | Portal, MFA, autorización del servidor y auditoría |
-| 20 | Eliminación controlada | Parcial | Flujo local; ensayo de propuesta 74 pendiente | Candidata parcial no autorizable | Sí | Integración Agenda publicada; faltan ensayo, avisos, reversión y limpieza administrativa |
+| 20 | Eliminación controlada | Parcial | Flujo local; ensayos 74 de concurrencia, avisos y reversión aprobados | Candidata parcial no autorizable | Sí | Cotejo LAB, consolidación y limpieza administrativa |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.

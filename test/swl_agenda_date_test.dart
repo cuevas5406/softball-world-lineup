@@ -36,4 +36,11 @@ void main() {
     ]..sort(swlCompareRecentGames);
     expect(rows.map((row) => row['id']), ['primero-creado', 'directo', 'viejo', 'sin-fecha']);
   });
+  test('Distingue fecha programada, registro y fecha ausente', () {
+    expect(swlGameDateLabel({'scheduled_at': '2026-12-03T22:00:00Z',
+      'created_at': '2026-12-01T22:00:00Z'}), 'jueves, 03/12/2026 · 18:00');
+    expect(swlGameDateLabel({'created_at': '2026-12-01T22:00:00Z'}),
+      'Registro: martes, 01/12/2026 · 18:00');
+    expect(swlGameDateLabel({'scheduled_at': 'inválida'}), 'Fecha del partido no registrada');
+  });
 }

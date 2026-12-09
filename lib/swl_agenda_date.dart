@@ -46,6 +46,15 @@ DateTime? swlParseGameInstant(Object? value) {
 DateTime? swlGameDate(Map<String, dynamic> game) =>
     swlParseGameInstant(game['scheduled_at']) ?? swlParseGameInstant(game['created_at']);
 
+/// A creation timestamp is not evidence of when a game was played.
+String swlGameDateLabel(Map<String, dynamic> game) {
+  final scheduled = swlParseGameInstant(game['scheduled_at']);
+  if (scheduled != null) return swlVenueDate(scheduled);
+  final created = swlParseGameInstant(game['created_at']);
+  return created == null ? 'Fecha del partido no registrada'
+      : 'Registro: ${swlVenueDate(created)}';
+}
+
 int swlCompareRecentGames(Map<String, dynamic> left, Map<String, dynamic> right) {
   final first = swlGameDate(left);
   final second = swlGameDate(right);

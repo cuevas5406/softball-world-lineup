@@ -486,3 +486,7 @@ CI general 48352260799 aprobada. Se protege la ficha pública también al suspen
 ### PF-11 · Ajuste del ensayo de ciclo de vida
 
 CI 48354223947: 316 pruebas Flutter pasaron y una falló al esperar un nuevo frame después de entrar directamente en paused. Se ajusta el ensayo a la secuencia de estados de Android y se comprueba ocultación en inactive, cuando los frames siguen habilitados, y revocación al volver a resumed. No se relaja la protección del código. Causa propuesta pendiente de confirmar con nueva CI. No se ejecutó SQL ni se solicitó APK.
+
+### PF-03 · Fecha deportiva y fecha de registro
+
+CI 48356014733 aprobada: 317 Flutter, 90 contratos Python, 69 observaciones Analyze no bloqueantes. Agenda y Pizarra del Mánager distinguen fecha programada de fecha de registro y ausencia de fecha. Se conserva el orden cronológico existente; no se inventa fecha real de juego para históricos. Pendiente fuente verificable de inicio real y prueba del nuevo commit. No SQL ni APK solicitadas.

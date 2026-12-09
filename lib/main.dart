@@ -2137,7 +2137,6 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
             Widget gameCard(Map<String, dynamic> game) {
               final status = SwlScoreboardGameStatus.fromValue(game['status']);
               final pin = game['game_pin']?.toString() ?? '';
-              final date = swlGameDate(game);
               final requester = game['swl_cancel_requested_by'];
               final needsResponse = manager != null && requester != null &&
                   requester != manager &&
@@ -2151,7 +2150,7 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
                   isThreeLine: true,
                   subtitle: Text([
                     if (pin.isNotEmpty) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
-                    if (date != null) swlVenueDate(date),
+                    swlGameDateLabel(game),
                     if (needsResponse)
                       'Solicitud de cancelación pendiente · Toca para responder'
                     else status.label,
@@ -2688,8 +2687,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final home = homeTeam?['name'] ?? 'Local';
     final awayTeam = _agendaTeams[challenge['away_team_id']];
     final away = awayTeam?['name'] ?? challenge['external_team_name'] ?? 'Visitante';
-    final instant = swlGameDate(challenge);
-    final date = instant == null ? '' : swlVenueDate(instant);
+    final date = swlGameDateLabel(challenge);
     final gameStatus = challenge['linked_game_status'];
     final label = switch (gameStatus) {
       'CANCELLED' || 'CANCELED' => 'PARTIDO CANCELADO · RETO ACEPTADO',
@@ -2883,7 +2881,6 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final directActive = _directGames.where((game) => game['status'] == 'IN_PROGRESS');
     Widget directCard(Map<String, dynamic> game) {
       final pin = game['game_pin'];
-      final date = swlGameDate(game);
       final status = switch (game['status']) {
         'SCHEDULED' => 'Sin programación confirmada',
         'IN_PROGRESS' => 'En juego',
@@ -2897,7 +2894,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
         subtitle: Text([
           status,
-          if (date != null) swlVenueDate(date),
+          swlGameDateLabel(game),
           if (pin is String) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
           if (game['home_runs'] is num && game['away_runs'] is num) '${game['away_runs']}–${game['home_runs']}',
         ].join(' · ')),
