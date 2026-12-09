@@ -470,3 +470,7 @@ La ejecución 48335707510 superó Flutter, pero falló un contrato Python que es
 ### PF-20 · Evidencia de concurrencia y candidata de avisos
 
 Los workflows 48340324634 (PostgreSQL aislado) y 48340324469 (regresión general) finalizaron con éxito sobre d231062. Se publica un complemento candidato de avisos de solicitud y rechazo que reutiliza v59_notice_emit y no emite un segundo aviso de aceptación. Pendientes ensayo con motor de avisos real, invalidación de solicitudes resueltas, cotejo del contrato LAB y reversión conjunta. No se ejecutó SQL LAB ni se solicitó APK.
+
+### PF-20 · Vigencia de solicitudes de cancelación
+
+El complemento invalida avisos de solicitud al aceptar o rechazar la revisión, conservando el historial. Se amplía el ensayo aislado con el emisor y trigger archivados de la propuesta 59, verificando destinos, invalidación y ausencia de confirmaciones duplicadas. Pendiente resultado CI, cotejo LAB y transporte FCM. No se ejecutó SQL LAB ni se solicitó APK.

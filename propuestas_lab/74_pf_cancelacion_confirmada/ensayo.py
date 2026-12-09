@@ -20,6 +20,20 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
     for team, actor in [(home, local), (away, rival)]:
         db.execute("INSERT INTO teams VALUES(%s,%s)", (team, actor))
         db.execute("INSERT INTO team_admins VALUES(%s,%s,'active')", (team, actor))
+    # Use the archived production emitter and challenge trigger, not a fake emitter.
+    notice_source = (root.parent / "59_v59_notificaciones/SWL-V59-Notificaciones-transaccion-LAB.sql").read_text()
+    db.execute("ALTER TABLE public.team_admins ADD COLUMN revoked_at timestamptz")
+    db.execute("CREATE TABLE swl_private.v59_notice_favorites(account uuid,kind text,target uuid)")
+    db.execute("CREATE TABLE swl_private.v59_notice_preferences(account uuid,teams boolean,players boolean,reminders boolean,games boolean)")
+    db.execute("CREATE TABLE public.swl_game_lineups(game_id uuid,pitcher_id uuid,defensive_positions jsonb,lineup jsonb)")
+    db.execute("CREATE FUNCTION swl_private.v59_fan_can_list(uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false'")
+    db.execute(notice_source[notice_source.index("CREATE TABLE swl_private.v59_notice_inbox"):
+        notice_source.index("ALTER TABLE swl_private.v59_notice_preferences ENABLE")], prepare=False)
+    db.execute(notice_source[notice_source.index("CREATE FUNCTION swl_private.v59_notice_emit("):
+        notice_source.index("CREATE FUNCTION swl_private.v59_notice_game()")], prepare=False)
+    db.execute("CREATE TRIGGER fixture_notice_challenge AFTER INSERT OR UPDATE ON public.swl_v56_challenges FOR EACH ROW EXECUTE FUNCTION swl_private.v59_notice_challenge()")
+    db.execute("INSERT INTO auth.users(id) VALUES(%s),(%s),(%s)",(local,rival,stranger))
+    db.execute((root / "avisos-candidata.sql").read_text(), prepare=False)
     game = uid(10)
     db.execute("INSERT INTO swl_live_games VALUES(%s,'OFFICIAL')", (game,))
     challenge = db.execute("""INSERT INTO swl_v56_challenges(home_team_id,away_team_id,scheduled_at,status)
@@ -61,6 +75,13 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
     assert db.execute("SELECT status,game_id FROM swl_v56_challenges WHERE id=%s",(challenge,)).fetchone() == ("CANCELLED",None)
     assert db.execute("SELECT count(*) FROM swl_private.pf_challenge_cancel_audit").fetchone()[0] == 4
     assert db.execute("SELECT status FROM swl_live_games WHERE id=%s",(game,)).fetchone()[0] == "OFFICIAL"
+    notices = db.execute("""SELECT account::text,event_key,invalidated_at IS NOT NULL
+       FROM swl_private.v59_notice_inbox WHERE challenge_id=%s ORDER BY event_key,account""",(challenge,)).fetchall()
+    events = {(account,key.split(':pf20:')[-1]): invalid for account,key,invalid in notices if ':pf20:' in key}
+    assert events == {(rival,'1:request'):True,(local,'1:reject'):False,(rival,'2:request'):True}, events
+    assert sum(key.endswith(':cancelled') for _,key,_ in notices) == 2, notices
+    assert all(account != stranger for account,_,_ in notices)
+    print("PF20_NOTICE_ROUTING_AND_INVALIDATION_VERIFIED")
     # Two separate sessions race on the same challenge and revision.
     race = db.execute("""INSERT INTO swl_v56_challenges(home_team_id,away_team_id,scheduled_at,status)
         VALUES(%s,%s,now()+interval '2 days','ACCEPTED') RETURNING id""", (home,away)).fetchone()[0]
@@ -96,6 +117,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         "CANCELLED" if final=="ACCEPTED" else "ACCEPTED")
     assert db.execute("SELECT count(*) FROM swl_private.pf_challenge_cancel_audit WHERE challenge_id=%s",(race,)).fetchone()[0] == 2
     print("PF20_CONCURRENT_DECISIONS_VERIFIED")
+    db.execute((root / "avisos-reversion.sql").read_text(), prepare=False)
     db.execute((root / "reversion.sql").read_text(), prepare=False)
     assert db.execute("SELECT count(*) FROM swl_private.pf_challenge_cancel_audit").fetchone()[0] == 6
     assert db.execute("SELECT status FROM swl_v56_challenges WHERE id=%s",(challenge,)).fetchone()[0] == "CANCELLED"

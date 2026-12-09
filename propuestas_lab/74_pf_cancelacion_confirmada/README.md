@@ -9,3 +9,5 @@ La interfaz Agenda se armoniza con `swl_pf_challenge_cancel`, usando estado y re
 Se añadió un ensayo reproducible de roles, rechazo, revisión, bloqueo de preparación, cancelación heredada, preservación de un partido oficial y reversión. CI pendiente. La reversión conserva tablas y rechaza solicitudes pendientes; retira la protección nueva, por lo que no debe aplicarse sin evaluación del flujo heredado. Falta concurrencia con conexiones independientes y notificaciones.
 
 El complemento avisos-candidata.sql reutiliza v59_notice_emit con clave por reto/revisión/acción y destino del otro equipo; la aceptación utiliza exclusivamente el aviso CANCELLED del trigger existente. Requiere cotejar definición instalada, vigencia de avisos y ensayo con el motor completo. Revertir complemento antes de la candidata principal. No autorizable todavía.
+
+Se invalida la solicitud de la revisión resuelta sin borrar historial. El ensayo incorpora el emisor y trigger archivados de 59 con datos sintéticos; verifica destinatarios, invalidación y aviso final único por cuenta. No prueba todavía el transporte FCM ni la definición instalada en LAB. CI pendiente.
