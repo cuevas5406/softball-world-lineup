@@ -49,6 +49,10 @@ BEGIN
       ON CONFLICT(challenge_id) DO NOTHING;
   END IF;
   SELECT * INTO i FROM swl_private.pf_external_invite WHERE challenge_id=c.id FOR UPDATE;
+  IF p_action IN ('approve','reject') AND
+      (i.code IS NULL OR i.code IS DISTINCT FROM upper(btrim(p_code))) THEN
+    RAISE EXCEPTION 'PF_EXTERNAL_UNAVAILABLE' USING ERRCODE='22023';
+  END IF;
   IF p_action='invite' THEN
     RETURN jsonb_build_object('code',i.code,
       'rival',(SELECT name FROM public.teams WHERE id=i.requested_team_id));
