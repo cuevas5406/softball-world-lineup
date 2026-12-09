@@ -454,3 +454,7 @@ Propuesta 74 parcial: guardia de cancelación unilateral de retos aceptados sin 
 ### PF-20 · Integración de Agenda con candidata 74
 
 Se encontró una interfaz previa que llamaba a swl_pf20_challenge_cancel con identificador de solicitud, incompatible con la candidata 74. Se armonizó la RPC, revisión y estados, con comprobación de respuesta y protección adicional para CANCEL histórico de reto aceptado. No se instala la propuesta ni se habilita una ruta alternativa cuando falta. Pendientes avisos, ensayo PostgreSQL, reversión, CI y prueba física. No se ejecutó SQL ni se solicitó APK.
+
+### PF-20 · Ensayo aislado y reversión candidata
+
+Se añadió ensayo con PostgreSQL 17.11 desechable, workflow sin credenciales LAB y reversión que conserva auditoría y rechaza solicitudes pendientes. CI pendiente; aún faltan pruebas con conexiones independientes, avisos y cotejo LAB. Propuesta 74 no autorizable todavía. No se ejecutó SQL remoto ni se solicitó APK.
