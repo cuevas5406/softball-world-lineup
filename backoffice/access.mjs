@@ -39,6 +39,30 @@ export function createAccess(client) {
     if(result.error || epoch!==generation || !Array.isArray(result.data)) throw Error('Consulta no confirmada');
     return result.data;
   }
+  async function saveCampaign(data, existing=null) {
+    const state=await inspect(); const epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.sponsors) throw Error('Sin permiso');
+    const payload=validateCampaign(data);
+    const args={p_data:payload};
+    if(existing!==null) {
+      if(typeof existing.id!=='string'||!Number.isInteger(existing.revision)) throw Error('Revisión inválida');
+      args.p_id=existing.id;args.p_revision=existing.revision;
+    }
+    const result=await client.rpc('swl_pf_backoffice_sponsors',args);
+    if(result.error||epoch!==generation||!result.data?.id) throw Error('Guardado no confirmado; actualiza antes de reintentar');
+    return result.data;
+  }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,verify,read,logout,clear};
+  return {inspect,login,verify,read,saveCampaign,logout,clear};
+}
+
+export function validateCampaign(input) {
+ const name=String(input.name??'').trim();
+ const https=value=>{if(!value)return '';const url=new URL(value);if(url.protocol!=='https:'||url.username||url.password)throw Error('URL inválida');return url.href;};
+ const image_url=https(input.image_url),website=https(input.website),contact_url=https(input.contact_url);
+ const phone=value=>{const digits=String(value??'').replace(/[^0-9]/g,'');if(digits&&!/^[1-9][0-9]{7,14}$/.test(digits))throw Error('Teléfono inválido');return digits;};
+ const whatsapp=phone(input.whatsapp),telephone=phone(input.phone);
+ const start=new Date(input.starts_at),end=new Date(input.ends_at);
+ if(!name||name.length>120||!image_url||(!website&&!contact_url&&!whatsapp&&!telephone)||!Number.isFinite(+start)||!(end>start)||typeof input.enabled!=='boolean')throw Error('Campaña inválida');
+ return {name,image_url,website,contact_url,whatsapp,phone:telephone,starts_at:start.toISOString(),ends_at:end.toISOString(),enabled:input.enabled,team_id:input.team_id??null};
 }

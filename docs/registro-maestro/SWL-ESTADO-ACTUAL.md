@@ -514,3 +514,7 @@ El ensayo 48377963357 falló al compilar la condición PL/pgSQL CASE de la guard
 ### PF-19 · Portal web inicial
 
 Se añade interfaz web independiente con cliente inyectado, MFA TOTP de factor previamente inscrito, consulta de capacidades del servidor y módulos de lectura separados. Sin despliegue; falta integración del SDK, inscripción MFA, edición y revisión, pruebas reales y protección de rutas antiguas. Ensayo SQL 48378264685 aprobado. No SQL LAB ni APK.
+
+### PF-19 · Contrato cliente de edición de campañas
+
+CI portal 48385619110 y general 48385618752 aprobadas. Se implementa guardado de campaña en capa cliente con revalidación de permisos por operación, validación HTTPS, contacto WhatsApp sin web obligatoria, fechas, revisión optimista y rechazo de respuesta obsoleta. Pruebas sintéticas ampliadas. Falta formulario web, SDK real y corte de seguridad de rutas antiguas. No SQL LAB ni APK.
