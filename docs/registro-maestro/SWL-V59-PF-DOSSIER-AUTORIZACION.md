@@ -94,9 +94,7 @@ Commit completo `602414952f5505138977f6408905a10cdf10f2e1`.
 
 ## Orden y modalidad de instalación
 
-Orden propuesto **PF-01 → PF-02 → PF-11 roster → PF-11 alta → PF-16 → PF-21**. La dependencia nueva dentro del paquete es PF-11 alta respecto de PF-01 y PF-11 roster. Los demás órdenes son operativos. Para una reversión conjunta usar el orden inverso y una autorización separada.
-
-Cada archivo contiene su propio BEGIN y COMMIT. Concatenar los originales, incluso dentro de otro BEGIN, no proporciona atomicidad total. Sus operaciones son DDL transaccional y comprobaciones compatibles en principio con una sola transacción. La versión conjunta apta para instalación requiere un archivo nuevo con un solo BEGIN y COMMIT, validaciones finales dentro de la transacción, SHA-256 propio, ensayo conjunto y autorización explícita sobre ese archivo. Los ensayos de los seis archivos por separado no prueban ese paquete. Con los archivos aquí identificados la modalidad trazable es aplicar cada transacción en el orden indicado y detenerse ante la primera discrepancia.
+La propuesta 66 reúne PF-01, PF-02, PF-11 roster, PF-11 alta, PF-16 y PF-21 en una sola transacción ensayada. La suspensión del propietario se aplica tanto al conjunto como a cualquier intento de sustituirlo por sus piezas originales. Las otras propuestas se autorizan por archivo y SHA-256 según la tabla de dependencias.
 
 Antes de instalar, cotejar esquema, firmas, propietarios, ACL, RLS, triggers y restricciones con las versiones ensayadas. Registrar una nueva línea base de recuentos, secuencias y huellas incluyendo cualquier dato legítimo posterior. Dentro de la transacción, comprobar permisos efectivos y conservación. Hacer ROLLBACK ante cualquier diferencia no prevista. Confirmar después el COMMIT en sesión independiente y repetir recuentos, secuencias y huellas de SWL-192233, SWL-044847 y SWL-723115.
 
@@ -124,3 +122,15 @@ El archivo de instalación de 66 ya agrupa las seis propuestas anteriores en una
 Las huellas de instalación y reversión se verifican contra el archivo SHA256.txt de cada directorio, incluidos los archivos conjuntos de 74. El ensayo de 75 aplica la cadena completa y carga las funciones archivadas de campañas. No sustituye la comprobación de propietarios, RLS y ACL efectivos de LAB. Cotejar la línea base previa a cualquier operación y conservar los partidos, vínculos, identidades, estadísticas y secuencias documentados en el inventario. El cierre físico incluye inicio y actualización en Android, tablet y sincronización entre dispositivos.
 
 [Resultados de compilación Flutter del corte base](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48529699156) · [Ensayo 75 del corte base](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48529699131)
+
+### Secuencia para autorizar los cambios independientes
+
+| Grupo | Aplicación tras autorización | Reversión autorizada |
+|---|---|---|
+| Estadios y Backoffice | 69 → 71 → 72 → 75. Cotejar el contrato de campañas y el estado de Auth antes de 75. | 75 → 72 → 71 → 69, después de retirar 78 si estuviese instalada. |
+| Cancelación y retiro | 74 conjunta, con emisor 59 verificado. Instalar 78 después de 74 y 75. Designar operadores antes de usarla. | 78 antes de 74 y 75. Usar las reversiones conjuntas cuando correspondan. |
+| Defensa | 67 y 76 son independientes entre sí y requieren el motor defensivo compatible. | Las reversiones retiran el comportamiento futuro y conservan créditos registrados según sus contratos. |
+| Documentos y rival externo | 68 y 70 con Vault autorizado. Para 73 cotejar el contrato de retos y plantillas, y autorizar la candidata de concurrencia. | Aplicar los archivos de reversión del grupo que se haya instalado. |
+| Notificaciones | Cotejar 59, pg_net y el worker único. Autorizar su despliegue y luego la instalación de 77. | Retirar el disparador de 77 y, si se autoriza, volver a la versión anterior del mismo worker. |
+
+Para cada autorización, fijar commit, ruta, SHA-256 de instalación y de reversión, dependencias verificadas y evidencia del ensayo. La autorización del propietario para cada intervención en LAB sigue pendiente. La propuesta 66 queda fuera de esta secuencia.
