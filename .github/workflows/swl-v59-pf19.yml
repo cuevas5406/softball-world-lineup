@@ -4,6 +4,7 @@ on:
     branches: [pruebas-de-V5.9]
     paths:
       - 'propuestas_lab/75_pf_backoffice/**'
+      - 'backoffice/access.mjs'
       - '.github/workflows/swl-v59-pf19.yml'
 permissions:
   contents: read
@@ -25,3 +26,44 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pf19"
           "$RUNNER_TEMP/pf19/bin/pip" install 'psycopg[binary]==3.2.13'
           "$RUNNER_TEMP/pf19/bin/python" propuestas_lab/75_pf_backoffice/ensayo.py 5432
+  auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: TOTP con GoTrue y PostgreSQL desechables
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f pf19-auth pf19-auth-db >/dev/null 2>&1 || true' EXIT
+          docker run --rm -d --name pf19-auth-db --network host \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_auth_isolated \
+            postgres:17.11 -c listen_addresses=127.0.0.1 -p 21801
+          for attempt in {1..30}; do
+            if docker exec pf19-auth-db pg_isready -h 127.0.0.1 -p 21801 -U postgres -d swl_auth_isolated; then break; fi
+            sleep 1
+          done
+          docker exec pf19-auth-db psql -p 21801 -U postgres -d swl_auth_isolated -v ON_ERROR_STOP=1 \
+            -c 'CREATE SCHEMA auth' -c 'ALTER ROLE postgres SET search_path TO auth, public'
+          export GOTRUE_JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')
+          auth_environment=(
+            --network host -e GOTRUE_JWT_SECRET -e GOTRUE_DB_DRIVER=postgres
+            -e 'GOTRUE_DB_DATABASE_URL=postgresql://postgres@127.0.0.1:21801/swl_auth_isolated?sslmode=disable'
+            -e GOTRUE_DB_NAMESPACE=auth -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=21802
+            -e API_EXTERNAL_URL=http://127.0.0.1:21802 -e GOTRUE_SITE_URL=http://127.0.0.1:21802
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_MAILER_AUTOCONFIRM=true
+          )
+          docker run --rm "${auth_environment[@]}" --entrypoint /usr/local/bin/auth supabase/gotrue:v2.185.0 migrate
+          docker run --rm -d --name pf19-auth "${auth_environment[@]}" \
+            --entrypoint /usr/local/bin/auth supabase/gotrue:v2.185.0 serve
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:21802/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python3 -m venv "$RUNNER_TEMP/pf19-auth"
+          "$RUNNER_TEMP/pf19-auth/bin/pip" install 'psycopg[binary]==3.2.13'
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/pf19-auth" @supabase/supabase-js@2.120.0
+          node propuestas_lab/75_pf_backoffice/ensayo-mfa.mjs \
+            "$RUNNER_TEMP/pf19-auth/node_modules/@supabase/supabase-js/dist/index.mjs" "$RUNNER_TEMP/pf19-auth/bin/python"

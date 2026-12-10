@@ -7,10 +7,10 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
 | 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | Sí | Sí | — |
 | 03 | Agenda y Pizarra por estados | Parcial | Agenda, clasificación y orden por programación en Pizarra | — | Sí | Encuentros externos y fecha real de juego para históricos sin programación registrada |
-| 04 | Mis alineaciones y recuperación en partido | Parcial | Contratos de plantillas y flujo existente | — | Sí | Comprobar selección directa al preparar partido |
+| 04 | Mis alineaciones y recuperación en partido | Sí | Widget de Preparar partido carga la predeterminada y conserva el DH y los turnos 12 y 13; regresión SQL de plantillas | — | Sí | — |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
 | 06 | Documento de identidad privado | Parcial | Cifrado, alcance y reversión en PostgreSQL 17.11 | Sí | Sí | Configurar Vault y acordar retención y exportación consentida |
-| 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX | Por definir para documentos privados | Sí | Logo de equipo, documento privado y validación WhatsApp |
+| 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX | Sí, propuesta 70 | Sí | Verificar imagen real del equipo y entrega por WhatsApp en Android |
 | 08 | Estadios, GPS, mapa y revisión | Parcial | Ensayos 69, 71 y 72 de búsqueda, vínculo, fotos y permisos | Sí | Sí | Instalación autorizada, revisores y validación física |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
@@ -28,6 +28,8 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.
 
-**PF-19.** Propuesta 75 ensayada con Auth sintético y las funciones archivadas reales de campañas y estadios. Se verificaron el bloqueo de rutas heredadas, permisos separados, fotos privadas, auditoría y restauración de ACL. La retirada de acceso móvil queda pendiente de la disponibilidad operativa del portal. La prueba de Auth real, el cotejo con LAB y la instalación siguen pendientes.
+**PF-19.** Propuesta 75 ensayada con Auth sintético y las funciones archivadas reales de campañas y estadios. Se verificaron el bloqueo de rutas heredadas, permisos separados, fotos privadas, auditoría y restauración de ACL. La retirada de acceso móvil queda pendiente de la disponibilidad operativa del portal. GoTrue real y SDK JS aprobaron el flujo TOTP aislado. Sigue pendiente comprobar la integración con el catálogo y las cuentas de LAB después de la instalación autorizada.
 
 **Corte de continuidad del 10 de diciembre de 2026.** En el commit base `cc03353`, CI ejecutó 318 pruebas Flutter con funciones activas, verificó la configuración defensiva desactivada y compiló el bundle interno. El análisis informó 70 hallazgos no bloqueantes y el paso de APK quedó omitido. Este corte protege el portal cuando la pestaña queda oculta o la consulta de permisos se estanca. Flutter comprueba el estado de segundo plano antes de mostrar resultados administrativos. Se ejecutaron 90 contratos Python, tres suites JavaScript, el despachador simulado y los ensayos PostgreSQL 17.11 de 55, 56, 57, 66, 67 y 69 a 75. El portal se empaquetó localmente con el SDK Supabase JS 2.120.0, el logo oficial y configuración de prueba. El dossier reúne las huellas y el estado de instalación.
+
+**Validación posterior del corte e8bb15c.** CI aprobó Flutter, Python, el portal y PF-20 en PostgreSQL 17.11. En Chromium se verificó el arranque del paquete local y el retiro de datos privados. El ensayo real de TOTP en GoTrue descartable pasó con el servidor de permisos simulado. Se repitieron los ensayos 53 y 54 del motor, incluida la evidencia de DP avanzado, cierre desde jugada y reversión.
