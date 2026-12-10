@@ -131,7 +131,7 @@ class _DocumentDialogState extends State<_DocumentDialog> with WidgetsBindingObs
           ],
           onChanged: _busy ? null : (value) { if (value != null) setState(() => _kind = value); },
         ),
-        TextField(controller: _number, obscureText: true, enableSuggestions: false,
+        TextField(controller: _number, obscureText: true, enableInteractiveSelection: false, enableSuggestions: false,
           autocorrect: false, enabled: !_busy, maxLength: 40,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: _registered ? 'Nuevo número' : 'Número del documento')),

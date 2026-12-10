@@ -14,6 +14,7 @@ BEGIN
  RETURN jsonb_build_object('sponsors',sponsors,'stadiums',stadiums);
 END $$;
 DROP FUNCTION swl_private.pf_challenge_archive_require();
+DROP INDEX swl_private.pf_backoffice_archive_audit_target;
 DROP TABLE swl_private.pf_challenge_archive;
 DROP TABLE swl_private.pf_challenge_archive_operator;
 -- La bitácora PF-19 conserva todas las decisiones.

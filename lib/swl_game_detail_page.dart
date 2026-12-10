@@ -717,6 +717,8 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
             ),
           ),
         table(reports.first.title, reports.first.labels, reports.first.rows),
+        if (stats.fieldingCoverageMessage(game, team) case final String message)
+          SliverToBoxAdapter(child: Text(message)),
         if (stats.incompletePitching.contains(team))
           const SliverToBoxAdapter(
             child: Text('Conteo parcial · hay jugadas sin pitcher acreditado.'),

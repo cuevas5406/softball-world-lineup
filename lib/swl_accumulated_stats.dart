@@ -124,6 +124,9 @@ class SwlAccumulatedStats {
     const SwlFieldingLine(), (total, line) => total + line,
   );
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
+  int get gamesWithUnreconciledFieldingErrors => history.where(
+    (entry) => entry.$1.box.fieldingCoverageMessage(entry.$1.game, entry.$2) != null,
+  ).length;
   int fieldingGamesWithCredits = 0;
   String get fieldingCreditLabel => [
     'PO ${SwlFieldingLine.minimumLabel(fielding.putouts)}',

@@ -33,6 +33,24 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('Conciliación defensiva distingue cobertura parcial, contradicción y dato ausente', () {
+    final game = <String, dynamic>{
+      'home_team_id': 'home', 'away_team_id': 'away', 'status': 'OFFICIAL',
+      'home_errors': 2,
+    };
+    final box = SwlGameBoxData(game, [
+      {'version': 1, 'event_type': 'ERROR', 'batting_team_id': 'away',
+        'event_data': {'fielding_credits': [
+          {'player_id': 'sf', 'position': 'SF', 'putouts': 0, 'assist': false, 'errors': 1},
+        ]}},
+    ], []);
+    expect(box.fieldingCoverageMessage(game, 'home'), 'Errores atribuidos: 1 de 2 oficiales.');
+    expect(box.fieldingCoverageMessage({...game, 'home_errors': 0}, 'home'),
+      'Los errores individuales registrados exceden el total oficial.');
+    expect(box.fieldingCoverageMessage({...game, 'home_errors': 1}, 'home'), isNull);
+    expect(box.fieldingCoverageMessage(game, 'away'), 'Errores del equipo sin total oficial verificable.');
+  });
+
   test('Un resultado oficial sin hits ni historial conserva el marcador sin inventar turnos', () {
     final game = <String, dynamic>{
       'home_team_id': 'home', 'away_team_id': 'away', 'status': 'OFFICIAL',

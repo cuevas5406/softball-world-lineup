@@ -102,6 +102,19 @@ class SwlGameBoxData {
   final Set<String> incompleteRuns = {};
   final Set<String> incompleteRbi = {};
 
+  String? fieldingCoverageMessage(SwlRow game, String team) {
+    if (game['status'] != 'OFFICIAL') return null;
+    final side = team == game['home_team_id'] ? 'home' : 'away';
+    final official = game['${side}_errors'];
+    if (official is! int || official < 0) {
+      return 'Errores del equipo sin total oficial verificable.';
+    }
+    final credited = fielding[team]?.values.fold<int>(0, (sum, line) => sum + line.errors) ?? 0;
+    if (credited > official) return 'Los errores individuales registrados exceden el total oficial.';
+    if (credited < official) return 'Errores atribuidos: $credited de $official oficiales.';
+    return null;
+  }
+
   static const battingLabels = [
     'PA',
     'VB',

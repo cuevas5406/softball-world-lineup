@@ -103,6 +103,10 @@ with connect() as db:
     denied(lambda: db.execute('SELECT * FROM swl_private.pf_challenge_archive'), '42501')
     as_user(db, approver)
     assert act(db, challenge, 2, 'restore')['state'] == 'RESTORED'
+    history = db.execute('SELECT swl_pf_backoffice_archive_read(%s)', (challenge,)).fetchone()[0]['history']
+    assert [entry['action'] for entry in history] == [
+        'challenge_archive_restore', 'challenge_archive_approve', 'challenge_archive_request']
+    assert all(set(entry) == {'action','at'} for entry in history)
     as_user(db, other)
     assert not db.execute('SELECT swl_pf_archived_agenda_ids(%s,%s)', (home,[challenge])).fetchall()
 

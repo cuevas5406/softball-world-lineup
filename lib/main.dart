@@ -3606,8 +3606,14 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
   Future<void> _exportOfficialRoster(String teamId) async {
     final client = Supabase.instance.client;
     final account = client.auth.currentUser?.id;
+    String? activeSession() => switch (client.auth.currentSession?.accessToken) {
+      final String token => swlPushSessionClaim(token),
+      _ => null,
+    };
+    final session = activeSession();
     bool sameTeam() => mounted && _selectedTeamId == teamId &&
-        account != null && client.auth.currentUser?.id == account;
+        account != null && session != null && client.auth.currentUser?.id == account &&
+        activeSession() == session;
     Future<bool> canShare() async => sameTeam() &&
         await client.rpc('swl_can_manage_roster', params: {'p_team_id': teamId}) == true &&
         sameTeam();

@@ -82,6 +82,17 @@ if(client) {
     const states={AVAILABLE:'Disponible',REQUESTED:'Pendiente de segunda aprobación',
       ARCHIVED:'Retirado de Agenda',RESTORED:'Restaurado'};
     detail.textContent=[row.status,states[row.state],row.scheduled_at].join(' · ');
+    if(Array.isArray(row.history)&&row.history.length){
+     const actions={challenge_archive_request:'Solicitud',challenge_archive_approve:'Aprobación',
+       challenge_archive_restore:'Restauración o cancelación'};
+     const audit=document.createElement('ul');audit.setAttribute('aria-label','Historial de retiro');
+     for(const entry of row.history){
+      const line=document.createElement('li');
+      line.textContent=[actions[entry.action],entry.at].join(' · ');
+      audit.append(line);
+     }
+     detail.append(audit);
+    }
     const buttons=[];
     if(['AVAILABLE','RESTORED'].includes(row.state))buttons.push(['request','Solicitar retiro']);
     if(row.can_approve)buttons.push(['approve','Aprobar retiro']);

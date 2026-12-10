@@ -22,6 +22,10 @@ ALTER TABLE swl_private.pf_challenge_archive ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON swl_private.pf_challenge_archive_operator, swl_private.pf_challenge_archive
   FROM PUBLIC, anon, authenticated, service_role;
 
+CREATE INDEX pf_backoffice_archive_audit_target
+  ON swl_private.pf_backoffice_audit (target_id, id DESC)
+  WHERE action IN ('challenge_archive_request','challenge_archive_approve','challenge_archive_restore');
+
 CREATE FUNCTION swl_private.pf_challenge_archive_require()
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
@@ -59,7 +63,17 @@ BEGIN
       'home_team_id', c.home_team_id, 'away_team_id', c.away_team_id,
       'status', c.status, 'state', coalesce(a.state, 'AVAILABLE'),
       'revision', coalesce(a.revision, 0),
-      'can_approve', a.state = 'REQUESTED' AND a.requested_by <> auth.uid())
+      'can_approve', a.state = 'REQUESTED' AND a.requested_by <> auth.uid(),
+      'history', coalesce((
+        SELECT jsonb_agg(jsonb_build_object('action', audit.action, 'at', audit.recorded_at)
+                         ORDER BY audit.id DESC)
+        FROM (
+          SELECT id, action, recorded_at FROM swl_private.pf_backoffice_audit
+          WHERE target_id=c.id AND action IN ('challenge_archive_request',
+            'challenge_archive_approve','challenge_archive_restore')
+          ORDER BY id DESC LIMIT 20
+        ) audit
+      ),'[]'::jsonb))
     FROM public.swl_v56_challenges c
     LEFT JOIN swl_private.pf_challenge_archive a ON a.challenge_id = c.id
     WHERE c.id = p_id AND c.status IN ('CANCELLED','REJECTED') AND c.game_id IS NULL
