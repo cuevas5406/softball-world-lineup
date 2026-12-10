@@ -2976,14 +2976,15 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       'HIT_WITH_OUT' || 'ERROR' => runnerOuts,
       _ => 0,
     };
-    if (outs == 0) return payload;
+    final existing = payload[swlFieldingPayloadKey] as List<Map<String, dynamic>>?;
+    final errorFielder = existing?.firstOrNull?['player_id'] as String?;
+    if (outs == 0 && (action != 'ERROR' || errorFielder == null)) return payload;
     final account = Supabase.instance.client.auth.currentUser?.id;
     final fielders = await _confirmedFielders(game);
     if (!mounted) return null;
-    final existing = payload[swlFieldingPayloadKey] as List<Map<String, dynamic>>?;
     final credits = await swlChooseFieldingCredits(context,
       fielders: fielders, outs: outs, canChargeError: false,
-      errorFielderId: existing?.firstOrNull?['player_id'] as String?);
+      errorFielderId: errorFielder);
     if (!mounted || credits == null) return null;
     final current = _currentLiveSnapshot;
     if (current?.gameId != game.gameId || current?.version != game.version ||

@@ -3,6 +3,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_fielding_capture.dart';
 
 void main() {
+  testWidgets('La asistencia por error sin out corresponde a otro defensor', (tester) async {
+    List<Map<String, dynamic>>? result;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async => result = await swlChooseFieldingCredits(
+          context, outs: 0, canChargeError: false, errorFielderId: 'first',
+          fielders: const [
+            (id: 'first', name: 'Primera', position: '1B', jersey: '3'),
+            (id: 'sf', name: 'Jardinero corto', position: 'SF', jersey: '7'),
+          ],
+        ),
+        child: const Text('Asistencia por error'),
+      ),
+    ))));
+    await tester.tap(find.text('Asistencia por error'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('diamond-first')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Registrar créditos')).onPressed, isNull);
+    await tester.tap(find.byTooltip('Deshacer última selección'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('diamond-sf')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar créditos'));
+    await tester.pumpAndSettle();
+    expect(result, [
+      {'player_id': 'sf', 'position': 'SF', 'putouts': 0, 'assist': true, 'errors': 0},
+    ]);
+  });
+
   testWidgets('El doble play conserva dos PO y la asistencia del SF', (tester) async {
     List<Map<String, dynamic>>? result;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(

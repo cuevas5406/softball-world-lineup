@@ -71,7 +71,8 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   @override
   Widget build(BuildContext context) {
     final modes = [
-      if (widget.outs > 0) ...[_Credit.putout, _Credit.assist],
+      if (widget.outs > 0) _Credit.putout,
+      if (widget.outs > 0 || widget.errorFielderId != null) _Credit.assist,
       if (widget.canChargeError) _Credit.error,
     ];
     final mode = _mode ?? modes.firstOrNull;
@@ -108,6 +109,9 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
         width: fieldWidth,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Elige el crédito y toca al defensor en el terreno.'),
+          if (widget.outs == 0 && widget.errorFielderId != null)
+            const Text('Acredita una asistencia solo si la acción habría producido un out '
+              'sin el error de un compañero.'),
           if (modes.length > 1)
             Wrap(spacing: 6, children: [
               for (final option in modes)
