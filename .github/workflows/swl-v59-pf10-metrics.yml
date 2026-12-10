@@ -44,6 +44,7 @@ jobs:
                   url = uri('https://maven-central.storage-download.googleapis.com/maven2')
                   content { includeGroupByRegex('org[.]jetbrains[.]kotlin.*') }
               }
+              settings.pluginManagement.repositories.gradlePluginPortal()
           }
           GRADLE
           cd android
