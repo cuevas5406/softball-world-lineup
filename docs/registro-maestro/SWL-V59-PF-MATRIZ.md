@@ -2,11 +2,15 @@
 
 Las marcas de las columnas son independientes. «Sí» indica programación terminada para el alcance descrito en la fila. «Parcial» indica programación o evidencia incompleta. La prueba física se refiere al corte posterior al piloto.
 
-Integración Defensa en LAB `wgeziptdoabyicufnrfk`. La propuesta 67 quedó confirmada desde otra sesión. La huella conjunta de 51 tablas y las secuencias cotejadas permaneció igual, incluidos SWL-192233, SWL-044847 y SWL-723115. El intento de 76 no dejó cambios en la RPC. Las propuestas 79 y 80 no se ejecutaron.
+Integración Defensa en LAB `wgeziptdoabyicufnrfk`. La propuesta 67 quedó confirmada desde otra sesión. La huella conjunta de 51 tablas y las secuencias cotejadas permaneció igual, incluidos SWL-192233, SWL-044847 y SWL-723115. El intento de 76 no dejó cambios en la RPC. El intento inicial se detuvo antes de 79 y 80.
 
 La reanudación de 76 → 79 → 80 se ensayó en PostgreSQL 17.11 aislado con el motor 54 archivado y 67 como punto de partida. El error de 76 estaba en el ensamblado del control externo. La sustitución JavaScript interpretó la secuencia `$'` de un literal SQL como patrón de reemplazo. El ensamblado corregido usa una función de reemplazo, `sql.replace(/COMMIT;\s*$/, () => control + '\nCOMMIT;\n')`, para conservar literalmente el control SQL. Se verificaron los tres SHA-256 de instalación del dossier sin alterar archivos.
 
 Por cada propuesta se comprobó que una discrepancia de datos forzada aborta la transacción y restaura el estado previo. En el recorrido válido, cada COMMIT fue visible desde otra conexión y mantuvo la huella de las tablas y secuencias del entorno, titularidad y ACL de funciones, RLS y aislamiento de créditos. Se cotejaron el límite y la posición SF (76), la asistencia en error sin out (79) y las tres rutas de captura y proyección de cobertura (80). La línea base real de LAB y las huellas de SWL-192233, SWL-044847 y SWL-723115 se cotejarán al reanudar. [Solicitud y huellas oficiales](SWL-V59-SOLICITUDES-SQL.md).
+
+El 10 de diciembre de 2026 se completó la reanudación en LAB con los SHA-256 autorizados. COMMIT verificado desde una sesión independiente para 76 (22:29:45 UTC), 79 (22:29:46 UTC) y 80 (22:29:47 UTC). Antes y después de cada COMMIT coincidieron la huella de 51 tablas y secuencias cotejadas y las huellas individuales de SWL-192233, SWL-044847 y SWL-723115. Se mantuvieron RLS, ACL, titulares de funciones y el trigger instalado de 67.
+
+La prueba de solo lectura en LAB ejecutó la RPC de proyección con rol authenticated y la identidad de mánager de cada uno de los tres partidos. Conciliaron 15 versiones proyectadas y 17 créditos históricos sin certificación. Sin identidad se obtuvo una respuesta vacía y anon carece de permiso para invocar la RPC. Los ensayos integrados de escritura en PostgreSQL 17.11 desechable confirmaron SF, Deshacer, asistencia con error sin out, ponche, proyección de cobertura y reversión. Pendiente el recorrido físico de anotación y estadísticas desde Android sobre LAB.
 
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
@@ -22,9 +26,9 @@ Por cada propuesta se comprobó que una discrepancia de datos forzada aborta la 
 | 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | 77 y despliegue del mismo worker | Sí | Medir latencia en LAB y sonido en Android. |
 | 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | Roster y alta | Sí | Validar con Fanático independiente. |
 | 12 | Publicidad fija | Sí | Fanático, Pelotero y Mánager en CI | — | Sí | Verificar banner, consentimiento y contacto. |
-| 13 | Diamante, créditos y reversión | Sí, para el alcance ensayado | Individuales, SF, ponche, doble play, error con asistencia, Deshacer y cobertura privada | 76, 79 y 80 | Sí | 67 confirmada. Control previo al COMMIT corregido y ensayado en PostgreSQL 17.11 aislado. Pendientes autorización de reanudación y validación integrada en LAB. |
+| 13 | Diamante, créditos y reversión | Sí, para el alcance ensayado | Individuales, SF, ponche, doble play, error con asistencia, Deshacer y cobertura privada | — | Sí | 67, 76, 79 y 80 en LAB. Validada la proyección; pendiente recorrido de anotación y Deshacer desde Android. |
 | 14 | Box Score y exportaciones | Sí, para datos acreditados | Orden de lanzadores, exportación y conciliación de errores | — | Sí | Reexportar partido del piloto y comparar con el historial. |
-| 15 | Acumulados y tasas | Sí, candidata 80 | Partido de seis entradas y regresión de históricos y capturas parciales | 80 después de 76 y 79 | Sí | 67 confirmada. Pendientes autorización de reanudación, instalación de 76 → 79 → 80 y validación en LAB. |
+| 15 | Acumulados y tasas | Sí, candidata 80 | Partido de seis entradas y regresión de históricos y capturas parciales | — | Sí | 80 instalada. Cobertura validada en ensayo aislado y preservación histórica verificada en LAB; pendiente recorrido Android con nuevas jugadas. |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | 73 | Sí | Cotejo e instalación autorizada. |
