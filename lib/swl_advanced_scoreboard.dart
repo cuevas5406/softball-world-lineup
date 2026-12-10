@@ -2999,6 +2999,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     return {
       ...payload,
       if (combined.isNotEmpty) swlFieldingPayloadKey: combined.values.toList(),
+      if (combined.isNotEmpty &&
+          credits.fold<int>(0, (total, row) => total + (row['putouts'] as int)) == outs &&
+          (action != 'ERROR' || errorFielder != null))
+        'swl_fielding_reviewed': true,
     };
   }
 

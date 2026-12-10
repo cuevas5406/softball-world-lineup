@@ -125,16 +125,20 @@ class SwlAccumulatedStats {
   );
   /// Rates require independently verified coverage for every included team/game.
   /// Matching outs alone does not prove that all assists were captured.
-  double? fieldingPercentage(Set<(String, String)> verifiedCoverage) {
+  double? fieldingPercentage() {
     if (ambiguousParticipation || history.isEmpty || history.any((entry) =>
-        !verifiedCoverage.contains((entry.$1.id, entry.$2)) ||
-        entry.$1.box.fieldingCoverageMessage(entry.$1.game, entry.$2) != null)) {
+        !entry.$1.box.hasVerifiedFieldingCoverage(entry.$1.game, entry.$2))) {
       return null;
     }
     final line = fielding;
     final completed = line.putouts + line.assists;
     final chances = completed + line.errors;
     return chances == 0 ? null : completed / chances;
+  }
+
+  String get fieldingPercentageLabel {
+    final ratio = fieldingPercentage();
+    return ratio == null ? '—' : '${(ratio * 100).toStringAsFixed(2)} %';
   }
 
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;

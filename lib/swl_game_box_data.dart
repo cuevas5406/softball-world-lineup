@@ -119,6 +119,17 @@ class SwlGameBoxData {
     };
   }
 
+  final _unreviewedDefense = <String>{};
+  final _expectedDefensiveOuts = <String, Set<int>>{};
+
+  bool hasVerifiedFieldingCoverage(SwlRow game, String team) {
+    final expected = _expectedDefensiveOuts[team];
+    final recorded = fielding[team]?.values.fold<int>(0, (sum, line) => sum + line.putouts);
+    return game['status'] == 'OFFICIAL' && !_unreviewedDefense.contains(team) &&
+        fieldingCoverageMessage(game, team) == null &&
+        expected != null && expected.length == 1 && expected.single == recorded;
+  }
+
   String? fieldingCoverageMessage(SwlRow game, String team) {
     if (game['status'] != 'OFFICIAL') return null;
     final missingOuts = unassignedDefensiveOuts[team] ?? 0;
@@ -276,6 +287,20 @@ class SwlGameBoxData {
         }
 
         final recorded = _recordedDefensiveOuts(type, d);
+        if ((recorded ?? 0) > 0 || type == 'ERROR' || credits.isNotEmpty) {
+          final raw = d['fielding_credits'];
+          if (raw is List && raw.isNotEmpty && raw.length == credits.length &&
+              raw.every((row) => row is Map &&
+                row['reviewed_credit_count'] == raw.length &&
+                row['official_team_outs'] is int)) {
+            final counts = _expectedDefensiveOuts.putIfAbsent(defense, () => {});
+            for (final row in raw.cast<Map>()) {
+              counts.add(row['official_team_outs'] as int);
+            }
+          } else {
+            _unreviewedDefense.add(defense);
+          }
+        }
         if (credits.isNotEmpty && (recorded == null || earned <= recorded)) {
           final teamFielding = fielding.putIfAbsent(defense, () => {});
           for (final entry in credits.entries) {

@@ -343,6 +343,8 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             : '${stats.teamErrors} errores oficiales del equipo')),
           ListTile(title: const Text('Créditos individuales disponibles'),
             subtitle: Text(stats.fieldingCreditLabel)),
+          ListTile(title: const Text('Porcentaje defensivo'),
+            subtitle: Text(stats.fieldingPercentageLabel)),
           ListTile(subtitle: Text('${stats.fieldingGamesWithCredits} de '
             '${stats.history.length} partidos con créditos disponibles')),
           if (widget.teamId != null && stats.gamesWithUnreconciledFielding > 0)

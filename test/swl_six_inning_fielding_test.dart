@@ -85,6 +85,16 @@ void main() {
     expect((board.inning, board.isTop, board.awayRuns, board.homeRuns), (7, true, 1, 0));
     expect(homeOuts, List.filled(6, 0));
     expect(awayOuts, List.filled(6, 0));
+    // Simulate the authorized server projection for fully reviewed plays.
+    for (final event in events) {
+      final data = event['event_data'] as Map<String, dynamic>;
+      if (data['fielding_credits'] case final List<Map<String, dynamic>> credits) {
+        data['fielding_credits'] = [
+          for (final row in credits)
+            {...row, 'reviewed_credit_count': credits.length, 'official_team_outs': 18},
+        ];
+      }
+    }
     final source = <String, dynamic>{
       'game': {'id': 'complete', 'game_pin': 'SWL-SIX', 'status': 'OFFICIAL',
         'home_team_id': 'home', 'away_team_id': 'away', 'inning': 6, 'is_top': false,
@@ -103,15 +113,26 @@ void main() {
     expect(game.box.fielding['home']![('reserve', 'C')]?.putouts, 9);
     expect((short.fielding.assists, short.fielding.doublePlays), (2, 1));
     expect(game.box.pitching['home']!.keys, containsAll(['starter', 'relief']));
-    expect(home.fieldingPercentage({('complete', 'home')}), closeTo(20 / 21, 1e-9));
-    expect(short.fieldingPercentage({('complete', 'home')}), 1);
-    expect(home.fieldingPercentage({}), isNull);
+    expect(home.fieldingPercentage(), closeTo(20 / 21, 1e-9));
+    expect(short.fieldingPercentage(), 1);
+    final historic = SwlOfficialStatsGame.fromJson({...source,
+      'events': [for (final event in events)
+        {...event, 'event_data': {
+          ...(event['event_data'] as Map<String, dynamic>),
+          if ((event['event_data'] as Map)['fielding_credits'] case final List credits)
+            'fielding_credits': [for (final row in credits)
+              {...row as Map}..remove('reviewed_credit_count')..remove('official_team_outs')],
+        }},
+      ],
+    });
+    expect(SwlAccumulatedStats([historic], teamId: 'home', filter: filter)
+      .fieldingPercentage(), isNull);
     final partial = SwlOfficialStatsGame.fromJson({...source,
       'events': [for (final row in events)
         if (row == events.last) {...row, 'event_data': {'plate_appearance_completed': true}} else row],
     });
     expect(partial.box.fieldingCoverageMessage(partial.game, 'away'), contains('sin atribución'));
     final incomplete = SwlAccumulatedStats([partial], teamId: 'away', filter: filter);
-    expect(incomplete.fieldingPercentage({('complete', 'away')}), isNull);
+    expect(incomplete.fieldingPercentage(), isNull);
   });
 }

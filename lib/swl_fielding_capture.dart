@@ -172,7 +172,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
               '${_numbers[entry.$1.position]} ${label(entry.$2)}').join(' → ')),
           if (widget.outs > 0) ...[
             Text('Outs acreditados: $_outs/${widget.outs}'),
-            const Text('Añade las asistencias observadas o confirma si no hubo.'),
+            const Text('Al registrar créditos confirmas que incluiste todas las asistencias observadas.'),
           ],
           if (conflict)
             const Text('El responsable del error requiere un PO para acreditar también una asistencia.'),
