@@ -15,6 +15,16 @@ Map<String, dynamic> play(int version, String type, Map<String, dynamic> data) =
 };
 
 void main() {
+  test('El jardinero corto conserva su crédito y DH no es una posición defensiva', () {
+    final credits = swlFieldingCredits([
+      credit('short-field', 'SF', putouts: 1),
+    ], doublePlay: false);
+    expect(credits[('short-field', 'SF')]?.putouts, 1);
+    expect(swlFieldingCredits([
+      credit('designated', 'DH', putouts: 1),
+    ], doublePlay: false), isEmpty);
+  });
+
   test('Un doble play acredita a cada defensor una vez y separa posiciones', () {
     final records = swlFieldingCredits([
       credit('shortstop', 'SS', assist: true),

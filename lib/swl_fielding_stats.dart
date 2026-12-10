@@ -35,7 +35,7 @@ Map<(String, String), SwlFieldingLine> swlFieldingCredits(
     final assist = row['assist'];
     final errors = row['errors'];
     if (id is! String || id.trim().isEmpty || !players.add(id) ||
-        position is! String || !swlDefensivePositions.take(9).contains(position) ||
+        position is! String || !swlDefensivePositions.contains(position) ||
         putouts is! int || putouts < 0 || putouts > 3 ||
         assist is! bool || errors is! int || errors < 0 ||
         (doublePlay && errors != 0)) {

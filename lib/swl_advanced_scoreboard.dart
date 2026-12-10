@@ -1,3 +1,4 @@
+import 'swl_lineup_draft.dart' show swlDefensivePositions;
 import 'swl_collapsible_section.dart';
 import 'swl_game_box_data.dart' show SwlGameBoxData;
 import 'swl_fan_source.dart';
@@ -466,7 +467,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       setState(() {
         _activeFielders = [
           for (final entry in positions.entries)
-            if (const {'P','C','1B','2B','3B','SS','LF','CF','RF'}.contains(entry.value))
+            if (swlDefensivePositions.contains(entry.value))
               (id: entry.key, position: entry.value,
                jersey: players[entry.key]?['jersey_number']?.toString() ?? '—',
                name: '${players[entry.key]?['first_name'] ?? ''} ${players[entry.key]?['last_name'] ?? ''}'.trim()),
