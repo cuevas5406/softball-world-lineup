@@ -80,4 +80,11 @@ REVOKE ALL ON FUNCTION public.swl_pf_backoffice_capabilities(),
 GRANT EXECUTE ON FUNCTION public.swl_pf_backoffice_capabilities(),
  public.swl_pf_backoffice_sponsors(uuid,integer,jsonb),public.swl_pf_backoffice_stadiums(),
  public.swl_pf_backoffice_stadium_decision(uuid,boolean) TO authenticated;
+-- Corte administrativo: solo las envolturas auditadas son accesibles al cliente.
+REVOKE EXECUTE ON FUNCTION public.swl_v59_manage_sponsor(uuid,integer,jsonb),
+ public.swl_pf_stadium_review_queue(),
+ public.swl_pf_stadium_review_decision(uuid,boolean)
+ FROM PUBLIC,anon,authenticated,service_role;
+-- Pendiente: adaptar clientes Flutter, restringir excepción fotográfica privada,
+-- completar reversión y ensayo antes de autorizar esta candidata.
 COMMIT;
