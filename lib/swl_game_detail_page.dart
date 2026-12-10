@@ -551,39 +551,10 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
     final substitutions = _substitutions(team);
     final batters = swlBoxBattingOrder(lineup['lineup'], substitutions, bats.keys);
     final changes = _changes.where((row) => row['team_id'] == team);
-    final pitchers = {
-      for (final change in changes)
-        ...[
-          change['old_pitcher_id'],
-          change['new_pitcher_id'],
-        ].whereType<String>(),
-      ...throws.keys,
-      if (lineup['pitcher_id'] case final String id) id,
-    };
-    final firstAppearance = <String, int>{...stats.runCredit.firstPitchVersion};
-    for (final change in changes) {
-      final version = swlStat(change['version']);
-      if (change['old_pitcher_id'] case final String id) {
-        firstAppearance.putIfAbsent(id, () => version - 1);
-      }
-      if (change['new_pitcher_id'] case final String id) {
-        firstAppearance.update(
-          id,
-          (old) => old < version ? old : version,
-          ifAbsent: () => version,
-        );
-      }
-    }
-    final firstChange = changes.where((row) => row['old_pitcher_id'] is String).toList()
-      ..sort((a, b) => swlStat(a['version']).compareTo(swlStat(b['version'])));
-    final starter = firstChange.firstOrNull?['old_pitcher_id'] ??
-        (changes.isEmpty ? lineup['pitcher_id'] : null);
-    final orderedPitchers = pitchers.toList()
-      ..sort(
-        (a, b) => (firstAppearance[a] ?? 0x7fffffff).compareTo(
-          firstAppearance[b] ?? 0x7fffffff,
-        ),
-      );
+    final orderedPitchers = swlBoxPitcherOrder(
+      changes, throws.keys, lineup['pitcher_id'] as String?,
+      stats.runCredit.firstPitchVersion,
+    );
     final isHome = team == game['home_team_id'];
     final runsAllowed = swlStat(game[isHome ? 'away_runs' : 'home_runs']);
     final positions = lineup['defensive_positions'];
@@ -617,11 +588,11 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         title: 'Pitcheo',
         labels: const ['Rol', ...SwlGameBoxData.pitchingLabels],
         rows: [
-          for (final id in orderedPitchers)
+          for (final pitcher in orderedPitchers)
             (
-              _name(id),
-              [starter == null ? '—' : id == starter ? 'Abridor' : 'Relevista',
-                ...stats.pitchingLine(team, pitcher: id, runsAllowed: runsAllowed)],
+              _name(pitcher.id),
+              [pitcher.role ?? '—',
+                ...stats.pitchingLine(team, pitcher: pitcher.id, runsAllowed: runsAllowed)],
             ),
           ('Total', ['—', ...stats.pitchingLine(team, runsAllowed: runsAllowed)]),
         ],

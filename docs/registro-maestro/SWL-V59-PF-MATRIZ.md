@@ -35,3 +35,5 @@ El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislad
 **Validación posterior del corte e8bb15c.** CI aprobó Flutter, Python, el portal y PF-20 en PostgreSQL 17.11. En Chromium se verificó el arranque del paquete local y el retiro de datos privados. El ensayo real de TOTP en GoTrue descartable pasó con el servidor de permisos simulado. Se repitieron los ensayos 53 y 54 del motor, incluida la evidencia de DP avanzado, cierre desde jugada y reversión.
 
 **PF-13.** Flutter permite seleccionar al jardinero corto (SF) y leer sus créditos. La propuesta 76 conserva la validación contra la alineación activa y amplía a diez defensores. El ensayo PostgreSQL 17.11 comprobó crédito SF en un DP que cambia la mitad, Deshacer, hit con out y reversión sin borrar créditos. [Propuesta y huellas](../../propuestas_lab/76_pf_defensa_sf/README.md).
+
+**PF-14.** La pantalla y sus exportaciones comparten el orden de lanzadores por versión. El rol «Relevista» se muestra cuando existe constancia de entrada y la alineación actual no se usa para deducir el abridor de un histórico con varios lanzadores. Los casos sin evidencia conservan el rol indeterminado.

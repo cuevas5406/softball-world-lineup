@@ -42,6 +42,49 @@ List<({int? order, String playerId})> swlBoxBattingOrder(
   ];
 }
 
+/// Orders appearances for the screen and exports using recorded changes.
+List<({String id, String? role})> swlBoxPitcherOrder(
+  Iterable<SwlRow> changes,
+  Iterable<String> creditedPitchers,
+  String? currentPitcher,
+  Map<String, int> firstPitchVersion,
+) {
+  final orderedChanges = changes.where((row) => row['version'] is int).toList()
+    ..sort((a, b) => (a['version'] as int).compareTo(b['version'] as int));
+  final pitchers = <String>{
+    ...creditedPitchers,
+    if (currentPitcher != null) currentPitcher,
+  };
+  final entrants = <String>{};
+  final versions = <String, int>{...firstPitchVersion};
+  for (final change in orderedChanges) {
+    final version = change['version'] as int;
+    if (change['old_pitcher_id'] case final String id) {
+      pitchers.add(id);
+      versions.putIfAbsent(id, () => version - 1);
+    }
+    if (change['new_pitcher_id'] case final String id) {
+      pitchers.add(id);
+      entrants.add(id);
+      versions.update(id, (old) => old < version ? old : version, ifAbsent: () => version);
+    }
+  }
+  final starter = orderedChanges.isEmpty
+      ? (changes.isEmpty && pitchers.length == 1 ? currentPitcher : null)
+      : orderedChanges.first['old_pitcher_id'];
+  final ids = pitchers.toList()
+    ..sort((a, b) {
+      if (a == starter && b != starter) return -1;
+      if (b == starter && a != starter) return 1;
+      final byVersion = (versions[a] ?? 0x7fffffff).compareTo(versions[b] ?? 0x7fffffff);
+      return byVersion != 0 ? byVersion : a.compareTo(b);
+    });
+  return [
+    for (final id in ids)
+      (id: id, role: id == starter ? 'Abridor' : entrants.contains(id) ? 'Relevista' : null),
+  ];
+}
+
 class SwlGameBoxData {
   late final SwlPitchRunCredit runCredit;
   final Map<String, Map<String, List<int>>> batting = {};

@@ -33,6 +33,21 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('El Box Score distingue cambios confirmados de roles históricos desconocidos', () {
+    final order = swlBoxPitcherOrder([
+      {'version': 8, 'old_pitcher_id': 'relief', 'new_pitcher_id': 'closer'},
+      {'version': 4, 'old_pitcher_id': 'starter', 'new_pitcher_id': 'relief'},
+    ], ['historic'], 'closer', {'historic': 9});
+    expect(order, [
+      (id: 'starter', role: 'Abridor'),
+      (id: 'relief', role: 'Relevista'),
+      (id: 'closer', role: 'Relevista'),
+      (id: 'historic', role: null),
+    ]);
+    expect(swlBoxPitcherOrder([], ['historic'], 'current', {'historic': 1})
+        .map((row) => row.role), everyElement(isNull));
+  });
+
   test('Box Score conserva totales oficiales y distingue la atribución parcial', () {
     final match = game(awayRuns: 3)..['away_hits'] = 4;
     final events = [play(1, 'HIT', {'batter_id': 'p', 'batter_base': 1})];
