@@ -26,14 +26,14 @@ class _SwlSponsorBackofficeState extends State<SwlSponsorBackoffice> {
 
   Future<void> _load() async {
     if (_loading) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _error = null; _campaigns = null; });
     try {
-      final rows = await _client.rpc('swl_v59_manage_sponsor')
+      final rows = await _client.rpc('swl_pf_backoffice_sponsors')
           .timeout(const Duration(seconds: 12));
       if (mounted) setState(() => _campaigns = List<Map<String, dynamic>>.from(rows as List));
     } on PostgrestException catch (error) {
       if (mounted) setState(() => _error = switch (error.code) {
-        '42501' => 'Esta cuenta no tiene acceso al Backoffice.',
+        '42501' => 'Acceso administrativo no confirmado. Verifica MFA en el Backoffice web.',
         'PGRST202' || '42883' => 'La administración de campañas aún no está habilitada en LAB.',
         _ => 'No se pudieron consultar las campañas.',
       });
@@ -167,7 +167,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
     }
     setState(() { _saving = true; _error = null; });
     try {
-      await Supabase.instance.client.rpc('swl_v59_manage_sponsor', params: {
+      await Supabase.instance.client.rpc('swl_pf_backoffice_sponsors', params: {
         if (widget.campaign != null) 'p_id': widget.campaign!['id'],
         if (widget.campaign != null) 'p_revision': widget.campaign!['revision'],
         'p_data': data,

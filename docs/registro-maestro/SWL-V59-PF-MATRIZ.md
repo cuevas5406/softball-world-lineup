@@ -27,3 +27,5 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.
+
+**PF-19 — avance de programación:** candidata 75 restringe RPC heredadas, conserva ACL, prepara reversión y separa fotografías privadas de lectura deportiva. Flutter usa RPC administrativas protegidas sin fallback a las antiguas. Ensayo integral, flujo MFA móvil y validación de sesión pendientes; no autorizable ni instalado.

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'swl_stadium_directory.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
 class SwlStadiumReview extends StatefulWidget {
   const SwlStadiumReview({super.key});
@@ -15,8 +16,17 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
   late Future<List<dynamic>> _queue = _load();
   bool _busy = false;
 
-  Future<List<dynamic>> _load() async => (await _client.rpc('swl_pf_stadium_review_queue')
+  Future<List<dynamic>> _load() async => (await _client.rpc('swl_pf_backoffice_stadiums')
     .timeout(const Duration(seconds: 12))) as List<dynamic>;
+
+  Future<Uint8List?> _privatePicture(String stadium) async {
+    final result = await _client.rpc('swl_pf_backoffice_stadium_picture',
+      params: {'p_stadium': stadium}).timeout(const Duration(seconds: 5));
+    if (result is! String || result.length > 336000) return null;
+    final bytes = base64Decode(result);
+    return bytes.length >= 33 && bytes.length <= 245760 &&
+      bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71 ? bytes : null;
+  }
 
   Future<void> _review(Map row) async {
     if (_busy) return;
@@ -24,7 +34,7 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
     setState(() => _busy = true);
     try {
       final picture = row['has_photo'] == true
-        ? await swlReadStadiumPicture(_client, stadium: row['id'] as String) : null;
+        ? await _privatePicture(row['id'] as String) : null;
       if (!mounted || account == null || _client.auth.currentUser?.id != account) return;
       final decision = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
         title: Text('${row['name']}'),
@@ -43,7 +53,7 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
         ],
       ));
       if (!mounted || decision == null || _client.auth.currentUser?.id != account) return;
-      await _client.rpc('swl_pf_stadium_review_decision',
+      await _client.rpc('swl_pf_backoffice_stadium_decision',
         params: {'p_stadium': row['id'], 'p_approved': decision}).timeout(const Duration(seconds: 12));
       if (mounted) setState(() => _queue = _load());
     } catch (_) {
@@ -61,7 +71,7 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
         icon: const Icon(Icons.refresh), tooltip: 'Actualizar'),
     ]),
     body: FutureBuilder<List<dynamic>>(future: _queue, builder: (context, snapshot) {
-      if (snapshot.hasError) return const Center(child: Text('Revisión no disponible para esta cuenta.'));
+      if (snapshot.hasError) return const Center(child: Text('Revisión no disponible. Verifica los permisos y MFA en el Backoffice web.'));
       final rows = snapshot.data;
       if (rows == null) return const SizedBox.shrink();
       if (rows.isEmpty) return const Center(child: Text('No hay estadios para revisar.'));
