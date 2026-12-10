@@ -123,6 +123,20 @@ class SwlAccumulatedStats {
   SwlFieldingLine get fielding => fieldingByPosition.values.fold(
     const SwlFieldingLine(), (total, line) => total + line,
   );
+  /// Rates require independently verified coverage for every included team/game.
+  /// Matching outs alone does not prove that all assists were captured.
+  double? fieldingPercentage(Set<(String, String)> verifiedCoverage) {
+    if (ambiguousParticipation || history.isEmpty || history.any((entry) =>
+        !verifiedCoverage.contains((entry.$1.id, entry.$2)) ||
+        entry.$1.box.fieldingCoverageMessage(entry.$1.game, entry.$2) != null)) {
+      return null;
+    }
+    final line = fielding;
+    final completed = line.putouts + line.assists;
+    final chances = completed + line.errors;
+    return chances == 0 ? null : completed / chances;
+  }
+
   int wins = 0, losses = 0, ties = 0, fieldingAppearances = 0;
   int get gamesWithUnreconciledFielding => history.where(
     (entry) => entry.$1.box.fieldingCoverageMessage(entry.$1.game, entry.$2) != null,
