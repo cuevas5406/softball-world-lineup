@@ -207,7 +207,8 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
             Navigator.pop(context, credits);
           },
           child: Text(needsPartialConfirmation ? 'Continuar con créditos parciales'
-              : credits.isEmpty ? 'Solo jugada' : 'Registrar créditos'),
+              : credits.isNotEmpty ? 'Registrar créditos'
+              : widget.errorFielderId != null ? 'Registrar solo el error' : 'Solo jugada'),
         ),
       ],
     );

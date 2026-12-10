@@ -5,12 +5,19 @@ on:
     paths:
       - '.github/workflows/swl-v59-private-pg17.yml'
       - 'propuestas_lab/54_v59_privada/**'
+      - 'propuestas_lab/67_pf_ponche/**'
+      - 'propuestas_lab/76_pf_defensa_sf/**'
+      - 'propuestas_lab/79_pf_asistencia_error/**'
 permissions:
   contents: read
 jobs:
   isolated:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [motor, 67-76-79]
     services:
       postgres:
         image: postgres:17.11
@@ -30,6 +37,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidencia
+          if [[ '${{ matrix.suite }}' == '67-76-79' ]]; then
+            python3 propuestas_lab/79_pf_asistencia_error/ensayo_integrado.py > evidencia/ensayo.sql
+            docker exec -i "$FIXTURE_CONTAINER" psql -AtX -v ON_ERROR_STOP=1 -U postgres -d swl_v59_isolated               < evidencia/ensayo.sql 2>&1 | tee evidencia/resultado.txt
+            grep -Fxq 'SWL_PF13_67_76_79_VERIFIED' evidencia/resultado.txt
+            exit
+          fi
           python3 propuestas_lab/54_v59_privada/armar_ensayo.py > evidencia/ensayo.sql
           sha256sum evidencia/ensayo.sql propuestas_lab/54_v59_privada/SWL-V59-*.sql > evidencia/sha256.txt
           psql_local() {
@@ -52,5 +65,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SWL-V59-PG17-evidencia
+          name: SWL-V59-PG17-evidencia-${{ matrix.suite }}
           path: evidencia/

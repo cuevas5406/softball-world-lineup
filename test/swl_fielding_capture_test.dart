@@ -19,6 +19,7 @@ void main() {
     ))));
     await tester.tap(find.text('Asistencia por error'));
     await tester.pumpAndSettle();
+    expect(find.text('Registrar solo el error'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Registrar créditos')).onPressed, isNull);
