@@ -99,8 +99,8 @@ void main() {
     expect(game.box.innings['away'], [1, 0, 0, 0, 0, 0]);
     expect(game.box.fieldingCoverageMessage(game.game, 'home'), isNull);
     expect((home.fielding.putouts, home.fielding.assists, home.fielding.errors), (18, 2, 1));
-    expect(game.box.fielding['away']![('away-receiver', 'C')].putouts, 18);
-    expect(game.box.fielding['home']![('reserve', 'C')].putouts, 9);
+    expect(game.box.fielding['away']![('away-receiver', 'C')]?.putouts, 18);
+    expect(game.box.fielding['home']![('reserve', 'C')]?.putouts, 9);
     expect((short.fielding.assists, short.fielding.doublePlays), (2, 1));
     expect(game.box.pitching['home']!.keys, containsAll(['starter', 'relief']));
     expect(home.fieldingPercentage({('complete', 'home')}), closeTo(20 / 21, 1e-9));
