@@ -82,3 +82,26 @@ const stalled = {rpc: () => ({
 assert.equal(await revalidateCapabilities(stalled, previous, 5), false);
 assert.equal(timedOutSignal.aborted, true);
 completeOldPermission({data: previous});
+
+const archiveId = '10000000-0000-4000-8000-000000000001';
+let archiveEnabled = true;
+let archiveArgs = null;
+session = true;
+aal = 'aal2';
+client.rpc = async (name, args) => {
+  if (name === 'swl_pf_backoffice_capabilities') return {data: {archive: archiveEnabled}};
+  if (name === 'swl_pf_backoffice_archive_read') return {data: {id: args.p_id, state: 'REQUESTED'}};
+  archiveArgs = args;
+  return {data: {state: 'ARCHIVED'}};
+};
+assert.equal((await a.archiveChallenge(archiveId)).state, 'REQUESTED');
+assert.equal((await a.archiveChallenge(archiveId, {
+  action: 'approve', revision: 1, confirmation: archiveId,
+})).state, 'ARCHIVED');
+assert.deepEqual(archiveArgs, {
+  p_id: archiveId, p_revision: 1, p_action: 'approve', p_confirm: archiveId,
+});
+archiveEnabled = false;
+await assert.rejects(() => a.archiveChallenge(archiveId), /Sin permiso/);
+assert.equal(await revalidateCapabilities(capabilitiesClient({data: {archive: false}}),
+  {archive: true}), false);

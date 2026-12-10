@@ -12,7 +12,7 @@ export async function revalidateCapabilities(client, previous, timeoutMs = 5000)
       .abortSignal(controller.signal);
     const result = await Promise.race([request, expired]);
     return Boolean(result && !result.error &&
-      ['sponsors', 'stadiums'].every(scope => !previous[scope] || result.data?.[scope] === true));
+      ['sponsors', 'stadiums', 'archive'].every(scope => !previous[scope] || result.data?.[scope] === true));
   } catch {
     return false;
   } finally {
@@ -40,7 +40,8 @@ export function createAccess(client) {
     }
     const result=await client.rpc('swl_pf_backoffice_capabilities');
     if(result.error || epoch!==generation) throw Error('Permisos no confirmados');
-    capabilities={sponsors:result.data?.sponsors===true,stadiums:result.data?.stadiums===true};
+    capabilities={sponsors:result.data?.sponsors===true,stadiums:result.data?.stadiums===true,
+      archive:result.data?.archive===true};
     return {stage:Object.values(capabilities).some(Boolean)?'ready':'denied',capabilities:{...capabilities}};
   }
   async function login(email,password) {
@@ -92,8 +93,21 @@ export function createAccess(client) {
     const result=await client.rpc('swl_pf_backoffice_stadium_decision',{p_stadium:id,p_approved:approved});
     if(result.error||epoch!==generation) throw Error('Revisión no confirmada');
   }
+  async function archiveChallenge(id, decision = null) {
+    const state = await inspect();
+    const epoch = generation;
+    if (state.stage !== 'ready' || !state.capabilities.archive) throw Error('Sin permiso');
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw Error('Identificador inválido');
+    const result = decision === null
+      ? await client.rpc('swl_pf_backoffice_archive_read', {p_id: id})
+      : await client.rpc('swl_pf_backoffice_archive_act', {
+        p_id: id, p_revision: decision.revision, p_action: decision.action, p_confirm: decision.confirmation,
+      });
+    if (result.error || epoch !== generation) throw Error('Operación no confirmada');
+    return result.data;
+  }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,verify,read,saveCampaign,stadiumPicture,decideStadium,logout,clear};
+  return {inspect,login,verify,read,saveCampaign,stadiumPicture,decideStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

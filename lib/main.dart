@@ -2284,7 +2284,19 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             .or('home_team_id.eq.$team,away_team_id.eq.$team')
             .order('scheduled_at', nullsFirst: false).order('id')
             .range(offset, offset + pageSize - 1).timeout(const Duration(seconds: 12));
-        rows.addAll(page);
+        var archived = const <String>{};
+        if (page.isNotEmpty) {
+          try {
+            final hidden = await _client.rpc('swl_pf_archived_agenda_ids', params: {
+              'p_team': team,
+              'p_ids': [for (final row in page) row['id']],
+            }).timeout(const Duration(seconds: 5));
+            if (hidden is List) archived = hidden.whereType<String>().toSet();
+          } on PostgrestException catch (error) {
+            if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+          }
+        }
+        rows.addAll(page.where((row) => !archived.contains(row['id'])));
         if (page.length < pageSize) break;
       }
       final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()}.toList();

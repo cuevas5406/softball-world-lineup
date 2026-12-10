@@ -4,6 +4,7 @@ on:
     branches: [pruebas-de-V5.9]
     paths:
       - 'propuestas_lab/74_pf_cancelacion_confirmada/**'
+      - 'propuestas_lab/78_pf_retiro_administrativo/**'
       - '.github/workflows/swl-v59-pf20.yml'
 permissions:
   contents: read
@@ -11,6 +12,10 @@ jobs:
   isolated:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        proposal: [74_pf_cancelacion_confirmada, 78_pf_retiro_administrativo]
     steps:
       - uses: actions/checkout@v4
       - name: Ensayo PostgreSQL 17.11 sin LAB
@@ -24,4 +29,4 @@ jobs:
           done
           python3 -m venv "$RUNNER_TEMP/pf20"
           "$RUNNER_TEMP/pf20/bin/pip" install 'psycopg[binary]==3.2.13'
-          "$RUNNER_TEMP/pf20/bin/python" propuestas_lab/74_pf_cancelacion_confirmada/ensayo.py 5432
+          "$RUNNER_TEMP/pf20/bin/python" propuestas_lab/${{ matrix.proposal }}/ensayo.py 5432

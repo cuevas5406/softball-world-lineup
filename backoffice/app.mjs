@@ -5,8 +5,8 @@ const client=globalThis.swlBackofficeClient;
 if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null;
  const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Se requiere un factor TOTP inscrito por el administrador.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
- function hide(){activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','logout','modules','sponsors','stadiums','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
- function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('mfa').hidden=state.stage!=='mfa';el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ function hide(){activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','logout','modules','sponsors','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
+ function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('mfa').hidden=state.stage!=='mfa';el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
  el('mfa').onsubmit=e=>{e.preventDefault();const code=new FormData(e.target).get('code');e.target.reset();void run(async()=>{
@@ -60,6 +60,50 @@ if(client) {
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}
  }
  for(const scope of ['sponsors','stadiums'])el(scope).onclick=()=>void load(scope);
+ el('archive').onclick=()=>{
+  ++version;
+  editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;
+  const item=document.createElement('li');
+  const form=document.createElement('form');
+  const label=document.createElement('label');label.textContent='Identificador del encuentro ';
+  const identifier=document.createElement('input');identifier.required=true;identifier.maxLength=36;
+  const search=document.createElement('button');search.textContent='Consultar';
+  const detail=document.createElement('div');
+  label.append(identifier);form.append(label,search);item.append(form,detail);el('results').replaceChildren(item);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   const request=++version;
+   const id=identifier.value.trim().toLowerCase();
+   detail.replaceChildren();
+   try{
+    const row=await access.archiveChallenge(id);
+    if(request!==version||!item.isConnected)return;
+    if(!row){detail.textContent='Encuentro no disponible para retiro.';return;}
+    const states={AVAILABLE:'Disponible',REQUESTED:'Pendiente de segunda aprobación',
+      ARCHIVED:'Retirado de Agenda',RESTORED:'Restaurado'};
+    detail.textContent=[row.status,states[row.state],row.scheduled_at].join(' · ');
+    const buttons=[];
+    if(['AVAILABLE','RESTORED'].includes(row.state))buttons.push(['request','Solicitar retiro']);
+    if(row.can_approve)buttons.push(['approve','Aprobar retiro']);
+    if(['REQUESTED','ARCHIVED'].includes(row.state))buttons.push(['restore','Restaurar o cancelar solicitud']);
+    for(const [action,text] of buttons){
+     const button=document.createElement('button');button.textContent=text;
+     button.onclick=async()=>{
+      if(request!==version||!item.isConnected)return;
+      const confirmation=globalThis.prompt('Confirma copiando el identificador '+id);
+      if(confirmation?.trim().toLowerCase()!==id)return;
+      const operation=++version;
+      detail.textContent='Confirmando operación…';
+      try{
+       await access.archiveChallenge(id,{revision:row.revision,action,confirmation:id});
+       if(operation===version&&item.isConnected)form.requestSubmit();
+      }catch{if(operation===version&&item.isConnected)detail.textContent='Operación no confirmada. Consulta otra vez.';}
+     };
+     detail.append(button);
+    }
+   }catch{if(request===version&&item.isConnected)detail.textContent='Consulta no confirmada.';}
+  };
+ };
  el('newCampaign').onclick=()=>openCampaign();
  el('cancelCampaign').onclick=()=>{editing=null;el('campaign').reset();el('campaign').hidden=true;};
  el('campaign').onsubmit=async e=>{
