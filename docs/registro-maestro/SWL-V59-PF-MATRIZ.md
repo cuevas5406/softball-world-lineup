@@ -2,6 +2,8 @@
 
 Las marcas de las columnas son independientes. «Sí» indica programación terminada para el alcance descrito en la fila. «Parcial» indica programación o evidencia incompleta. La prueba física se refiere al corte posterior al piloto.
 
+Integración Defensa en LAB `wgeziptdoabyicufnrfk`. La propuesta 67 quedó confirmada desde otra sesión. La huella conjunta de 51 tablas y las secuencias cotejadas permaneció igual, incluidos SWL-192233, SWL-044847 y SWL-723115. El intento de 76 no dejó cambios en la RPC. Las propuestas 79 y 80 no se ejecutaron.
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
@@ -16,9 +18,9 @@ Las marcas de las columnas son independientes. «Sí» indica programación term
 | 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | 77 y despliegue del mismo worker | Sí | Medir latencia en LAB y sonido en Android. |
 | 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | Roster y alta | Sí | Validar con Fanático independiente. |
 | 12 | Publicidad fija | Sí | Fanático, Pelotero y Mánager en CI | — | Sí | Verificar banner, consentimiento y contacto. |
-| 13 | Diamante, créditos y reversión | Sí, para el alcance ensayado | Individuales, SF, ponche, doble play, error con asistencia, Deshacer y cobertura privada | 67, 76, 79 y 80 | Sí | Autorizar las dependencias y cotejar jugadas en Android. |
+| 13 | Diamante, créditos y reversión | Sí, para el alcance ensayado | Individuales, SF, ponche, doble play, error con asistencia, Deshacer y cobertura privada | 76, 79 y 80 | Sí | 67 confirmada. Cadena detenida en 76 por error de sintaxis en el control previo al COMMIT. Confirmada la preservación y la definición anterior de la RPC. Falta validación integrada en LAB. |
 | 14 | Box Score y exportaciones | Sí, para datos acreditados | Orden de lanzadores, exportación y conciliación de errores | — | Sí | Reexportar partido del piloto y comparar con el historial. |
-| 15 | Acumulados y tasas | Sí, candidata 80 | Partido de seis entradas y regresión de históricos y capturas parciales | 80 después de 67, 76 y 79 | Sí | Autorizar instalación y validar porcentajes con datos reales de LAB. |
+| 15 | Acumulados y tasas | Sí, candidata 80 | Partido de seis entradas y regresión de históricos y capturas parciales | 80 después de 76 y 79 | Sí | 67 confirmada. Completar la cadena autorizada y validar porcentajes con datos de LAB. |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | 73 | Sí | Cotejo e instalación autorizada. |
