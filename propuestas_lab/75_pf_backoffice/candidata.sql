@@ -80,6 +80,23 @@ REVOKE ALL ON FUNCTION public.swl_pf_backoffice_capabilities(),
 GRANT EXECUTE ON FUNCTION public.swl_pf_backoffice_capabilities(),
  public.swl_pf_backoffice_sponsors(uuid,integer,jsonb),public.swl_pf_backoffice_stadiums(),
  public.swl_pf_backoffice_stadium_decision(uuid,boolean) TO authenticated;
+-- Guardar los permisos efectivos de las rutas heredadas antes del corte.
+CREATE TABLE swl_private.pf_backoffice_legacy_acl (
+ signature text NOT NULL, role_name text NOT NULL, grantable boolean NOT NULL,
+ PRIMARY KEY(signature,role_name)
+);
+ALTER TABLE swl_private.pf_backoffice_legacy_acl ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON swl_private.pf_backoffice_legacy_acl FROM PUBLIC,anon,authenticated,service_role;
+INSERT INTO swl_private.pf_backoffice_legacy_acl
+SELECT f.signature, CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
+ bool_or(a.is_grantable)
+FROM (VALUES ('public.swl_v59_manage_sponsor(uuid,integer,jsonb)'),
+ ('public.swl_pf_stadium_review_queue()'),
+ ('public.swl_pf_stadium_review_decision(uuid,boolean)')) f(signature)
+JOIN pg_proc p ON p.oid=to_regprocedure(f.signature)
+CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+WHERE a.privilege_type='EXECUTE' AND (a.grantee=0 OR pg_get_userbyid(a.grantee) IN ('anon','authenticated','service_role'))
+GROUP BY 1,2;
 -- Corte administrativo: solo las envolturas auditadas son accesibles al cliente.
 REVOKE EXECUTE ON FUNCTION public.swl_v59_manage_sponsor(uuid,integer,jsonb),
  public.swl_pf_stadium_review_queue(),
