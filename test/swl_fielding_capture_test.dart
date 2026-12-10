@@ -3,6 +3,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_fielding_capture.dart';
 
 void main() {
+  testWidgets('El doble play conserva dos PO y la asistencia del SF', (tester) async {
+    List<Map<String, dynamic>>? result;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async => result = await swlChooseFieldingCredits(
+          context,
+          fielders: const [
+            (id: 'sf', name: 'Jardinero corto', position: 'SF', jersey: '7'),
+            (id: 'first', name: 'Primera', position: '1B', jersey: '3'),
+            (id: 'second', name: 'Segunda', position: '2B', jersey: '4'),
+          ],
+          outs: 2,
+          canChargeError: false,
+        ),
+        child: const Text('Doble play'),
+      ),
+    ))));
+    await tester.tap(find.text('Doble play'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('diamond-second')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar con créditos parciales'));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    await tester.tap(find.text('Completar créditos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('diamond-first')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Asistencia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('diamond-sf')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar créditos'));
+    await tester.pumpAndSettle();
+    expect(result, [
+      {'player_id': 'sf', 'position': 'SF', 'putouts': 0, 'assist': true, 'errors': 0},
+      {'player_id': 'first', 'position': '1B', 'putouts': 1, 'assist': false, 'errors': 0},
+      {'player_id': 'second', 'position': '2B', 'putouts': 1, 'assist': false, 'errors': 0},
+    ]);
+  });
+
   testWidgets('Confirma el defensor elegido o permite anotar solo la jugada', (tester) async {
     List<Map<String, dynamic>>? result;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(

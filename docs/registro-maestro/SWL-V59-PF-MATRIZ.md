@@ -1,29 +1,29 @@
 # SWL V5.9 · Matriz de las 21 observaciones del piloto
 
-Las marcas de las columnas son independientes. «Parcial» indica que existe código o evidencia para una parte. «Por definir» en SQL indica que el diseño puede requerir una propuesta nueva. La prueba física se refiere al corte posterior al piloto.
+Las marcas de las columnas son independientes. «Sí» indica programación terminada para el alcance descrito en la fila. «Parcial» indica programación o evidencia incompleta. La prueba física se refiere al corte posterior al piloto.
 
-| PF | Incidencia | Corregida | Prueba automática | SQL pendiente | Física pendiente | Desarrollo pendiente |
+| PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
 | 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | Sí | Sí | — |
-| 03 | Agenda y Pizarra por estados | Parcial | Agenda, externos por vigencia y orden por programación en Pizarra | — | Sí | Fecha real cuando existe una fuente verificable |
+| 03 | Agenda y Pizarra por estados | Sí | Clasificación y cronología con los datos disponibles | — | Sí | Validar Agenda del piloto. La fecha real histórica requiere fuente verificable. |
 | 04 | Mis alineaciones y recuperación en partido | Sí | Widget de Preparar partido carga la predeterminada y conserva el DH y los turnos 12 y 13; regresión SQL de plantillas | — | Sí | — |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
-| 06 | Documento de identidad privado | Parcial | Cifrado, alcance y reversión en PostgreSQL 17.11 | Sí | Sí | Provisión de clave Vault y política de retención del propietario |
-| 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX | Sí, propuesta 70 | Sí | Verificar imagen real del equipo y entrega por WhatsApp en Android |
-| 08 | Estadios, GPS, mapa y revisión | Parcial | Ensayos 69, 71 y 72 de búsqueda, vínculo, fotos y permisos | Sí | Sí | Instalación autorizada, revisores y validación física |
+| 06 | Documento de identidad privado | Sí, para registro y exportación consentida | Cifrado, alcance, sesión y reversión | 68 y 70 | Sí | Provisión autorizada de Vault y política de retención del propietario. |
+| 07 | Exportar roster para torneos | Sí | Regresiones PDF y XLSX | 70 para documentos privados | Sí | Comprobar imagen del equipo y compartir por WhatsApp. |
+| 08 | Estadios, GPS, mapa y revisión | Sí | 69, 71 y 72 en aislado | 69 → 71 → 72 | Sí | Autorizar instalación, designar revisores y verificar GPS/fotos. |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
-| 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin, worker simulado y activación inmediata aislada | Sí, propuesta 77 | Sí | Medir latencia en LAB y sonido en Android |
-| 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, privacidad, alta y retiro; ciclo de vida Flutter aprobado | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
-| 12 | Publicidad fija | Parcial | Fanático y presencia Pelotero; CI aprobada | — | Sí | Verificar banner fijo Mánager/Pelotero, consentimiento y contacto |
-| 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | PO automático en 67; cobertura SF en 76; ampliar validación de las jugadas restantes |
-| 14 | Box Score y exportaciones | Parcial | Orden, exportación y paginación con fixtures | Por definir si faltan datos de origen | Sí | Revisar relevistas, precisión y reexportar partido del piloto |
-| 15 | Acumulados y gráficos | Parcial | Regresión de datos oficiales e históricos incompletos añadida | Por definir para ampliar cobertura histórica | Sí | Completar cobertura y tasas defensivas cuando los datos lo permitan |
+| 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | 77 y despliegue del mismo worker | Sí | Medir latencia en LAB y sonido en Android. |
+| 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | Roster y alta | Sí | Validar con Fanático independiente. |
+| 12 | Publicidad fija | Sí | Fanático, Pelotero y Mánager en CI | — | Sí | Verificar banner, consentimiento y contacto. |
+| 13 | Diamante, créditos y reversión | Parcial | Selector de PO, asistencias, error y SF; doble play y Deshacer aislados | 67 y 76 | Sí | Confirmar nuevos recorridos y cobertura reglamentaria. El registro parcial requiere confirmación explícita. |
+| 14 | Box Score y exportaciones | Sí, para datos acreditados | Orden de lanzadores, exportación y conciliación de errores | — | Sí | Reexportar partido del piloto y comparar con el historial. |
+| 15 | Acumulados y tasas | Parcial | Regresión de históricos incompletos y aparición defensiva | — | Sí | Tasas defensivas indeterminadas cuando falta evidencia de cobertura. |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
-| 18 | Rival externo | Parcial | Ensayo 73 y contrato aprobación aprobados | Sí, propuesta 73 | Sí | Cotejo e instalación autorizada |
-| 19 | Backoffice web privado | Parcial | PostgreSQL 17.11 con 69 → 71 → 72 y campañas reales; tres suites JS | Candidata 75 | Sí | MFA de extremo a extremo y resto de ámbitos administrativos; portal actual de campañas y estadios |
-| 20 | Eliminación controlada | Parcial | Flujo local; ensayos 74 de concurrencia, avisos y reversión aprobados | Candidata conjunta 74 para cancelación y avisos | Sí | Cotejo LAB y eliminación administrativa |
+| 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | 73 | Sí | Cotejo e instalación autorizada. |
+| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría | 75 y 78 | Sí | Validación integral en LAB y definición de cualquier ámbito original adicional. |
+| 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | 74 y 78 | Sí | Autorizar instalación y designar operadores. Los partidos vinculados requieren política expresa de retiro. |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.

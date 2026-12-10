@@ -90,6 +90,8 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
     final conflict = credits.any((row) =>
         (row['player_id'] == widget.errorFielderId || row['errors'] == 1) &&
         row['assist'] == true && row['putouts'] == 0);
+    final missingOuts = widget.outs - _outs;
+    final needsPartialConfirmation = missingOuts > 0;
     String label(_Credit mode) => switch (mode) {
       _Credit.putout => 'Out (PO)',
       _Credit.assist => 'Asistencia',
@@ -164,7 +166,10 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
           if (_selection.isNotEmpty)
             Text(_selection.map((entry) =>
               '${_numbers[entry.$1.position]} ${label(entry.$2)}').join(' → ')),
-          if (widget.outs > 0) Text('Outs acreditados: $_outs/${widget.outs}'),
+          if (widget.outs > 0) ...[
+            Text('Outs acreditados: $_outs/${widget.outs}'),
+            const Text('Añade las asistencias observadas o confirma si no hubo.'),
+          ],
           if (conflict)
             const Text('El responsable del error requiere un PO para acreditar también una asistencia.'),
         ]),
@@ -177,8 +182,28 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
           icon: const Icon(Icons.undo),
         ),
         FilledButton(
-          onPressed: conflict ? null : () => Navigator.pop(context, credits),
-          child: Text(credits.isEmpty ? 'Solo jugada' : 'Registrar créditos'),
+          onPressed: conflict ? null : () async {
+            if (needsPartialConfirmation) {
+              final accepted = await showDialog<bool>(
+                context: context,
+                builder: (dialog) => AlertDialog(
+                  title: const Text('Créditos defensivos incompletos'),
+                  content: Text('Faltan $missingOuts outs por atribuir. '
+                    'Los outs del marcador se registrarán y la atribución individual quedará parcial.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('Completar créditos')),
+                    FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                      child: const Text('Confirmar registro parcial')),
+                  ],
+                ),
+              );
+              if (!context.mounted || accepted != true) return;
+            }
+            Navigator.pop(context, credits);
+          },
+          child: Text(needsPartialConfirmation ? 'Continuar con créditos parciales'
+              : credits.isEmpty ? 'Solo jugada' : 'Registrar créditos'),
         ),
       ],
     );
