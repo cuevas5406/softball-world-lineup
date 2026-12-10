@@ -53,6 +53,13 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         try: db.execute(query,args)
         except psycopg.Error as e: assert e.sqlstate==state,e
         else: raise AssertionError("Operación indebidamente aceptada")
+    # El corte debe bloquear las rutas administrativas directas incluso con AAL2.
+    for actor in (sponsor, reviewer, outsider):
+        for aal in ("aal1", "aal2"):
+            as_user(actor, aal)
+            denied("SELECT swl_v59_manage_sponsor(NULL,NULL,NULL)")
+            denied("SELECT * FROM swl_pf_stadium_review_queue()")
+            denied("SELECT swl_pf_stadium_review_decision(%s,true)",(stadium,))
     as_user(sponsor,"aal1")
     assert caps()=={"sponsors":False,"stadiums":False}
     denied("SELECT swl_pf_backoffice_sponsors()")
