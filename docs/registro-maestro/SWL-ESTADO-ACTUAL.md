@@ -538,3 +538,7 @@ Se reutiliza exactamente el blob del icono oficial Android 48b99883500ce55798407
 ### PF-19 · Inicialización restringida a LAB
 
 CI 48425260231 y 48425260223 aprobadas. Se incorpora arranque web con validación de URL LAB exacta y clave publicable, sesión no persistente y bloqueo ante configuración/SDK ausente. Pruebas sintéticas de rechazo de otras URLs y claves privadas. Pendiente empaquetar SDK real con lockfile, configuración de despliegue, MFA real y rutas antiguas. No SQL ni APK ni despliegue.
+
+### PF-19 · Empaquetado local del portal
+
+CI 48450088255 y 48450088278 aprobadas. Se añade empaquetador local con lista cerrada de archivos, logo original, clave exclusivamente publicable y URL LAB fija. Requiere bundle SDK previamente revisado; no instala dependencias ni despliega automáticamente. Se excluyen configuración y salida generada del control de versiones. Pendiente obtener SDK fijado con lockfile, probar bundle real y cerrar rutas antiguas. No SQL LAB ni APK.
