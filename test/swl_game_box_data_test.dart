@@ -33,6 +33,19 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('Un resultado oficial sin hits ni historial conserva el marcador sin inventar turnos', () {
+    final game = <String, dynamic>{
+      'home_team_id': 'home', 'away_team_id': 'away', 'status': 'OFFICIAL',
+      'away_hits': 0, 'away_runs': 0,
+    };
+    final data = SwlGameBoxData(game, [], []);
+    expect(data.hasCompleteBattingHits(game, 'away'), isTrue);
+    expect(data.hasSupportedBattingLine(game, 'away'), isFalse);
+    final report = data.battingReportLine(game, 'away');
+    expect(report.take(4), ['—', '—', '0', '0']);
+    expect(report.last, '—');
+  });
+
   test('El Box Score distingue cambios confirmados de roles históricos desconocidos', () {
     final order = swlBoxPitcherOrder([
       {'version': 8, 'old_pitcher_id': 'relief', 'new_pitcher_id': 'closer'},

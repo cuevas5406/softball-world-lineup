@@ -37,3 +37,5 @@ El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislad
 **PF-13.** Flutter permite seleccionar al jardinero corto (SF) y leer sus créditos. La propuesta 76 conserva la validación contra la alineación activa y amplía a diez defensores. El ensayo PostgreSQL 17.11 comprobó crédito SF en un DP que cambia la mitad, Deshacer, hit con out y reversión sin borrar créditos. [Propuesta y huellas](../../propuestas_lab/76_pf_defensa_sf/README.md).
 
 **PF-14.** La pantalla y sus exportaciones comparten el orden de lanzadores por versión. El rol «Relevista» se muestra cuando existe constancia de entrada y la alineación actual no se usa para deducir el abridor de un histórico con varios lanzadores. Los casos sin evidencia conservan el rol indeterminado.
+
+**PF-15.** La conciliación de hits oficiales ya no da por acreditada una línea de bateo si el historial carece de apariciones. Box Score y acumulados conservan el total oficial de hits y carreras cuando está disponible y muestran los turnos y el AVE como indeterminados en ese histórico. Las tasas defensivas siguen pendientes donde falta una cobertura íntegra de créditos.

@@ -199,7 +199,7 @@ class SwlAccumulatedStats {
     for (var i = 0; i < batting.length; i++) {
       batting[i] += values?[i] ?? 0;
     }
-    _battingIncomplete |= !box.hasCompleteBattingHits(row.game, team);
+    _battingIncomplete |= !box.hasSupportedBattingLine(row.game, team);
     _battingConflict |= box.hasConflictingBattingHits(row.game, team);
     _runsIncomplete |= box.incompleteRuns.contains(team);
     _rbiIncomplete |= box.incompleteRbi.contains(team);

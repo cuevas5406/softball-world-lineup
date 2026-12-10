@@ -123,6 +123,10 @@ class SwlGameBoxData {
         official == total(batting[team]?.values ?? const [], 11)[3];
   }
 
+  bool hasSupportedBattingLine(SwlRow game, String team) =>
+      hasCompleteBattingHits(game, team) &&
+      (batting[team]?.values.any((row) => row.first > 0) ?? false);
+
   bool hasConflictingBattingHits(SwlRow game, String team) {
     final side = team == game['home_team_id'] ? 'home' : 'away';
     final official = game['${side}_hits'];
@@ -135,7 +139,7 @@ class SwlGameBoxData {
     final rows = batting[team] ?? const <String, List<int>>{};
     final values = player == null ? total(rows.values, 11)
         : rows[player] ?? List<int>.filled(11, 0);
-    final complete = hasCompleteBattingHits(game, team);
+    final complete = hasSupportedBattingLine(game, team);
     final conflicting = hasConflictingBattingHits(game, team);
     return [
       for (final (index, value) in values.indexed)
