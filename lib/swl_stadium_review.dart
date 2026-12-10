@@ -1,3 +1,4 @@
+import 'swl_backoffice_mfa.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,8 +17,15 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
   late Future<List<dynamic>> _queue = _load();
   bool _busy = false;
 
-  Future<List<dynamic>> _load() async => (await _client.rpc('swl_pf_backoffice_stadiums')
-    .timeout(const Duration(seconds: 12))) as List<dynamic>;
+  Future<List<dynamic>> _load() async {
+    final account = _client.auth.currentUser?.id;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !await swlVerifyBackofficeMfa(context, _client) ||
+        account != _client.auth.currentUser?.id) throw StateError('MFA no confirmado');
+    final rows = await _client.rpc('swl_pf_backoffice_stadiums').timeout(const Duration(seconds: 12));
+    if (!mounted || account != _client.auth.currentUser?.id) throw StateError('Sesión modificada');
+    return rows as List<dynamic>;
+  }
 
   Future<Uint8List?> _privatePicture(String stadium) async {
     final result = await _client.rpc('swl_pf_backoffice_stadium_picture',

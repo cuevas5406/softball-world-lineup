@@ -1,3 +1,4 @@
+import 'swl_backoffice_mfa.dart';
 import 'swl_stadium_review.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -21,16 +22,21 @@ class _SwlSponsorBackofficeState extends State<SwlSponsorBackoffice> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _load(); });
   }
 
   Future<void> _load() async {
     if (_loading) return;
     setState(() { _loading = true; _error = null; _campaigns = null; });
     try {
+      final account = _client.auth.currentUser?.id;
+      if (!await swlVerifyBackofficeMfa(context, _client) || !mounted || account != _client.auth.currentUser?.id) {
+        if (mounted) setState(() => _error = 'Verificación administrativa no confirmada.');
+        return;
+      }
       final rows = await _client.rpc('swl_pf_backoffice_sponsors')
           .timeout(const Duration(seconds: 12));
-      if (mounted) setState(() => _campaigns = List<Map<String, dynamic>>.from(rows as List));
+      if (mounted && account == _client.auth.currentUser?.id) setState(() => _campaigns = List<Map<String, dynamic>>.from(rows as List));
     } on PostgrestException catch (error) {
       if (mounted) setState(() => _error = switch (error.code) {
         '42501' => 'Acceso administrativo no confirmado. Verifica MFA en el Backoffice web.',
