@@ -1,5 +1,7 @@
 """PF-18 candidate regression. Fresh isolated PostgreSQL 17.11 only; never LAB."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from time import monotonic, sleep
 import sys
 
 import psycopg
@@ -67,7 +69,36 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]), dbname="swl_player
     assert db.execute("SELECT swl_pf_external_lineup(%s,%s)",(away,challenge)).fetchone()[0] is None
     as_user(manager)
     denied(lambda: act("approve",home),"22023")
-    assert act("reject",home,code)["rejected"]
+    def repeat_request():
+        with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
+                             dbname="swl_players_isolated", user="postgres",
+                             application_name="swl_pf18_repeat", autocommit=True) as other:
+            other.execute("SET statement_timeout='8s'")
+            other.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (outsider,))
+            other.execute("SET ROLE authenticated")
+            denied(lambda: other.execute(
+                "SELECT swl_pf_external_challenge('request',%s,%s,%s)",
+                (away, challenge, code)), "22023")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with db.transaction():
+            db.execute("RESET ROLE")
+            db.execute("SELECT id FROM public.swl_v56_challenges WHERE id=%s FOR UPDATE", (challenge,))
+            repeat = pool.submit(repeat_request)
+            deadline = monotonic() + 5
+            while True:
+                db.execute("SELECT pg_stat_clear_snapshot()")
+                waiting = db.execute("""SELECT EXISTS (
+                    SELECT FROM pg_stat_activity
+                    WHERE application_name='swl_pf18_repeat' AND wait_event_type='Lock'
+                )""").fetchone()[0]
+                if waiting:
+                    break
+                assert monotonic() < deadline, "La solicitud no esperó el bloqueo del reto"
+                sleep(.02)
+            as_user(manager)
+            assert act("reject",home,code)["rejected"]
+        repeat.result(timeout=8)
     new_code = act("invite",home)["code"]
     assert new_code != code
     as_user(outsider)
@@ -87,4 +118,4 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]), dbname="swl_player
     db.execute("RESET ROLE")
     db.execute((root / "reversion.sql").read_text(), prepare=False)
     assert db.execute("SELECT prepared_lineup FROM swl_private.pf_external_invite").fetchone()[0] == saved
-    print("OK código, solicitud y aprobación, privacidad de alineación y conservación al vincular y revertir")
+    print("OK código, solicitud concurrente durante rotación, aprobación, privacidad de alineación y conservación al vincular y revertir")
