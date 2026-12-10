@@ -1,3 +1,25 @@
+export async function revalidateCapabilities(client, previous, timeoutMs = 5000) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const expired = new Promise(resolve => {
+      timer = setTimeout(() => {
+        resolve(null);
+        controller.abort();
+      }, timeoutMs);
+    });
+    const request = client.rpc('swl_pf_backoffice_capabilities')
+      .abortSignal(controller.signal);
+    const result = await Promise.race([request, expired]);
+    return Boolean(result && !result.error &&
+      ['sponsors', 'stadiums'].every(scope => !previous[scope] || result.data?.[scope] === true));
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createAccess(client) {
   let generation=0;
   let capabilities=null;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createAccess,validateCampaign} from './access.mjs';
+import {createAccess,revalidateCapabilities,validateCampaign} from './access.mjs';
 let aal='aal1',allowed=true,session=true,hasFactor=true,challengeError=null,verifyError=null;const calls=[];
 const client={auth:{getSession:async()=>({data:{session:session?{}:null}}),mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:aal}}),listFactors:async()=>({data:{totp:hasFactor?[{id:'factor',status:'verified'}]:[]}}),challenge:async()=>({data:{id:'challenge'},error:challengeError}),verify:async()=>{if(verifyError)return {error:verifyError};aal='aal2';return{};}},signOut:async()=>{session=false;return{};}},rpc:async(name)=>{calls.push(name);return {data:name.endsWith('capabilities')?{sponsors:allowed,stadiums:false}:[]};}};
 const a=createAccess(client);
@@ -60,3 +60,25 @@ while(!finishRead) await new Promise(resolve=>setImmediate(resolve));
 await a.logout();finishRead({data:'iVBORw0KGgo='});
 await assert.rejects(oldPicture);
 console.log('PF19 portal access, campaign and stadium fixtures passed');
+
+const previous = {sponsors: true, stadiums: false};
+const capabilitiesClient = result => ({
+  rpc: () => ({abortSignal: async () => result}),
+});
+assert.equal(await revalidateCapabilities(capabilitiesClient({data: previous}), previous), true);
+assert.equal(await revalidateCapabilities(capabilitiesClient({
+  data: {sponsors: false, stadiums: true},
+}), previous), false);
+assert.equal(await revalidateCapabilities(capabilitiesClient({error: Error('Sin sesión')}), previous), false);
+
+let timedOutSignal;
+let completeOldPermission;
+const stalled = {rpc: () => ({
+  abortSignal: signal => {
+    timedOutSignal = signal;
+    return new Promise(resolve => { completeOldPermission = resolve; });
+  },
+})};
+assert.equal(await revalidateCapabilities(stalled, previous, 5), false);
+assert.equal(timedOutSignal.aborted, true);
+completeOldPermission({data: previous});

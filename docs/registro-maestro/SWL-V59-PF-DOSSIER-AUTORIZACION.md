@@ -103,3 +103,21 @@ Antes de instalar, cotejar esquema, firmas, propietarios, ACL, RLS, triggers y r
 La instalación de estas propuestas no contiene altas deportivas ni acreditación masiva. El procedimiento de fichas sintéticas exige autorización separada y el piloto debe comprobar la proyección integral con una cuenta Fanático independiente.
 
 [Línea base y huellas](SWL-V59-PF-INVENTARIO-LAB.md) · [Auditoría aislada](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47701545608) · [Concurrencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47701443654)
+
+## Corte de consolidación del 10 de diciembre de 2026
+
+El archivo de instalación de 66 ya agrupa las seis propuestas anteriores en una sola transacción. El propietario suspendió los reintentos. Las demás propuestas conservan sus transacciones individuales y sus archivos de reversión. El cotejo de LAB y la autorización se registran por archivo y huella en este dossier.
+
+| Propuesta | Orden y dependencias | Evidencia PostgreSQL 17.11 y condición pendiente |
+|---|---|---|
+| [66](../../propuestas_lab/66_pf_consolidada/README.md) | Consolidada independiente | Ensayo conjunto, rollback, concurrencia y reversión. Mantener suspendida hasta nueva instrucción. |
+| [67](../../propuestas_lab/67_pf_ponche/README.md) | Motor defensivo V5.9 | Ponche, cambio de mitad, receptor ausente y reversión. Pendiente cotejo de motor y ACL. |
+| [68](../../propuestas_lab/68_pf_documentos/README.md) y [70](../../propuestas_lab/70_pf_consentimiento_documentos/README.md) | Vault, pgcrypto e identidad vinculada. Comparten la clave de Vault. | Cifrado, permisos, consentimiento, auditoría y revocación con Vault sintético. Pendiente validar el aprovisionamiento de la clave y la política de retención. |
+| [69 → 71 → 72](SWL-V59-SQL-PENDIENTE.md#cadena-pf-08-para-revisión-previa-a-lab) | Roster y retos V5.6. Revertir 72 → 71 → 69. | Búsqueda, permisos, asociación al reto, fotos, aprobación y reversión. Pendientes cotejo y designación de revisores. |
+| [73](../../propuestas_lab/73_pf_rival_externo/README.md) | Retos V5.6 y validación de plantilla de 58 | Se ensayaron el archivo principal y la variante de concurrencia. Pendiente cotejar funciones y seleccionar un único archivo para autorizar con su huella. |
+| [74](../../propuestas_lab/74_pf_cancelacion_confirmada/README.md) | Candidata principal seguida del complemento de avisos, que depende de 59. Revertir el complemento primero. | Avisos, concurrencia y reversión aprobados en aislado. Pendientes cotejo y alcance de eliminación administrativa. |
+| [75](../../propuestas_lab/75_pf_backoffice/README.md) | Después de 69 → 71 → 72, con contrato de campañas V5.9 | Ensayo conjunto con contratos archivados, Auth sintético, fotos, auditoría y ACL. Pendientes TOTP de extremo a extremo con Auth real y cotejo del catálogo/ACL de LAB. |
+
+Las huellas de instalación y reversión se verifican contra el archivo SHA256.txt de cada directorio, incluidos los cuatro archivos de 74. El ensayo de 75 aplica la cadena completa y carga las funciones archivadas de campañas. No sustituye la comprobación de propietarios, RLS y ACL efectivos de LAB. Cotejar la línea base previa a cualquier operación y conservar los partidos, vínculos, identidades, estadísticas y secuencias documentados en el inventario. El cierre físico incluye inicio y actualización en Android, tablet y sincronización entre dispositivos.
+
+[Resultados de compilación Flutter del corte base](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48529699156) · [Ensayo 75 del corte base](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48529699131)

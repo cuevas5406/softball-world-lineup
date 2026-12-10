@@ -78,7 +78,7 @@ class SwlBackofficeGate extends StatefulWidget {
 class _SwlBackofficeGateState extends State<SwlBackofficeGate>
     with WidgetsBindingObserver {
   final _client = Supabase.instance.client;
-  late final String? _account = _client.auth.currentUser?.id;
+  late final String? _account;
   late final String? _session;
   late final StreamSubscription<AuthState> _auth;
   Timer? _timer;
@@ -87,12 +87,14 @@ class _SwlBackofficeGateState extends State<SwlBackofficeGate>
   bool _checking = false;
   bool _invalidated = false;
   bool _recheckOnResume = false;
+  bool _backgrounded = false;
   int _generation = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _account = _client.auth.currentUser?.id;
     _session = _sessionId(_client.auth.currentSession);
     _auth = _client.auth.onAuthStateChange.listen((change) {
       if (change.event == AuthChangeEvent.signedOut ||
@@ -123,7 +125,7 @@ class _SwlBackofficeGateState extends State<SwlBackofficeGate>
   }
 
   Future<void> _check({bool prompt = false}) async {
-    if (_checking || _invalidated) return;
+    if (_checking || _invalidated || _backgrounded) return;
     _checking = true;
     final generation = _generation;
     try {
@@ -132,10 +134,10 @@ class _SwlBackofficeGateState extends State<SwlBackofficeGate>
         _hide();
         return;
       }
-      if (!mounted || generation != _generation) return;
+      if (!mounted || _backgrounded || generation != _generation) return;
       final caps = await _client.rpc('swl_pf_backoffice_capabilities')
           .timeout(const Duration(seconds: 5));
-      if (!mounted || generation != _generation) return;
+      if (!mounted || _backgrounded || generation != _generation) return;
       if (caps is Map && caps[widget.scope] == true &&
           _client.auth.currentUser?.id == _account &&
           _sessionId(_client.auth.currentSession) == _session &&
@@ -162,13 +164,17 @@ class _SwlBackofficeGateState extends State<SwlBackofficeGate>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !_invalidated) {
+      _backgrounded = false;
       if (_checking) {
         _recheckOnResume = true;
       } else {
         unawaited(_check());
       }
-    } else if (state == AppLifecycleState.paused && _visible) {
-      _hide();
+    } else if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _backgrounded = true;
+      if (_visible) _hide();
     }
   }
 
