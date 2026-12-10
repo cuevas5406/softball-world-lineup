@@ -6,6 +6,7 @@ export function createAccess(client) {
   async function inspect() {
     clear(); const epoch=generation;
     const {data,error}=await client.auth.getSession();
+    if(epoch!==generation) throw Error('Sesión modificada');
     if(error || !data?.session) return {stage:'login'};
     const level=await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if(level.error || epoch!==generation) throw Error('Acceso no confirmado');
@@ -28,7 +29,10 @@ export function createAccess(client) {
   async function verify(code) {
     if(!factor || !/^\d{6}$/.test(code)) throw Error('Código inválido');
     const epoch=generation;
-    const result=await client.auth.mfa.challengeAndVerify({factorId:factor,code});
+    const factorId=factor;
+    const challenge=await client.auth.mfa.challenge({factorId});
+    if(challenge.error || epoch!==generation || !challenge.data?.id) throw Error('Desafío no confirmado');
+    const result=await client.auth.mfa.verify({factorId,challengeId:challenge.data.id,code});
     if(result.error || epoch!==generation) throw Error('No se confirmó el código');
     return inspect();
   }

@@ -5,14 +5,23 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
-class SwlStadiumReview extends StatefulWidget {
+class SwlStadiumReview extends StatelessWidget {
   const SwlStadiumReview({super.key});
 
   @override
-  State<SwlStadiumReview> createState() => _SwlStadiumReviewState();
+  Widget build(BuildContext context) => const SwlBackofficeGate(
+    scope: 'stadiums', child: _StadiumQueue(),
+  );
 }
 
-class _SwlStadiumReviewState extends State<SwlStadiumReview> {
+class _StadiumQueue extends StatefulWidget {
+  const _StadiumQueue();
+
+  @override
+  State<_StadiumQueue> createState() => _SwlStadiumReviewState();
+}
+
+class _SwlStadiumReviewState extends State<_StadiumQueue> {
   final _client = Supabase.instance.client;
   late Future<List<dynamic>> _queue = _load();
   bool _busy = false;
@@ -20,8 +29,9 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
   Future<List<dynamic>> _load() async {
     final account = _client.auth.currentUser?.id;
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || !await swlVerifyBackofficeMfa(context, _client) ||
-        account != _client.auth.currentUser?.id) throw StateError('MFA no confirmado');
+    if (!mounted || account != _client.auth.currentUser?.id) {
+      throw StateError('Sesión modificada');
+    }
     final rows = await _client.rpc('swl_pf_backoffice_stadiums').timeout(const Duration(seconds: 12));
     if (!mounted || account != _client.auth.currentUser?.id) throw StateError('Sesión modificada');
     return rows as List<dynamic>;
@@ -44,7 +54,9 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
       final picture = row['has_photo'] == true
         ? await _privatePicture(row['id'] as String) : null;
       if (!mounted || account == null || _client.auth.currentUser?.id != account) return;
-      final decision = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      final decision = await showDialog<bool>(context: context, builder: (dialog) => SwlBackofficeGate(
+        scope: 'stadiums', requestMfa: false,
+        child: AlertDialog(
         title: Text('${row['name']}'),
         scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -59,7 +71,7 @@ class _SwlStadiumReviewState extends State<SwlStadiumReview> {
           FilledButton(onPressed: row['has_photo'] == true && picture == null
               ? null : () => Navigator.pop(dialog, true), child: const Text('Aprobar')),
         ],
-      ));
+      )));
       if (!mounted || decision == null || _client.auth.currentUser?.id != account) return;
       await _client.rpc('swl_pf_backoffice_stadium_decision',
         params: {'p_stadium': row['id'], 'p_approved': decision}).timeout(const Duration(seconds: 12));

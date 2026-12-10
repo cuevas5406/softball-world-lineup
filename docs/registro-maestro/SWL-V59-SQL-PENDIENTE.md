@@ -35,3 +35,8 @@ Orden **69 → 71 → 72**, con autorización específica. Revertir en orden inv
 69 requiere equipos, identidad autenticada y permisos de roster. 71 requiere 69, RPC de retos y aprobación de estadio. 72 requiere 69 y 71, alta autorizada de revisores, control de fotos y auditoría privada. En cada paso verificar RLS, permisos efectivos, funciones existentes y conservación de vínculos.
 
 [PF-18 · Rival externo](../../propuestas_lab/73_pf_rival_externo/README.md) requiere retos V5.6, permisos de roster y la función de plantillas de 58. La propuesta no se ha instalado. [SHA-256](../../propuestas_lab/73_pf_rival_externo/SHA256.txt)
+
+## Cancelación y administración
+
+- **74 · PF-20.** [Candidata y complemento de avisos](../../propuestas_lab/74_pf_cancelacion_confirmada/README.md). Requiere el contrato de retos, sus protecciones de concurrencia y el motor de avisos de 59 para el complemento. Instalar primero el contrato principal y revertir el complemento primero. Pendiente de cotejo y autorización.
+- **75 · PF-19.** [Candidata](../../propuestas_lab/75_pf_backoffice/candidata.sql), [reversión](../../propuestas_lab/75_pf_backoffice/reversion.sql) y [SHA-256](../../propuestas_lab/75_pf_backoffice/SHA256.txt). Después de 69 → 71 → 72 y del contrato de campañas V5.9. Requiere Auth con AAL2, sesión vigente y listas de permisos existentes. Revoca las rutas administrativas antiguas para los roles cliente y conserva sus permisos para la reversión. La lectura deportiva solo devuelve fotos aprobadas. El ensayo conjunto PostgreSQL 17.11 validó los contratos archivados y restauró los ACL. Pendientes cotejo de propietarios y permisos efectivos de LAB, MFA real, autorización y transición operativa.

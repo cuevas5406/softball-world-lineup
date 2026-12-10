@@ -542,3 +542,9 @@ CI 48425260231 y 48425260223 aprobadas. Se incorpora arranque web con validació
 ### PF-19 · Empaquetado local del portal
 
 CI 48450088255 y 48450088278 aprobadas. Se añade empaquetador local con lista cerrada de archivos, logo original, clave exclusivamente publicable y URL LAB fija. Requiere bundle SDK previamente revisado; no instala dependencias ni despliega automáticamente. Se excluyen configuración y salida generada del control de versiones. Pendiente obtener SDK fijado con lockfile, probar bundle real y cerrar rutas antiguas. No SQL LAB ni APK.
+
+### PF-19 · Sesión administrativa y ensayo de dependencias del 10 de diciembre
+
+Sobre `80938fc3d7426a4954c1061e2e025d61e573ee46`, Flutter oculta el contenido administrativo y sus diálogos ante salida, cambio de sesión o pérdida de permisos. Web invalida respuestas anteriores a cambios de sesión, limpia los formularios y revisa periódicamente los permisos del contenido visible. Las RPC aplican autorización en servidor en cada operación. El ensayo PostgreSQL 17.11 carga la cadena real 69 → 71 → 72 y el código archivado de campañas. Verifica AAL y sesiones con claims sintéticos, rechazo de rutas heredadas, fotos privadas y aprobadas, auditoría, conservación y restitución de permisos en reversión. Se corrigió el Base64 con saltos de línea de las fotografías. Pasaron tres suites web y 90 contratos Python. Se empaquetó localmente el portal con el SDK JS y una clave publicable de prueba.
+
+Quedan pendientes las pruebas con Auth real y dispositivos, la verificación del catálogo de LAB y la instalación autorizada. El portal actual cubre campañas y revisión de estadios. La cobertura administrativa restante sigue abierta en la matriz. Este corte no instala SQL, despliega el portal ni genera APK.

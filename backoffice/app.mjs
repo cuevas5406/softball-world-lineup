@@ -3,13 +3,18 @@ import {createAccess} from './access.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
- const access=createAccess(client); let version=0; let editing=null;
+ const access=createAccess(client); let version=0; let editing=null; let activePermissions=null;
  const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Se requiere un factor TOTP inscrito por el administrador.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
- function hide(){for(const id of ['login','mfa','logout','modules','sponsors','stadiums','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
- function show(state){hide();el('status').textContent=labels[state.stage];el('login').hidden=state.stage!=='login';el('mfa').hidden=state.stage!=='mfa';el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ function hide(){activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','logout','modules','sponsors','stadiums','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
+ function show(state){hide();activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('mfa').hidden=state.stage!=='mfa';el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
- el('mfa').onsubmit=e=>{e.preventDefault();const code=new FormData(e.target).get('code');e.target.reset();void run(()=>access.verify(code));};
+ el('mfa').onsubmit=e=>{e.preventDefault();const code=new FormData(e.target).get('code');e.target.reset();void run(async()=>{
+  try{return await access.verify(code);}catch{
+   const state=await access.inspect();
+   return state.stage==='mfa'?{...state,message:'Código no confirmado. Inténtalo de nuevo.'}:state;
+  }
+ });};
  el('logout').onclick=()=>void run(async()=>{await access.logout();return {stage:'login'};});
  function openCampaign(row=null){
   editing=row;const form=el('campaign');form.reset();el('campaignTitle').textContent=row?'Editar campaña':'Nueva campaña';
@@ -64,6 +69,31 @@ if(client) {
    if(stamp!==version)return;const state=await access.inspect();if(stamp!==version)return;show(state);el('status').textContent='Guardado confirmado.';await load('sponsors');
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Guardado no confirmado. Actualiza las campañas antes de reintentar.';const state=await access.inspect().catch(()=>null);if(stamp===version&&state?.stage==='ready'){show(state);el('status').textContent='Guardado no confirmado. Consulta las campañas antes de reintentar.';}}}
  };
- client.auth.onAuthStateChange(event=>{if(['SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED'].includes(event)){access.clear();version++;hide();queueMicrotask(()=>void run(()=>access.inspect()));}});
+ client.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event)){access.clear();version++;hide();setTimeout(()=>void run(()=>access.inspect()),0);}});
+
+ // A role can be revoked without a browser auth event. Recheck while privileged
+ // content is visible and discard responses from an earlier view.
+ let checking=false;
+ async function recheck(){
+  if(!activePermissions || checking || document.hidden)return;
+  const stamp=version;const previous=activePermissions;checking=true;
+  try {
+   const state=await client.rpc('swl_pf_backoffice_capabilities');
+   if(stamp!==version || activePermissions!==previous)return;
+   if(state.error || ['sponsors','stadiums'].some(scope=>previous[scope] && state.data?.[scope]!==true)){
+    access.clear();version++;hide();el('logout').hidden=false;
+    el('status').textContent='Acceso administrativo no confirmado.';
+   }
+  }catch{
+   if(stamp===version && activePermissions===previous){
+    access.clear();version++;hide();el('logout').hidden=false;
+    el('status').textContent='Acceso administrativo no confirmado.';
+   }
+  }finally{checking=false;}
+ }
+ globalThis.setInterval(()=>void recheck(),15000);
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && activePermissions)void run(()=>access.inspect());
+ });
  void run(()=>access.inspect());
 }

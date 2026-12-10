@@ -6,14 +6,23 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'swl_ad_banner.dart';
 import 'swl_agenda_date.dart';
 
-class SwlSponsorBackoffice extends StatefulWidget {
+class SwlSponsorBackoffice extends StatelessWidget {
   const SwlSponsorBackoffice({super.key});
 
   @override
-  State<SwlSponsorBackoffice> createState() => _SwlSponsorBackofficeState();
+  Widget build(BuildContext context) => const SwlBackofficeGate(
+    scope: 'sponsors', child: _SponsorCampaigns(),
+  );
 }
 
-class _SwlSponsorBackofficeState extends State<SwlSponsorBackoffice> {
+class _SponsorCampaigns extends StatefulWidget {
+  const _SponsorCampaigns();
+
+  @override
+  State<_SponsorCampaigns> createState() => _SwlSponsorBackofficeState();
+}
+
+class _SwlSponsorBackofficeState extends State<_SponsorCampaigns> {
   final _client = Supabase.instance.client;
   List<Map<String, dynamic>>? _campaigns;
   bool _loading = false;
@@ -30,10 +39,6 @@ class _SwlSponsorBackofficeState extends State<SwlSponsorBackoffice> {
     setState(() { _loading = true; _error = null; _campaigns = null; });
     try {
       final account = _client.auth.currentUser?.id;
-      if (!await swlVerifyBackofficeMfa(context, _client) || !mounted || account != _client.auth.currentUser?.id) {
-        if (mounted) setState(() => _error = 'Verificación administrativa no confirmada.');
-        return;
-      }
       final rows = await _client.rpc('swl_pf_backoffice_sponsors')
           .timeout(const Duration(seconds: 12));
       if (mounted && account == _client.auth.currentUser?.id) setState(() => _campaigns = List<Map<String, dynamic>>.from(rows as List));
@@ -52,7 +57,10 @@ class _SwlSponsorBackofficeState extends State<SwlSponsorBackoffice> {
 
   Future<void> _edit([Map<String, dynamic>? campaign]) async {
     final saved = await showDialog<bool>(context: context,
-      builder: (_) => _CampaignEditor(campaign: campaign));
+      builder: (_) => SwlBackofficeGate(
+        scope: 'sponsors', requestMfa: false,
+        child: _CampaignEditor(campaign: campaign),
+      ));
     if (saved == true && mounted) {
       SwlSponsor.invalidateRemoteCampaigns();
       await _load();
