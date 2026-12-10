@@ -17,6 +17,16 @@ Motor 54, ACL y alineaciones vigentes. 67 es independiente. Aplicar 76 antes de 
 | 79 | `4c912f30b2f537c0f6c1a6fe7874bb507f682956` | Instalación | [`propuestas_lab/79_pf_asistencia_error/instalacion.sql`](../../propuestas_lab/79_pf_asistencia_error/instalacion.sql) | `883251faf52810d86491975f86e0056cbf13213e4a3f8b04bda545ec52cd1d5b` |
 | 79 | `4c912f30b2f537c0f6c1a6fe7874bb507f682956` | Reversión | [`propuestas_lab/79_pf_asistencia_error/reversion.sql`](../../propuestas_lab/79_pf_asistencia_error/reversion.sql) | `c51c88f5ab7a2cff8d053a47c6310673df952b39b2112aaaf4a0a243f022d7a4` |
 
+
+### Defensa · complemento 80
+
+Solicitar autorización expresa en **LAB `wgeziptdoabyicufnrfk`** para aplicar 80 después de 67 → 76 → 79. La reversión de 80 precede a la de sus dependencias. El ensayo PostgreSQL 17.11 confirmó la marca, su proyección y la reversión con créditos conservados. Cotejar las funciones y ACL de LAB y aplicar los controles de preservación descritos arriba.
+
+| Operación | Commit | Ruta | SHA-256 |
+|---|---|---|---|
+| Instalación | `e8f3148d647d71b425d5f3aa366d9980bf1762b3` | `propuestas_lab/80_pf_cobertura_defensiva/instalacion.sql` | `8376928cbe6f245fe53684437b6cbec3b6cb9e2b910d0aba5efb14f7655b450f` |
+| Reversión | `e8f3148d647d71b425d5f3aa366d9980bf1762b3` | `propuestas_lab/80_pf_cobertura_defensiva/reversion.sql` | `f3e243d3b4a47aaa8f19beb0670264139c23ecc9f9a621629e570d1872473013` |
+
 ## Documentos
 
 Cotejar pgcrypto, permisos de roster y provisión de Vault autorizada. Evidencia aislada: cifrado, separación de alcances, revocación y reversión.
