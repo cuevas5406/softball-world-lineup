@@ -23,9 +23,17 @@ const proofs=[];
 let claimed=false;
 let revoked=false;
 let offline=false;
+let ticks=0;
+let wakeRedeemed=false;
+const wakeToken=uuid(900);
 const expires = Math.floor(Date.now()/1000)+90;
 globalThis.fetch = async (url, params) => {
-  if (url.endsWith('/swl_v59_notice_tick')) return Response.json(1);
+  if (url.endsWith('/swl_v59_notice_tick')) { ticks++; return Response.json(1); }
+  if (url.endsWith('/swl_v59_notice_redeem_wake')) {
+    const accepted=!wakeRedeemed && JSON.parse(params.body).p_wake===wakeToken;
+    wakeRedeemed ||= accepted;
+    return Response.json(accepted);
+  }
   if (url.endsWith('/token')) {
     assert.equal(params.body.get('assertion').split('.').length,3);
     return Response.json({access_token:'simulated-bearer'});
@@ -85,6 +93,15 @@ config.FCM_SERVICE_ACCOUNT_JSON=credentials;
 assert.deepEqual(await (await invoke(config.SWL_PUSH_DISPATCH_SECRET)).json(),{processed:3});
 assert.deepEqual(actions.map(x=>x.p_state).sort(),['REJECTED','SENT','UNKNOWN']);
 assert.deepEqual(await (await invoke(config.SWL_PUSH_DISPATCH_SECRET)).json(),{processed:0});
+const wake=(token,extra='')=>handle(new Request('https://worker.example?wake=1'+extra,
+  {method:'POST',headers:{Authorization:'Bearer '+token}}));
+const priorTicks=ticks;
+assert.equal((await wake(wakeToken,'&receipt=1')).status,403);
+assert.equal((await wake(uuid(901))).status,403);
+assert.deepEqual(await (await wake(wakeToken)).json(),{processed:0});
+assert.equal((await wake(wakeToken)).status,403);
+assert.equal(ticks,priorTicks);
+assert.equal(actions.length,3);
 const dispatch=metrics.find(row=>row.completed && row.processed===3);
 assert.ok(dispatch);
 assert.equal(dispatch.event,'swl_dispatch_timing');

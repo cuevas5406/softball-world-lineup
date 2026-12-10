@@ -63,3 +63,11 @@ int swlCompareRecentGames(Map<String, dynamic> left, Map<String, dynamic> right)
   final byDate = first == null ? 0 : second!.compareTo(first);
   return byDate != 0 ? byDate : '${left['id']}'.compareTo('${right['id']}');
 }
+
+enum SwlExternalSchedule { upcoming, elapsed, unknown }
+
+SwlExternalSchedule swlExternalSchedule(Map<String, dynamic> row, DateTime now) {
+  final scheduled = swlParseGameInstant(row['scheduled_at']);
+  if (scheduled == null) return SwlExternalSchedule.unknown;
+  return scheduled.isAfter(now) ? SwlExternalSchedule.upcoming : SwlExternalSchedule.elapsed;
+}

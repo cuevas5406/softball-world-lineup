@@ -2,6 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_agenda_date.dart';
 
 void main() {
+  test('Clasifica el horario externo sin convertir un registro en programación', () {
+    final now = DateTime.utc(2026, 12, 10, 14);
+    expect(swlExternalSchedule({'scheduled_at': '2026-12-10T10:01:00'}, now),
+      SwlExternalSchedule.upcoming);
+    expect(swlExternalSchedule({'scheduled_at': '2026-12-10T10:00:00-04:00'}, now),
+      SwlExternalSchedule.elapsed);
+    expect(swlExternalSchedule({'created_at': '2026-12-10T10:01:00'}, now),
+      SwlExternalSchedule.unknown);
+  });
+
   test('Muestra el día en español y respeta la hora local', () {
     final local = DateTime(2026, 12, 2, 9, 5);
     expect(swlAgendaDate(local.toUtc()), 'miércoles, 02/12/2026 · 09:05');

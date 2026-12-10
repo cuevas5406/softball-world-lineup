@@ -2680,7 +2680,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
   }
 
-  Widget _challengeCard(Map<String, dynamic> challenge) {
+  Widget _challengeCard(Map<String, dynamic> challenge, DateTime now) {
     final isHome = challenge['home_team_id'] == widget.teamId;
     final status = challenge['status'];
     final homeTeam = _agendaTeams[challenge['home_team_id']];
@@ -2689,6 +2689,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final away = awayTeam?['name'] ?? challenge['external_team_name'] ?? 'Visitante';
     final date = swlGameDateLabel(challenge);
     final gameStatus = challenge['linked_game_status'];
+    final externalSchedule = swlExternalSchedule(challenge, now);
     final label = switch (gameStatus) {
       'CANCELLED' || 'CANCELED' => 'PARTIDO CANCELADO · RETO ACEPTADO',
       'IN_PROGRESS' => 'EN VIVO',
@@ -2699,7 +2700,11 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       'ACCEPTED' => 'ACEPTADO',
       'REJECTED' => 'RECHAZADO',
       'CANCELLED' => 'CANCELADO',
-      'EXTERNAL' => 'PROGRAMADO · RIVAL EXTERNO',
+      'EXTERNAL' => switch (externalSchedule) {
+        SwlExternalSchedule.upcoming => 'PROGRAMADO · RIVAL EXTERNO',
+        SwlExternalSchedule.elapsed => 'HORARIO VENCIDO · RIVAL EXTERNO',
+        SwlExternalSchedule.unknown => 'SIN HORARIO CONFIRMADO · RIVAL EXTERNO',
+      },
       _ => 'ESTADO PENDIENTE',
       },
     };
@@ -2716,7 +2721,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           if (challenge['stadium'] case final String stadium when stadium.isNotEmpty) stadium,
         ].join(' · '))),
       Wrap(children: [
-        if (status == 'EXTERNAL' && isHome) ...[
+        if (status == 'EXTERNAL' && isHome && externalSchedule == SwlExternalSchedule.upcoming) ...[
           TextButton(onPressed: _changingChallenge ? null : () => _externalInvite(challenge),
             child: const Text('INVITAR RIVAL')),
           TextButton(onPressed: _changingChallenge ? null : () => _prepareExternalLineup(challenge),
@@ -2847,7 +2852,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final upcoming = <Map<String, dynamic>>[];
     final challenges = <Map<String, dynamic>>[];
     final results = <Map<String, dynamic>>[];
+    final now = DateTime.now();
     final external = <Map<String, dynamic>>[];
+    final elapsedExternal = <Map<String, dynamic>>[];
+    final undatedExternal = <Map<String, dynamic>>[];
     final active = <Map<String, dynamic>>[];
     final cancelled = <Map<String, dynamic>>[];
     final finished = <Map<String, dynamic>>[];
@@ -2863,7 +2871,11 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       } else if (linked == 'FINAL') {
         finished.add(item);
       } else if (item['status'] == 'EXTERNAL') {
-        external.add(item);
+        switch (swlExternalSchedule(item, now)) {
+          case SwlExternalSchedule.upcoming: external.add(item);
+          case SwlExternalSchedule.elapsed: elapsedExternal.add(item);
+          case SwlExternalSchedule.unknown: undatedExternal.add(item);
+        }
       } else if (item['status'] == 'ACCEPTED' &&
           (linked == null || linked == 'SCHEDULED')) {
         upcoming.add(item);
@@ -2873,6 +2885,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
     upcoming.sort(swlCompareScheduled);
     external.sort(swlCompareScheduled);
+    elapsedExternal.sort(swlCompareRecentGames);
+    undatedExternal.sort(swlCompareScheduled);
     results.sort(swlCompareRecentGames);
     challenges.sort(swlCompareRecentGames);
     active.sort(swlCompareRecentGames);
@@ -2931,12 +2945,14 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             const ListTile(title: Text('Tu equipo aún no tiene encuentros en la Agenda.')),
           if (active.isNotEmpty || directActive.isNotEmpty)
             const ListTile(title: Text('En juego')),
-          for (final item in active) _challengeCard(item),
+          for (final item in active) _challengeCard(item, now),
           for (final game in directActive) directCard(game),
           for (final (title, rows) in [
             ('Próximos confirmados', upcoming),
             ('Pendientes', challenges),
             ('Encuentros externos pendientes de incorporación', external),
+            ('Encuentros externos con horario vencido', elapsedExternal),
+            ('Encuentros externos sin horario confirmado', undatedExternal),
             ('Finalizados', finished),
             ('Resultados', results),
             ('Cancelados o rechazados', cancelled),
@@ -2948,7 +2964,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                   return Wrap(children: [
                     for (final challenge in rows)
                       SizedBox(width: constraints.maxWidth / columns,
-                        child: _challengeCard(challenge)),
+                        child: _challengeCard(challenge, now)),
                   ]);
                 }),
               ]),

@@ -49,9 +49,12 @@ async function signReceipt(secret: string, claims: string) {
 Deno.serve(async (request) => {
   const expected = Deno.env.get("SWL_PUSH_DISPATCH_SECRET");
   const bearerHeader = /^Bearer ([^\s,]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
-  const receipt = new URL(request.url).searchParams.get("receipt") === "1";
+  const search = new URL(request.url).searchParams;
+  const receipt = search.get("receipt") === "1";
+  const wake = search.get("wake") === "1";
   if (request.method !== "POST" || !expected || !bearerHeader ||
-      (!receipt && !await sameSecret(bearerHeader, expected))) {
+      (receipt && wake) || (wake && !uuid.test(bearerHeader)) ||
+      (!receipt && !wake && !await sameSecret(bearerHeader, expected))) {
     return new Response(null, {status: 403});
   }
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -114,7 +117,13 @@ Deno.serve(async (request) => {
   try {
     const account = JSON.parse(configuration);
     if (account.project_id !== "softball-world-lineup") return new Response(null, {status: 503});
-    await measure("tick", () => rpc("swl_v59_notice_tick"));
+    if (wake) {
+      const redeemed = await measure("wake", () =>
+        rpc("swl_v59_notice_redeem_wake", {p_wake: bearerHeader}));
+      if (redeemed !== true) return new Response(null, {status: 403});
+    } else {
+      await measure("tick", () => rpc("swl_v59_notice_tick"));
+    }
     const bearer = await measure("oauth", () => accessToken(account));
     const attempts = await measure("claim", () => rpc("swl_v59_notice_claim", {p_not_before: cutover})) as Array<{notice: string; token: string; session_id: string; account: string}>;
     processed = attempts.length;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,7 +20,7 @@ class _DocumentDialog extends StatefulWidget {
   State<_DocumentDialog> createState() => _DocumentDialogState();
 }
 
-class _DocumentDialogState extends State<_DocumentDialog> {
+class _DocumentDialogState extends State<_DocumentDialog> with WidgetsBindingObserver {
   final _number = TextEditingController();
   String _kind = 'cedula';
   String? _account;
@@ -26,11 +28,28 @@ class _DocumentDialogState extends State<_DocumentDialog> {
   bool _registered = false;
   bool _available = false;
   bool _busy = false;
+  late final StreamSubscription<AuthState> _auth;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
     _account = widget.client.auth.currentUser?.id;
+    WidgetsBinding.instance.addObserver(this);
+    _auth = widget.client.auth.onAuthStateChange.listen((change) {
+      if (!mounted || _account == null) return;
+      if (change.event == AuthChangeEvent.signedOut || change.session?.user.id != _account) {
+        setState(() {
+          _account = null;
+          _generation++;
+          _number.clear();
+          _available = false;
+          _registered = false;
+          _busy = false;
+          _message = 'La sesión cambió. Cierra esta ventana.';
+        });
+      }
+    });
     if (widget.team == null) {
       _call('status');
     } else {
@@ -39,13 +58,26 @@ class _DocumentDialogState extends State<_DocumentDialog> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.hidden || state == AppLifecycleState.paused) &&
+        _number.text.isNotEmpty) {
+      setState(_number.clear);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_auth.cancel());
     _number.dispose();
     super.dispose();
   }
 
   Future<void> _call(String action) async {
     if (_busy || _account == null || widget.client.auth.currentUser?.id != _account) return;
+    final generation = _generation;
+    bool current() => mounted && generation == _generation &&
+        widget.client.auth.currentUser?.id == _account;
     setState(() { _busy = true; _message = null; });
     try {
       final managed = widget.team != null;
@@ -55,7 +87,7 @@ class _DocumentDialogState extends State<_DocumentDialog> {
         if (managed) ...{'p_team': widget.team, 'p_player': widget.player},
         if (action == 'save') ...{'p_kind': _kind, 'p_number': _number.text.trim()},
       }).timeout(const Duration(seconds: 12));
-      if (!mounted || widget.client.auth.currentUser?.id != _account) return;
+      if (!current()) return;
       setState(() {
         _available = true;
         _registered = response is Map && response['registered'] == true;
@@ -65,7 +97,7 @@ class _DocumentDialogState extends State<_DocumentDialog> {
         _number.clear();
       });
     } on PostgrestException catch (error) {
-      if (mounted) setState(() => _message = switch (error.code) {
+      if (current()) setState(() => _message = switch (error.code) {
         'PGRST202' => 'Documentos privados todavía no están habilitados.',
         '42501' => widget.team == null
           ? 'Esta opción requiere tu perfil de pelotero vinculado.'
@@ -74,9 +106,9 @@ class _DocumentDialogState extends State<_DocumentDialog> {
         _ => 'No se pudo confirmar el cambio.',
       });
     } catch (_) {
-      if (mounted) setState(() => _message = 'No se pudo consultar el documento.');
+      if (current()) setState(() => _message = 'No se pudo consultar el documento.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (current()) setState(() => _busy = false);
     }
   }
 

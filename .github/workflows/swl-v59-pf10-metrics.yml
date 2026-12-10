@@ -5,6 +5,7 @@ on:
     paths:
       - 'propuestas_lab/59_v59_notificaciones/worker/**'
       - 'android/**'
+      - 'propuestas_lab/77_pf_aviso_inmediato/**'
       - '.github/workflows/swl-v59-pf10-metrics.yml'
 permissions:
   contents: read
@@ -49,3 +50,22 @@ jobs:
           GRADLE
           cd android
           bash gradlew :app:compileDebugKotlin --no-daemon --init-script "$RUNNER_TEMP/swl-kotlin-repositories.gradle"
+  immediate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensayar la activación inmediata en PostgreSQL aislado
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name pf10-db --network host \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_players_isolated \
+            postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker rm -f pf10-db >/dev/null' EXIT
+          for attempt in {1..30}; do
+            if docker exec pf10-db pg_isready -h 127.0.0.1 -U postgres -d swl_players_isolated; then break; fi
+            sleep 1
+          done
+          python3 -m venv "$RUNNER_TEMP/pf10"
+          "$RUNNER_TEMP/pf10/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/pf10/bin/python" propuestas_lab/77_pf_aviso_inmediato/ensayo.py 5432
