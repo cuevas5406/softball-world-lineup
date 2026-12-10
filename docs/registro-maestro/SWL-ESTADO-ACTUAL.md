@@ -534,3 +534,7 @@ CI 48401753477 y 48401753691 aprobadas; ensayo 48401753527 falló por delimitado
 ### PF-19 · Identidad oficial del portal
 
 Se reutiliza exactamente el blob del icono oficial Android 48b99883500ce55798407aa7484a47c3607f433e como backoffice/logo.png, sin modificar el archivo original ni crear un diseño nuevo. CI 48405427595, 48405427572 y 48405427632 aprobadas. Pendiente integración SDK real, rutas heredadas y navegador. No SQL LAB, APK ni despliegue.
+
+### PF-19 · Inicialización restringida a LAB
+
+CI 48425260231 y 48425260223 aprobadas. Se incorpora arranque web con validación de URL LAB exacta y clave publicable, sesión no persistente y bloqueo ante configuración/SDK ausente. Pruebas sintéticas de rechazo de otras URLs y claves privadas. Pendiente empaquetar SDK real con lockfile, configuración de despliegue, MFA real y rutas antiguas. No SQL ni APK ni despliegue.
