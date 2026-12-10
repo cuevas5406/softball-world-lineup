@@ -38,5 +38,13 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter_sdk=$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$flutter_sdk" "$ANDROID_HOME" > android/local.properties
+          cat > "$RUNNER_TEMP/swl-kotlin-repositories.gradle" <<'GRADLE'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven {
+                  url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+                  content { includeGroupByRegex('org[.]jetbrains[.]kotlin.*') }
+              }
+          }
+          GRADLE
           cd android
-          bash gradlew :app:compileDebugKotlin --no-daemon
+          bash gradlew :app:compileDebugKotlin --no-daemon --init-script "$RUNNER_TEMP/swl-kotlin-repositories.gradle"
