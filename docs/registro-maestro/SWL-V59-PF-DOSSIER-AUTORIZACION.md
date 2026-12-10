@@ -134,3 +134,5 @@ Las huellas de instalación y reversión se verifican contra el archivo SHA256.t
 | Notificaciones | Cotejar 59, pg_net y el worker único. Autorizar su despliegue y luego la instalación de 77. | Retirar el disparador de 77 y, si se autoriza, volver a la versión anterior del mismo worker. |
 
 Para cada autorización, fijar commit, ruta, SHA-256 de instalación y de reversión, dependencias verificadas y evidencia del ensayo. La autorización del propietario para cada intervención en LAB sigue pendiente. La propuesta 66 queda fuera de esta secuencia.
+
+[Solicitudes exactas por dependencia, proyecto, commit y huella](SWL-V59-SOLICITUDES-SQL.md). Incluye la propuesta 79, sus condiciones de instalación y las decisiones del propietario.
