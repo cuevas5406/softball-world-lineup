@@ -709,7 +709,8 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       slivers: [
         if (stats.incompleteRuns.contains(team) ||
             stats.incompleteRbi.contains(team) ||
-            !stats.hasSupportedBattingLine(game, team))
+            !stats.hasCompleteBattingHits(game, team) ||
+            (game['status'] == 'OFFICIAL' && !stats.hasSupportedBattingLine(game, team)))
           const SliverToBoxAdapter(
             child: Text(
               'El historial no permite atribuir todos los resultados a peloteros individuales.',

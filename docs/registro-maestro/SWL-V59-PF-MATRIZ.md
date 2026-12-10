@@ -6,14 +6,14 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
 | 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | Sí | Sí | — |
-| 03 | Agenda y Pizarra por estados | Parcial | Agenda, clasificación y orden por programación en Pizarra | — | Sí | Encuentros externos y fecha real de juego para históricos sin programación registrada |
+| 03 | Agenda y Pizarra por estados | Parcial | Agenda, externos por vigencia y orden por programación en Pizarra | — | Sí | Fecha real cuando existe una fuente verificable |
 | 04 | Mis alineaciones y recuperación en partido | Sí | Widget de Preparar partido carga la predeterminada y conserva el DH y los turnos 12 y 13; regresión SQL de plantillas | — | Sí | — |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
-| 06 | Documento de identidad privado | Parcial | Cifrado, alcance y reversión en PostgreSQL 17.11 | Sí | Sí | Configurar Vault y acordar retención y exportación consentida |
+| 06 | Documento de identidad privado | Parcial | Cifrado, alcance y reversión en PostgreSQL 17.11 | Sí | Sí | Provisión de clave Vault y política de retención del propietario |
 | 07 | Exportar roster para torneos | Parcial | Regresiones PDF y XLSX | Sí, propuesta 70 | Sí | Verificar imagen real del equipo y entrega por WhatsApp en Android |
 | 08 | Estadios, GPS, mapa y revisión | Parcial | Ensayos 69, 71 y 72 de búsqueda, vínculo, fotos y permisos | Sí | Sí | Instalación autorizada, revisores y validación física |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
-| 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin y simulación FCM | Por definir para despacho inmediato | Sí | Afinar sonido y medir despacho inmediato |
+| 10 | Notificaciones, sonido y centro | Parcial | Flutter, Kotlin, worker simulado y activación inmediata aislada | Sí, propuesta 77 | Sí | Medir latencia en LAB y sonido en Android |
 | 11 | Visibilidad deportiva y proyección Fanático | Parcial | Proyección aislada, privacidad, alta y retiro; ciclo de vida Flutter aprobado | Sí, roster y alta | Sí | E2E integral con Fanático independiente y fichas sintéticas autorizadas |
 | 12 | Publicidad fija | Parcial | Fanático y presencia Pelotero; CI aprobada | — | Sí | Verificar banner fijo Mánager/Pelotero, consentimiento y contacto |
 | 13 | Diamante, créditos y reversión | Parcial | Flutter para selector y doble play; matriz de motor y Deshacer | Por definir para jugadas no cubiertas | Sí | PO automático en 67; cobertura SF en 76; ampliar validación de las jugadas restantes |
@@ -23,7 +23,7 @@ Las marcas de las columnas son independientes. «Parcial» indica que existe có
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Parcial | Ensayo 73 y contrato aprobación aprobados | Sí, propuesta 73 | Sí | Cotejo e instalación autorizada |
 | 19 | Backoffice web privado | Parcial | PostgreSQL 17.11 con 69 → 71 → 72 y campañas reales; tres suites JS | Candidata 75 | Sí | MFA de extremo a extremo y resto de ámbitos administrativos; portal actual de campañas y estadios |
-| 20 | Eliminación controlada | Parcial | Flujo local; ensayos 74 de concurrencia, avisos y reversión aprobados | Candidata parcial no autorizable | Sí | Cotejo LAB, consolidación y limpieza administrativa |
+| 20 | Eliminación controlada | Parcial | Flujo local; ensayos 74 de concurrencia, avisos y reversión aprobados | Candidata conjunta 74 para cancelación y avisos | Sí | Cotejo LAB y eliminación administrativa |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.
