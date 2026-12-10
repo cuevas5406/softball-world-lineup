@@ -102,8 +102,35 @@ class SwlGameBoxData {
   final Set<String> incompleteRuns = {};
   final Set<String> incompleteRbi = {};
 
+  final unassignedDefensiveOuts = <String, int>{};
+  final contradictoryDefensiveOuts = <String>{};
+
+  // Only these event fields establish how many outs this play added.
+  // A half-inning's cumulative count cannot establish individual opportunities.
+  static int? _recordedDefensiveOuts(Object? action, Map data) {
+    if (data['outs_added'] case final int count when count >= 0 && count <= 3) {
+      return count;
+    }
+    return switch (action) {
+      'OUT' || 'RUNNER_OUT' || 'SACRIFICE_FLY' => 1,
+      'DOUBLE_PLAY' => 2,
+      'STRIKE' when data['plate_appearance_completed'] == true => 1,
+      _ => null,
+    };
+  }
+
   String? fieldingCoverageMessage(SwlRow game, String team) {
     if (game['status'] != 'OFFICIAL') return null;
+    final missingOuts = unassignedDefensiveOuts[team] ?? 0;
+    final outMessage = contradictoryDefensiveOuts.contains(team)
+        ? 'Hay jugadas con más PO registrados que outs.'
+        : missingOuts > 0 ? 'Outs sin atribución individual: $missingOuts.' : null;
+    final errorMessage = _fieldingErrorCoverageMessage(game, team);
+    final messages = [outMessage, errorMessage].whereType<String>();
+    return messages.isEmpty ? null : messages.join(' ');
+  }
+
+  String? _fieldingErrorCoverageMessage(SwlRow game, String team) {
     final side = team == game['home_team_id'] ? 'home' : 'away';
     final official = game['${side}_errors'];
     if (official is! int || official < 0) {
@@ -238,7 +265,18 @@ class SwlGameBoxData {
         final credits = swlFieldingCredits(
           d['fielding_credits'], doublePlay: type == 'DOUBLE_PLAY',
         );
-        if (credits.isNotEmpty) {
+        final earned = credits.values.fold<int>(0, (sum, line) => sum + line.putouts);
+        if (_recordedDefensiveOuts(type, d) case final int recorded) {
+          if (earned > recorded) {
+            contradictoryDefensiveOuts.add(defense);
+          } else if (earned < recorded) {
+            unassignedDefensiveOuts.update(defense, (total) => total + recorded - earned,
+              ifAbsent: () => recorded - earned);
+          }
+        }
+
+        final recorded = _recordedDefensiveOuts(type, d);
+        if (credits.isNotEmpty && (recorded == null || earned <= recorded)) {
           final teamFielding = fielding.putIfAbsent(defense, () => {});
           for (final entry in credits.entries) {
             teamFielding.update(entry.key, (line) => line + entry.value,

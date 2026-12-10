@@ -345,9 +345,9 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
             subtitle: Text(stats.fieldingCreditLabel)),
           ListTile(subtitle: Text('${stats.fieldingGamesWithCredits} de '
             '${stats.history.length} partidos con créditos disponibles')),
-          if (widget.teamId != null && stats.gamesWithUnreconciledFieldingErrors > 0)
-            ListTile(subtitle: Text('${stats.gamesWithUnreconciledFieldingErrors} partidos '
-              'con errores sin conciliar o sin total oficial')),
+          if (widget.teamId != null && stats.gamesWithUnreconciledFielding > 0)
+            ListTile(subtitle: Text('${stats.gamesWithUnreconciledFielding} partidos '
+              'con outs o errores sin conciliar')),
           const ListTile(subtitle: Text('≥ Mínimo confirmado. — Sin dato confirmado.')),
         ]),
         SwlCollapsibleSection(title: 'Historial de partidos oficiales', children: [

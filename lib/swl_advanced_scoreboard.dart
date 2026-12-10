@@ -2977,6 +2977,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       _ => 0,
     };
     if (outs == 0) return payload;
+    final account = Supabase.instance.client.auth.currentUser?.id;
     final fielders = await _confirmedFielders(game);
     if (!mounted) return null;
     final existing = payload[swlFieldingPayloadKey] as List<Map<String, dynamic>>?;
@@ -2984,6 +2985,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       fielders: fielders, outs: outs, canChargeError: false,
       errorFielderId: existing?.firstOrNull?['player_id'] as String?);
     if (!mounted || credits == null) return null;
+    final current = _currentLiveSnapshot;
+    if (current?.gameId != game.gameId || current?.version != game.version ||
+        Supabase.instance.client.auth.currentUser?.id != account) {
+      throw StateError('Cambió el partido, la alineación o la sesión. Revisa la jugada.');
+    }
     final combined = {for (final credit in credits) credit['player_id']: credit};
     for (final error in existing ?? const <Map<String, dynamic>>[]) {
       final id = error['player_id'];

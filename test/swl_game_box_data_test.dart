@@ -33,6 +33,23 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('La conciliación cuenta PO faltantes por jugada y descarta las revertidas', () {
+    final game = <String, dynamic>{
+      'home_team_id': 'home', 'away_team_id': 'away', 'status': 'OFFICIAL',
+      'home_errors': 0,
+    };
+    final box = SwlGameBoxData(game, [
+      {'version': 1, 'event_type': 'DOUBLE_PLAY', 'batting_team_id': 'away',
+        'event_data': {'fielding_credits': [
+          {'player_id': 'sf', 'position': 'SF', 'putouts': 1, 'assist': false, 'errors': 0},
+        ]}},
+      {'version': 2, 'event_type': 'OUT', 'batting_team_id': 'away', 'event_data': {}},
+      {'version': 3, 'event_type': 'UNDO_OUT', 'batting_team_id': 'away',
+        'event_data': {'reverts_version': 2}},
+    ], []);
+    expect(box.fieldingCoverageMessage(game, 'home'), 'Outs sin atribución individual: 1.');
+  });
+
   test('Conciliación defensiva distingue cobertura parcial, contradicción y dato ausente', () {
     final game = <String, dynamic>{
       'home_team_id': 'home', 'away_team_id': 'away', 'status': 'OFFICIAL',

@@ -16,13 +16,13 @@ Las marcas de las columnas son independientes. «Sí» indica programación term
 | 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | 77 y despliegue del mismo worker | Sí | Medir latencia en LAB y sonido en Android. |
 | 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | Roster y alta | Sí | Validar con Fanático independiente. |
 | 12 | Publicidad fija | Sí | Fanático, Pelotero y Mánager en CI | — | Sí | Verificar banner, consentimiento y contacto. |
-| 13 | Diamante, créditos y reversión | Parcial | Selector de PO, asistencias, error y SF; doble play y Deshacer aislados | 67 y 76 | Sí | Confirmar nuevos recorridos y cobertura reglamentaria. El registro parcial requiere confirmación explícita. |
+| 13 | Diamante, créditos y reversión | Parcial | Selector de PO, asistencias, error y SF; doble play y Deshacer aislados | 67 y 76 | Sí | Confirmar nuevos recorridos. Captura parcial explícita y protección ante cambios de versión, alineación o cuenta. |
 | 14 | Box Score y exportaciones | Sí, para datos acreditados | Orden de lanzadores, exportación y conciliación de errores | — | Sí | Reexportar partido del piloto y comparar con el historial. |
-| 15 | Acumulados y tasas | Parcial | Regresión de históricos incompletos y aparición defensiva | — | Sí | Tasas defensivas indeterminadas cuando falta evidencia de cobertura. |
+| 15 | Acumulados y tasas | Parcial | Regresión de históricos incompletos y aparición defensiva | — | Sí | Conciliación por jugada de PO y outs, excluye Deshacer. Tasas indeterminadas sin evidencia completa también de asistencias. |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | 73 | Sí | Cotejo e instalación autorizada. |
-| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría | 75 y 78 | Sí | Validación integral en LAB y definición de cualquier ámbito original adicional. |
+| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría | 75 y 78 | Sí | Validación integral en LAB. El mandato recuperado especifica MFA y roles separados para los ámbitos ya identificados. |
 | 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | 74 y 78 | Sí | Autorizar instalación y designar operadores. Los partidos vinculados requieren política expresa de retiro. |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
