@@ -13,7 +13,17 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
     db.execute("CREATE TABLE public.swl_live_games(id uuid PRIMARY KEY,status text)")
     source = (root.parent / "02_retos.sql").read_text()
     db.execute(source[source.index("create table public.swl_v56_challenges"):source.rindex("commit;")], prepare=False)
-    db.execute((root / "candidata.sql").read_text(), prepare=False)
+    installation = (root / "instalacion-conjunta.sql").read_text()
+    try:
+        db.execute(installation, prepare=False)
+    except psycopg.Error as error:
+        assert "PF20_NOTICE_CONTRACT_MISSING" in str(error), error
+        db.execute("ROLLBACK")
+    else:
+        raise AssertionError("Se instaló sin el contrato de avisos")
+    assert db.execute(
+        "SELECT to_regclass('swl_private.pf_challenge_cancel')"
+    ).fetchone()[0] is None
     def uid(n):
         return f"10000000-0000-4000-8000-{n:012d}"
     home, away, local, rival, stranger = map(uid, range(1, 6))
@@ -33,7 +43,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         notice_source.index("CREATE FUNCTION swl_private.v59_notice_game()")], prepare=False)
     db.execute("CREATE TRIGGER fixture_notice_challenge AFTER INSERT OR UPDATE ON public.swl_v56_challenges FOR EACH ROW EXECUTE FUNCTION swl_private.v59_notice_challenge()")
     db.execute("INSERT INTO auth.users(id) VALUES(%s),(%s),(%s)",(local,rival,stranger))
-    db.execute((root / "avisos-candidata.sql").read_text(), prepare=False)
+    db.execute(installation, prepare=False)
     game = uid(10)
     db.execute("INSERT INTO swl_live_games VALUES(%s,'OFFICIAL')", (game,))
     challenge = db.execute("""INSERT INTO swl_v56_challenges(home_team_id,away_team_id,scheduled_at,status)
@@ -117,8 +127,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         "CANCELLED" if final=="ACCEPTED" else "ACCEPTED")
     assert db.execute("SELECT count(*) FROM swl_private.pf_challenge_cancel_audit WHERE challenge_id=%s",(race,)).fetchone()[0] == 2
     print("PF20_CONCURRENT_DECISIONS_VERIFIED")
-    db.execute((root / "avisos-reversion.sql").read_text(), prepare=False)
-    db.execute((root / "reversion.sql").read_text(), prepare=False)
+    db.execute((root / "reversion-conjunta.sql").read_text(), prepare=False)
     assert db.execute("SELECT count(*) FROM swl_private.pf_challenge_cancel_audit").fetchone()[0] == 6
     assert db.execute("SELECT status FROM swl_v56_challenges WHERE id=%s",(challenge,)).fetchone()[0] == "CANCELLED"
     assert db.execute("SELECT to_regprocedure('public.swl_pf_challenge_cancel(uuid,uuid,text,bigint)')").fetchone()[0] is None
