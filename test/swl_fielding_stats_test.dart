@@ -15,6 +15,19 @@ Map<String, dynamic> play(int version, String type, Map<String, dynamic> data) =
 };
 
 void main() {
+  test('Rechaza créditos históricos incompatibles con el contrato del evento', () {
+    expect(swlFieldingCredits([
+      credit('a', 'SF', errors: 1),
+      credit('b', 'SS', errors: 1),
+    ], doublePlay: false), isEmpty);
+    expect(swlFieldingCredits([
+      credit('a', 'SF', errors: 1, assist: true),
+    ], doublePlay: false), isEmpty);
+    expect(swlFieldingCredits([
+      credit('a', 'SF', errors: 1, assist: true, putouts: 1),
+    ], doublePlay: false)[('a', 'SF')]?.assists, 1);
+  });
+
   test('El jardinero corto conserva su crédito y DH no es una posición defensiva', () {
     final credits = swlFieldingCredits([
       credit('short-field', 'SF', putouts: 1),

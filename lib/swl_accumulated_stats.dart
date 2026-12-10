@@ -51,6 +51,15 @@ class SwlOfficialStatsGame {
     game['away_team_id'] as String, game['home_team_id'] as String,
   ];
 
+  bool hasDefensiveAppearance(String team, String player) =>
+      box.fielding[team]?.keys.any((key) => key.$1 == player) == true ||
+      box.pitching[team]?.containsKey(player) == true ||
+      changes.any((row) => row['team_id'] == team &&
+        (row['old_pitcher_id'] == player || row['new_pitcher_id'] == player)) ||
+      lineups.any((row) => row['team_id'] == team &&
+        (row['pitcher_id'] == player ||
+          (row['defensive_positions'] is Map && row['defensive_positions'].containsKey(player))));
+
   Iterable<String> playerTeams(String id) sync* {
     final undone = {
       for (final event in events)
@@ -59,14 +68,8 @@ class SwlOfficialStatsGame {
     };
     for (final (index, team) in teams.indexed) {
       final opponent = teams[1 - index];
-      final defensive = lineups.any((row) => row['team_id'] == team &&
-          (row['pitcher_id'] == id ||
-              (row['defensive_positions'] is Map && row['defensive_positions'].containsKey(id))));
-      if (defensive || box.fielding[team]?.keys.any((key) => key.$1 == id) == true ||
+      if (hasDefensiveAppearance(team, id) ||
           box.batting[team]?.containsKey(id) == true ||
-          box.pitching[team]?.containsKey(id) == true ||
-          changes.any((row) => row['team_id'] == team &&
-            (row['old_pitcher_id'] == id || row['new_pitcher_id'] == id)) ||
           events.any((row) {
             if (undone.contains('${row['version']}') || row['event_data'] is! Map) return false;
             final data = row['event_data'] as Map;
@@ -179,12 +182,7 @@ class SwlAccumulatedStats {
             ifAbsent: () => entry.value);
       }
     }
-    // Substitutes with a recorded credit also participated defensively.
-    if (player != null &&
-        (credits?.isNotEmpty == true || row.lineups.any((r) =>
-          r['team_id'] == team && (r['pitcher_id'] == player ||
-            (r['defensive_positions'] is Map &&
-             r['defensive_positions'].containsKey(player)))))) {
+    if (player != null && row.hasDefensiveAppearance(team, player)) {
       fieldingAppearances++;
     }
     final allBatting = box.batting[team] ?? {};

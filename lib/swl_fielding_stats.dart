@@ -27,6 +27,7 @@ Map<(String, String), SwlFieldingLine> swlFieldingCredits(
   if (data is! List) return const {};
   final result = <(String, String), SwlFieldingLine>{};
   final players = <String>{};
+  var errorsRecorded = 0;
   for (final row in data) {
     if (row is! Map) return const {};
     final id = row['player_id'];
@@ -37,10 +38,13 @@ Map<(String, String), SwlFieldingLine> swlFieldingCredits(
     if (id is! String || id.trim().isEmpty || !players.add(id) ||
         position is! String || !swlDefensivePositions.contains(position) ||
         putouts is! int || putouts < 0 || putouts > 3 ||
-        assist is! bool || errors is! int || errors < 0 ||
+        assist is! bool || errors is! int || errors < 0 || errors > 1 ||
+        (errors > 0 && assist && putouts == 0) ||
         (doublePlay && errors != 0)) {
       return const {};
     }
+    errorsRecorded += errors;
+    if (errorsRecorded > 1) return const {};
     if (putouts == 0 && !assist && errors == 0) continue;
     result[(id, position)] = SwlFieldingLine(
       putouts: putouts,

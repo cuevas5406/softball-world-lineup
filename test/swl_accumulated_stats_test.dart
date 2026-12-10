@@ -41,6 +41,22 @@ SwlOfficialStatsGame fixture(String id, int hits, int outs, {
 const all = (from: null, until: null, teamId: null);
 
 void main() {
+  test('Un relevista reemplazado cuenta en defensa sin atribuirle créditos', () {
+    final original = fixture('relevo', 0, 0);
+    final game = SwlOfficialStatsGame.fromJson({
+      'game': original.game,
+      'lineups': original.lineups,
+      'changes': [
+        {'version': 1, 'team_id': 'home', 'old_pitcher_id': 'starter', 'new_pitcher_id': 'relief'},
+        {'version': 2, 'team_id': 'home', 'old_pitcher_id': 'relief', 'new_pitcher_id': 'p'},
+      ],
+    });
+    final stats = SwlAccumulatedStats([game], playerId: 'relief', filter: all);
+    expect(stats.fieldingAppearances, 1);
+    expect(stats.fieldingGamesWithCredits, 0);
+    expect(stats.fieldingCreditLabel, 'PO — · A — · E — · DP —');
+  });
+
   test('los créditos de un sustituto cuentan solo si la jugada sigue vigente', () {
     SwlOfficialStatsGame game({required bool undone}) {
       final base = fixture('defense', 0, 0);
