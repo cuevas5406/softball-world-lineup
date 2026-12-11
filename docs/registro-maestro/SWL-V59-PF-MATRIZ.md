@@ -28,6 +28,8 @@ Seguimiento de custodia PF-06. En LAB se confirmó que los permisos sobre `vault
 
 Candidata 81 para PF-06/PF-07. Conserva las firmas RPC de 68 y 70, separa el material criptográfico en una tabla privada sin acceso para roles de aplicación y conserva Vault y el cron de notificaciones. PostgreSQL 17.11 aislado verificó pgcrypto, recuperación desde clave sintética, consentimiento, revocación, purga a los 30 días, retenciones legales, auditoría y reversión. El consumidor local de Vault simulado y la suite del worker de 59 pasaron. El programador de purga, la custodia del propietario y las copias administradas quedan pendientes de validación operativa. La candidata no se instaló en LAB. [Archivos y huellas](../../propuestas_lab/81_pf_documentos_aislados/README.md).
 
+Propuesta 81 instalada en LAB `wgeziptdoabyicufnrfk` con el archivo autorizado del commit `f67cbbe` y SHA-256 `34f9920050aedca12f82b4e7f3cd2cd9d828d77c6b8d15255025937d9ff95c16`. COMMIT confirmado en una sesión independiente el 10 de diciembre de 2026 a las 23:44:11, hora dominicana. Coincidieron las huellas de 66 tablas preexistentes, siete secuencias y los partidos SWL-192233, SWL-044847 y SWL-723115. Se verificaron propietario, RLS, ACL efectiva, siete tablas nuevas vacías, accesos de RPC por rol y rechazo de lectura y exportación con una identidad sin vínculo. Coincidieron las huellas de Vault, del despachador v11 y de la configuración del cron. El cron existente completó su ejecución ordinaria posterior al COMMIT a las 23:45. La clave definitiva y el trabajo de purga siguen pendientes. No se ejecutaron 68 ni 70.
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
@@ -35,8 +37,8 @@ Candidata 81 para PF-06/PF-07. Conserva las firmas RPC de 68 y 70, separa el mat
 | 03 | Agenda y Pizarra por estados | Sí | Clasificación y cronología con los datos disponibles | — | Sí | Validar Agenda del piloto. La fecha real histórica requiere fuente verificable. |
 | 04 | Mis alineaciones y recuperación en partido | Sí | Widget de Preparar partido carga la predeterminada y conserva el DH y los turnos 12 y 13; regresión SQL de plantillas | — | Sí | — |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
-| 06 | Documento de identidad privado | Sí, para registro y exportación consentida | Cifrado, alcance, sesión y reversión | 81 candidata | Sí | Autorizar instalación de 81 y provisión separada. Activación de purga, custodia y validación de copias pendientes. |
-| 07 | Exportar roster para torneos | Sí | Regresiones PDF y XLSX | 81 para documentos privados | Sí | Validar consentimiento y custodia de exportaciones, imagen del equipo y compartir por WhatsApp. |
+| 06 | Documento de identidad privado | Sí, para registro y exportación consentida | Cifrado, alcance, sesión y reversión | 81 instalada | Sí | Pendientes provisión bajo custodia, recuperación, validación de copias y activación autorizada de purga. |
+| 07 | Exportar roster para torneos | Sí | Regresiones PDF y XLSX | 81 instalada | Sí | Validar consentimiento y custodia de exportaciones, imagen del equipo y compartir por WhatsApp. |
 | 08 | Estadios, GPS, mapa y revisión | Sí | 69, 71 y 72 en aislado | — | Sí | 69 → 71 → 72 instaladas en LAB. Designar revisores y validar GPS, fotos y revisión. |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | — | Sí | Worker v11 y 77 en LAB. Pendientes entrega, latencia y sonido en Android. |
