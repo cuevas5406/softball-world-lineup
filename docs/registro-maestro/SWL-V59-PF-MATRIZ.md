@@ -36,6 +36,8 @@ La ausencia en LAB de las tablas `pf_player_registration`, `pf_link_request` y `
 
 La última APK LAB firmada, ejecución `47548561321`, usa código 4 con certificado permanente `266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04`. El workflow reserva código 5 y compara la actualización contra esa APK de código 4, cuyo artefacto está disponible. La firma vigente se comprobará al ejecutar la entrega autorizada. La verificación automática en push sin marca APK omite firma y empaquetado Android. [CI del código Flutter](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48645975148) · [Última APK LAB firmada](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47548561321).
 
+La [regresión interna de `6120180`](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48708597187) aprobó Flutter, contratos, bundle sin firma y comparación de recursos con V5.8. La firma y el empaquetado APK se omitieron. También pasaron en PostgreSQL 17.11 aislado los ensayos integrados de defensa 67/76/79, cobertura 80 y documentos 81. La [validación Kotlin y del despachador](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48564093034) corresponde al código de notificaciones sin cambios en Android desde ese corte.
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
