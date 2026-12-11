@@ -43,3 +43,8 @@ Orden **69 → 71 → 72**, con autorización específica. Revertir en orden inv
 
 - **76 · PF-13.** [Créditos a SF](../../propuestas_lab/76_pf_defensa_sf/README.md). Requiere el contrato de 54 y es independiente de 67. Instalación, reversión y SHA-256 verificados en PostgreSQL 17.11 aislado.
 - **74 · PF-20, transacción conjunta.** [Instalación](../../propuestas_lab/74_pf_cancelacion_confirmada/instalacion-conjunta.sql) y [reversión](../../propuestas_lab/74_pf_cancelacion_confirmada/reversion-conjunta.sql) de cancelación previa al partido y avisos. Depende del emisor de 59. [SHA-256](../../propuestas_lab/74_pf_cancelacion_confirmada/SHA256.txt). Pendiente cotejo y autorización.
+
+
+## Dependencias funcionales · candidata 82
+
+Candidata en sustitución de la vía suspendida 66. Requiere autorización expresa de instalación y cotejo previo de huellas y permisos. [Archivos, evidencia y reversión](../../propuestas_lab/82_pf_dependencias/README.md).
