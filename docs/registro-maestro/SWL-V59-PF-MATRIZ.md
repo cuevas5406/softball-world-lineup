@@ -40,10 +40,12 @@ La [regresión interna de `6120180`](https://github.com/cuevas5406/softball-worl
 
 La candidata 82 cubre PF-01, PF-02, PF-11, PF-16 y PF-21 sin reactivar la 66. El catálogo actual de LAB confirmó la ausencia de los tres objetos privados de 66 y la presencia de sus dependencias de tablas. La primera suspensión obedeció a la diferencia entre el propietario designado de LAB y el supuesto de la fixture. Los reintentos posteriores no confirmaron COMMIT. El nuevo corte incluye huellas ejecutables de las siete definiciones anteriores y del contrato de vinculación, verificación de DH, preservación de datos, ACL, funciones y triggers ajenos y reversión sin eliminar solicitudes. Pasó el ensayo integrado de PostgreSQL 17.11 con contratos locales, concurrencia, 30/31 minutos y despacho simulado. El cotejo exacto de los cuerpos actuales queda como guardia obligatoria de la transacción autorizada. [Candidata y huellas](../../propuestas_lab/82_pf_dependencias/README.md).
 
+La propuesta 82 se aplicó en LAB con el único archivo del commit `085ab73` y el SHA-256 autorizado. COMMIT confirmado desde otra sesión el 11 de diciembre de 2026 a las 00:09:38, hora dominicana. Pasaron los controles transaccionales de preservación de datos y secuencias y de funciones y triggers ajenos. La sesión independiente verificó las siete definiciones finales, ACL, RLS, cron existente, trigger de aviso inmediato y huellas de SWL-192233, SWL-044847 y SWL-723115. En lectura con ROLLBACK, la búsqueda por código de equipo devolvió el resultado esperado y el alta sin autorización se rechazó. Los recorridos con cuentas y dispositivos designados quedan pendientes. La 66 y sus piezas siguen suspendidas. Sin APK, provisión de clave ni activación de purga.
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
-| 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
-| 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | Sí | Sí | — |
+| 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
+| 02 | Código SWL único e invitación WhatsApp | Sí | Widgets y flujo de solicitud y aprobación aislado | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 | 03 | Agenda y Pizarra por estados | Sí | Clasificación y cronología con los datos disponibles | — | Sí | Validar Agenda del piloto. La fecha real histórica requiere fuente verificable. |
 | 04 | Mis alineaciones y recuperación en partido | Sí | Widget de Preparar partido carga la predeterminada y conserva el DH y los turnos 12 y 13; regresión SQL de plantillas | — | Sí | — |
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
@@ -52,17 +54,17 @@ La candidata 82 cubre PF-01, PF-02, PF-11, PF-16 y PF-21 sin reactivar la 66. El
 | 08 | Estadios, GPS, mapa y revisión | Sí | 69, 71 y 72 en aislado | — | Sí | 69 → 71 → 72 instaladas en LAB. Designar revisores y validar GPS, fotos y revisión. |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | — | Sí | Worker v11 y 77 en LAB. Pendientes entrega, latencia y sonido en Android. |
-| 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | Roster y alta | Sí | Validar con Fanático independiente. |
+| 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | 82 instalada | Sí | Validar con Fanático independiente. |
 | 12 | Publicidad fija | Sí | Fanático, Pelotero y Mánager en CI | — | Sí | Verificar banner, consentimiento y contacto. |
 | 13 | Diamante, créditos y reversión | Sí, para el alcance ensayado | Individuales, SF, ponche, doble play, error con asistencia, Deshacer y cobertura privada | — | Sí | 67, 76, 79 y 80 en LAB. Validada la proyección; pendiente recorrido de anotación y Deshacer desde Android. |
 | 14 | Box Score y exportaciones | Sí, para datos acreditados | Orden de lanzadores, exportación y conciliación de errores | — | Sí | Reexportar partido del piloto y comparar con el historial. |
 | 15 | Acumulados y tasas | Sí, candidata 80 | Partido de seis entradas y regresión de históricos y capturas parciales | — | Sí | 80 instalada. Cobertura validada en ensayo aislado y preservación histórica verificada en LAB; pendiente recorrido Android con nuevas jugadas. |
-| 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
+| 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | — | Sí | 73 instalada en LAB. Pendiente validar invitación y alineación con cuentas de prueba. |
 | 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría; empaquetado y arranque local en Chromium | — | Sí | 75 y 78 instaladas en LAB. Pendientes cuentas designadas y pruebas integradas con MFA. |
 | 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | — | Sí | 74 y 78 instaladas en LAB. Pendientes operadores y prueba controlada. Los partidos vinculados requieren política expresa de retiro. |
-| 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
+| 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.
 
