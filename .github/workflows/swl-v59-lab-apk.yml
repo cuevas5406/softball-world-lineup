@@ -136,7 +136,7 @@ jobs:
           fi
           export SWL_LAB_SIGNING_CERT_SHA256="$expected"
           chmod +x android/gradlew
-          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=4 \
+          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=5 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
@@ -145,11 +145,11 @@ jobs:
           mkdir -p startup-evidence
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
             "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" | tee startup-evidence/lab-signing-sha256.txt
-      - name: Descargar APK original de V5.9 LAB
+      - name: Descargar última APK firmada de V5.9 LAB
         if: steps.lab_signing.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 47165467380 --name SWL-V59-LAB-APK --dir previous-v59
+        run: gh run download 47548561321 --name SWL-V59-LAB-APK --dir previous-v59
       - name: Preparar prueba de arranque Android
         if: steps.lab_signing.outputs.ready == 'true'
         run: |
