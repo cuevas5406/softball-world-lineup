@@ -16,6 +16,8 @@ Integración de Estadios y Backoffice en LAB `wgeziptdoabyicufnrfk`. El 10 de di
 
 En una prueba de solo lectura en LAB, las llamadas administrativas de campañas, estadios y fotos privadas rechazaron AAL1. AAL2 sin una sesión válida tampoco habilitó capacidades. Respondieron las consultas deportivas de estadios y de estadio del partido. Quedan pendientes la designación de cuentas, las pruebas con MFA y operadores autorizados, las fotos aprobadas y GPS en dispositivo, y la propuesta 78 para retiro. El Backoffice no se publicó.
 
+Integración de Rival externo, Cancelación y Retiro en LAB `wgeziptdoabyicufnrfk`. El 10 de diciembre de 2026, hora dominicana, se confirmaron en sesiones independientes los COMMIT de 73 (20:49:00), 74 (20:49:01) y 78 (20:49:02). Coincidieron los SHA-256 del dossier y las huellas de 60 tablas preexistentes y siete secuencias antes y después de cada transacción. Se conservaron las huellas de SWL-192233, SWL-044847 y SWL-723115. Se cotejaron las dependencias 58, 59 y 75, las ACL, RLS y los triggers de cancelación y aviso. Las tablas nuevas quedaron vacías, incluida la de operadores. La prueba de acceso sin permisos pasó mediante una transacción sin cambios persistentes con ROLLBACK. El requisito de bloqueo FOR SHARE de la comprobación de sesión de 78 impide ejecutar esa prueba en una transacción declarada READ ONLY. Queda pendiente validar los recorridos con cuentas designadas, sin intervenir partidos existentes.
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
@@ -35,9 +37,9 @@ En una prueba de solo lectura en LAB, las llamadas administrativas de campañas,
 | 15 | Acumulados y tasas | Sí, candidata 80 | Partido de seis entradas y regresión de históricos y capturas parciales | — | Sí | 80 instalada. Cobertura validada en ensayo aislado y preservación histórica verificada en LAB; pendiente recorrido Android con nuevas jugadas. |
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
-| 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | 73 | Sí | Cotejo e instalación autorizada. |
-| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría; empaquetado y arranque local en Chromium | 78 | Sí | 75 instalada en LAB. Pendientes cuentas designadas y validación de campañas, fotos y revisión con MFA, además de retiro tras 78. |
-| 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | 74 y 78 | Sí | Autorizar instalación y designar operadores. Los partidos vinculados requieren política expresa de retiro. |
+| 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | — | Sí | 73 instalada en LAB. Pendiente validar invitación y alineación con cuentas de prueba. |
+| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría; empaquetado y arranque local en Chromium | — | Sí | 75 y 78 instaladas en LAB. Pendientes cuentas designadas y pruebas integradas con MFA. |
+| 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | — | Sí | 74 y 78 instaladas en LAB. Pendientes operadores y prueba controlada. Los partidos vinculados requieren política expresa de retiro. |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
 El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislada y los archivos para autorización. Siguen aplazadas las pruebas físicas de cambio de cuenta, recuperación de contraseña, vinculación, vigencia de avisos, reprogramación y adelantos, portal, plantillas independientes, exportación de roster y estadios.
