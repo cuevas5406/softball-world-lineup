@@ -1,5 +1,18 @@
 # Estado actual de Softball World Lineup
 
+
+## SWL V5.9 LAB · APK consolidada de código 5
+
+Entrega firmada del 11 de diciembre de 2026. El commit de compilación `f49055d16029e720200f6353240c280e14d5c8d1` tiene el mismo árbol que el corte autorizado `9c29fc444fddfc8455c082d06bc029c5b9f9a1e3`. Se activó la única ejecución de entrega mediante la marca prevista por el workflow. [GitHub Actions](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48711437517).
+
+- [Descarga APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48711437517/artifacts/16486762021), [ZIP de fuentes y evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48711437517/artifacts/16486297948) y [evidencia de arranque Android](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48711437517/artifacts/16486154980).
+- Versión 5.9.0, código 5. APK SHA-256 `2f95a1d047a37d6cd85cd4067c0a8e3a5d11ca71a3f1d8aa9307a8ba85e70520`. Certificado permanente LAB SHA-256 `266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04`.
+- Tamaño 72.533.377 bytes frente a 70.646.445 de LAB V5.8, +1.886.932 bytes (+2,671 %). Frente a V5.9 código 4, +1.000.720 bytes (+1,399 %). El pipeline validó el logo oficial, comparó los recursos y comprobó el paquete Android.
+- Pasaron 329 pruebas Flutter, la prueba independiente de bandera defensiva y 90 contratos Python. El emulador Android confirmó instalación limpia, arranque sin red y actualización desde la APK LAB de código 4 con conservación de la fecha de instalación.
+- El binario apunta a Supabase LAB `wgeziptdoabyicufnrfk`. Los contratos de las propuestas instaladas, incluida 82, se cotejaron previamente. Quedan pendientes en dispositivos físicos la autenticación y los permisos por rol, Realtime entre dispositivos, funciones deportivas y notificaciones reales autorizadas. El Backoffice sigue pendiente de validación con operadores MFA y publicación autorizada.
+- La estructura documental 81 está instalada. La clave definitiva, la prueba de recuperación bajo custodia y la purga permanecen pendientes por separado. Mantener excluidos documentos reales. La 66 sigue suspendida. Esta entrega no ejecutó SQL, no desplegó el Backoffice ni modificó producción.
+
+
 Corte del 30 de noviembre de 2026, hora de República Dominicana. Repositorio `cuevas5406/softball-world-lineup`, rama `pruebas-de-V5.8`, base funcional [d4f1942](https://github.com/cuevas5406/softball-world-lineup/commit/d4f1942fd00b6c738802b6693300b5f4c8f36d69). LAB `wgeziptdoabyicufnrfk`. Véanse las [decisiones](SWL-REGLAS-Y-DECISIONES.md) y la [hoja de ruta](SWL-HOJA-DE-RUTA.md).
 
 ## Arquitectura y SWL Core Engine
