@@ -12,6 +12,10 @@ El 10 de diciembre de 2026 se completó la reanudación en LAB con los SHA-256 a
 
 La prueba de solo lectura en LAB ejecutó la RPC de proyección con rol authenticated y la identidad de mánager de cada uno de los tres partidos. Conciliaron 15 versiones proyectadas y 17 créditos históricos sin certificación. Sin identidad se obtuvo una respuesta vacía y anon carece de permiso para invocar la RPC. Los ensayos integrados de escritura en PostgreSQL 17.11 desechable confirmaron SF, Deshacer, asistencia con error sin out, ponche, proyección de cobertura y reversión. Pendiente el recorrido físico de anotación y estadísticas desde Android sobre LAB.
 
+Integración de Estadios y Backoffice en LAB `wgeziptdoabyicufnrfk`. El 10 de diciembre de 2026, hora dominicana, se confirmaron desde sesiones independientes los COMMIT de 69 (20:36:48), 71 (20:36:49), 72 (20:36:50) y 75 (20:36:52). Se cotejaron los cuatro SHA-256 del dossier y las dependencias de roster, retos, campañas y Auth. Antes y después de cada COMMIT coincidieron las huellas de 53 tablas preexistentes, seis secuencias y los partidos SWL-192233, SWL-044847 y SWL-723115. Se verificaron RLS, ACL, aislamiento de fotos, el registro de permisos heredados y la revocación de acceso directo a las tres RPC heredadas conforme a 75.
+
+En una prueba de solo lectura en LAB, las llamadas administrativas de campañas, estadios y fotos privadas rechazaron AAL1. AAL2 sin una sesión válida tampoco habilitó capacidades. Respondieron las consultas deportivas de estadios y de estadio del partido. Quedan pendientes la designación de cuentas, las pruebas con MFA y operadores autorizados, las fotos aprobadas y GPS en dispositivo, y la propuesta 78 para retiro. El Backoffice no se publicó.
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | Sí | Sí | — |
@@ -21,7 +25,7 @@ La prueba de solo lectura en LAB ejecutó la RPC de proyección con rol authenti
 | 05 | Roster oficial independiente | Sí | Regresiones de Flutter | — | Sí | — |
 | 06 | Documento de identidad privado | Sí, para registro y exportación consentida | Cifrado, alcance, sesión y reversión | 68 y 70 | Sí | Provisión autorizada de Vault y política de retención del propietario. |
 | 07 | Exportar roster para torneos | Sí | Regresiones PDF y XLSX | 70 para documentos privados | Sí | Comprobar imagen del equipo y compartir por WhatsApp. |
-| 08 | Estadios, GPS, mapa y revisión | Sí | 69, 71 y 72 en aislado | 69 → 71 → 72 | Sí | Autorizar instalación, designar revisores y verificar GPS/fotos. |
+| 08 | Estadios, GPS, mapa y revisión | Sí | 69, 71 y 72 en aislado | — | Sí | 69 → 71 → 72 instaladas en LAB. Designar revisores y validar GPS, fotos y revisión. |
 | 09 | Instalación en tableta | Diagnóstico | Inspección de APK del piloto | — | Sí | Confirmar instalación con espacio suficiente |
 | 10 | Notificaciones, sonido y centro | Sí, candidata | Flutter, Kotlin, worker simulado y SQL 77 aislado | 77 y despliegue del mismo worker | Sí | Medir latencia en LAB y sonido en Android. |
 | 11 | Visibilidad deportiva y proyección Fanático | Sí, para flujos ensayados | Proyección aislada, privacidad, alta y retiro | Roster y alta | Sí | Validar con Fanático independiente. |
@@ -32,7 +36,7 @@ La prueba de solo lectura en LAB ejecutó la RPC de proyección con rol authenti
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | Sí | Sí | — |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | 73 | Sí | Cotejo e instalación autorizada. |
-| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría; empaquetado y arranque local en Chromium | 75 y 78 | Sí | Validación integral en LAB. El mandato recuperado especifica MFA y roles separados para los ámbitos ya identificados. |
+| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría; empaquetado y arranque local en Chromium | 78 | Sí | 75 instalada en LAB. Pendientes cuentas designadas y validación de campañas, fotos y revisión con MFA, además de retiro tras 78. |
 | 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | 74 y 78 | Sí | Autorizar instalación y designar operadores. Los partidos vinculados requieren política expresa de retiro. |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | Sí | Sí | — |
 
