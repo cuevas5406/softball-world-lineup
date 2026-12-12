@@ -57,9 +57,10 @@ SWL-879360 se consultó en lectura con tres jugadas registradas. La muestra del 
 | Acceso móvil a campañas | 12, 19 | Se retiró la entrada móvil. Los permisos y portal Backoffice se conservan. |
 | Nombres deportivos en Fanático | 11, 14 | Solo se muestran nombres habilitados por la proyección. Sin acreditaciones en LAB, los históricos permanecen reservados. |
 | Historial descriptivo | 13, 14 | Mitades agrupadas, recientes primero y sin inferir una entrada faltante. |
-| Sumatorias y directorio Fanático | 14, 16 | C/H/E al final en pizarra, y equipos registrados al abrir el directorio. |
+| Sumatorias C/H/E | 14 | Al final de las entradas en la pizarra. |
+| Directorio inicial Fanático | 16 | Equipos registrados al abrir el directorio. |
 
-[Propuesta 83 y evidencia](../../propuestas_lab/83_piloto_motor_roster/README.md). Sin instalación SQL, APK ni cambios sobre los datos del piloto.
+[Propuesta 83 y evidencia](../../propuestas_lab/83_piloto_motor_roster/README.md). Sin instalación SQL, APK ni cambios sobre los datos del piloto. El [CI de la reparación](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48981537037) aprobó 330 pruebas Flutter, 90 contratos Python, bundle y recursos. Se corrigieron un truncamiento de la primera publicación y tres aserciones que codificaban el orden anterior del historial y los totales. La firma y el empaquetado APK se omitieron.
 
 
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
