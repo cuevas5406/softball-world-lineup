@@ -74,3 +74,13 @@ Proyecto previsto `wgeziptdoabyicufnrfk`. Dependencias 84 → 85. La instalació
 | --- | --- |
 | `instalacion.sql` | `bdbceb7a6eb52d5da69ce5821a6e3321d18c81f0f320d8eb1ce85844faad4226` |
 | `reversion.sql` | `5e026894728316bb940dc3b3de39f67d6aa02ab73fd0bf719543ba2981f86d10` |
+
+### Carrusel, roster y captura defensiva
+
+| Incidencia | Cambio del corte y verificación pendiente |
+| --- | --- |
+| 01 · PF-12 | Se recuperó la presentación original de Inicio desde el historial Git, incluida la rotación de 3,5 segundos. Las campañas generales vigentes usan el mismo carrusel y la publicidad fija conserva su ruta. Pendiente campaña y enlaces en un dispositivo. `lib/main.dart`. |
+| 02 · PF-05, PF-07 | La lista oficial usaba la RPC de 83 y la exportación consultaba por separado las tablas de fichajes y peloteros bajo RLS. Ambas comparten ahora la lectura oficial autorizada, con compatibilidad para la RPC anterior cuando la nueva no existe. Prueba dirigida de UUID, código, posición secundaria y refuerzo. Pendiente reproducir y exportar el equipo del piloto. `lib/main.dart`, `lib/swl_roster_repository.dart`, `test/swl_roster_repository_test.dart`. |
+| 10 · PF-13 | La captura compartida permite seguir la pelota hasta el último defensor para un out. En una doble matanza encadenada se marca el primer retiro antes de continuar el tiro, con opción de atribución manual para outs separados. Se conserva el registro parcial. Pruebas dirigidas de outs directos y vías 6-3, 2-3, 2-4 y 7-2. Pendientes la notación persistida y el flujo unificado de error con asistencias. `lib/swl_fielding_capture.dart`, `test/swl_fielding_capture_test.dart`. |
+
+La 86 conserva el orden y las huellas del corte anterior. Este corte no incorpora SQL para Deshacer el tercer out ni cambia el contrato de créditos instalado.

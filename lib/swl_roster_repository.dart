@@ -51,6 +51,40 @@ class SwlRosterRepository {
   final SupabaseClient client;
   const SwlRosterRepository(this.client);
 
+  Future<List<Map<String, dynamic>>> officialRows(String teamId) async {
+    if (teamId.isEmpty) throw ArgumentError('TEAM_ID_REQUIRED');
+    try {
+      final rows = await client.rpc('swl_v59_official_roster', params: {
+        'p_team_id': teamId,
+      }).timeout(const Duration(seconds: 8));
+      return List<Map<String, dynamic>>.from(rows as List);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+      final rows = List<Map<String, dynamic>>.from(await client.rpc(
+        'swl_get_team_roster', params: {'p_team_id': teamId},
+      ).timeout(const Duration(seconds: 8)) as List);
+      final positions = await verifiedPositions(teamId: teamId);
+      final legacy = positions == null ? await secondaryPositions(
+        rows.map((row) => (row['player_id'] ?? row['id_player'])?.toString()).whereType<String>(),
+      ) : const <String, String?>{};
+      return [
+        for (final row in rows)
+          {
+            ...row,
+            'player_id': row['player_id'] ?? row['id_player'],
+            ...?positions?[(row['player_id'] ?? row['id_player'])?.toString()],
+            if (legacy.containsKey((row['player_id'] ?? row['id_player'])?.toString()))
+              'secondary_position': legacy[(row['player_id'] ?? row['id_player'])?.toString()],
+          },
+      ];
+    }
+  }
+
+  Future<List<SwlRosterPlayer>> officialPlayers(String teamId) async => [
+    for (final row in await officialRows(teamId))
+      SwlRosterPlayer.fromRows(row, {...row, 'id': row['player_id']}),
+  ];
+
   /// Consulta por roster autorizado o, sin equipo, por la identidad propia.
   Future<Map<String, Map<String, dynamic>>?> verifiedPositions({String? teamId}) async {
     try {

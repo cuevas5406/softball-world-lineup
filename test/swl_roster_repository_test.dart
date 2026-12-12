@@ -22,6 +22,28 @@ void main() {
       throwsStateError);
   });
 
+  test('roster oficial y exportación comparten fichajes autorizados', () async {
+    final client = SupabaseClient('https://swl-test.invalid', 'test-only',
+      httpClient: MockClient((request) async {
+        expect(request.url.path, endsWith('/rpc/swl_v59_official_roster'));
+        expect(jsonDecode(request.body), {'p_team_id': 'team'});
+        return http.Response(jsonEncode([
+          {'roster_id': 'fichaje', 'player_id': 'pelotero', 'first_name': 'Ana',
+           'universal_id': 'SWL-123', 'primary_position': 'SS',
+           'secondary_position': '2B', 'is_refuerzo': true},
+        ]), 200, headers: {'content-type': 'application/json'}, request: request);
+      }),
+    );
+    addTearDown(client.dispose);
+    final repository = SwlRosterRepository(client);
+    final row = (await repository.officialRows('team')).single;
+    final player = (await repository.officialPlayers('team')).single;
+    expect(player.playerId, row['player_id']);
+    expect(player.universalId, 'SWL-123');
+    expect(player.positionLabel, 'SS / 2B');
+    expect(player.isRefuerzo, true);
+  });
+
   test('reabrir la alineación vuelve a leer posiciones con permiso de roster', () async {
     var secondary = '2B';
     final client = SupabaseClient('https://swl-test.invalid', 'test-only',

@@ -46,6 +46,25 @@ enum _Credit { putout, assist, error }
 class _FieldingCaptureState extends State<_FieldingCapture> {
   final _selection = <(SwlActiveFielder, _Credit)>[];
   _Credit? _mode;
+  bool get _routeMode => widget.outs > 0 && _mode == null;
+
+  List<(SwlActiveFielder, _Credit)> get _creditsInOrder {
+    if (!_routeMode || _selection.isEmpty) return _selection;
+    final terminal = _selection.length - 1;
+    final intermediateOuts =
+        _selection.take(terminal).where((entry) => entry.$2 == _Credit.putout).length;
+    final hasFinalOut = intermediateOuts == widget.outs - 1;
+    return [
+      for (final (index, entry) in _selection.indexed)
+        if (index == terminal && hasFinalOut)
+          (entry.$1, _Credit.putout)
+        else ...[
+          entry,
+          if (index < terminal && entry.$2 == _Credit.putout)
+            (entry.$1, _Credit.assist),
+        ],
+    ];
+  }
 
   static const _positions = <String, Offset>{
     'P': Offset(.50, .59), 'C': Offset(.50, .89),
@@ -59,7 +78,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
     'LF': 7, 'CF': 8, 'RF': 9, 'SF': 10,
   };
 
-  int get _outs => _selection.where((e) => e.$2 == _Credit.putout).length;
+  int get _outs => _creditsInOrder.where((e) => e.$2 == _Credit.putout).length;
 
   void _select(SwlActiveFielder player, _Credit mode) {
     if (mode == _Credit.putout && _outs == widget.outs) return;
@@ -75,17 +94,18 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
       if (widget.outs > 0 || widget.errorFielderId != null) _Credit.assist,
       if (widget.canChargeError) _Credit.error,
     ];
-    final mode = _mode ?? modes.firstOrNull;
+    final mode = _mode ?? (widget.outs > 0 ? _Credit.assist : modes.firstOrNull);
+    final observed = _creditsInOrder;
     final fielders = widget.fielders.where((p) => _positions.containsKey(p.position));
     final credits = [
       for (final player in widget.fielders)
-        if (_selection.any((e) => e.$1.id == player.id))
+        if (observed.any((e) => e.$1.id == player.id))
           <String, dynamic>{
             'player_id': player.id,
             'position': player.position,
-            'putouts': _selection.where((e) => e.$1.id == player.id && e.$2 == _Credit.putout).length,
-            'assist': _selection.contains((player, _Credit.assist)),
-            'errors': _selection.contains((player, _Credit.error)) ? 1 : 0,
+            'putouts': observed.where((e) => e.$1.id == player.id && e.$2 == _Credit.putout).length,
+            'assist': observed.contains((player, _Credit.assist)),
+            'errors': observed.contains((player, _Credit.error)) ? 1 : 0,
           },
     ];
     final conflict = credits.any((row) =>
@@ -108,15 +128,25 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
       content: SizedBox(
         width: fieldWidth,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Elige el crédito y toca al defensor en el terreno.'),
+          Text(widget.outs == 1
+              ? 'Toca a los defensores en el orden de la pelota. El último registra el out.'
+              : widget.outs > 1
+                  ? 'Toca a los defensores en el orden de la pelota. Marca el primer out y sigue el tiro hasta el último defensor. Para outs separados usa Out (PO).'
+                  : 'Elige el crédito y toca al defensor en el terreno.'),
           if (widget.outs == 0 && widget.errorFielderId != null)
             const Text('Acredita una asistencia solo si la acción habría producido un out '
               'sin el error de un compañero.'),
           if (modes.length > 1)
             Wrap(spacing: 6, children: [
               for (final option in modes)
-                ChoiceChip(label: Text(label(option)), selected: mode == option,
-                  onSelected: (_) => setState(() => _mode = option)),
+                ChoiceChip(label: Text(label(option)), selected: _mode == option || (widget.outs == 0 && mode == option),
+                  onSelected: (_) => setState(() {
+                    if (_routeMode && _selection.isNotEmpty) {
+                      final confirmed = _creditsInOrder;
+                      _selection..clear()..addAll(confirmed);
+                    }
+                    _mode = option;
+                  })),
             ]),
           SizedBox(
             width: fieldWidth,
@@ -167,8 +197,15 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                 ),
             ]),
           ),
+          if (_routeMode && widget.outs > 1 && _selection.isNotEmpty &&
+              !_selection.any((entry) => entry.$2 == _Credit.putout))
+            TextButton(
+              onPressed: () => setState(() => _selection[_selection.length - 1] =
+                  (_selection.last.$1, _Credit.putout)),
+              child: const Text('Marcar el primer out aquí'),
+            ),
           if (_selection.isNotEmpty)
-            Text(_selection.map((entry) =>
+            Text(observed.map((entry) =>
               '${_numbers[entry.$1.position]} ${label(entry.$2)}').join(' → ')),
           if (widget.outs > 0) ...[
             Text('Outs acreditados: $_outs/${widget.outs}'),

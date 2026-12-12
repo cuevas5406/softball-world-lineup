@@ -34,6 +34,84 @@ void main() {
     ]);
   });
 
+  for (final (sequence, firstPosition, lastPosition) in [
+    ('6-3', 'SS', '1B'),
+    ('2-3', 'C', '1B'),
+    ('2-4', 'C', '2B'),
+    ('7-2', 'LF', 'C'),
+    ('3', '', '1B'),
+  ]) {
+    testWidgets('Vía $sequence confirma el último defensor como PO', (tester) async {
+      final fielders = [
+        if (firstPosition.isNotEmpty)
+          (id: 'start', name: 'Inicio', position: firstPosition, jersey: '10'),
+        (id: 'finish', name: 'Final', position: lastPosition, jersey: '20'),
+      ];
+      List<Map<String, dynamic>>? result;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => result = await swlChooseFieldingCredits(
+            context, fielders: fielders, outs: 1, canChargeError: false,
+          ),
+          child: const Text('Jugada'),
+        ),
+      ))));
+      await tester.tap(find.text('Jugada'));
+      await tester.pumpAndSettle();
+      if (firstPosition.isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('diamond-start')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('diamond-finish')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Registrar créditos'));
+      await tester.pumpAndSettle();
+      expect(result, [
+        if (firstPosition.isNotEmpty)
+          {'player_id': 'start', 'position': firstPosition, 'putouts': 0, 'assist': true, 'errors': 0},
+        {'player_id': 'finish', 'position': lastPosition, 'putouts': 1, 'assist': false, 'errors': 0},
+      ]);
+    });
+  }
+
+  testWidgets('Doble play vía 6-4-3 conserva asistencia del pivote', (tester) async {
+    List<Map<String, dynamic>>? result;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async => result = await swlChooseFieldingCredits(
+          context, outs: 2, canChargeError: false,
+          fielders: const [
+            (id: 'ss', name: 'Campo corto', position: 'SS', jersey: '6'),
+            (id: 'second', name: 'Segunda', position: '2B', jersey: '4'),
+            (id: 'first', name: 'Primera', position: '1B', jersey: '3'),
+          ],
+        ),
+        child: const Text('Jugada'),
+      ),
+    ))));
+    await tester.tap(find.text('Jugada'));
+    await tester.pumpAndSettle();
+    for (final id in ['ss', 'second']) {
+      await tester.tap(find.byKey(ValueKey('diamond-$id')));
+      await tester.pumpAndSettle();
+    }
+    final mark = find.text('Marcar el primer out aquí');
+    await tester.ensureVisible(mark);
+    await tester.tap(mark);
+    await tester.pumpAndSettle();
+    final first = find.byKey(const ValueKey('diamond-first'));
+    await tester.ensureVisible(first);
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar créditos'));
+    await tester.pumpAndSettle();
+    expect(result, [
+      {'player_id': 'ss', 'position': 'SS', 'putouts': 0, 'assist': true, 'errors': 0},
+      {'player_id': 'second', 'position': '2B', 'putouts': 1, 'assist': true, 'errors': 0},
+      {'player_id': 'first', 'position': '1B', 'putouts': 1, 'assist': false, 'errors': 0},
+    ]);
+  });
+
   testWidgets('El doble play conserva dos PO y la asistencia del SF', (tester) async {
     List<Map<String, dynamic>>? result;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
@@ -53,6 +131,7 @@ void main() {
     ))));
     await tester.tap(find.text('Doble play'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Out (PO)'));
     await tester.tap(find.byKey(const ValueKey('diamond-second')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar con créditos parciales'));
