@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 47695)
-Total output lines: 4239
-
 import 'swl_lineup_draft.dart' show swlDefensivePositions;
 import 'swl_collapsible_section.dart';
 import 'swl_game_box_data.dart' show SwlGameBoxData;
@@ -1665,7 +1662,1045 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final batter = widget.liveSnapshot == null ||
             _lastLineupRefreshVersion == _currentLiveSnapshot?.version
         ? currentBatter
-        : SwlScorePlay…11695 tokens truncated…es[id] ?? historyName;
+        : SwlScorePlayer(name: 'Bateador por sincronizar', number: '-');
+    final pitcher = widget.liveSnapshot == null
+        ? activePitcher
+        : SwlScorePitcher(name: 'Lanzador por sincronizar', number: '-',
+            teamName: isTopInning ? homeName : visitorName);
+
+    batter.bb++;
+    pitcher.walks++; // Suma boleto al lanzador
+
+    final String logDesc = "${inning}ra ${isTopInning ? 'Alta' : 'Baja'} · Base por Bolas (BB)";
+    batter.gameLog.add(logDesc);
+
+    playsLog.insert(0, SwlScorePlayRecord(
+      inning: inning,
+      isTopInning: isTopInning,
+      description: "Recibió Base por Bolas (BB)",
+      notation: "BB",
+      batterName: "${batter.name} #${batter.number}",
+    ));
+
+    _resetCount();
+    _nextBatter();
+
+    if (on1B && on2B && on3B) {
+      _addRunsToCurrentInning(1);
+    } else if (on1B && on2B) {
+      on3B = true;
+    } else if (on1B) {
+      on2B = true;
+    }
+    on1B = true;
+  }
+
+  // ACCIÓN: ERROR
+  void _recordErrorByOpponent(String posCode, String posName) {
+    _saveState();
+    setState(() {
+      final batter = currentBatter;
+      batter.ab++;
+
+      if (isTopInning) {
+        homeErrors++;
+      } else {
+        visitorErrors++;
+      }
+
+      final String logDesc = "${inning}ra ${isTopInning ? 'Alta' : 'Baja'} · Llegó por Error del $posName (E$posCode)";
+      batter.gameLog.add(logDesc);
+
+      playsLog.insert(0, SwlScorePlayRecord(
+        inning: inning,
+        isTopInning: isTopInning,
+        description: "Llegó a salvo por Error del $posName ($posCode)",
+        notation: "E$posCode",
+        batterName: "${batter.name} #${batter.number}",
+      ));
+
+      _resetCount();
+      _nextBatter();
+
+      if (on1B && on2B && on3B) {
+        _addRunsToCurrentInning(1);
+      } else if (on1B && on2B) {
+        on3B = true;
+      } else if (on1B) {
+        on2B = true;
+      }
+      on1B = true;
+    });
+  }
+
+  // ACCIÓN: OUT DETALLADO
+  void _recordOutWithDetails(
+    String notation,
+    String description, {
+    bool isSacrifice = false,
+    bool isDoublePlay = false,
+    bool isStrikeout = false,
+  }) {
+    _saveState();
+    setState(() {
+      final batter = currentBatter;
+      final pitcher = activePitcher;
+
+      if (!isSacrifice) {
+        batter.ab++;
+      }
+
+      if (isStrikeout) {
+        pitcher.strikeouts++; // Ponche sumado al lanzador
+      }
+
+      final String logDesc = "${inning}ra ${isTopInning ? 'Alta' : 'Baja'} · $description ($notation)";
+      batter.gameLog.add(logDesc);
+
+      playsLog.insert(0, SwlScorePlayRecord(
+        inning: inning,
+        isTopInning: isTopInning,
+        description: description,
+        notation: notation,
+        batterName: "${batter.name} #${batter.number}",
+      ));
+
+      _resetCount();
+      _nextBatter();
+
+      if (isSacrifice && on3B) {
+        _addRunsToCurrentInning(1);
+        on3B = false;
+      }
+
+      if (isDoublePlay) {
+        pitcher.outsRecorded += 2; // El pitcher suma 2 outs
+        if (on1B) on1B = false;
+        else if (on2B) on2B = false;
+        else if (on3B) on3B = false;
+
+        if (outs + 2 >= 3) {
+          _nextHalfInning();
+        } else {
+          outs += 2;
+        }
+      } else {
+        pitcher.outsRecorded += 1; // El pitcher suma 1 out
+        if (outs < 2) {
+          outs++;
+        } else {
+          _nextHalfInning();
+        }
+      }
+    });
+  }
+
+  // ACCIÓN: HIT
+  void recordHit(String type, String desc) {
+    _saveState();
+    setState(() {
+      final batter = currentBatter;
+      final pitcher = activePitcher;
+
+      batter.ab++;
+      batter.hits++;
+      pitcher.hitsAllowed++; // El pitcher permite un hit
+
+      if (isTopInning) {
+        visitorHits++;
+      } else {
+        homeHits++;
+      }
+
+      final String logDesc = "${inning}ra ${isTopInning ? 'Alta' : 'Baja'} · Conectó $desc ($type)";
+      batter.gameLog.add(logDesc);
+
+      playsLog.insert(0, SwlScorePlayRecord(
+        inning: inning,
+        isTopInning: isTopInning,
+        description: desc,
+        notation: type,
+        batterName: "${batter.name} #${batter.number}",
+      ));
+
+      _resetCount();
+      _nextBatter();
+
+      int runsScored = 0;
+      if (type == "H") {
+        if (on3B) { runsScored++; on3B = false; }
+        if (on2B) { on3B = true; on2B = false; }
+        if (on1B) { on2B = true; }
+        on1B = true;
+      } else if (type == "H2") {
+        if (on3B) { runsScored++; on3B = false; }
+        if (on2B) { runsScored++; }
+        if (on1B) { on3B = true; on1B = false; }
+        on2B = true;
+      } else if (type == "H3") {
+        if (on3B) runsScored++;
+        if (on2B) runsScored++;
+        if (on1B) runsScored++;
+        on1B = false;
+        on2B = false;
+        on3B = true;
+      } else if (type == "HR") {
+        runsScored = 1;
+        if (on1B) runsScored++;
+        if (on2B) runsScored++;
+        if (on3B) runsScored++;
+        on1B = false;
+        on2B = false;
+        on3B = false;
+      }
+
+      _addRunsToCurrentInning(runsScored);
+    });
+  }
+
+  void _openRunnerActionModal(int base) {
+    final String baseName = base == 1 ? "1ra Base" : (base == 2 ? "2da Base" : "3ra Base");
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF16202C),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.all(16),
+          height: 380,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text("CORREDOR EN $baseName", style: const TextStyle(color: Colors.amber, fontSize: 16, fontWeight: FontWeight.bold)),
+                  IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
+              const Text("¿Qué ocurrió con este corredor?", style: TextStyle(color: Colors.white60, fontSize: 12)),
+              const SizedBox(height: 14),
+              const Text("OUT EN LAS BASES (SUMA OUT Y QUITA CORREDOR):", style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), padding: const EdgeInsets.symmetric(vertical: 12)),
+                      icon: const Icon(Icons.cancel, color: Colors.white, size: 18),
+                      label: const Text("Out Robando (CS)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _recordBaseOut(base, "CS", "Out Robando en $baseName (CS)");
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade900, padding: const EdgeInsets.symmetric(vertical: 12)),
+                      icon: const Icon(Icons.flash_on, color: Colors.white, size: 18),
+                      label: const Text("Sorprendido / Viraje", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _recordBaseOut(base, "PO", "Sorprendido en $baseName por viraje (PO)");
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text("AVANCES Y CARRERAS:", style: TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (base < 3)
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), padding: const EdgeInsets.symmetric(vertical: 12)),
+                        icon: const Icon(Icons.directions_run, color: Colors.white, size: 18),
+                        label: Text("Robó ${base == 1 ? '2da (SB)' : '3ra (SB)'}", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _advanceRunner(base, isSteal: true);
+                        },
+                      ),
+                    ),
+                  if (base < 3) const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), padding: const EdgeInsets.symmetric(vertical: 12)),
+                      icon: const Icon(Icons.sports_baseball, color: Colors.white, size: 18),
+                      label: const Text("Anotó Carrera", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _scoreRunner(base);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(color: Colors.white24, height: 24),
+              Center(
+                child: TextButton.icon(
+                  icon: const Icon(Icons.delete_outline, color: Colors.white54, size: 18),
+                  label: const Text("Solo quitar corredor (Error de dedo / Sin out)", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _saveState();
+                    setState(() {
+                      if (base == 1) on1B = false;
+                      if (base == 2) on2B = false;
+                      if (base == 3) on3B = false;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _recordBaseOut(int base, String notation, String description) {
+    _saveState();
+    setState(() {
+      activePitcher.outsRecorded += 1;
+      if (base == 1) on1B = false;
+      if (base == 2) on2B = false;
+      if (base == 3) on3B = false;
+
+      playsLog.insert(0, SwlScorePlayRecord(
+        inning: inning,
+        isTopInning: isTopInning,
+        description: description,
+        notation: notation,
+        batterName: "Corredor en base",
+      ));
+
+      if (outs < 2) {
+        outs++;
+      } else {
+        _nextHalfInning();
+      }
+    });
+  }
+
+  void _advanceRunner(int base, {bool isSteal = false}) {
+    _saveState();
+    setState(() {
+      if (base == 1) { on1B = false; on2B = true; }
+      else if (base == 2) { on2B = false; on3B = true; }
+
+      playsLog.insert(0, SwlScorePlayRecord(
+        inning: inning,
+        isTopInning: isTopInning,
+        description: isSteal ? "Robó base con éxito" : "Avanzó de base",
+        notation: "SB",
+        batterName: "Corredor en base",
+      ));
+    });
+  }
+
+  void _scoreRunner(int base) {
+    _saveState();
+    setState(() {
+      if (base == 1) on1B = false;
+      if (base == 2) on2B = false;
+      if (base == 3) on3B = false;
+
+      _addRunsToCurrentInning(1);
+
+      playsLog.insert(0, SwlScorePlayRecord(
+        inning: inning,
+        isTopInning: isTopInning,
+        description: "Anotó carrera en jugada de corrido",
+        notation: "CARRERA",
+        batterName: "Corredor en base",
+      ));
+    });
+  }
+
+  void _openBatazoSelector() {
+    String? selectedFielder;
+    final bool hasRunners = on1B || on2B || on3B;
+    final bool canDoublePlay = hasRunners && outs < 2;
+    final bool canSacrifice = on3B && outs < 2;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF16202C),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: const EdgeInsets.all(16),
+              height: 550,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text("REGISTRO DE BATAZO / JUGADA", style: TextStyle(color: Colors.amber, fontSize: 16, fontWeight: FontWeight.bold)),
+                        IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+                      ],
+                    ),
+
+                    const Text("FALLO AL CAMPO (OUT DE 1 TOQUE):", style: TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _quickOutChip(ctx, "Fallo al 8 (Center)", "F8"),
+                        _quickOutChip(ctx, "Fallo al 7 (Left)", "F7"),
+                        _quickOutChip(ctx, "Fallo al 9 (Right)", "F9"),
+                        _quickOutChip(ctx, "Fallo al 3 (1B)", "F3"),
+                        _quickOutChip(ctx, "Fallo al 4 (2B)", "F4"),
+                        _quickOutChip(ctx, "Fallo al 5 (3B)", "F5"),
+                        _quickOutChip(ctx, "Fallo al 6 (Siore)", "F6"),
+                      ],
+                    ),
+
+                    if (canDoublePlay || canSacrifice) ...[
+                      const SizedBox(height: 10),
+                      const Text("JUGADAS ESPECIALES:", style: TextStyle(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (canDoublePlay)
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _recordOutWithDetails("DP", "Doble Play", isDoublePlay: true);
+                              },
+                              child: const Text("Doble Play (DP)", style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                            ),
+                          if (canSacrifice)
+                            _quickOutChip(ctx, "SF8 (Sacrificio al 8)", "SF8", isSac: true),
+                        ],
+                      ),
+                    ],
+
+                    const SizedBox(height: 14),
+
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade900.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.orange.shade800),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 18),
+                              const SizedBox(width: 6),
+                              Text(
+                                "ERROR (SE LE CARGA AL CONTRARIO: ${isTopInning ? homeName.toUpperCase() : visitorName.toUpperCase()}):",
+                                style: const TextStyle(color: Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _errorChip(ctx, "E5 (3ra)", "5", "3ra Base"),
+                              _errorChip(ctx, "E6 (Siore)", "6", "Campocorto"),
+                              _errorChip(ctx, "E4 (2da)", "4", "Segunda Base"),
+                              _errorChip(ctx, "E3 (1ra)", "3", "Primera Base"),
+                              _errorChip(ctx, "E1 (Picher)", "1", "Lanzador"),
+                              _errorChip(ctx, "E2 (Quech)", "2", "Receptor"),
+                              _errorChip(ctx, "E7 (Left)", "7", "Left Field"),
+                              _errorChip(ctx, "E8 (Center)", "8", "Center Field"),
+                              _errorChip(ctx, "E9 (Right)", "9", "Right Field"),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const Divider(color: Colors.white24, height: 20),
+
+                    const Text("ROLATA O TIRO A CUALQUIER BASE (2 TOQUES):", style: TextStyle(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+
+                    Text(
+                      selectedFielder == null ? "1️⃣ Toca quién fildeó la pelota:" : "Pelota fildeada por: $selectedFielder",
+                      style: TextStyle(color: selectedFielder == null ? Colors.white70 : Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        _fielderBtn("1", "1", selectedFielder, (val) => setModalState(() => selectedFielder = val)),
+                        const SizedBox(width: 4),
+                        _fielderBtn("5", "5", selectedFielder, (val) => setModalState(() => selectedFielder = val)),
+                        const SizedBox(width: 4),
+                        _fielderBtn("6", "6", selectedFielder, (val) => setModalState(() => selectedFielder = val)),
+                        const SizedBox(width: 4),
+                        _fielderBtn("4", "4", selectedFielder, (val) => setModalState(() => selectedFielder = val)),
+                        const SizedBox(width: 4),
+                        _fielderBtn("3", "3", selectedFielder, (val) => setModalState(() => selectedFielder = val)),
+                      ],
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    Text(
+                      selectedFielder == null ? "2️⃣ Luego elige a dónde tiró:" : "2️⃣ ¿A qué base tiró el $selectedFielder?:",
+                      style: TextStyle(color: selectedFielder != null ? Colors.amber : Colors.white30, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _targetBaseBtn(ctx, "A Home (2)", "2", "Tiro a Home", selectedFielder),
+                        _targetBaseBtn(ctx, "A 1ra (3)", "3", "Tiro a Primera", selectedFielder),
+                        _targetBaseBtn(ctx, "A 2da (4)", "4", "Tiro a Segunda", selectedFielder),
+                        _targetBaseBtn(ctx, "A 2da (6)", "6", "Tiro a Segunda vía Siore", selectedFielder),
+                        _targetBaseBtn(ctx, "A 3ra (5)", "5", "Tiro a Tercera", selectedFielder),
+                        _targetBaseBtn(ctx, "Pisa base (Solo)", "U", "Out sin asistencia (Pisó la base)", selectedFielder),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _errorChip(BuildContext ctx, String label, String posCode, String posName) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6)),
+      onPressed: () {
+        Navigator.pop(ctx);
+        _recordErrorByOpponent(posCode, posName);
+      },
+      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _quickOutChip(BuildContext ctx, String label, String not, {bool isSac = false}) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(backgroundColor: isSac ? const Color(0xFF059669) : const Color(0xFF334155), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+      onPressed: () {
+        Navigator.pop(ctx);
+        _recordOutWithDetails(not, label, isSacrifice: isSac);
+      },
+      child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
+    );
+  }
+
+  Widget _fielderBtn(String label, String code, String? selected, Function(String) onSelect) {
+    final isSelected = selected == code;
+    return Expanded(
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isSelected ? Colors.amber : const Color(0xFF0F172A),
+          foregroundColor: isSelected ? Colors.black : Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          side: BorderSide(color: isSelected ? Colors.amber : Colors.white24),
+        ),
+        onPressed: () => onSelect(code),
+        child: Text(code, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+      ),
+    );
+  }
+
+  Widget _targetBaseBtn(BuildContext ctx, String label, String baseCode, String desc, String? selectedFielder) {
+    final isEnabled = selectedFielder != null;
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isEnabled ? const Color(0xFF2563EB) : Colors.white10,
+        foregroundColor: isEnabled ? Colors.white : Colors.white24,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      ),
+      onPressed: !isEnabled ? null : () {
+        Navigator.pop(ctx);
+        String finalNotation = baseCode == "U" ? "${selectedFielder}U" : "$selectedFielder-$baseCode";
+        String finalDesc = baseCode == "U" ? "Rolata al $selectedFielder (Pisa la base)" : "Rolata del $selectedFielder · $desc ($finalNotation)";
+        _recordOutWithDetails(finalNotation, finalDesc);
+      },
+      child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final syncedBatter = _lastLineupRefreshVersion == _currentLiveSnapshot?.version &&
+        (isTopInning ? _awayBatterConfirmed : _homeBatterConfirmed) &&
+        currentBatter.playerId != null;
+    final batter = widget.liveSnapshot == null || syncedBatter
+        ? currentBatter
+        : SwlScorePlayer(name: 'Bateador por sincronizar', number: '-');
+    final pitcher = activePitcher;
+    final watching = widget.spectator != null;
+    final favoriteAtBat = watching && syncedBatter && _isFavoritePlayer(batter.playerId);
+    final scoreboard = Scaffold(
+      backgroundColor: const Color(0xFF0B1118),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF16202C),
+        elevation: 0,
+        title: Text(widget.liveSnapshot == null ? '⚾ PIZARRA · PRUEBA LOCAL' :
+            switch (_currentLiveSnapshot?.status ?? widget.liveSnapshot?.status) {
+              'OFFICIAL' => '⚾ RESULTADO OFICIAL',
+              'FINAL' => '⚾ PARTIDO FINALIZADO',
+              'CANCELLED' => '⚾ PARTIDO CANCELADO',
+              'IN_PROGRESS' => '⚾ PIZARRA · EN VIVO',
+              _ => '⚾ PIZARRA DEL PARTIDO',
+            }, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        actions: [
+          if (widget.liveSnapshot != null && !watching)
+            IconButton(tooltip: 'Actualizar pizarra', icon: const Icon(Icons.refresh, size: 20),
+              onPressed: () async {
+                _eventReads.clear();
+                // Primero actualizar la versión del partido. Esa lectura ya
+                // coordina la alineación; luego recuperar el historial.
+                await _refreshLiveScore(forceLineups: true);
+                if (!mounted) return;
+                await _refreshLiveHistory();
+                if (!mounted) return;
+                try {
+                  await widget.onLiveRefresh?.call();
+                  if (mounted) setState(() => _liveActionError = null);
+                } catch (error) {
+                  if (mounted) setState(() => _liveActionError = '$error');
+                }
+              }),
+          if (!watching && (widget.onLiveSubstitute != null || widget.onLivePitcher != null ||
+              widget.onLiveSwapFielders != null))
+            PopupMenuButton<String>(
+              tooltip: 'Cambios de jugadores',
+              icon: const Icon(Icons.swap_horiz, color: Colors.amber),
+              onSelected: (item) {
+                if (_liveActionInFlight) return;
+                switch (item) {
+                  case 'batter':
+                    widget.onLiveSubstitute?.call();
+                  case 'pitcher':
+                    widget.onLivePitcher?.call();
+                  case 'fielders':
+                    widget.onLiveSwapFielders?.call();
+                }
+              },
+              itemBuilder: (_) => [
+                if (widget.onLiveSubstitute != null)
+                  const PopupMenuItem(value: 'batter', child: Text('Sustituir bateador')),
+                if (widget.onLivePitcher != null)
+                  const PopupMenuItem(value: 'pitcher', child: Text('Cambiar pitcher')),
+                if (widget.onLiveSwapFielders != null)
+                  const PopupMenuItem(value: 'fielders', child: Text('Intercambiar posiciones defensivas')),
+              ],
+            ),
+          if (!watching && widget.onLiveLineups != null)
+            IconButton(
+              tooltip: 'Alineaciones',
+              onPressed: widget.onLiveLineups,
+              icon: const Icon(Icons.format_list_numbered, color: Colors.amber),
+            ),
+          if (!watching && widget.liveSnapshot != null)
+            IconButton(tooltip: 'Fichas de peloteros',
+              onPressed: _showManagerPlayerDirectory,
+              icon: const Icon(Icons.badge_outlined, color: Colors.amber)),
+          if (!watching && widget.onLiveDetails != null)
+            IconButton(
+              tooltip: 'Box Score',
+              onPressed: widget.onLiveDetails,
+              icon: const Icon(Icons.analytics_outlined, color: Colors.amber),
+            ),
+          if (widget.liveSnapshot == null) PopupMenuButton<String>(
+            tooltip: 'Sustituciones',
+            icon: const Icon(Icons.swap_horiz, color: Colors.amber),
+            onSelected: (value) => _substituteBatter(value == 'visitor'),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'visitor', child: Text('Sustituir · $visitorName')),
+              PopupMenuItem(value: 'home', child: Text('Sustituir · $homeName')),
+            ],
+          ),
+          if (widget.liveSnapshot == null) PopupMenuButton<String>(
+            tooltip: 'Configurar alineaciones',
+            icon: const Icon(Icons.groups, color: Colors.amber),
+            onSelected: (value) => _editLineup(value == 'visitor'),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'visitor', child: Text('Alineación · $visitorName')),
+              PopupMenuItem(value: 'home', child: Text('Alineación · $homeName')),
+            ],
+          ),
+          if (widget.liveSnapshot == null) IconButton(
+            icon: const Icon(Icons.undo, color: Colors.amber, size: 26),
+            tooltip: "Deshacer",
+            onPressed: _history.isEmpty ? null : _undo,
+          ),
+          if (widget.liveSnapshot == null)
+            IconButton(
+              icon: const Icon(Icons.redo, color: Colors.amber, size: 26),
+              tooltip: 'Rehacer',
+              onPressed: _redoHistory.isEmpty ? null : _redo,
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: CustomScrollView(
+          key: const ValueKey('swl-scoreboard-scroll'),
+          primary: false,
+          slivers: [
+            SliverToBoxAdapter(child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(6),
+              child: Text(widget.liveSnapshot == null ? 'PIN: ${widget.gamePin} · SOLO DEMOSTRACIÓN LOCAL · SIN SINCRONIZACIÓN' : 'PIN: ${widget.gamePin} · ${watching || widget.onLiveAction == null ? 'SOLO LECTURA' : 'ANOTACIÓN POR EQUIPO'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.orangeAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+            ),
+            _buildMlbLineScore(),
+            if (!watching || widget.spectator!.detailed) _buildCountAndBases()
+            else const Padding(padding: EdgeInsets.all(8),
+              child: Text('Conteo y bases no disponibles para consulta.')),
+            if (watching)
+              Text(switch (_currentLiveSnapshot?.status) {
+                'OFFICIAL' => 'Resultado oficial',
+                'FINAL' => 'Final · pendiente de oficializar',
+                'IN_PROGRESS' => 'En vivo',
+                _ => 'Partido',
+              }),
+
+            // BARRA INTERACTIVA: DUELO BATEADOR VS PITCHER (AMBOS CON CLIC)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                children: [
+                  // 1. TARJETA CLICKEABLE DEL BATEADOR
+                  Expanded(
+                    flex: 6,
+                    child: InkWell(
+                      onTap: widget.liveSnapshot == null ? _showBatterDetailsModal : !syncedBatter ? null :
+                          () => _showLivePlayerStats(batter.name,
+                            'AB ${batter.ab} · H ${batter.hits} · RBI ${batter.rbi} · SF ${batter.sacrifices} · BB ${batter.bb}', playerId: batter.playerId, teamLogo: isTopInning ? widget.awayLogo : widget.homeLogo),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16202C),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: favoriteAtBat ? Colors.amber : Colors.blueGrey.shade800),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(favoriteAtBat ? Icons.star : Icons.sports_baseball,
+                                  color: Colors.amber, size: 14,
+                                  semanticLabel: favoriteAtBat ? 'Pelotero favorito al bate' : null),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    "${batter.name} #${batter.number}",
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                  ),
+                                ),
+                                const Icon(Icons.info_outline, color: Colors.white38, size: 13),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.liveSnapshot == null || syncedBatter
+                                  ? "de ${batter.ab}-${batter.hits} (${batter.battingAverage})"
+                                  : (_lineupLoadError ?? "Estadísticas individuales pendientes de sincronización"),
+                              style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w900, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 6),
+
+                  // 2. TARJETA CLICKEABLE DEL PITCHER EN LA LOMA
+                  Expanded(
+                    flex: 5,
+                    child: InkWell(
+                      onTap: widget.liveSnapshot == null ? _showPitcherDetailsModal :
+                          () => _showLivePlayerStats(pitcher.name,
+                           _pitchingConfirmed ? '${pitcher.ip} IP · ${pitcher.strikeouts} K · ${pitcher.walks} BB · ${pitcher.hitsAllowed} H\n${pitcher.pitchLine ?? 'Pitcheos sin datos'}' :
+                              'Faltan datos de pitcheo de este partido.',
+                           playerId: _lastLineupRefreshVersion == _currentLiveSnapshot?.version ? pitcher.playerId : null, teamLogo: isTopInning ? widget.homeLogo : widget.awayLogo),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16202C),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.blueGrey.shade800),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.sports, color: Colors.amber, size: 14),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    "P: ${pitcher.name}",
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                  ),
+                                ),
+                                const Icon(Icons.info_outline, color: Colors.white38, size: 13),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.liveSnapshot == null || (_pitchingConfirmed && pitcher.name != "Lanzador por confirmar")
+                                  ? "${pitcher.ip} IP · ${pitcher.strikeouts} K"
+                                  : "— IP · — K",
+                              style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w900, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            if (!watching) _buildMainButtons(),
+            if (watching && _currentLiveSnapshot?.status == 'CANCELLED')
+              const Text('Partido cancelado por ambos mánagers'),
+            if (watching) _spectatorTabs(),
+
+            const SizedBox(height: 4),
+
+            ])),
+            SliverLayoutBuilder(builder: (context, constraints) {
+              // Reserve room for the history header, a scrollable viewport and
+              // the banner. If controls use more space, scroll the scoreboard
+              // rather than compressing this panel below its usable height.
+              final remaining = constraints.viewportMainAxisExtent -
+                  constraints.precedingScrollExtent;
+              final minimum = MediaQuery.textScalerOf(context).scale(230);
+              return SliverToBoxAdapter(child: SizedBox(
+                height: remaining >= minimum ? remaining : minimum,
+                child: Column(children: [
+                  Expanded(child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: !watching ? null : (details) {
+                      final velocity = details.primaryVelocity ?? 0;
+                      if (velocity.abs() < 300) return;
+                      final next = _spectatorSection + (velocity < 0 ? 1 : -1);
+                      if (next >= 0 && next < 3) _selectSpectatorSection(next);
+                    },
+                    child: watching && _spectatorSection != 0
+                        ? PageStorage(bucket: _spectatorGroups,
+                            child: _spectatorSection == 1 ? _spectatorLineups() : _spectatorStatistics())
+                        : Container(
+                margin: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF16202C),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.blueGrey.shade800),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!watching) const Text("HISTORIAL JUGADA A JUGADA:", style: TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.bold)),
+                    const Divider(color: Colors.white24, height: 10),
+                    if (_historyReadError case final String message)
+                      Text(message, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+                    Expanded(
+                      child: playsLog.isEmpty
+                          ? const Center(child: Text("Esperando primera jugada...", style: TextStyle(color: Colors.white38, fontSize: 13)))
+                          : SwlPlayHistoryList(
+                              plays: playsLog,
+                              awayTeam: visitorName,
+                              homeTeam: homeName,
+                              awayLogo: widget.awayLogo,
+                              homeLogo: widget.homeLogo,
+                              controller: widget.liveSnapshot == null ? null : _historyScroll,
+                              favorite: watching ? _isFavoritePlayer : null,
+                              onPlayerTap: widget.liveSnapshot == null ? null : (play) =>
+                                  _showLivePlayerStats(play.batterName, play.description, playerId: play.batterId),
+                            ),
+                    ),
+                  ],
+                ),
+              ))),
+              if (widget.liveSnapshot case final snapshot?)
+                SwlAdBanner(
+                  readOnly: watching,
+                  publicCampaigns: watching,
+                  scopes: {'team': {snapshot.homeTeamId, snapshot.awayTeamId}},
+                ),
+                  ]),
+              ));
+            }),
+          ],
+        ),
+      ),
+    );
+    return scoreboard;
+  }
+
+  bool _isFavoritePlayer(String? id) =>
+      id != null && (widget.spectator?.isFavorite('player:$id') ?? false);
+
+  void _selectSpectatorSection(int index) {
+    if (_spectatorSection == index) return;
+    setState(() {
+      _spectatorGroups = PageStorageBucket();
+      _spectatorSection = index;
+    });
+  }
+
+  Widget _spectatorTabs() => Wrap(
+    spacing: 6,
+    children: [
+      for (final (index, label) in ['Jugadas', 'Alineaciones', 'Estadísticas'].indexed)
+        ChoiceChip(label: Text(label), selected: _spectatorSection == index,
+          onSelected: (_) => _selectSpectatorSection(index)),
+    ],
+  );
+
+  Widget _spectatorStar(String key, String name) {
+    final view = widget.spectator!;
+    final toggle = view.toggleFavorite;
+    if (toggle == null) return const SizedBox.shrink();
+    final selected = view.isFavorite(key);
+    return IconButton(
+      tooltip: selected ? 'Quitar de favoritos' : 'Añadir a favoritos',
+      icon: Icon(selected ? Icons.star : Icons.star_border, color: Colors.amber),
+      onPressed: () => toggle(key, name),
+    );
+  }
+
+  void _showManagerPlayerDirectory() {
+    final live = _currentLiveSnapshot;
+    if (live == null) return;
+    final confirmed = _lastLineupRefreshVersion == live.version;
+    showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      showDragHandle: true, builder: (sheetContext) => SafeArea(
+        child: FractionallySizedBox(heightFactor: .75, child: ListView(
+          padding: const EdgeInsets.all(16), children: [
+            Text('Fichas de peloteros', style: Theme.of(sheetContext).textTheme.titleLarge),
+            if (!confirmed) const ListTile(title: Text('Actualiza la pizarra para confirmar las alineaciones.')),
+            if (confirmed)
+              for (final (name, logo, players) in [
+                (visitorName, widget.awayLogo, visitorLineup),
+                (homeName, widget.homeLogo, homeLineup),
+              ]) ...[
+                ListTile(leading: SwlTeamBadge(url: logo, size: 32), title: Text(name)),
+                for (final player in players)
+                  if (player.playerId != null)
+                    ListTile(title: Text(player.name),
+                      subtitle: Text('Posición: ${player.defensivePosition}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showLivePlayerStats(player.name,
+                          'Posición: ${player.defensivePosition} · $name',
+                          playerId: player.playerId, teamLogo: logo);
+                      }),
+              ],
+          ],
+        )),
+      ));
+  }
+
+  Widget _spectatorLineups() {
+    final view = widget.spectator!;
+    final live = _currentLiveSnapshot!;
+    final id = _spectatorHome ? live.homeTeamId : live.awayTeamId;
+    final name = _spectatorHome ? homeName : visitorName;
+    final publicRows = swlRows(view.publicGame['lineups']).where((row) => row['team_id']?.toString() == id).toList();
+    final confirmed = (_spectatorHome ? homeLineup : visitorLineup)
+        .where((player) => player.playerId != null).toList();
+    final rows = confirmed.isNotEmpty && _lastLineupRefreshVersion == live.version ? [
+      for (final (index, player) in confirmed.indexed) {
+        'id': player.playerId, 'order': index + 1, 'name': player.name,
+        'number': player.number, 'position': player.defensivePosition,
+      },
+    ] : publicRows;
+    final source = _fanSource;
+    final players = source == null ? const <String, Map<String, dynamic>>{} : swlFanGamePlayers(source);
+    final pitchers = source == null ? const <String>[] : swlFanPitcherOrder(source, id);
+    final active = (_spectatorHome ? homePitcher : visitorPitcher).playerId;
+    bool publicProfile(Object? id) => id is String &&
+        (source == null || players[id]?['public_profile'] == true);
+    return Column(children: [
+      Wrap(spacing: 6, children: [
+        for (final (home, label, logo) in [
+          (false, visitorName, widget.awayLogo), (true, homeName, widget.homeLogo),
+        ])
+          ChoiceChip(label: Text(label, overflow: TextOverflow.ellipsis),
+            avatar: SwlTeamBadge(url: logo, size: 20), selected: _spectatorHome == home,
+            onSelected: (_) => setState(() => _spectatorHome = home)),
+      ]),
+      Expanded(child: ListView(children: [
+        if (id.isNotEmpty)
+          ListTile(dense: true, title: Text(name), trailing: _spectatorStar('team:$id', name)),
+        SwlCollapsibleSection(title: 'Orden al bate', storageId: 'fan-batting-order-$id', children: [
+        if (rows.isEmpty) const ListTile(title: Text('Alineación pública no disponible.')),
+        for (final row in rows)
+          ListTile(dense: true,
+            title: Text("${row['order']}. ${row['name']}"),
+            onTap: publicProfile(row['id']) ? () => _showLivePlayerStats(
+              '#${row['number'] ?? '-'} · ${row['name']}',
+              'Posición: ${row['position'] ?? '—'} · $name',
+              playerId: row['id'] as String, teamLogo: _spectatorHome ? widget.homeLogo : widget.awayLogo) : null,
+            subtitle: Text([
+              if (row['number'] != null && row['number'] != '-') "#${row['number']}",
+              if (row['position'] != null && row['position'] != 'SIN') "${row['position']}"
+              else 'Sin posición defensiva publicada',
+            ].join(' · ')),
+            trailing: !publicProfile(row['id']) ? null :
+                _spectatorStar("player:${row['id']}", row['name'].toString())),
+        ]),
+        if (pitchers.isNotEmpty)
+          SwlCollapsibleSection(title: 'Lanzadores', storageId: 'fan-pitchers-$id', children: [
+        for (final (index, pitcher) in pitchers.indexed)
+          ListTile(
+            dense: true,
+            title: Text(swlFanPlayerName(players[pitcher], 'Lanzador con ficha reservada')),
+            subtitle: Text([index == 0 ? 'Abridor' : 'Relevista',
+              if (pitcher == active) 'Activo'].join(' · ')),
+            onTap: !publicProfile(pitcher) ? null : () => _showLivePlayerStats(
+              swlFanPlayerName(players[pitcher], 'Lanzador'), 'Lanzador · $name', playerId: pitcher),
+            trailing: !publicProfile(pitcher) ? null :
+                _spectatorStar('player:$pitcher', swlFanPlayerName(players[pitcher], 'Lanzador')),
+          ),
+          ]),
+      ])),
+    ]);
+  }
+
+  Widget _spectatorStatistics() {
+    final game = widget.spectator!.publicGame;
+    final batting = swlRows(game['batting']);
+    final pitching = swlRows(game['pitching']);
+    String name(String id) {
+      final row = _historyPlayers[id];
+      final historyName = '${row?['first_name'] ?? ''} ${row?['last_name'] ?? ''}'.trim();
+      final name = _spectatorNames[id] ?? historyName;
       return name.isEmpty ? 'Pelotero' : name;
     }
     return ListView(children: [
