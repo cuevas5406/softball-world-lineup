@@ -80,6 +80,25 @@ with base.connect() as conn:
     for player in (batter, history):
         assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players(p_player_id=>%s)", (player,)).fetchone()[0] == 0
     conn.execute("RESET ROLE")
+    directory = parent / "86_pf11_directorio"
+    conn.execute((directory / "instalacion.sql").read_text())
+    conn.execute("SET ROLE authenticated")
+    page1 = conn.execute("SELECT id, photo_url FROM public.swl_v59_fan_players('')").fetchall()
+    page2 = conn.execute("SELECT id, photo_url FROM public.swl_v59_fan_players('',p_offset=>25)").fetchall()
+    assert len(page1) == 25 and len(page2) == 7
+    assert len(set(page1 + page2)) == 32
+    assert all(photo is None and str(pid) not in (outsider,batter,history) for pid,photo in page1 + page2)
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players()").fetchone()[0] == 0
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players('s')").fetchone()[0] == 0
+    conn.execute("SELECT set_config('request.jwt.claim.sub','',false)")
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players('')").fetchone()[0] == 0
+    conn.execute("RESET ROLE")
+    conn.execute((directory / "reversion.sql").read_text())
+    conn.execute("SELECT set_config('request.jwt.claim.sub',%s,false)", (base.outsider,))
+    conn.execute("SET ROLE authenticated")
+    assert conn.execute("SELECT count(*) FROM public.swl_v59_fan_players('')").fetchone()[0] == 0
+    conn.execute("RESET ROLE")
+    print("OK PF-86: dos páginas, elegibilidad, anonimato y reversión")
     conn.execute((folder / "reversion.sql").read_text())
     assert conn.execute("SELECT count(*) FROM public.players").fetchone()[0] == 35
     assert conn.execute("SELECT count(*) FROM swl_private.v59_fan_adult_authorization").fetchone()[0] == 1

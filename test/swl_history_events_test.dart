@@ -2,6 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_history_events.dart';
 
 void main() {
+  test('oculta la jugada anulada y su reversión desde la versión oficial', () {
+    final events = <Map<String, dynamic>>[
+      {'version': 8, 'event_type': 'HIT'},
+      {'version': '9', 'event_type': 'OUT'},
+      {'version': 10, 'event_type': 'UNDO_OUT',
+        'event_data': {'reverts_version': '9'}},
+      {'version': 11, 'event_type': 'OUT'},
+    ];
+    expect(swlVisibleHistory(events, 9), [events[0], events[1]]);
+    expect(swlVisibleHistory(events, 10), [events[0]]);
+    expect(swlVisibleHistory(events, 11), [events[0], events[3]]);
+    expect(events.length, 4);
+  });
+
   test('distingue doble play, out y out en home al anular', () {
     expect(
       swlHistoryUndoLabel({'reverts_type': 'DOUBLE_PLAY'}, null),

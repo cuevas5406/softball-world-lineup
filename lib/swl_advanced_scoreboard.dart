@@ -574,10 +574,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // Consent can change without a new game version. Only cache public rows.
       var fieldingUnavailable = false;
-      final events = (source == null ? await swlReadPrivateFielding(
+      final events = swlVisibleHistory(source == null ? await swlReadPrivateFielding(
         client, live.gameId, live.version, publicEvents,
         onUnavailable: () => fieldingUnavailable = true,
-      ) : publicEvents).where(swlIsHistoryPlay).toList();
+      ) : publicEvents, live.version);
       const size = 250;
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // La RPC de pitcheo registra su bitácora aparte del historial de bateo.

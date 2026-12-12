@@ -1442,11 +1442,15 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
   Future<List<Map<String, dynamic>>>? _players;
   int _filter = 0;
   Timer? _debounce;
+  String _term = '';
+  bool _morePlayers = true;
+  static const _playerPageSize = 25;
 
   @override
   void initState() {
     super.initState();
     _teams = _registeredTeams();
+    _players = _playerPage(0);
   }
 
   Future<List<Map<String, dynamic>>> _registeredTeams() async {
@@ -1465,6 +1469,24 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _playerPage(int offset) =>
+      swlFanDirectory(widget.client, term: _term, offset: offset);
+
+  void _loadMorePlayers(List<Map<String, dynamic>> rows) {
+    final term = _term;
+    final account = widget.client.auth.currentUser?.id;
+    final next = _playerPage(rows.length).then((page) {
+      if (!mounted || widget.client.auth.currentUser?.id != account) {
+        return <Map<String, dynamic>>[];
+      }
+      if (_term == term) _morePlayers = page.length == _playerPageSize;
+      return [...rows, ...page];
+    }, onError: (Object error, StackTrace stack) {
+      return rows;
+    });
+    setState(() => _players = next);
+  }
+
   void _queueSearch(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => _submit(value));
@@ -1477,7 +1499,9 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
     setState(() {
       _teams = term.isEmpty ? _registeredTeams() : widget.client.rpc('swl_v59_fan_team_search',
         params: {'p_term': term}).timeout(const Duration(seconds: 12)).then(swlRows);
-      _players = term.length < 2 ? null : _publicFanPlayers(widget.client, term: term);
+      _term = term;
+      _morePlayers = true;
+      _players = term.length == 1 ? null : _playerPage(0);
     });
   }
 
@@ -1549,6 +1573,11 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
               toggle: () => widget.toggleFavorite('${isPlayer ? 'player' : 'team'}:${row['id']}', '${row['name']}'),
             ),
             onTap: () => widget.open(isPlayer, row),
+          ),
+        if (isPlayer && _morePlayers && rows.length % _playerPageSize == 0)
+          TextButton(
+            onPressed: () => _loadMorePlayers(rows),
+            child: const Text('Ver más peloteros'),
           ),
       ]);
     },

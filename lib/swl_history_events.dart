@@ -81,3 +81,30 @@ Map<String, dynamic>? swlLastUndoEvent(
   }
   return null;
 }
+
+
+/// Remove reverted versions from presentation while keeping the audit events
+/// available to callers that reconcile official statistics or Undo.
+List<Map<String, dynamic>> swlVisibleHistory(
+  Iterable<Map<String, dynamic>> events,
+  int officialVersion,
+) {
+  final rows = events.where((event) {
+    final version = swlHistoryVersion(event['version']);
+    return version == null || version <= officialVersion;
+  }).toList();
+  final reverted = <int>{
+    for (final event in rows)
+      if (_historyType(event['event_type']) == 'UNDO_OUT')
+        if (event['event_data'] case final Map data)
+          if (swlHistoryVersion(data['reverts_version']) case final int version)
+            version,
+  };
+  return [
+    for (final event in rows)
+      if (_historyType(event['event_type']) != 'UNDO_OUT' &&
+          !reverted.contains(swlHistoryVersion(event['version'])) &&
+          swlIsHistoryPlay(event))
+        event,
+  ];
+}

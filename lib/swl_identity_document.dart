@@ -97,12 +97,17 @@ class _DocumentDialogState extends State<_DocumentDialog> with WidgetsBindingObs
         _number.clear();
       });
     } on PostgrestException catch (error) {
-      if (current()) setState(() => _message = switch (error.code) {
-        'PGRST202' => 'Documentos privados todavía no están habilitados.',
-        '42501' => widget.team == null
+      if (current()) setState(() => _message = switch ((error.code, error.message)) {
+        (_, 'PF_DOCUMENT_STORAGE_UNAVAILABLE' || 'PF_DOCUMENT_KEY_INVALID') =>
+          'El almacenamiento seguro todavía no está habilitado en LAB.',
+        ('55000', 'PF_DOCUMENT_RETENTION_PENDING') =>
+          'El documento anterior está retirado y sujeto a su plazo de conservación.',
+
+        ('PGRST202', _) => 'Documentos privados todavía no están habilitados.',
+        ('42501', _) => widget.team == null
           ? 'Esta opción requiere tu perfil de pelotero vinculado.'
           : 'Se requiere un consentimiento vigente de captura para este pelotero.',
-        '22023' => 'Revisa el tipo y el número del documento.',
+        ('22023', _) => 'Revisa el tipo y el número del documento.',
         _ => 'No se pudo confirmar el cambio.',
       });
     } catch (_) {

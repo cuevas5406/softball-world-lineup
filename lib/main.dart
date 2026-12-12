@@ -2543,8 +2543,17 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       ));
       if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account) return;
       if (action == 'share') {
-        await swlShareMessage(context, subject: 'Invitación a un partido SWL',
-          message: 'Te invita ${widget.myTeamName}. En Agenda, elige «Usar código de rival» e introduce $code.');
+        final when = DateTime.tryParse('${challenge['scheduled_at']}');
+        final stadium = challenge['stadium']?.toString().trim();
+        final message = [
+          'Te invita ${widget.myTeamName}.',
+          if (when != null) swlAgendaDate(when),
+          if (stadium != null && stadium.isNotEmpty) 'Estadio: $stadium.',
+          'Código: $code.',
+          'En Agenda, elige «Usar código de rival» y solicita la incorporación. '
+              'Tras la aprobación del organizador, acepta el reto.',
+        ].join('\n');
+        await swlShareMessage(context, subject: 'Invitación a un partido SWL', message: message);
       } else if (action != null) {
         await _client.rpc('swl_pf_external_challenge', params: {
           'p_action': action, 'p_team': team, 'p_challenge': challenge['id'],
@@ -2575,7 +2584,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       ],
     ));
     if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account || confirmed != true || _changingChallenge) return;
-    if (!RegExp(r'^SWL-[A-F0-9]{32}$').hasMatch(code)) {
+    if (!RegExp(r'^SWL-(?:[0-9]{6}|[A-F0-9]{32})$').hasMatch(code)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Revisa el código SWL.')));
       return;
     }
@@ -2911,6 +2920,12 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         backgroundColor: const Color(0xFF0F1722),
         title: const Text("📅 AGENDA & RETOS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
         actions: [
+          IconButton(
+            tooltip: 'Directorio de estadios',
+            onPressed: widget.teamId == null ? null : () =>
+                swlChooseStadium(context, _client, widget.teamId!, selectForGame: false),
+            icon: const Icon(Icons.location_on_outlined),
+          ),
           IconButton(tooltip: 'Usar código de rival',
             onPressed: _changingChallenge || widget.teamId == null ? null : _requestExternalMatch,
             icon: const Icon(Icons.qr_code_outlined)),

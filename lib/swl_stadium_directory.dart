@@ -20,13 +20,15 @@ Uri swlStadiumWaze(num latitude, num longitude) => Uri.https(
 
 typedef SwlStadiumSelection = ({String id, String name});
 
-Future<SwlStadiumSelection?> swlChooseStadium(BuildContext context, SupabaseClient client, String team) =>
-  showDialog<SwlStadiumSelection>(context: context, builder: (_) => _StadiumDirectory(client, team));
+Future<SwlStadiumSelection?> swlChooseStadium(BuildContext context, SupabaseClient client, String team,
+    {bool selectForGame = true}) => showDialog<SwlStadiumSelection>(
+      context: context, builder: (_) => _StadiumDirectory(client, team, selectForGame));
 
 class _StadiumDirectory extends StatefulWidget {
-  const _StadiumDirectory(this.client, this.team);
+  const _StadiumDirectory(this.client, this.team, this.selectForGame);
   final SupabaseClient client;
   final String team;
+  final bool selectForGame;
 
   @override
   State<_StadiumDirectory> createState() => _StadiumDirectoryState();
@@ -68,7 +70,7 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
               title: Text('${row['name']}'),
               subtitle: Text('${row['municipality']}, ${row['province']}'
                 '${row['approved'] == true ? '' : ' · Pendiente de revisión'}'),
-              onTap: row['approved'] == true ? () => Navigator.pop(context,
+              onTap: widget.selectForGame && row['approved'] == true ? () => Navigator.pop(context,
                 (id: row['id'] as String, name: row['name'] as String)) : null,
               trailing: IconButton(icon: const Icon(Icons.location_on_outlined),
                 tooltip: 'Ubicación', onPressed: () => swlShowStadiumLocation(context, row)),

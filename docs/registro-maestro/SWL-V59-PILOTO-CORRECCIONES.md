@@ -42,3 +42,35 @@ Antes de una instalación cotejar cuerpos, propietario y ACL reales con las vers
 - [Auditoría PostgreSQL](https://github.com/cuevas5406/softball-world-lineup/actions/runs/47644822972): siete trabajos aprobados. Se repitieron localmente con PostgreSQL 17.11 el registro atómico con dos conexiones independientes, los términos numéricos, abreviados y con acentos de Fanático, y el umbral e invalidación de avisos de inicio. El ensayo de motor y la simulación HTTP FCM se ejecutaron de forma aislada.
 - El receptor y la actividad de Android compilaron aisladamente con Kotlin y API 36. La simulación de FCM no prueba sonido real. Los cambios de búsqueda y navegación se probaron en widgets. El PDF sintético conserva dos páginas para el juego completo y una para el equipo.
 - El inventario posterior repitió los recuentos iniciales de partidos, jugadas, peloteros, equipos, 28 alineaciones, 11 retos, identidades y una plantilla. El catálogo Edge mostró únicamente `swl-fcm-dispatch` v10. Las tres referencias permanecieron fuera de todas las escrituras y fixtures.
+
+## Seguimiento del piloto físico de la APK 5.9.0, código 6
+
+APK evaluada: `8453a1da064f72dead6f443bc83e4fea9529c163`. Base de programación verificada: `41d0bfd246e2ac35ec21e6815d24b31f36a48942`. El commit que incorpora esta sección identifica el corte de programación.
+
+| Incidencia física / matriz original | Evidencia, cambio y estado |
+| --- | --- |
+| 01 · Carrusel / PF-12 | Pendiente reproducir con campañas disponibles y cotejar con la presentación original. |
+| 02 · Roster / PF-05, PF-07 | La propuesta 83 ya incluye la RPC del roster oficial. Pendiente reproducir la pantalla vacía con el equipo del piloto y validar exportación. |
+| 03–07, 09, 11–12 | Sin descripción separada en el mandato físico recibido. Las funciones previamente aprobadas se conservan. |
+| 08 · Directorio / PF-11, PF-16 | Flutter ya pide la primera página de peloteros al entrar y permite cargar las siguientes. La propuesta 86 habilita la consulta vacía explícita sin cambiar la elegibilidad. Requiere autorización SQL y validación física. Archivos: `lib/swl_role_screens.dart`, `propuestas_lab/86_pf11_directorio/`. |
+| 10 · Diamante, historial y fichas / PF-11, PF-13 | El historial de pizarra oculta la jugada referenciada por una reversión y el marcador de reversión. Se conserva la lectura de eventos brutos para Deshacer. Pendientes la secuencia natural común, textos por rol y accesos a fichas. Archivos: `lib/swl_history_events.dart`, `lib/swl_advanced_scoreboard.dart`, `test/swl_history_events_test.dart`. |
+| 13 · Deshacer tercer out / PF-13 | La función archivada de la propuesta 55 exige misma media entrada y de uno a dos outs para un out simple. El cambio automático de media entrada invalida esas condiciones. Pendiente propuesta integral que restaure estado previo y autorización concurrente. |
+| 14 · Box Score Fanático / PF-14 | Pendiente conciliar la proyección defensiva con la vista Mánager. |
+| 15 · Créditos / PF-13, PF-15 | Pendiente reproducir las jugadas con créditos faltantes y verificar su reversión. |
+| 16 · Acumulados / PF-15 | Pendiente conciliar perfil, Box Score y resultados con cobertura confirmada. |
+| 17 · Fotografías / PF-01, PF-08 | Pendiente sustituir los campos URL restantes y validar permisos de almacenamiento y fotos preexistentes. |
+| 18 · Estadios / PF-03, PF-08, PF-19 | Agenda permite abrir el directorio y reutiliza el formulario de registro y el mapa actual. Pendientes uso inmediato, deduplicación geográfica y unificación auditada. Archivos: `lib/main.dart`, `lib/swl_stadium_directory.dart`. |
+| 19 · Rival externo / PF-02, PF-18 | WhatsApp incorpora fecha, hora y estadio cuando están registrados. El formulario admite los formatos corto y existente. Pendiente emisión segura del código corto en el servidor. Archivo: `lib/main.dart`. |
+| 20 · Documentos / PF-06, PF-07 | Flutter identifica almacenamiento criptográfico no habilitado en lugar del error genérico. La propuesta 81 sigue instalada y la clave definitiva requiere habilitación segura. Pendientes guardado, actualización y retiro con datos sintéticos en LAB. Archivo: `lib/swl_identity_document.dart`. |
+| Backoffice / PF-19, PF-20 | Pasaron tres suites JavaScript de acceso, configuración y formularios. Pendientes validación con portal y operadores autorizados, y comprobaciones documentales en LAB. |
+
+Pasaron los 90 contratos Python y el ensayo aislado de PostgreSQL 17.11 de 86 sobre las definiciones de 84 y 85. El ensayo comprueba páginas de 25 y 7 perfiles elegibles, exclusión de fichas ocultas o revocadas, ausencia de fotos privadas, sesión requerida, metadatos de permisos y reversión. Sin ejecución en LAB ni compilación de APK. La propuesta 66 sigue suspendida.
+
+### Propuesta 86 · directorio del Fanático
+
+Proyecto previsto `wgeziptdoabyicufnrfk`. Dependencias 84 → 85. La instalación y reversión son transaccionales, conservan el OID y los metadatos de la RPC y no escriben datos de aplicación ni secuencias. Si la definición esperada no coincide, la transacción aborta. La reversión se presenta para autorización independiente.
+
+| Archivo en `propuestas_lab/86_pf11_directorio/` | SHA-256 |
+| --- | --- |
+| `instalacion.sql` | `bdbceb7a6eb52d5da69ce5821a6e3321d18c81f0f320d8eb1ce85844faad4226` |
+| `reversion.sql` | `5e026894728316bb940dc3b3de39f67d6aa02ab73fd0bf719543ba2981f86d10` |
