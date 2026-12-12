@@ -65,3 +65,8 @@ Decisiones vigentes recogidas al cierre del bloque de roles V5.8. El [estado act
 ## V5.9 en desarrollo
 
 La rama `pruebas-de-V5.9` continúa desde `c8d205d`. [Auditoría, cambios y pendientes de V5.9](SWL-V59-AUDITORIA.md).
+
+
+## Visibilidad deportiva oficial desde el registro
+
+Los perfiles adultos con elegibilidad y autorización vigente verificadas se publican por defecto desde su registro. No se exige segunda autorización individual ni folio manual. La aplicación publica solo los datos de la ficha deportiva autorizados, protege los datos personales, respeta la reserva y los retiros y mantiene fuera de la proyección a menores y a perfiles sin evidencia suficiente. La excepción de las 34 fichas sintéticas es exclusiva de LAB y queda excluida de producción.
