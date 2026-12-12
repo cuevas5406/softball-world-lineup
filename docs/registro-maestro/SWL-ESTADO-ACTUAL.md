@@ -1,6 +1,18 @@
 # Estado actual de Softball World Lineup
 
 
+## SWL V5.9 LAB · Reparación consolidada de código 6
+
+Entrega del 12 de diciembre de 2026, versión 5.9.0, código 6. El commit `8453a1da064f72dead6f443bc83e4fea9529c163` conserva el código del corte autorizado `8278dc6`. Solo se ajustó el workflow de entrega para el nuevo código, la APK base y los controles de versión y certificado. [GitHub Actions](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48985039156).
+
+- [APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48985039156/artifacts/16621736345), [ZIP de código fuente](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48985039156/artifacts/16620479891) y [evidencia Android](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48985039156/artifacts/16621935821). SHA-256 de APK `4e542bb65af552ecb11a828ff767d34f4c5369c36257380078d6e6e490bcea60`. Certificado permanente `266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04`.
+- 72.254.677 bytes. Frente a V5.8 LAB, +1.608.232 bytes (+2,276 %). Frente a V5.9 LAB código 5, −278.700 bytes (−0,384 %). Logo y comparación de recursos aprobados.
+- 330 Flutter, prueba separada de configuración defensiva y 90 contratos Python aprobados. En emulador pasó el arranque limpio y el arranque tras actualizar desde código 5 con instalación sobre la existente y conservación de la fecha original de instalación.
+- Corte con las correcciones del piloto documentadas en la matriz y destino Supabase LAB `wgeziptdoabyicufnrfk`. Las propuestas 83, 84 y 85 se verificaron en LAB en sus instalaciones autorizadas. Quedan pendientes la medición física de anotación, la revisión de las pantallas del piloto y la comprobación de sesiones reales y datos locales al actualizar en dispositivos. El emulador valida la conservación de la instalación, con arranque sin red.
+- Sin SQL durante esta entrega, sin APK intermedias ni cambios en producción. La 66 sigue suspendida.
+
+
+
 ## SWL V5.9 LAB · APK consolidada de código 5
 
 Entrega firmada del 11 de diciembre de 2026. El commit de compilación `f49055d16029e720200f6353240c280e14d5c8d1` tiene el mismo árbol que el corte autorizado `9c29fc444fddfc8455c082d06bc029c5b9f9a1e3`. Se activó la única ejecución de entrega mediante la marca prevista por el workflow. [GitHub Actions](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48711437517).
