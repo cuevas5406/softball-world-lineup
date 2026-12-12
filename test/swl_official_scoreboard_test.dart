@@ -678,6 +678,13 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       methods.clear();
       respond = (request) async {
+        if (request.url.path.endsWith('/rpc/swl_v59_spectator_box_source')) {
+          // Este escenario conserva el contrato de un servidor anterior.
+          return http.Response(
+            '{"code":"PGRST202","message":"No existe la RPC V5.9"}', 404,
+            headers: {'content-type': 'application/json'}, request: request,
+          );
+        }
         if (request.url.path.endsWith('/rpc/swl_v57_spectator_box_source')) {
           return jsonResponse({
             'game': {

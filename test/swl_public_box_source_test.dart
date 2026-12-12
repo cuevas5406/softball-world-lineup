@@ -12,7 +12,7 @@ void main() {
         return http.Response(
           '{"game":{"version":12},"events":[{"version":12,"event_data":'
           '{"fielding_credits":[{"position":"C","putouts":1}]}}]}',
-          200, headers: {'content-type': 'application/json'},
+          200, headers: {'content-type': 'application/json'}, request: request,
         );
       }),
     );
@@ -27,7 +27,7 @@ void main() {
       httpClient: MockClient((request) async {
         requests++;
         return http.Response('{"code":"42501","message":"denied"}', 403,
-          headers: {'content-type': 'application/json'});
+          headers: {'content-type': 'application/json'}, request: request);
       }),
     );
     addTearDown(client.dispose);
