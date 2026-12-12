@@ -3471,7 +3471,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         game.gameId != _undoHistoryGame || game.version != _undoHistoryVersion ||
         widget.hasPendingScoring?.call() == true) return null;
     if (event['event_type'] != 'DOUBLE_PLAY') {
-      return game.canScore(uid) ? event : null;
+      final data = event['event_data'];
+      final isCapturedThirdOut = data is Map && data['third_out_undo_available'] == true &&
+          (event['inning'] != game.inning || event['is_top'] != game.isTop ||
+              game.status == 'FINAL');
+      if (!isCapturedThirdOut) {
+        return game.canScore(uid) && event['inning'] == game.inning &&
+            event['is_top'] == game.isTop ? event : null;
+      }
     }
     final manager = event['is_top'] == true ? game.awayManagerId : game.homeManagerId;
     return uid == manager &&
@@ -3483,7 +3490,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       event['event_type'] == 'DOUBLE_PLAY'
           // LAB valida si las versiones intermedias solo fueron cancelaciones.
           ? game.knockoutPending == null
-          : game.cancelRequestedBy == null &&
+          : game.cancelRequestedBy == null && game.knockoutPending == null &&
               swlHistoryVersion(event['version']) == game.version;
 
   Widget _secondaryAction(String label, VoidCallback? action) =>
@@ -3496,11 +3503,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final event = _undoEventFor(snapshot, uid);
     if (event == null || !_canReverseEvent(snapshot, event)) return;
     final undoDp = event['event_type'] == 'DOUBLE_PLAY';
+    final restoresHalf = event['inning'] != snapshot.inning || event['is_top'] != snapshot.isTop;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(undoDp ? 'Deshacer doble play' : 'Deshacer último out'),
-        content: Text(undoDp
+        content: Text(undoDp || restoresHalf
             ? 'Se restaurarán los corredores, el marcador, los outs y el turno anteriores. La corrección quedará registrada.'
             : 'Se restaurarán el turno al bate y las estadísticas del lanzador del último OUT sencillo. La corrección quedará registrada.'),
         actions: [

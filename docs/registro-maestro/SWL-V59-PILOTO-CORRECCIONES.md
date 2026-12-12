@@ -98,3 +98,17 @@ La 86 conserva el orden y las huellas del corte anterior. Este corte no incorpor
 | 87 · notación defensiva | 57, 80 y 84 en LAB; independiente de 86 | 48180ca19fa1a0efd1e1651d8609c29c888465ef8efd444b3335c6b7fc021682 | da901e4b44e4c55128a673d3fcb8daf3b5e25d46f3479f00f5a8be3fe58bce08 |
 
 La propuesta 87 prepara persistencia para nuevas jugadas con vía capturada, proyección pública y reversión de funciones. Los registros históricos sin vía siguen sin notación. La reversión conserva las vías ya guardadas y deja de publicarlas. Requiere ensayo PostgreSQL aislado antes de solicitar autorización para LAB.
+
+### Tercer out y notación · ensayo aislado
+
+- **87** pasó en PostgreSQL 17.11 desechable con 57, 67, 76, 79, 80 y 84. Se verificaron las dos proyecciones públicas, el rechazo de una vía inválida sin avance de versión y la reversión exacta de los cuerpos y ACL.
+- **88** guarda el estado previo al OUT sencillo con dos outs. Solo permite al mánager que anotó la jugada revertirla en la versión vigente. El ensayo ejecutó la función de entrada V5.6 archivada con un motor inferior sintético y comprobó media entrada, bases, corredor identificado, orden, autorización, evento de auditoría y exclusión del crédito revertido. La tabla de instantáneas queda privada y su contenido se conserva al revertir la propuesta. Los outs históricos sin instantánea y las demás variantes de tercer out quedan fuera de esta candidata.
+- La regresión Flutter de seis entradas amplía sustituciones, relevos y doble play con un tercer out revertido. Verifica que el crédito omitido por la reversión no altere el cálculo de Box Score ni las tasas acumuladas.
+
+| Propuesta | Dependencias y orden | SHA-256 instalación | SHA-256 reversión |
+| --- | --- | --- | --- |
+| 86 · Directorio | 84 → 85 → 86 | bdbceb7a6eb52d5da69ce5821a6e3321d18c81f0f320d8eb1ce85844faad4226 | 5e026894728316bb940dc3b3de39f67d6aa02ab73fd0bf719543ba2981f86d10 |
+| 87 · Notación | 57, 80, 84 → 87 | 48180ca19fa1a0efd1e1651d8609c29c888465ef8efd444b3335c6b7fc021682 | da901e4b44e4c55128a673d3fcb8daf3b5e25d46f3479f00f5a8be3fe58bce08 |
+| 88 · Deshacer OUT sencillo | 55 y contrato de motor verificado por 83 → 88 | 101e2fb8790089b38c6eba646d22f39b4b26dc6d102befad8f2a288fea7edcef | 48a61d78c3f01a66ff6f393155dad20fd9ba2598b1f1cbba5dafe19565dceca7 |
+
+Se pueden ensayar conjuntamente 87 y 88. Cada instalación y reversión es independiente, requiere autorización para LAB y aborta si sus dependencias difieren. Ensayo reproducible en `propuestas_lab/87_pf13_notacion/ensayo.py`. El Backoffice y las demás incidencias fuera de defensa mantienen su estado previo.
