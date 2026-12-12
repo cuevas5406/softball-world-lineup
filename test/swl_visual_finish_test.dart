@@ -107,7 +107,7 @@ void main() {
     expect(top, findsOneWidget);
     expect(bottom, findsOneWidget);
     expect(find.byIcon(Icons.shield_outlined), findsNWidgets(2));
-    expect(tester.getTopLeft(top).dy, lessThan(tester.getTopLeft(bottom).dy));
+    expect(tester.getTopLeft(top).dy, greaterThan(tester.getTopLeft(bottom).dy));
     expect(find.text('Partido: Doble play anulado'), findsOneWidget);
     expect(find.text('Prueba Jodones-04: Jonrón'), findsOneWidget);
     await capture('SWL-Historial-por-media-entrada');

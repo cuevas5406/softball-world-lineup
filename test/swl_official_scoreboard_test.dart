@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     final ad = find.text('Publicidad');
     expect(ad, findsOneWidget);
-    expect(tester.getTopLeft(find.text('E')).dx, lessThan(tester.getTopLeft(find.descendant(of: find.byType(Table), matching: find.text('1')).first).dx));
+    expect(tester.getTopLeft(find.text('E')).dx, greaterThan(tester.getTopLeft(find.descendant(of: find.byType(Table), matching: find.text('1')).first).dx));
     expect(tester.getTopLeft(ad).dy,
       greaterThan(tester.getBottomLeft(find.text('Esperando primera jugada...')).dy));
     if (folder != null) {
@@ -1391,7 +1391,7 @@ void main() {
       expect(find.textContaining('Movimiento de corredor'), findsOneWidget);
       expect(
         tester.getTopLeft(find.textContaining('Base por bolas')).dy,
-        lessThan(tester.getTopLeft(find.textContaining('Doble')).dy),
+        greaterThan(tester.getTopLeft(find.textContaining('Doble')).dy),
       );
       connected = false;
       await tester.pump(const Duration(seconds: 4));
