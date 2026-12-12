@@ -123,3 +123,33 @@ Se pueden ensayar conjuntamente 87 y 88. Cada instalación y reversión es indep
 - **81 · Documentos**. Confirmada la causa del fallo de guardado: las RPC están presentes y falta la clave de custodia en LAB. Se preparó el asistente de habilitación. Custodia, carga y prueba de guardado real siguen pendientes de autorización y ejecución por el responsable.
 
 [Dependencias, huellas, reversiones y habilitación documental](SWL-V59-SOLICITUDES-SQL.md).
+
+
+### Supervisión antes de autorizar 86–92
+
+Las revisiones de 91 y 92 sustituyen sus artefactos del corte `66b58a4`. La 91 lista estadios pendientes para cualquier cuenta autenticada y permite seleccionarlos en retos a cualquier mánager con permiso sobre su propio equipo. Conserva revisión y privacidad de fotografías. La 92 desvincula el objeto anterior al cambiar de foto y conserva ambos objetos. Se retiraron la llamada de borrado del cliente y la propuesta de permiso DELETE. Quedan preparados los casos dirigidos de dos equipos y preservación de ambos objetos; todavía no se han ejecutado estas revisiones SQL. Los ensayos anteriores corresponden a las versiones previas de 91 y 92.
+
+| Incidencia | Implementación y evidencia | Instalación o validación pendiente |
+| --- | --- | --- |
+| 01 | Carrusel restaurado en Flutter con su rotación original. Regresión general del corte aceptado. | Validación física con campañas vigentes. |
+| 02 | Roster y exportación comparten la lectura autorizada. Prueba dirigida de UUID, código, posición secundaria y refuerzo. | Reproducir el equipo afectado y exportar en dispositivo. |
+| 03 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 04 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 05 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 06 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 07 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 08 | Directorio carga peloteros y equipos al abrir. Paginación y privacidad ensayadas. | 86 y validación física. |
+| 09 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 10 | Diamante, detalle de Mánager, historial de Fanático y fichas públicas contrarias implementados. Notación ensayada. | 87 y validación física. |
+| 11 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 12 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 13 | Tercer out simple y cinco variantes ensayados. Doble play conserva reversión 55. | 88 → 89 y validación física. |
+| 14 | Box Score público consume la proyección defensiva V5.9. Regresión del Fanático aprobada. | Validación física con cobertura completa e incompleta. |
+| 15 | Captura conjunta de outs, asistencias y error ensayada; ponche con receptor activo cubierto por 67. | Validar jugadas nuevas en dispositivos. Histórico sin evidencia queda sin atribución. |
+| 16 | Box Score y acumulados reconciliados en seis entradas sintéticas, con sustitución, relevo y reversión. | Conciliación física tras instalación. |
+| 17 | Formularios deportivos de pelotero, estadio y logo de equipo revisados. Sin campo manual para fotografía. | 92 revisada y prueba física con fotos preexistentes preservadas. La URL de campañas publicitarias conserva su función administrativa. |
+| 18 | Directorio compartido y selección entre equipos preparados en 91 revisada. Unificación auditada ensayada en la versión anterior. | 91 revisada y validación con dos equipos, un revisor y foto pendiente. |
+| 19 | Código corto, límite, caducidad y retrocompatibilidad ensayados. | 90 y validación física. |
+| 20 | RPC de 81 instalada. Causa confirmada: clave de custodia ausente. Asistente preparado. | Autorización documental separada y prueba sintética de guardado y recuperación. |
+
+Los créditos nuevos requieren captura válida. El motor rechaza atribuciones incompatibles y marca la cobertura insuficiente. El ponche acredita al receptor activo cuando se identifica; el sistema conserva la posibilidad de anotar una jugada sin imputar créditos dudosos. El partido sintético concilió 18 PO, 2 A y 1 E para el local y 18 PO para el visitante. El crédito revertido quedó excluido y las tasas quedaron indeterminadas cuando faltaba cobertura.

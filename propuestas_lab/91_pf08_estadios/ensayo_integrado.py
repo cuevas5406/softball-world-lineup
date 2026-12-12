@@ -40,6 +40,15 @@ assert stadium_submit("Estádio", 18.50015, -69.9) == stadium
 target = stadium_submit("Otro estadio", 18.6, -69.8)
 challenge = scalar("""SELECT (swl_pf_send_challenge_at_stadium(
   %s,NULL,'Rival',now()+interval '1 day',%s)).id""", (home,stadium))
+db.execute("RESET ROLE")
+away = uid(21)
+db.execute("INSERT INTO public.teams VALUES(%s,%s)", (away,outsider))
+db.execute("INSERT INTO public.team_admins VALUES(%s,%s,'active')", (away,outsider))
+as_user(outsider)
+assert scalar("SELECT count(*) FROM swl_pf_stadiums(%s) WHERE id=%s AND NOT approved", (away,stadium)) == 1
+assert scalar("""SELECT (swl_pf_send_challenge_at_stadium(
+  %s,NULL,'Rival visitante',now()+interval '1 day',%s)).id""", (away,stadium))
+assert scalar("SELECT swl_pf_stadium_picture(%s,NULL)", (stadium,)) is None
 as_user(reviewer)
 db.execute("SELECT swl_pf_backoffice_stadium_decision(%s,true)", (target,))
 as_user(reviewer, "aal1")
@@ -55,9 +64,6 @@ assert scalar("SELECT count(*) FROM swl_private.pf91_stadium_merge") == 1
 print("OK 91: deduplicación, uso inmediato, MFA, auditoría y reversión preservando enlaces")
 
 db.execute("ALTER TABLE public.teams ADD COLUMN name text DEFAULT 'Equipo'")
-away = uid(21)
-db.execute("INSERT INTO public.teams(id,name) VALUES(%s,'Rival')", (away,))
-db.execute("INSERT INTO public.team_admins VALUES(%s,%s,'active')", (away,outsider))
 templates = (root / "58_v59_alineaciones/SWL-V59-Alineaciones-transaccion-LAB.sql").read_text()
 db.execute(templates[templates.index("CREATE FUNCTION swl_private.v59_lineup_template_snapshot"):
                      templates.index("CREATE FUNCTION public.swl_v59_lineup_templates")], prepare=False)

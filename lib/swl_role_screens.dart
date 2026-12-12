@@ -301,12 +301,11 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         return;
       }
       final previous = profile['photo_path'];
-      final String? retired;
       try {
-        retired = await _client.rpc('swl_pf_replace_my_player_photo', params: {
+        await _client.rpc('swl_pf_replace_my_player_photo', params: {
           'p_expected': previous,
           'p_photo_path': path,
-        }).timeout(const Duration(seconds: 12)) as String?;
+        }).timeout(const Duration(seconds: 12));
       } on PostgrestException catch (error) {
         if (!_missingRpc(error) || _client.auth.currentUser?.id != uid) rethrow;
         await _client.rpc('swl_v57_update_my_player', params: {
@@ -315,14 +314,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         }).timeout(const Duration(seconds: 12));
         return;
       }
-      if (retired != null && _client.auth.currentUser?.id == uid) {
-        try {
-          await _client.storage.from(_bucket).remove([retired])
-              .timeout(const Duration(seconds: 8));
-        } catch (_) {
-          // The linked file is already confirmed. Keep the retired path for cleanup.
-        }
-      }
+
     });
   }
 

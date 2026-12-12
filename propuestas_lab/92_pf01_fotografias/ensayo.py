@@ -49,8 +49,9 @@ with psycopg.connect(host="127.0.0.1",port=int(sys.argv[1]),dbname="swl_v59_isol
     else:
         raise AssertionError("No se bloqueó la revinculación de un objeto retirado")
     assert db.execute("DELETE FROM storage.objects WHERE name=%s",(new,)).rowcount==0
-    assert db.execute("DELETE FROM storage.objects WHERE name=%s",(old,)).rowcount==1
+    assert db.execute("DELETE FROM storage.objects WHERE name=%s",(old,)).rowcount==0
     db.execute("RESET ROLE")
     db.execute((folder / "reversion.sql").read_text())
     assert db.execute("SELECT photo_path FROM swl_private.player_identity").fetchone()[0]==new
-    print("OK 92: propiedad, foto activa, ruta retirada, Storage y reversión")
+    assert db.execute("SELECT count(*) FROM storage.objects").fetchone()[0] == 2
+    print("OK 92: propiedad, rutas preservadas, sin borrado y reversión")
