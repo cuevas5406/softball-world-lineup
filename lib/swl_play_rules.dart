@@ -249,6 +249,16 @@ class SwlPlayState {
   SwlPlayState strikeout() {
     _validateGameState();
     if (strikes != 2) throw StateError('El ponche requiere dos strikes previos');
+    return _batterOut();
+  }
+
+  /// Retira al bateador y limpia las bases si termina la media entrada.
+  SwlPlayState batterOut() {
+    _validateGameState();
+    return _batterOut();
+  }
+
+  SwlPlayState _batterOut() {
     if (outs < 2) return copy(balls: 0, strikes: 0, outs: outs + 1);
     return copy(balls: 0, strikes: 0, outs: 0,
       inning: isTop ? inning : inning + 1, isTop: !isTop,

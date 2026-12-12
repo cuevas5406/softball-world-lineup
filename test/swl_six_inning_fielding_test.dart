@@ -78,7 +78,7 @@ void main() {
         strikeout(homeReceiver);
         final beforeThirdOut = board.copy(first: true);
         board = beforeThirdOut;
-        record('OUT', board.strikeout(), {
+        record('OUT', board.batterOut(), {
           'batter_id': 'reverted-third-out',
           'scope': 'basic_counters',
           'fielding_credits': [credit('reverted-defender', '1B', po: 1)],
