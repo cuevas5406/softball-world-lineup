@@ -49,9 +49,9 @@ SWL-879360 se consultó en lectura con tres jugadas registradas. La muestra del 
 
 | Incidencia | PF | Candidata y evidencia pendiente |
 |---|---|---|
-| Anotación lenta y errores | 13, 14 | RPC básica 83, con permiso y versión en servidor, foul recuperado y resultado oficial en la respuesta. Ensayo 17.11 aprobado. Pendientes instalación y medición física. |
+| Anotación lenta y errores | 13, 14 | RPC básica 83, con permiso y versión en servidor, foul recuperado y resultado oficial en la respuesta. Ensayo 17.11 aprobado. Instalada en LAB. Pendientes APK autorizada y medición física. |
 | Carrusel central | 12 | Inicio muestra campañas vigentes. La publicidad fija se conserva. Pendiente dispositivo. |
-| Roster independiente | 05, 07 | RPC 83 de fichajes vigentes, sin identidad documental. Ensayo de acceso aprobado. |
+| Roster independiente | 05, 07 | RPC 83 instalada en LAB. Ensayo de acceso aprobado. Pendiente recorrido en Android. |
 | Visibilidad de adultos elegibles | 01, 11 | Folio interno automático con verificación de mayoría de edad, consentimiento y retiro vigente. LAB tiene 0 acreditaciones vigentes de 34 fichas. Pendiente verificar los adultos elegibles existentes con evidencia. |
 | Coincidencia parcial numérica desde Mánager | 16 | La búsqueda incluye nombre y código para términos numéricos. Pendiente dispositivo. |
 | Acceso móvil a campañas | 12, 19 | Se retiró la entrada móvil. Los permisos y portal Backoffice se conservan. |
@@ -60,7 +60,7 @@ SWL-879360 se consultó en lectura con tres jugadas registradas. La muestra del 
 | Sumatorias C/H/E | 14 | Al final de las entradas en la pizarra. |
 | Directorio inicial Fanático | 16 | Equipos registrados al abrir el directorio. |
 
-[Propuesta 83 y evidencia](../../propuestas_lab/83_piloto_motor_roster/README.md). Sin instalación SQL, APK ni cambios sobre los datos del piloto. El [CI de la reparación](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48981537037) aprobó 330 pruebas Flutter, 90 contratos Python, bundle y recursos. Se corrigieron un truncamiento de la primera publicación y tres aserciones que codificaban el orden anterior del historial y los totales. La firma y el empaquetado APK se omitieron.
+[Propuesta 83 y evidencia](../../propuestas_lab/83_piloto_motor_roster/README.md). La fase inicial no instaló SQL ni modificó datos del piloto. La propuesta 83 se instaló posteriormente en una transacción en LAB con el archivo y la huella autorizados. COMMIT confirmado desde otra sesión el 12 de diciembre de 2026 a las 09:53:13, hora dominicana. Coincidieron las huellas de 76 tablas y siete secuencias, incluidos SWL-879360, SWL-192233, SWL-044847 y SWL-723115. Se preservaron las funciones y triggers ajenos, incluido el motor defensivo. La verificación de permisos y rechazo de entradas inválidas pasó sin escrituras de prueba en LAB. La concurrencia está acreditada en PostgreSQL 17.11 aislado. No se ejecutó reversión ni se generó APK. El [CI de la reparación](https://github.com/cuevas5406/softball-world-lineup/actions/runs/48981537037) aprobó 330 pruebas Flutter, 90 contratos Python, bundle y recursos. Se corrigieron un truncamiento de la primera publicación y tres aserciones que codificaban el orden anterior del historial y los totales. La firma y el empaquetado APK se omitieron.
 
 
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
