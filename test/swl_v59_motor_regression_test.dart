@@ -167,6 +167,8 @@ void main() {
     );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Out (PO)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('diamond-first')));

@@ -132,6 +132,7 @@ void main() {
     await tester.tap(find.text('Doble play'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Out (PO)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('diamond-second')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar con créditos parciales'));
@@ -142,6 +143,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Asistencia'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('diamond-sf')));
     await tester.pumpAndSettle();

@@ -121,7 +121,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
     final viewport = MediaQuery.sizeOf(context);
     final fieldWidth = (viewport.width - 88).clamp(0.0, 510.0).toDouble();
     final fieldHeight = (fieldWidth / 1.04)
-        .clamp(0.0, viewport.height * .58).toDouble();
+        .clamp(0.0, viewport.height * .48).toDouble();
     return AlertDialog(
       title: const Text('Créditos de defensa'),
       scrollable: true,
