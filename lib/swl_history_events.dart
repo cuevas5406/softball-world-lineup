@@ -76,6 +76,8 @@ Map<String, dynamic>? swlLastUndoEvent(
   final type = _historyType(last['event_type']);
   final data = last['event_data'];
   if (type == 'DOUBLE_PLAY' ||
+      (const {'HIT', 'ERROR', 'RUNNER_OUT', 'SACRIFICE_FLY', 'STRIKE'}.contains(type) &&
+          data is Map && data['third_out_undo_available'] == true) ||
       (type == 'OUT' && data is Map && data['scope'] == 'basic_counters')) {
     return last;
   }

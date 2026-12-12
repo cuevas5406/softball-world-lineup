@@ -112,3 +112,14 @@ La propuesta 87 prepara persistencia para nuevas jugadas con vía capturada, pro
 | 88 · Deshacer OUT sencillo | 55 y contrato de motor verificado por 83 → 88 | 101e2fb8790089b38c6eba646d22f39b4b26dc6d102befad8f2a288fea7edcef | 48a61d78c3f01a66ff6f393155dad20fd9ba2598b1f1cbba5dafe19565dceca7 |
 
 Se pueden ensayar conjuntamente 87 y 88. Cada instalación y reversión es independiente, requiere autorización para LAB y aborta si sus dependencias difieren. Ensayo reproducible en `propuestas_lab/87_pf13_notacion/ensayo.py`. El Backoffice y las demás incidencias fuera de defensa mantienen su estado previo.
+
+### Bloque consolidado · variantes, estadio, fotografía, rival externo y documentos
+
+- **89** amplía Deshacer el tercer out a out de corredor, sacrificio, hit con corredor retirado, error y ponche. Captura antes de mutar y restaura contadores colectivos, corredores, turno y crédito. El doble play conserva la ruta de 55. Ensayo aislado con cuerpos archivados y eventos terminales sintéticos, incluidos cierre con dos outs añadidos y reversión en orden 89 → 88.
+- **Créditos del piloto**. Consulta agregada de solo lectura sobre SWL-723115, SWL-192233 y SWL-044847, excluyendo jugadas revertidas. Faltaban PO en un doble play (2), un out sencillo (1) y un ponche (1), y un error carecía de atribución individual. El hit con out observado tenía su PO. El disparador de receptor está habilitado. No se atribuyeron créditos históricos sin evidencia.
+- **90** emite seis dígitos con caducidad de 24 horas, reserva única, límite persistente por cuenta y equipo, y aprobación del anfitrión. Conserva códigos largos y solicitudes anteriores. Ensayo aislado de emisión, compatibilidad, limitación y reversión.
+- **91** habilita el uso inmediato en retos del equipo que registró el estadio, deduplicación y unificación auditada con MFA desde Backoffice. La publicación de fotos sigue sujeta a aprobación. Ensayo aislado de deduplicación, uso, rechazo sin MFA, auditoría, referencias preservadas y reversión.
+- **92** retira la entrada manual de URL. La ficha vinculada usa la galería con reemplazo condicionado a la foto vigente y retirada de la anterior mediante Storage. Las rutas retiradas quedan bloqueadas contra revinculación. Ensayo aislado de propiedad, eliminación de foto activa denegada y reversión. El ensayo usa tablas sintéticas de Storage y no sustituye la comprobación de objetos reales en LAB.
+- **81 · Documentos**. Confirmada la causa del fallo de guardado: las RPC están presentes y falta la clave de custodia en LAB. Se preparó el asistente de habilitación. Custodia, carga y prueba de guardado real siguen pendientes de autorización y ejecución por el responsable.
+
+[Dependencias, huellas, reversiones y habilitación documental](SWL-V59-SOLICITUDES-SQL.md).

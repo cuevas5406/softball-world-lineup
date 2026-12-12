@@ -70,7 +70,7 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
               title: Text('${row['name']}'),
               subtitle: Text('${row['municipality']}, ${row['province']}'
                 '${row['approved'] == true ? '' : ' · Pendiente de revisión'}'),
-              onTap: widget.selectForGame && row['approved'] == true ? () => Navigator.pop(context,
+              onTap: widget.selectForGame ? () => Navigator.pop(context,
                 (id: row['id'] as String, name: row['name'] as String)) : null,
               trailing: IconButton(icon: const Icon(Icons.location_on_outlined),
                 tooltip: 'Ubicación', onPressed: () => swlShowStadiumLocation(context, row)),

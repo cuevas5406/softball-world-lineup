@@ -508,7 +508,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   final _jersey = TextEditingController();
   final _position = TextEditingController();
   final _secondaryPosition = TextEditingController();
-  final _photo = TextEditingController();
   bool _publishAdult = false;
   bool _publicationConsent = false;
   final _searchCode = TextEditingController();
@@ -596,7 +595,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     final primary = swlPrimaryPositionForStorage(_position.text);
     final secondary = _secondaryPosition.text.trim().toUpperCase();
     final jersey = _jersey.text.trim();
-    final photo = _photo.text.trim();
+    const photo = '';
     final publish = !self && _publishAdult && _publicationConsent;
     final positionError = swlValidatePlayerPositions(primary, secondary);
     if (positionError != null) {
@@ -811,7 +810,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
 
   @override
   void dispose() {
-    for (final c in [_first, _last, _jersey, _position, _secondaryPosition, _photo, _searchCode]) {
+    for (final c in [_first, _last, _jersey, _position, _secondaryPosition, _searchCode]) {
       c.dispose();
     }
     super.dispose();
@@ -846,7 +845,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             TextField(controller: _jersey, decoration: const InputDecoration(labelText: 'Número de camiseta (opcional)')),
             _positionSelector(_position, 'Posición principal (opcional)'),
             _positionSelector(_secondaryPosition, 'Posición secundaria (opcional)'),
-            TextField(controller: _photo, decoration: const InputDecoration(labelText: 'URL de fotografía (opcional)')),
+            const Text('La fotografía se gestiona desde la ficha vinculada del Pelotero.'),
             CheckboxListTile(
               title: const Text('Verifiqué que el pelotero es mayor de edad'),
               value: _publishAdult,
@@ -2712,11 +2711,13 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     }
     setState(() => _changingChallenge = true);
     try {
-      await _client.rpc('swl_pf_external_challenge', params: {
+      final response = await _client.rpc('swl_pf_external_challenge', params: {
         'p_action': 'request', 'p_team': team, 'p_code': code,
       }).timeout(const Duration(seconds: 12));
       if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Solicitud enviada. Espera la aprobación del organizador.')));
+        SnackBar(content: Text(response is Map && response['submitted'] == true
+            ? 'Solicitud enviada. Espera la aprobación del organizador.'
+            : 'No se pudo enviar la solicitud. Revisa el código o inténtalo más tarde.')));
     } catch (error) {
       if (mounted && widget.teamId == team && _client.auth.currentUser?.id == account) _showAgendaActionError(error);
     } finally {

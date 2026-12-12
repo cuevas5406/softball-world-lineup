@@ -22,7 +22,7 @@ if(client) {
   for(const key of ['starts_at','ends_at'])form.elements[key].value=venueInput(row?.[key]);
   form.elements.enabled.checked=row?.enabled===true;form.hidden=false;
  }
- async function reviewStadium(row,li){
+ async function reviewStadium(row,li,rows){
   const stamp=++version;el('results').replaceChildren(li);
   li.replaceChildren(document.createTextNode(String(row.name??'Estadio')+' · '+String(row.municipality??'')+' · '+String(row.address??'')));
   let canApprove=row.has_photo!==true;
@@ -46,6 +46,27 @@ if(client) {
    }catch{if(operation===version){hide();el('logout').hidden=false;el('status').textContent='Revisión no confirmada. Vuelve a consultar antes de reintentar.';}}
   }
   approve.onclick=()=>void decision(true);keep.onclick=()=>void decision(false);li.append(approve,keep);
+  const targets=rows.filter(candidate=>candidate.id!==row.id&&candidate.approved===true);
+  if(targets.length){
+   const label=document.createElement('label');label.textContent='Conservar como ';
+   const target=document.createElement('select');
+   for(const candidate of targets){
+    const option=document.createElement('option');option.value=candidate.id;
+    option.textContent=[candidate.name,candidate.municipality,candidate.address].filter(Boolean).join(' · ');target.append(option);
+   }
+   label.append(target);
+   const merge=document.createElement('button');merge.textContent='Unificar duplicado';
+   merge.onclick=async()=>{
+    if(stamp!==version||!globalThis.confirm('¿Unificar el duplicado con el estadio seleccionado?'))return;
+    const destination=target.value,operation=++version;hide();
+    try{
+     await access.mergeStadium(row.id,destination);if(operation!==version)return;
+     const state=await access.inspect();if(operation!==version)return;
+     show(state);el('status').textContent='Unificación confirmada.';await load('stadiums');
+    }catch{if(operation===version){hide();el('logout').hidden=false;el('status').textContent='Unificación no confirmada. Vuelve a consultar.';}}
+   };
+   li.append(label,merge);
+  }
  }
  async function load(scope){
   const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
@@ -54,7 +75,7 @@ if(client) {
    el('newCampaign').hidden=scope!=='sponsors';
    for(const row of rows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
     if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row);li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
-    if(scope==='stadiums'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
+    if(scope==='stadiums'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li,rows);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
     el('results').append(li);
    }
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}

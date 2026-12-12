@@ -92,3 +92,29 @@ Cotejar bandeja y reclamo 59, pg_net y autorizar el despliegue separado del work
 ## Puerta de compilación consolidada
 
 El candidato requiere un corte de código fijado, una regresión verde, instalación de las dependencias autorizadas y el cotejo de LAB con el cliente. Deben verificarse los recorridos Backoffice con MFA, el motor defensivo, la sincronización, y los permisos de los tres roles. La compilación se autoriza una vez definidos los pendientes que deban entrar en V5.9. Se usa el workflow de V5.9 y la firma permanente LAB existente, con verificación de huella, recursos, peso y arranque.
+
+
+## Dossier conjunto · propuestas 86–92
+
+Destino autorizado a solicitar: LAB `wgeziptdoabyicufnrfk`, exclusivamente. Verificar huellas, propietarios, permisos y contratos antes de cada transacción. Confirmar cada COMMIT desde otra sesión y detenerse ante cualquier diferencia. El bloque 89 requiere 88. Los grupos de códigos, estadios y fotos son independientes entre sí. La reversión de un grupo requiere autorización independiente.
+
+| Propuesta | Dependencias | Instalación SHA-256 | Reversión SHA-256 |
+| --- | --- | --- | --- |
+| 86 | 84 → 85 | [`bdbceb7a6eb52d5da69ce5821a6e3321d18c81f0f320d8eb1ce85844faad4226`](../../propuestas_lab/86_pf11_directorio/instalacion.sql) | [`5e026894728316bb940dc3b3de39f67d6aa02ab73fd0bf719543ba2981f86d10`](../../propuestas_lab/86_pf11_directorio/reversion.sql) |
+| 87 | 57, 80 y 84 | [`48180ca19fa1a0efd1e1651d8609c29c888465ef8efd444b3335c6b7fc021682`](../../propuestas_lab/87_pf13_notacion/instalacion.sql) | [`da901e4b44e4c55128a673d3fcb8daf3b5e25d46f3479f00f5a8be3fe58bce08`](../../propuestas_lab/87_pf13_notacion/reversion.sql) |
+| 88 | 55 y contrato 83 | [`101e2fb8790089b38c6eba646d22f39b4b26dc6d102befad8f2a288fea7edcef`](../../propuestas_lab/88_pf13_tercer_out/instalacion.sql) | [`48a61d78c3f01a66ff6f393155dad20fd9ba2598b1f1cbba5dafe19565dceca7`](../../propuestas_lab/88_pf13_tercer_out/reversion.sql) |
+| 89 | 88 y motor de jugadas vigente; conserva DP de 55 | [`8d76636a6586740522dd90f7b14fde1b87ce5354371f0fc85ad18fc353952fd9`](../../propuestas_lab/89_pf13_tercer_out_variantes/instalacion.sql) | [`6817ec93e49d474516842136201eaca94be2ce12bf694e553874221aeca84952`](../../propuestas_lab/89_pf13_tercer_out_variantes/reversion.sql) |
+| 90 | 73 y comprobación de permisos de roster | [`58bdb4491fad0f3e242b66bbf1180e9f5faf623bd8d5e511e8a60995cb41eea9`](../../propuestas_lab/90_pf18_codigos_cortos/instalacion.sql) | [`56d0453d509705bd09c9eb4e477ab44ce75b8e254aef27d240e437b109e3d29d`](../../propuestas_lab/90_pf18_codigos_cortos/reversion.sql) |
+| 91 | 69 → 71 → 72 → 75 | [`7881afcddfed45fd76295ab724e23ae541c84651cba62c4d630fb639c0a2b742`](../../propuestas_lab/91_pf08_estadios/instalacion.sql) | [`4528979810ad163780691218a29e8a44a3b3d22fc1af8d86b874bec56d01c532`](../../propuestas_lab/91_pf08_estadios/reversion.sql) |
+| 92 | 28 y 57; bucket privado existente | [`0d2cfdab00fe4acedcea7dfe1237c95663c2c9af81d7d7ab55b570430cd787ef`](../../propuestas_lab/92_pf01_fotografias/instalacion.sql) | [`c2419e6c02c77d570243f9af30f533b97e124fa9c8db80a0953cef30938d5419`](../../propuestas_lab/92_pf01_fotografias/reversion.sql) |
+
+Reversiones con efectos operativos
+
+- **89 → 88**: revertir primero 89. Se conservan instantáneas y eventos registrados. El marcador de reversión de jugadas capturadas exige una versión de cliente compatible con la instalación.
+- **90**: rotar códigos cortos emitidos a códigos largos antes de retirar el límite. Se conserva cada solicitud vinculada y habrá que compartir el nuevo código cuando corresponda.
+- **91**: retirar el uso de alias y conservar sus filas de auditoría. Las referencias de partidos ya existentes permanecen intactas.
+- **92**: retirar la RPC y la política DELETE de Storage. Se conserva el registro de rutas retiradas y el disparador que impide revincularlas. Los objetos físicamente borrados no se reconstruyen mediante SQL.
+
+### Habilitación documental separada
+
+La consulta de solo lectura confirmó que las RPC de 81 existen y la tabla privada carece de clave. El guardado debe permanecer bloqueado hasta que el custodio provea su clave respaldada. Instalar el certificado CA en el cliente PostgreSQL de confianza y ejecutar [el asistente de custodia](../../scripts/swl_provision_lab_document_key.py) primero sin `--enable` para consultar presencia y ACL. Después de una autorización específica y de comprobar que el proveedor y el cliente no capturan parámetros en trazas, `--enable` permite vincular el valor ingresado sin eco a una sentencia parametrizada. El asistente exige conexión directa LAB con TLS verificado y no imprime el valor. Validar recuperación y guardado con un documento sintético antes del uso real. La activación de purga de 81 se tramita por separado.

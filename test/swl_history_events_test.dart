@@ -2,6 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_history_events.dart';
 
 void main() {
+  test('las variantes solo permiten deshacer si el servidor guardó el estado', () {
+    for (final kind in ['RUNNER_OUT', 'SACRIFICE_FLY', 'HIT', 'ERROR', 'STRIKE']) {
+      final event = <String, dynamic>{'version': 2, 'event_type': kind, 'event_data': {}};
+      expect(swlLastUndoEvent([event], 2), isNull);
+      event['event_data'] = {'third_out_undo_available': true};
+      expect(swlLastUndoEvent([event], 2), event);
+    }
+    expect(swlLastUndoEvent([{'version': 2, 'event_type': 'DOUBLE_PLAY'}], 2), isNotNull);
+  });
+
   test('la notación conserva el orden registrado y descarta vías inválidas', () {
     expect(swlHistoryFieldingRoute(['SS', '2B', '1B']), '6-4-3');
     expect(swlHistoryFieldingRoute(['LF', 'C']), '7-2');

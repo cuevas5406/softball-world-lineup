@@ -87,6 +87,14 @@ export function createAccess(client) {
        !result.data.startsWith('iVBORw0KGgo')||!/^[A-Za-z0-9+/]+={0,2}$/.test(result.data)) throw Error('Foto no verificada');
     return result.data;
   }
+  async function mergeStadium(source,target) {
+    const state=await inspect();
+    const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if(state.stage!=='ready'||!state.capabilities.stadiums||
+      typeof source!=='string'||typeof target!=='string'||!uuid.test(source)||!uuid.test(target)||source===target) throw Error('Sin permiso');
+    const result=await client.rpc('swl_pf_backoffice_stadium_merge',{p_source:source,p_target:target});
+    if(result.error) throw Error('Unificación no confirmada');
+  }
   async function decideStadium(id,approved) {
     const state=await inspect();const epoch=generation;
     if(state.stage!=='ready'||!state.capabilities.stadiums||typeof id!=='string'||typeof approved!=='boolean') throw Error('Sin permiso');
@@ -107,7 +115,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,verify,read,saveCampaign,stadiumPicture,decideStadium,archiveChallenge,logout,clear};
+  return {inspect,login,verify,read,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {
