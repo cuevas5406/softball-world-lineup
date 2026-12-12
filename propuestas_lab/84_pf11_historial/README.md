@@ -1,0 +1,9 @@
+# PF-11 · Participantes históricos en Fanático
+
+La única modificación SQL es añadir al conjunto de participantes de `swl_v59_fan_game` las referencias `pitcher_id` y `player_id` que ya estén en el historial. Bateadores, corredores, sustitutos y cambios de lanzador siguen sus rutas existentes. Se conserva la función de elegibilidad, la lista de campos deportivos, la reserva de fichas, los retiros y la separación de fotos aprobadas. La transacción coteja la huella previa y final del cuerpo y los metadatos de la función. No escribe datos, edades ni acreditaciones.
+
+Al cotejar LAB en lectura aparecieron 34 fichas, cero acreditaciones de adultos, cero auditorías de publicación y ninguna señal verificable de mayoría de edad y autorización en los catálogos revisados. La elegibilidad vigente ya se publica por defecto sin una segunda autorización desde el cliente. Las fichas existentes pueden recuperarse en un solo lote cuando el propietario disponga de una fuente verificable de mayoría de edad y autorización vigente. Para preparar ese lote basta el código SWL de cada ficha y una referencia opaca a la evidencia. Conservar fuera de la aplicación los documentos personales y fechas de nacimiento. Antes de autorizar el lote, cotejar códigos, vigencia, conflictos, revocaciones y preferencias de reserva. Los casos sin evidencia permanecen reservados. La propuesta 84 no carga el lote.
+
+El ensayo dirigido en PostgreSQL 17.11 aislado confirmó el nombre de bateador y corredor, y el de lanzador y participante cuando solo constaban en el evento histórico. Conservó la reserva de casos sin acreditación o revocados, excluyó un dato personal sintético y verificó reversión. El cuerpo base de la fixture corresponde a la huella de LAB.
+
+Instalación solo para LAB con autorización independiente. Confirmar COMMIT desde otra sesión. La reversión restaura la proyección anterior, con autorización propia. [Huellas](SHA256.txt).
