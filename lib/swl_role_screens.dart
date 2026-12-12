@@ -1443,6 +1443,28 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
   int _filter = 0;
   Timer? _debounce;
 
+  @override
+  void initState() {
+    super.initState();
+    _teams = _registeredTeams();
+  }
+
+  Future<List<Map<String, dynamic>>> _registeredTeams() async {
+    final client = widget.client;
+    final account = client.auth.currentUser?.id;
+    final teams = <Map<String, dynamic>>[];
+    const pageSize = 100;
+    while (true) {
+      final offset = teams.length;
+      final page = await swlQueryTeams((columns) async => await client
+          .from('teams').select(columns).order('name').order('id')
+          .range(offset, offset + pageSize - 1).timeout(const Duration(seconds: 12)));
+      if (!mounted || client.auth.currentUser?.id != account) return [];
+      teams.addAll(page);
+      if (page.length < pageSize) return teams;
+    }
+  }
+
   void _queueSearch(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => _submit(value));
@@ -1453,7 +1475,7 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
     _debounce?.cancel();
     if (closeKeyboard) FocusScope.of(context).unfocus();
     setState(() {
-      _teams = term.length < 2 ? null : widget.client.rpc('swl_v59_fan_team_search',
+      _teams = term.isEmpty ? _registeredTeams() : widget.client.rpc('swl_v59_fan_team_search',
         params: {'p_term': term}).timeout(const Duration(seconds: 12)).then(swlRows);
       _players = term.length < 2 ? null : _publicFanPlayers(widget.client, term: term);
     });
@@ -1490,12 +1512,12 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
           ),
       ],
     ),
-    if (_teams == null)
-      const ListTile(subtitle: Text('Escribe dos caracteres o más.'))
-    else ...[
+    if (_teams != null)
       Offstage(offstage: _filter == 2, child: _results(context, _teams!, isPlayer: false)),
+    if (_players != null)
       Offstage(offstage: _filter == 1, child: _results(context, _players!, isPlayer: true)),
-    ],
+    if (_filter == 2 && _players == null)
+      const ListTile(subtitle: Text('Escribe dos caracteres para buscar peloteros.')),
   ]);
 
   Widget _results(BuildContext context, Future<List<Map<String, dynamic>>> future,

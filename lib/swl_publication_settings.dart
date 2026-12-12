@@ -1,5 +1,17 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+// Internal audit reference, never derived from names or documents.
+String swlPublicationReference([String? requestId]) {
+  if (requestId != null) {
+    return 'AUT-${requestId.replaceAll('-', '').toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H').substring(0, 24)}';
+  }
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ23456789';
+  final random = Random.secure();
+  return 'AUT-${List.generate(24, (_) => alphabet[random.nextInt(alphabet.length)]).join()}';
+}
 
 class SwlPublicationSettings extends StatefulWidget {
   const SwlPublicationSettings({
@@ -15,7 +27,7 @@ class SwlPublicationSettings extends StatefulWidget {
 }
 
 class _SwlPublicationSettingsState extends State<SwlPublicationSettings> {
-  final _reference = TextEditingController();
+  late final _reference = swlPublicationReference();
   String? _status;
   String? _error;
   bool _busy = false;
@@ -26,12 +38,6 @@ class _SwlPublicationSettingsState extends State<SwlPublicationSettings> {
   void initState() {
     super.initState();
     _send('status');
-  }
-
-  @override
-  void dispose() {
-    _reference.dispose();
-    super.dispose();
   }
 
   Future<void> _send(String action) async {
@@ -45,7 +51,7 @@ class _SwlPublicationSettingsState extends State<SwlPublicationSettings> {
         if (action == 'authorize') ...{
           'p_adult_verified': _adult,
           'p_consent_verified': _consent,
-          'p_reference': _reference.text.trim().toUpperCase(),
+          'p_reference': _reference,
         },
       }).timeout(const Duration(seconds: 12));
       if (mounted) setState(() => _status = status as String);
@@ -85,16 +91,6 @@ class _SwlPublicationSettingsState extends State<SwlPublicationSettings> {
           value: _consent,
           onChanged: _busy ? null : (value) => setState(() => _consent = value == true),
         ),
-        TextField(
-          controller: _reference,
-          enabled: !_busy,
-          maxLength: 28,
-          decoration: const InputDecoration(
-            labelText: 'Folio de autorización (AUT-...)',
-            helperText: 'Usa un folio interno sin datos personales.',
-          ),
-          onChanged: (_) => setState(() {}),
-        ),
       ],
       if (_error case final error?) Text(error),
     ]),
@@ -105,8 +101,7 @@ class _SwlPublicationSettingsState extends State<SwlPublicationSettings> {
           child: const Text('Retirar publicación')),
       if (_status == 'pending')
         FilledButton(
-          onPressed: _busy || !_adult || !_consent ||
-              !RegExp(r'^AUT-[A-Z2-9]{8,24}$').hasMatch(_reference.text.trim().toUpperCase())
+          onPressed: _busy || !_adult || !_consent
               ? null : () => _send('authorize'),
           child: const Text('Registrar autorización'),
         ),

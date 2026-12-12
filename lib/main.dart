@@ -1,7 +1,9 @@
+Warning: truncated output (original token count: 42056)
+Total output lines: 3860
+
 import 'swl_identity_document.dart';
 import 'swl_stadium_directory.dart';
-import 'swl_ad_banner.dart' show SwlAdBanner, swlSponsorBackofficeEnabled;
-import 'swl_sponsor_backoffice.dart';
+import 'swl_ad_banner.dart' show SwlAdBanner, SwlSponsorCarousel;
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_scoreboard_game_status.dart';
@@ -510,7 +512,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   final _position = TextEditingController();
   final _secondaryPosition = TextEditingController();
   final _photo = TextEditingController();
-  final _publicationReference = TextEditingController();
   bool _publishAdult = false;
   bool _publicationConsent = false;
   final _searchCode = TextEditingController();
@@ -600,11 +601,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     final jersey = _jersey.text.trim();
     final photo = _photo.text.trim();
     final publish = !self && _publishAdult && _publicationConsent;
-    final publicationReference = _publicationReference.text.trim().toUpperCase();
-    if (publish && !RegExp(r'^AUT-[A-Z2-9]{8,24}$').hasMatch(publicationReference)) {
-      setState(() => _notice = 'Indica un folio de autorización válido.');
-      return;
-    }
     final positionError = swlValidatePlayerPositions(primary, secondary);
     if (positionError != null) {
       setState(() => _notice = positionError);
@@ -677,7 +673,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
         if (publish) ...{
           'p_adult_verified': true,
           'p_consent_verified': true,
-          'p_reference': publicationReference,
+          'p_reference': swlPublicationReference(requestId),
         },
       });
       final code = result is Map ? result['universal_id'] : null;
@@ -818,7 +814,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
 
   @override
   void dispose() {
-    for (final c in [_first, _last, _jersey, _position, _secondaryPosition, _photo, _publicationReference, _searchCode]) {
+    for (final c in [_first, _last, _jersey, _position, _secondaryPosition, _photo, _searchCode]) {
       c.dispose();
     }
     super.dispose();
@@ -868,16 +864,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
                 value: _publicationConsent,
                 onChanged: _busy ? null : (value) =>
                     setState(() => _publicationConsent = value ?? false),
-              ),
-            if (_publishAdult && _publicationConsent)
-              TextField(
-                controller: _publicationReference,
-                enabled: !_busy,
-                maxLength: 28,
-                decoration: const InputDecoration(
-                  labelText: 'Folio de autorización (AUT-...)',
-                  helperText: 'Usa un folio interno sin datos personales.',
-                ),
               ),
             FilledButton.icon(onPressed: _busy ? null : () => _register(),
                 icon: const Icon(Icons.person_add_alt_1), label: const Text('Registrar pelotero')),
@@ -1623,10 +1609,6 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
     onSelected: (role) {
       if (role == 'team_roles') {
         _openTeamRoles();
-      } else if (role == 'ad_backoffice') {
-        unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const SwlSponsorBackoffice(),
-        )));
       } else {
         unawaited(_selectExperience(role));
       }
@@ -1636,8 +1618,6 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
       PopupMenuItem(value: 'player', child: Text('Pelotero')),
       PopupMenuItem(value: 'fan', child: Text('Fanático')),
       PopupMenuItem(value: 'team_roles', child: Text('Administración de equipos')),
-      if (swlSponsorBackofficeEnabled)
-        PopupMenuItem(value: 'ad_backoffice', child: Text('Campañas publicitarias')),
     ],
   );
 
@@ -1758,582 +1738,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
                     value: team['id']?.toString(),
                     child: Text('${team['name']} · ${team['province'] ?? ''}', overflow: TextOverflow.ellipsis),
                   )).toList(),
-                  onChanged: (id) {
-                    for (final team in _authorizedTeams) {
-                      if (team['id']?.toString() == id) { _changeActiveTeam(team); break; }
-                    }
-                  },
-                ))
-              : Text(_activeTeam != null ? '$activeName · $activeProvince' : widget.userName,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white))),
-          ],
-        ),
-        actions: [
-          _inviteUser(),
-          _experienceMenu(),
-          _noticeButton(),
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.redAccent, size: 20),
-            tooltip: "Cerrar Sesión",
-            onPressed: _logout,
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: Column(children: [
-        Expanded(child: SwlTabPages(
-          index: _currentIndex,
-          count: screens.length,
-          buildPage: (_, index) => SwlSectionVisibility(
-            visible: index == _currentIndex, child: screens[index],
-          ),
-          onChanged: (index) => setState(() => _currentIndex = index),
-        )),
-        SwlAdBanner(
-          key: const ValueKey('manager-fixed-ad'),
-          readOnly: true,
-          publicCampaigns: true,
-          scopes: {'team': {
-            if (_activeTeam?['id']?.toString() case final String id when id.isNotEmpty) id,
-          }},
-        ),
-      ]),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: const Color(0xFF0F1722),
-        indicatorColor: Colors.amber,
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (i) => setState(() => _currentIndex = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Colors.black), label: "Inicio"),
-          NavigationDestination(icon: Icon(Icons.sports_baseball_outlined), selectedIcon: Icon(Icons.sports_baseball, color: Colors.black), label: "Pizarra"),
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month, color: Colors.black), label: "Agenda"),
-          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups, color: Colors.black), label: "Mi Equipo"),
-        ],
-      ),
-    );
-  }
-}
-
-// =========================================================================
-// PESTAÑA 1: INICIO (PATROCINADORES CON CLIC DIRECTO A WHATSAPP/WEB)
-// =========================================================================
-class MasterHomeTab extends StatefulWidget {
-  final VoidCallback onPlayNowTap;
-  final Function(String) onGameJoined;
-  const MasterHomeTab({super.key, required this.onPlayNowTap, required this.onGameJoined});
-
-  @override
-  State<MasterHomeTab> createState() => _MasterHomeTabState();
-}
-
-class _MasterHomeTabState extends State<MasterHomeTab> {
-  // DIÁLOGO PARA GENERAR PIN O ENLAZAR CON PIN (Punto 3)
-  void _openPlayDialog() {
-    final pinCtrl = TextEditingController();
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF16202C),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(20),
-        height: 280,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text("⚾ SALTAR AL TERRENO", style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16)),
-            const SizedBox(height: 12),
-
-            // Crear nuevo con PIN aleatorio real
-            ListTile(
-              tileColor: const Color(0xFF0F172A),
-              leading: const Icon(Icons.add_circle, color: Colors.amber),
-              title: const Text("Crear Partido Nuevo (Generar PIN Dinámico)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
-              subtitle: const Text("Abre la creación real del partido", style: TextStyle(color: Colors.white54, fontSize: 10)),
-              onTap: () {
-                Navigator.pop(ctx);
-                // Nunca anunciar un PIN sin crear realmente el partido.
-                widget.onPlayNowTap();
-              },
-            ),
-
-            const SizedBox(height: 8),
-
-            // Unirse con PIN escrito
-            ListTile(
-              tileColor: const Color(0xFF0F172A),
-              leading: const Icon(Icons.key, color: Colors.amber),
-              title: const Text("Unirse con PIN de Juego (Teléfono 2)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
-              subtitle: const Text("Escribe el PIN que generó el otro celular para enlazarse", style: TextStyle(color: Colors.white54, fontSize: 10)),
-              onTap: () {
-                Navigator.pop(ctx);
-                showDialog(
-                  context: context,
-                  builder: (dCtx) => AlertDialog(
-                    backgroundColor: const Color(0xFF16202C),
-                    title: const Text("Ingresar PIN de Juego", style: TextStyle(color: Colors.amber, fontSize: 15)),
-                    content: TextField(
-                      controller: pinCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: const [SwlCodeInputFormatter(maxDigits: 6)],
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2),
-                      decoration: const InputDecoration(
-                        labelText: 'PIN del partido (6 números)',
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        prefixText: swlCodePrefix,
-                      ),
-                    ),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text("CANCELAR")),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
-                        onPressed: () {
-                          if (pinCtrl.text.isNotEmpty) {
-                            Navigator.pop(dCtx);
-                            widget.onGameJoined(swlCode(pinCtrl.text));
-                          }
-                        },
-                        child: const Text("ENLAZAR", style: TextStyle(color: Colors.black)),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          const SizedBox(height: 10),
-
-          // BOTÓN ¡A JUGAR AHORA!
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: InkWell(
-              onTap: _openPlayDialog,
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)]),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: Colors.amber.withAlpha(90), blurRadius: 15, offset: const Offset(0, 6))],
-                ),
-                child: Row(
-                  children: const [
-                    Icon(Icons.sports_baseball, color: Colors.black, size: 34),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text("¡A JUGAR AHORA!", style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 19)),
-                          Text("Crear partido con PIN o enlazar dos teléfonos", style: TextStyle(color: Colors.black87, fontSize: 10, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.arrow_forward_ios, color: Colors.black, size: 18),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-}
-
-// =========================================================================
-// PESTAÑA 2: PARTIDOS DE MI EQUIPO (SIN FORMULARIO DE CREACIÓN)
-// =========================================================================
-class MasterScoreboardTab extends StatefulWidget {
-  final String? teamId;
-  final List<Map<String, dynamic>> authorizedTeams;
-  const MasterScoreboardTab({super.key, required this.teamId,
-    required this.authorizedTeams});
-
-  @override
-  State<MasterScoreboardTab> createState() => _MasterScoreboardTabState();
-}
-
-class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
-  late Future<List<Map<String, dynamic>>> _games;
-  RealtimeChannel? _cancellations;
-  Set<Object?> _pendingCancellationIds = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _reload();
-    _watchCancellations();
-  }
-
-  @override
-  void didUpdateWidget(covariant MasterScoreboardTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.teamId != widget.teamId) {
-      _pendingCancellationIds = {};
-      _reload();
-      _watchCancellations();
-    }
-  }
-
-  void _reload() {
-    final id = widget.teamId;
-    _games = id == null ? Future.value(<Map<String, dynamic>>[]) :
-        _fetchGames(id);
-  }
-
-  void _watchCancellations() {
-    final client = Supabase.instance.client;
-    if (_cancellations case final channel?) unawaited(client.removeChannel(channel));
-    _cancellations = null;
-    final team = widget.teamId;
-    if (team == null) return;
-    final channel = client.channel('swl-team-cancellations-$team-${identityHashCode(this)}');
-    for (final side in ['home', 'away']) {
-      channel.onPostgresChanges(
-        event: PostgresChangeEvent.update,
-        schema: 'public',
-        table: 'swl_live_games',
-        filter: PostgresChangeFilter(
-          type: PostgresChangeFilterType.eq, column: '${side}_team_id', value: team,
-        ),
-        callback: (payload) {
-          if (!mounted || widget.teamId != team) return;
-          final row = payload.newRecord;
-          if (row['swl_cancel_requested_by'] != null ||
-              _pendingCancellationIds.contains(row['id']) ||
-              row['status'] == 'CANCELLED') _refresh();
-        },
-      );
-    }
-    _cancellations = channel.subscribe();
-  }
-
-  @override
-  void dispose() {
-    if (_cancellations case final channel?) {
-      unawaited(Supabase.instance.client.removeChannel(channel));
-    }
-    super.dispose();
-  }
-
-  Future<List<Map<String, dynamic>>> _fetchGames(String id) async {
-    const columns = 'id,game_pin,home_team_id,away_team_id,status,inning,is_top,'
-        'home_runs,away_runs,created_at,home_manager_id,away_manager_id';
-    final client = Supabase.instance.client;
-    Future<List<Map<String, dynamic>>> read(String projection) async {
-      const pageSize = 60;
-      final rows = <Map<String, dynamic>>[];
-      for (var offset = 0;; offset += pageSize) {
-        final page = await client.from('swl_live_games')
-            .select(projection)
-            .or('home_team_id.eq.$id,away_team_id.eq.$id')
-            .order('created_at', ascending: false).order('id')
-            .range(offset, offset + pageSize - 1)
-            .timeout(const Duration(seconds: 15));
-        rows.addAll(page);
-        if (page.length < pageSize) return rows;
-      }
-    }
-    final games = await (() async {
-      try {
-        return await read('$columns,swl_cancel_requested_by');
-      } on PostgrestException catch (error) {
-        if (error.code != '42703' && error.code != 'PGRST204') rethrow;
-        return read(columns);
-      }
-    })();
-    if (games.isEmpty) return games;
-    final gameIds = [for (final game in games) game['id']];
-    final teamIds = {
-      for (final game in games)
-        for (final side in ['home', 'away'])
-          if (game['${side}_team_id'] case final String team) team,
-    }.toList();
-    final challenges = <Map<String, dynamic>>[];
-    for (var first = 0; first < gameIds.length; first += 60) {
-      challenges.addAll(await client.from('swl_v56_challenges')
-          .select('id,game_id,scheduled_at')
-          .inFilter('status', ['ACCEPTED', 'CANCELLED', 'CANCELED'])
-          .inFilter('game_id', gameIds.skip(first).take(60).toList())
-          .order('scheduled_at', ascending: false, nullsFirst: false)
-          .order('id').timeout(const Duration(seconds: 12)));
-    }
-    final teams = <Map<String, dynamic>>[];
-    for (var first = 0; first < teamIds.length; first += 60) {
-      teams.addAll(await client.from('teams').select('id,name')
-          .inFilter('id', teamIds.skip(first).take(60).toList())
-          .timeout(const Duration(seconds: 12)));
-    }
-    final dates = <Object?, Object?>{};
-    for (final row in challenges) {
-      dates.putIfAbsent(row['game_id'], () => row['scheduled_at']);
-    }
-    final names = {for (final team in teams) team['id']: team['name']};
-    return [
-      for (final game in games) {
-        ...game,
-        'scheduled_at': dates[game['id']],
-        'home_name': names[game['home_team_id']],
-        'away_name': names[game['away_team_id']],
-      },
-    ];
-  }
-
-  void _refresh() => setState(_reload);
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF080D14),
-    appBar: AppBar(title: const Text('⚾ PARTIDOS DE MI EQUIPO'),
-      actions: [IconButton(onPressed: _refresh,
-        tooltip: 'Actualizar partidos', icon: const Icon(Icons.refresh))]),
-    body: widget.teamId == null
-      ? const Center(child: Padding(padding: EdgeInsets.all(24),
-          child: Text('No tienes un equipo autorizado seleccionado.',
-            textAlign: TextAlign.center)))
-      : FutureBuilder<List<Map<String, dynamic>>>(
-          key: ValueKey(widget.teamId),
-          future: _games,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
-              return const Center(child: Text('Consultando partidos…'));
-            }
-            if (snapshot.hasError) {
-              return Center(child: Column(mainAxisSize: MainAxisSize.min,
-                children: [const Text('No se pudieron cargar los partidos.'),
-                  TextButton(onPressed: _refresh, child: const Text('REINTENTAR'))]));
-            }
-            final games = snapshot.data ?? [];
-            _pendingCancellationIds = {
-              for (final game in games)
-                if (game['swl_cancel_requested_by'] != null) game['id'],
-            };
-            final manager = Supabase.instance.client.auth.currentUser?.id;
-            if (games.isEmpty) {
-              return const Center(child: Padding(padding: EdgeInsets.all(24),
-                child: Text('Tu equipo todavía no tiene partidos registrados. '
-                  'Para crear uno, ve a Inicio → ¡A JUGAR AHORA!',
-                  textAlign: TextAlign.center)));
-            }
-            final groups = <SwlScoreboardGameStatus, List<Map<String, dynamic>>>{};
-            for (final game in games) {
-              final status = SwlScoreboardGameStatus.fromValue(game['status']);
-              (groups[status] ??= []).add(game);
-            }
-            Widget gameCard(Map<String, dynamic> game) {
-              final status = SwlScoreboardGameStatus.fromValue(game['status']);
-              final pin = game['game_pin']?.toString() ?? '';
-              final requester = game['swl_cancel_requested_by'];
-              final needsResponse = manager != null && requester != null &&
-                  requester != manager &&
-                  (manager == game['home_manager_id'] || manager == game['away_manager_id']) &&
-                  (status == SwlScoreboardGameStatus.scheduled ||
-                   status == SwlScoreboardGameStatus.active);
-              return Card(color: const Color(0xFF172334),
-                child: ListTile(
-                  leading: const Icon(Icons.sports_baseball, color: Colors.amber),
-                  title: Text('${game['away_name'] ?? 'Visitante'} vs ${game['home_name'] ?? 'Local'}'),
-                  isThreeLine: true,
-                  subtitle: Text([
-                    if (pin.isNotEmpty) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
-                    swlGameDateLabel(game),
-                    if (needsResponse)
-                      'Solicitud de cancelación pendiente · Toca para responder'
-                    else status.label,
-                    if (status == SwlScoreboardGameStatus.active)
-                      'Entrada ${game['inning'] ?? 1}',
-                    if (game['away_runs'] is num && game['home_runs'] is num)
-                      '${game['away_runs']}–${game['home_runs']}',
-                  ].join(' · ')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: pin.isEmpty ? null : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => SwlLiveLobby(
-                      authorizedTeams: widget.authorizedTeams,
-                      openGameId: game['id']?.toString(),
-                      preferredHomeId: widget.teamId,
-                    ))).then((_) { if (mounted) _refresh(); }),
-                ));
-            }
-            return RefreshIndicator.noSpinner(onRefresh: () async {
-              _refresh();
-              try {
-                await _games;
-              } catch (_) {
-                // The list displays the read error and the retry action.
-              }
-            }, child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                if (groups[SwlScoreboardGameStatus.active] case final active?) ...[
-                  const ListTile(title: Text('En juego')),
-                  ...(active..sort(swlCompareRecentGames)).map(gameCard),
-                ],
-                for (final status in SwlScoreboardGameStatus.values.skip(1))
-                  if (groups[status] case final rows?)
-                    SwlCollapsibleSection(
-                      title: status.section,
-                      storageId: 'pizarra-${widget.teamId}-${status.name}',
-                      children: (rows..sort(status.compareGames)).map(gameCard).toList(),
-                    ),
-              ],
-            ));
-          },
-        ),
-  );
-}
-
-// =========================================================================
-// PESTAÑA 3: AGENDA & RETOS (CONECTADA CON EQUIPOS REALES DE SUPABASE)
-// =========================================================================
-class MasterScheduleTab extends StatefulWidget {
-  final String myTeamName;
-  final String? teamId;
-  final void Function(String opponent, String homeId, String opponentId) onActivateMatch;
-  final ValueChanged<String> onOpenLinkedGame;
-
-  const MasterScheduleTab({
-    super.key,
-    required this.myTeamName,
-    required this.teamId,
-    required this.onActivateMatch,
-    required this.onOpenLinkedGame,
-  });
-
-  @override
-  State<MasterScheduleTab> createState() => _MasterScheduleTabState();
-}
-
-class _MasterScheduleTabState extends State<MasterScheduleTab> {
-  final List<Map<String, String>> matches = [];
-
-  final _client = Supabase.instance.client;
-  List<Map<String, dynamic>> _inbox = [];
-  List<Map<String, dynamic>> _directGames = [];
-  Map<String, Map<String, dynamic>> _agendaTeams = {};
-  bool _loadingAgenda = false;
-  bool _agendaRefreshPending = false;
-  bool _changingChallenge = false;
-  bool _agendaAvailable = true;
-  Set<String>? _observedIncoming;
-  String? _agendaError;
-  int _agendaRequest = 0;
-  Timer? _agendaTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshAgenda();
-    _agendaTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      _refreshAgenda(); // Reintentar también cuando LAB se habilite posteriormente.
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant MasterScheduleTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.teamId != widget.teamId) {
-      // Los borradores pertenecen al equipo que los creó: no mostrarlos al cambiar.
-      matches.clear();
-      _loadingAgenda = false;
-      _agendaRefreshPending = false;
-      _inbox = [];
-      _directGames = [];
-      _agendaTeams = {};
-      _observedIncoming = null;
-      _agendaAvailable = true;
-      _agendaError = null;
-      _agendaRequest++; // Invalidar respuestas del equipo anterior.
-      _refreshAgenda();
-    }
-  }
-
-  @override
-  void dispose() {
-    _agendaTimer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _refreshAgenda() async {
-    final team = widget.teamId;
-    if (team == null) return;
-    if (_loadingAgenda) {
-      _agendaRefreshPending = true;
-      return;
-    }
-    final request = ++_agendaRequest;
-    setState(() { _loadingAgenda = true; _agendaError = null; });
-    try {
-      final rows = <Map<String, dynamic>>[];
-      const pageSize = 60;
-      for (var offset = 0;; offset += pageSize) {
-        final page = await _client.from('swl_v56_challenges').select()
-            .or('home_team_id.eq.$team,away_team_id.eq.$team')
-            .order('scheduled_at', nullsFirst: false).order('id')
-            .range(offset, offset + pageSize - 1).timeout(const Duration(seconds: 12));
-        var archived = const <String>{};
-        if (page.isNotEmpty) {
-          try {
-            final hidden = await _client.rpc('swl_pf_archived_agenda_ids', params: {
-              'p_team': team,
-              'p_ids': [for (final row in page) row['id']],
-            }).timeout(const Duration(seconds: 5));
-            if (hidden is List) archived = hidden.whereType<String>().toSet();
-          } on PostgrestException catch (error) {
-            if (error.code != 'PGRST202' && error.code != '42883') rethrow;
-          }
-        }
-        rows.addAll(page.where((row) => !archived.contains(row['id'])));
-        if (page.length < pageSize) break;
-      }
-      final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()}.toList();
-      final directGames = <Map<String, dynamic>>[];
-      for (var offset = 0;; offset += 60) {
-        final page = await _client.from('swl_live_games')
-            .select('id,game_pin,status,home_team_id,away_team_id,created_at,home_runs,away_runs')
-            .or('home_team_id.eq.$team,away_team_id.eq.$team')
-            .order('created_at', ascending: false).order('id')
-            .range(offset, offset + 59).timeout(const Duration(seconds: 12));
-        directGames.addAll(page.where((game) => !linkedIds.contains(game['id'])));
-        if (page.length < 60) break;
-      }
-      final linkedGames = <String, Map<String, dynamic>>{};
-      for (var i = 0; i < linkedIds.length; i += 60) {
-        final linked = await _client.from('swl_live_games').select('id,status,created_at,game_pin,home_runs,away_runs')
-            .inFilter('id', linkedIds.skip(i).take(60).toList())
-            .timeout(const Duration(seconds: 12));
-        for (final game in linked) {
-          linkedGames[game['id'].toString()] = game;
-        }
-      }
-      final ids = {
-        for (final row in [...rows, ...directGames])
-          for (final key in ['home_team_id', 'away_team_id'])
-            if (row[key] != null) row[key].toString(),
-      };
-      final teams = ids.isEmpty ? <Map<String, dynamic>>[] :
-          await swlQueryTeams((columns) async =>
-            await _client.from('teams').select(columns).inFilter('id', ids.toList())
-              .timeout(const Duration(seconds: 12)));
-      if (!mounted || request != _agendaRequest || widget.teamId != team) return;
-      final incoming = {
-        for (final row in rows)
-          if (row['away_team_id'] == team && row['status'] == 'SENT') row['id'].toString(),
-      };
-      final previous = _observedIncoming;
+                  onChanged: …6056 tokens truncated…    final previous = _observedIncoming;
       _observedIncoming = incoming;
       if (previous != null && incoming.difference(previous).isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3161,8 +2566,17 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
   }
 
   Future<List<Map<String, dynamic>>> _fetchRoster(String teamId) async {
-    final rows = await Supabase.instance.client.rpc(
-      'swl_get_team_roster', params: {'p_team_id': teamId});
+    final client = Supabase.instance.client;
+    final Object? rows;
+    try {
+      return List<Map<String, dynamic>>.from(await client.rpc(
+        'swl_v59_official_roster', params: {'p_team_id': teamId},
+      ).timeout(const Duration(seconds: 8)) as List);
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      rows = await client.rpc('swl_get_team_roster', params: {'p_team_id': teamId})
+          .timeout(const Duration(seconds: 8));
+    }
     if (rows is! List) throw StateError('Respuesta de roster inesperada.');
     final roster = rows.map((r) => Map<String, dynamic>.from(r as Map)).toList();
     final repository = SwlRosterRepository(Supabase.instance.client);
@@ -3646,6 +3060,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
   Future<void> _openOfficialRoster() async {
     final teamId = _selectedTeamId;
     if (teamId == null) return;
+    _refreshRoster();
     var term = '';
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => StatefulBuilder(builder: (context, setLocal) => Scaffold(

@@ -312,3 +312,58 @@ class _AdMobBannerState extends State<_AdMobBanner> {
       )),
   ]);
 }
+
+/// Central campaign strip. The fixed banner retains its independent ad priority.
+class SwlSponsorCarousel extends StatefulWidget {
+  const SwlSponsorCarousel({super.key});
+
+  @override
+  State<SwlSponsorCarousel> createState() => _SwlSponsorCarouselState();
+}
+
+class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
+  late final _campaigns = SwlSponsor.remoteCampaigns(const {});
+  final _pages = PageController(viewportFraction: .86);
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<SwlSponsor>>(
+    future: _campaigns,
+    builder: (context, snapshot) {
+      final campaigns = {
+        for (final sponsor in [...SwlSponsor.configured, ...?snapshot.data])
+          if (sponsor.isAvailable(DateTime.now(), const {}))
+            (sponsor.name, sponsor.image): sponsor,
+      }.values.toList();
+      if (campaigns.isEmpty) return const SizedBox.shrink();
+      return SizedBox(
+        height: 112,
+        child: PageView.builder(
+          controller: _pages,
+          itemCount: campaigns.length,
+          itemBuilder: (context, index) {
+            final sponsor = campaigns[index];
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () async {
+                  await launchUrl(sponsor.destination, mode: LaunchMode.externalApplication);
+                },
+                child: Semantics(
+                  label: sponsor.name,
+                  child: Image.network(sponsor.image.toString(), fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Center(child: Text(sponsor.name))),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+}

@@ -42,6 +42,26 @@ La candidata 82 cubre PF-01, PF-02, PF-11, PF-16 y PF-21 sin reactivar la 66. El
 
 La propuesta 82 se aplicó en LAB con el único archivo del commit `085ab73` y el SHA-256 autorizado. COMMIT confirmado desde otra sesión el 11 de diciembre de 2026 a las 00:09:38, hora dominicana. Pasaron los controles transaccionales de preservación de datos y secuencias y de funciones y triggers ajenos. La sesión independiente verificó las siete definiciones finales, ACL, RLS, cron existente, trigger de aviso inmediato y huellas de SWL-192233, SWL-044847 y SWL-723115. En lectura con ROLLBACK, la búsqueda por código de equipo devolvió el resultado esperado y el alta sin autorización se rechazó. Los recorridos con cuentas y dispositivos designados quedan pendientes. La 66 y sus piezas siguen suspendidas. Sin APK, provisión de clave ni activación de purga.
 
+
+### Reparación urgente del piloto
+
+SWL-879360 se consultó en lectura con tres jugadas registradas. La muestra del gateway devolvió 65–70 ms para dos anotaciones tradicionales, 335 ms para una defensiva y 24–189 ms para las consultas separadas de turno, alineación y permisos. PostgreSQL acumulaba 33,43 ms de media en la RPC tradicional y 95,45 ms en la defensiva. Estas muestras no reproducen los 12 segundos del teléfono. Se elimina de la ruta básica la espera por tres consultas previas y el refresco inicial del marcador. El contrato y los créditos del motor defensivo permanecen. El piloto requiere medición del teléfono antes de acreditar el objetivo inferior a un segundo.
+
+| Incidencia | PF | Candidata y evidencia pendiente |
+|---|---|---|
+| Anotación lenta y errores | 13, 14 | RPC básica 83, con permiso y versión en servidor, foul recuperado y resultado oficial en la respuesta. Ensayo 17.11 aprobado. Pendientes instalación y medición física. |
+| Carrusel central | 12 | Inicio muestra campañas vigentes. La publicidad fija se conserva. Pendiente dispositivo. |
+| Roster independiente | 05, 07 | RPC 83 de fichajes vigentes, sin identidad documental. Ensayo de acceso aprobado. |
+| Visibilidad de adultos elegibles | 01, 11 | Folio interno automático con verificación de mayoría de edad, consentimiento y retiro vigente. LAB tiene 0 acreditaciones vigentes de 34 fichas. Pendiente verificar los adultos elegibles existentes con evidencia. |
+| Coincidencia parcial numérica desde Mánager | 16 | La búsqueda incluye nombre y código para términos numéricos. Pendiente dispositivo. |
+| Acceso móvil a campañas | 12, 19 | Se retiró la entrada móvil. Los permisos y portal Backoffice se conservan. |
+| Nombres deportivos en Fanático | 11, 14 | Solo se muestran nombres habilitados por la proyección. Sin acreditaciones en LAB, los históricos permanecen reservados. |
+| Historial descriptivo | 13, 14 | Mitades agrupadas, recientes primero y sin inferir una entrada faltante. |
+| Sumatorias y directorio Fanático | 14, 16 | C/H/E al final en pizarra, y equipos registrados al abrir el directorio. |
+
+[Propuesta 83 y evidencia](../../propuestas_lab/83_piloto_motor_roster/README.md). Sin instalación SQL, APK ni cambios sobre los datos del piloto.
+
+
 | PF | Incidencia | Programación terminada | Prueba automática | SQL pendiente | Física pendiente | Condición de cierre |
 |---|---|---|---|---|---|---|
 | 01 | Registro y fichaje, DH y secundaria | Sí | PostgreSQL, reintento concurrente y reversión | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |

@@ -686,6 +686,50 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     var sent = false;
     final timing = developer.TimelineTask()..start('SWL registrar jugada');
     try {
+      // El servidor resuelve y bloquea el turno en la misma transacción.
+      // Solo una RPC ausente permite continuar por la ruta compatible.
+      if (const {'BALL', 'STRIKE', 'OUT', 'FOUL'}.contains(action) &&
+          hitParams?[swlFieldingPayloadKey] == null) {
+        sent = true;
+        try {
+          final result = await _client.rpc('swl_v59_record_basic_play', params: {
+            'p_game_id': gameId,
+            'p_expected_version': expectedVersion,
+            'p_action': action,
+          }).timeout(const Duration(seconds: 12));
+          sent = false;
+          timing.instant('SWL respuesta RPC básica');
+          if (!mounted || requestGeneration != _recordGeneration ||
+              _game?['id']?.toString() != gameId ||
+              _client.auth.currentUser?.id != userId) return;
+          if (result is Map && result['id'] == gameId &&
+              (result['version'] as num? ?? -1) > expectedVersion) {
+            final incoming = Map<String, dynamic>.from(result);
+            if (SwlLiveScoreboardSnapshot.fromGame(_game!).version <= expectedVersion) {
+              setState(() {
+                _game = incoming;
+                _connectionWarning = null;
+              });
+              _preparation.value = swlPreparationDetails(incoming, _myTeamId(incoming));
+              _scoreboard.value = SwlLiveScoreboardSnapshot.fromGame(incoming);
+            }
+          } else {
+            await _refreshGame(minimumVersion: expectedVersion + 1);
+            if (mounted && _game?['id']?.toString() == gameId &&
+                (_scoreboard.value?.version ?? -1) <= expectedVersion) {
+              setState(() {
+                _uncertainPlayVersion = expectedVersion;
+                _scoringMessage = 'Jugada confirmada. Actualiza la pizarra para verificar la nueva versión.';
+              });
+              throw StateError(_scoringMessage!);
+            }
+          }
+          return;
+        } on PostgrestException catch (error) {
+          if (error.code != 'PGRST202') rethrow;
+          sent = false;
+        }
+      }
       final needsBatter = isHit || !special ||
           const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR'}.contains(action);
       final inputs = await Future.wait<dynamic>([

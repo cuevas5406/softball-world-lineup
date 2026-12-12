@@ -38,24 +38,15 @@ Future<List<Map<String, dynamic>>> swlSearchTeams(
   final trimmed = term.trim();
   final suffix = swlCodeSuffix(trimmed);
   final code = RegExp(r'^[0-9]+$').hasMatch(suffix) ? swlCode(suffix) : null;
+  List<Map<String, dynamic>> matches = const [];
   try {
     final rows = await client.rpc('swl_v57_search_teams', params: {
       'p_term': code ?? trimmed, 'p_exclude': excludeId,
     }).timeout(const Duration(seconds: 12));
-    return List<Map<String, dynamic>>.from(rows as List);
+    matches = List<Map<String, dynamic>>.from(rows as List);
+    if (code == null && matches.isNotEmpty) return matches;
   } on PostgrestException catch (error) {
     if (error.code != 'PGRST202' && error.code != '42883') rethrow;
-  }
-  if (code != null) {
-    try {
-      final query = client.from('teams')
-          .select('id,name,province,team_code')
-          .eq('team_code', code);
-      return await (excludeId == null ? query : query.neq('id', excludeId))
-          .limit(20).timeout(const Duration(seconds: 12));
-    } on PostgrestException catch (error) {
-      if (error.code != '42703') rethrow;
-    }
   }
   final safe = trimmed.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
   final results = await Future.wait([
@@ -66,7 +57,8 @@ Future<List<Map<String, dynamic>>> swlSearchTeams(
             .order('name').order('id').limit(20).timeout(const Duration(seconds: 12));
       }),
   ]);
-  return {for (final result in results) for (final team in result) team['id']: team}
+  return {for (final team in matches) team['id']: team,
+    for (final result in results) for (final team in result) team['id']: team}
       .values.take(20).toList();
 }
 
