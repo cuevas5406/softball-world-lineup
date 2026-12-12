@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_history_events.dart';
 
 void main() {
+  test('la notación conserva el orden registrado y descarta vías inválidas', () {
+    expect(swlHistoryFieldingRoute(['SS', '2B', '1B']), '6-4-3');
+    expect(swlHistoryFieldingRoute(['LF', 'C']), '7-2');
+    expect(swlHistoryFieldingRoute(['SF']), '10');
+    expect(swlHistoryFieldingRoute(['desconocido']), isNull);
+    expect(swlHistoryFieldingRoute(null), isNull);
+  });
+
   test('oculta la jugada anulada y su reversión desde la versión oficial', () {
     final events = <Map<String, dynamic>>[
       {'version': 8, 'event_type': 'HIT'},

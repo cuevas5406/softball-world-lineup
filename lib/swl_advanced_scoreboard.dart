@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'swl_lineup_draft.dart' show swlDefensivePositions;
 import 'swl_collapsible_section.dart';
 import 'swl_game_box_data.dart' show SwlGameBoxData;
@@ -778,7 +779,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               final runner = players[runnerIds[index]?.toString()];
               final name =
                   '${runner?['first_name'] ?? ''} ${runner?['last_name'] ?? ''}'.trim();
-              return ' · ${name.isEmpty ? 'Out' : '$name: Out'} en $location';
+              return ' · ${source != null ? 'Corredor OUT' : name.isEmpty ? 'Out' : '$name: Out'} en $location';
             }(),
         ].join();
         // En un error defensivo no hubo hit. Describir el destino del
@@ -830,7 +831,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               ].join(' ');
             }(),
         ];
-        final fieldingDetail = defense.isEmpty ? '' : ' · ${defense.join(' / ')}';
+        final route = swlHistoryFieldingRoute(data[swlFieldingRouteKey]);
+        final via = route == null ? '' : ' · vía $route';
+        final fieldingDetail = '$via${source != null || defense.isEmpty
+            ? '' : ' · ${defense.join(' / ')}'}';
         return SwlScorePlayRecord(
           inning: (event['inning'] as num?)?.toInt() ?? 0,
             hasRecordedHalf: event['inning'] is num && event['is_top'] is bool,
@@ -2975,33 +2979,25 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       'HIT_WITH_OUT' || 'ERROR' => runnerOuts,
       _ => 0,
     };
-    final existing = payload[swlFieldingPayloadKey] as List<Map<String, dynamic>>?;
-    final errorFielder = existing?.firstOrNull?['player_id'] as String?;
-    if (outs == 0 && (action != 'ERROR' || errorFielder == null)) return payload;
+    if (action == 'ERROR' || outs == 0) return payload;
     final account = Supabase.instance.client.auth.currentUser?.id;
     final fielders = await _confirmedFielders(game);
     if (!mounted) return null;
+    List<String>? route;
     final credits = await swlChooseFieldingCredits(context,
       fielders: fielders, outs: outs, canChargeError: false,
-      errorFielderId: errorFielder);
+      onRoute: (positions) => route = positions);
     if (!mounted || credits == null) return null;
     final current = _currentLiveSnapshot;
     if (current?.gameId != game.gameId || current?.version != game.version ||
         Supabase.instance.client.auth.currentUser?.id != account) {
       throw StateError('Cambió el partido, la alineación o la sesión. Revisa la jugada.');
     }
-    final combined = {for (final credit in credits) credit['player_id']: credit};
-    for (final error in existing ?? const <Map<String, dynamic>>[]) {
-      final id = error['player_id'];
-      combined[id] = {...error, ...?combined[id], 'errors': error['errors']};
-    }
     return {
       ...payload,
-      if (combined.isNotEmpty) swlFieldingPayloadKey: combined.values.toList(),
-      if (combined.isNotEmpty &&
-          credits.fold<int>(0, (total, row) => total + (row['putouts'] as int)) == outs &&
-          (action != 'ERROR' || errorFielder != null))
-        'swl_fielding_reviewed': true,
+      if (credits.isNotEmpty) swlFieldingPayloadKey: credits,
+      if (route != null) swlFieldingRouteKey: route,
+      if (swlFieldingReviewed(credits, outs)) 'swl_fielding_reviewed': true,
     };
   }
 
@@ -3555,6 +3551,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final battedBall = action == 'HIT' || action == 'ERROR';
       final hitParams = battedBall ? await _chooseLiveHit(defensiveError: action == 'ERROR') : null;
       if (battedBall && hitParams == null) return;
+      if (!mounted || Supabase.instance.client.auth.currentUser?.id != userId ||
+          _currentLiveSnapshot?.gameId != snapshot?.gameId ||
+          _currentLiveSnapshot?.version != snapshot?.version) return;
       // Enviar tanto hits como errores por el controlador transaccional
       // del lobby. La RPC ERROR dedicada se elige allí, sin perder
       // reconciliación de versiones ni validación del mánager.
@@ -3573,7 +3572,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   }
 
   void _showLivePlayerStats(String name, String stats, {String? playerId, String? teamLogo}) {
-    if (widget.spectator case final view?) {
+    final view = widget.spectator;
+    final live = _currentLiveSnapshot;
+    final actor = Supabase.instance.client.auth.currentUser?.id;
+    final ownLineup = actor != null && actor == live?.homeManagerId
+        ? homeLineup : actor != null && actor == live?.awayManagerId
+            ? visitorLineup : const <SwlScorePlayer>[];
+    final isOwnPlayer = ownLineup.any((player) => player.playerId == playerId);
+    if (view != null || (live != null && !isOwnPlayer)) {
       final id = playerId;
       if (id == null) return;
       final client = Supabase.instance.client;
@@ -3586,9 +3592,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       }
       unawaited(swlShowQuickPlayerCard(context, name: 'Ficha del pelotero',
         matchStats: stats, teamLogo: teamLogo, loadIdentity: identity, revalidatePublic: true,
-        isFavorite: () => view.isFavorite('player:$id'),
-        toggleFavorite: view.toggleFavorite == null ? null
-            : () => view.toggleFavorite!('player:$id', name),
+        isFavorite: view == null ? null : () => view.isFavorite('player:$id'),
+        toggleFavorite: view?.toggleFavorite == null ? null
+            : () => view!.toggleFavorite!('player:$id', name),
         load: () async {
           if (await identity() == null) throw StateError('Ficha no publicada');
           return SwlStatsRepository(client).load(publicPlayerId: id,
@@ -3885,7 +3891,9 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
   final second = live.secondOccupied;
   final third = live.thirdOccupied;
   final withoutError = <String, String>{};
-  String? errorFielder;
+  List<Map<String, dynamic>>? errorCredits;
+  List<int?>? reviewedDestinations;
+  List<String>? errorRoute;
   int batterBase = 1;
   bool countRunsOnThirdOut = false;
   int? lastOutSource;
@@ -4054,18 +4062,24 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.sports_baseball_outlined),
                   title: const Text('Responsable del error'),
-                  subtitle: Text(errorFielder == null
+                  subtitle: Text(reviewedDestinations == null ||
+                      !listEquals(reviewedDestinations, destinations)
                       ? 'Seleccionar en el diamante'
-                      : errorFielder!.isEmpty
-                          ? 'Sin identificar · solo error de equipo'
-                          : swlFielderLabel(fielders.firstWhere((p) => p.id == errorFielder))),
+                      : errorCredits!.any((credit) => credit['errors'] == 1)
+                          ? 'Error y créditos revisados'
+                          : 'Sin identificar · solo error de equipo'),
                   onTap: () async {
+                    List<String>? route;
                     final credits = await swlChooseFieldingCredits(
-                      context, fielders: fielders, outs: 0, canChargeError: true,
+                      context, fielders: fielders, outs: outCount, canChargeError: true,
+                      onRoute: (positions) => route = positions,
                     );
                     if (!context.mounted || credits == null) return;
-                    update(() => errorFielder =
-                        credits.firstOrNull?['player_id'] as String? ?? '');
+                    update(() {
+                      errorCredits = credits;
+                      errorRoute = route;
+                      reviewedDestinations = List<int?>.of(destinations);
+                    });
                   },
                 ),
               if (clEnabled)
@@ -4099,18 +4113,18 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             TextButton(onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('CANCELAR')),
             FilledButton(onPressed: runs == null ||
-                (defensiveError && fielders.isNotEmpty && errorFielder == null) ||
+                (defensiveError && fielders.isNotEmpty &&
+                  !listEquals(reviewedDestinations, destinations)) ||
                 (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
                 (!defensiveError && outCount > 1) ? null : () =>
                 Navigator.pop(dialogContext, {
                   'p_batter_id': batterId,
-                  if (defensiveError && errorFielder != null && errorFielder!.isNotEmpty)
-                    swlFieldingPayloadKey: <Map<String, dynamic>>[
-                      for (final player in fielders)
-                        if (player.id == errorFielder)
-                          {'player_id': player.id, 'position': player.position,
-                           'putouts': 0, 'assist': false, 'errors': 1},
-                    ],
+                  if (errorCredits?.isNotEmpty == true)
+                    swlFieldingPayloadKey: errorCredits,
+                  if (errorRoute != null) swlFieldingRouteKey: errorRoute,
+                  if (errorCredits case final credits? when
+                      swlFieldingReviewed(credits, outCount, requiresError: true))
+                    'swl_fielding_reviewed': true,
                   if (clEnabled) 'cl_evidence': {...withoutError},
                   'p_batter_base': batterBase,
                   'p_first_to': firstTo,

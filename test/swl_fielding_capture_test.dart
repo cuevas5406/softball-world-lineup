@@ -76,10 +76,11 @@ void main() {
 
   testWidgets('Doble play vía 6-4-3 conserva asistencia del pivote', (tester) async {
     List<Map<String, dynamic>>? result;
+    List<String>? route;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
       builder: (context) => TextButton(
         onPressed: () async => result = await swlChooseFieldingCredits(
-          context, outs: 2, canChargeError: false,
+          context, outs: 2, canChargeError: false, onRoute: (value) => route = value,
           fielders: const [
             (id: 'ss', name: 'Campo corto', position: 'SS', jersey: '6'),
             (id: 'second', name: 'Segunda', position: '2B', jersey: '4'),
@@ -105,6 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Registrar créditos'));
     await tester.pumpAndSettle();
+    expect(route, ['SS', '2B', '1B']);
     expect(result, [
       {'player_id': 'ss', 'position': 'SS', 'putouts': 0, 'assist': true, 'errors': 0},
       {'player_id': 'second', 'position': '2B', 'putouts': 1, 'assist': true, 'errors': 0},

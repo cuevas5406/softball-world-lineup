@@ -7,6 +7,13 @@ String swlFielderLabel(SwlActiveFielder player) =>
     '${player.position} · ${player.name} · #${player.jersey}';
 
 const swlFieldingPayloadKey = 'swl_fielding_credits';
+const swlFieldingRouteKey = 'swl_fielding_route';
+
+bool swlFieldingReviewed(List<Map<String, dynamic>> credits, int outs,
+    {bool requiresError = false}) =>
+    credits.isNotEmpty &&
+    credits.fold<int>(0, (sum, credit) => sum + (credit['putouts'] as int)) == outs &&
+    (!requiresError || credits.any((credit) => credit['errors'] == 1));
 
 Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   BuildContext context, {
@@ -14,6 +21,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   required int outs,
   required bool canChargeError,
   String? errorFielderId,
+  ValueChanged<List<String>>? onRoute,
 }) => showDialog<List<Map<String, dynamic>>>(
   context: context,
   builder: (dialog) => _FieldingCapture(
@@ -21,6 +29,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
     outs: outs,
     canChargeError: canChargeError,
     errorFielderId: errorFielderId,
+    onRoute: onRoute,
   ),
 );
 
@@ -30,12 +39,14 @@ class _FieldingCapture extends StatefulWidget {
     required this.outs,
     required this.canChargeError,
     this.errorFielderId,
+    this.onRoute,
   });
 
   final List<SwlActiveFielder> fielders;
   final int outs;
   final bool canChargeError;
   final String? errorFielderId;
+  final ValueChanged<List<String>>? onRoute;
 
   @override
   State<_FieldingCapture> createState() => _FieldingCaptureState();
@@ -91,10 +102,12 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   Widget build(BuildContext context) {
     final modes = [
       if (widget.outs > 0) _Credit.putout,
-      if (widget.outs > 0 || widget.errorFielderId != null) _Credit.assist,
+      if (widget.outs > 0 || widget.errorFielderId != null ||
+          (widget.canChargeError && _selection.any((entry) => entry.$2 == _Credit.error))) _Credit.assist,
       if (widget.canChargeError) _Credit.error,
     ];
-    final mode = _mode ?? (widget.outs > 0 ? _Credit.assist : modes.firstOrNull);
+    final mode = _mode ?? (widget.outs > 0 ? _Credit.assist :
+        widget.canChargeError ? _Credit.error : modes.firstOrNull);
     final observed = _creditsInOrder;
     final fielders = widget.fielders.where((p) => _positions.containsKey(p.position));
     final credits = [
@@ -133,7 +146,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
               : widget.outs > 1
                   ? 'Toca a los defensores en el orden de la pelota. Marca el primer out y sigue el tiro hasta el último defensor. Para outs separados usa Out (PO).'
                   : 'Elige el crédito y toca al defensor en el terreno.'),
-          if (widget.outs == 0 && widget.errorFielderId != null)
+          if (widget.outs == 0 && (widget.errorFielderId != null || widget.canChargeError))
             const Text('Acredita una asistencia solo si la acción habría producido un out '
               'sin el error de un compañero.'),
           if (modes.length > 1)
@@ -240,6 +253,9 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                 ),
               );
               if (!context.mounted || accepted != true) return;
+            }
+            if (_routeMode && !needsPartialConfirmation && _selection.isNotEmpty) {
+              widget.onRoute?.call(_selection.map((entry) => entry.$1.position).toList());
             }
             Navigator.pop(context, credits);
           },

@@ -16,6 +16,17 @@ import 'swl_official_box_score.dart';
 import 'swl_substitution_rules.dart';
 import 'swl_team_lookup.dart';
 
+Future<dynamic> swlReadPublicBoxSource(SupabaseClient client, String gameId) async {
+  final params = {'p_game_id': gameId};
+  const timeout = Duration(seconds: 10);
+  try {
+    return await client.rpc('swl_v59_spectator_box_source', params: params).timeout(timeout);
+  } on PostgrestException catch (error) {
+    if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+    return await client.rpc('swl_v57_spectator_box_source', params: params).timeout(timeout);
+  }
+}
+
 class SwlGameDetailPage extends StatefulWidget {
   const SwlGameDetailPage({
     super.key,
@@ -124,12 +135,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
       final List<List<SwlRow>> rows;
       final SwlRow? publicSnapshot;
       if (widget.spectator) {
-        final snapshot = await _client
-            .rpc(
-              'swl_v57_spectator_box_source',
-              params: {'p_game_id': widget.gameId},
-            )
-            .timeout(const Duration(seconds: 10));
+        final snapshot = await swlReadPublicBoxSource(_client, widget.gameId);
         if (snapshot is! Map || snapshot['game'] is! Map) {
           throw StateError('El Box Score no está disponible.');
         }
@@ -167,7 +173,7 @@ class _SwlGameDetailPageState extends State<SwlGameDetailPage> {
         ]);
       }
       var fieldingUnavailable = false;
-      if (widget.boxScore) {
+      if (widget.boxScore && !widget.spectator) {
         rows[1] = await swlReadPrivateFielding(
           _client, widget.gameId, swlStat(game['version']), rows[1],
           onUnavailable: () => fieldingUnavailable = true,

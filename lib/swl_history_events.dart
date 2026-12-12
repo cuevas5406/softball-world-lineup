@@ -108,3 +108,14 @@ List<Map<String, dynamic>> swlVisibleHistory(
         event,
   ];
 }
+
+
+String? swlHistoryFieldingRoute(Object? value) {
+  const positions = {
+    'P': 1, 'C': 2, '1B': 3, '2B': 4, '3B': 5, 'SS': 6,
+    'LF': 7, 'CF': 8, 'RF': 9, 'SF': 10,
+  };
+  if (value is! List || value.isEmpty || value.length > positions.length ||
+      value.any((position) => !positions.containsKey(position))) return null;
+  return value.map((position) => positions[position]).join('-');
+}

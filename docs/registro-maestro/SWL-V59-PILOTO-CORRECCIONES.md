@@ -84,3 +84,17 @@ Proyecto previsto `wgeziptdoabyicufnrfk`. Dependencias 84 → 85. La instalació
 | 10 · PF-13 | La captura compartida permite seguir la pelota hasta el último defensor para un out. En una doble matanza encadenada se marca el primer retiro antes de continuar el tiro, con opción de atribución manual para outs separados. Se conserva el registro parcial. Pruebas dirigidas de outs directos y vías 6-3, 2-3, 2-4 y 7-2. Pendientes la notación persistida y el flujo unificado de error con asistencias. `lib/swl_fielding_capture.dart`, `test/swl_fielding_capture_test.dart`. |
 
 La 86 conserva el orden y las huellas del corte anterior. Este corte no incorpora SQL para Deshacer el tercer out ni cambia el contrato de créditos instalado.
+
+### Créditos, Box Score del Fanático y fichas contrarias
+
+- 10 · PF-13. El formulario de error captura error, asistencias y outs en un mismo diamante. Un cambio en los destinos obliga a volver a validar los créditos. El historial del Fanático muestra la vía registrada y el del Mánager conserva el detalle por defensor. Archivos: `lib/swl_fielding_capture.dart`, `lib/swl_advanced_scoreboard.dart`, `lib/swl_history_events.dart`.
+- 14–16 · PF-13 a PF-15. El Box Score del Fanático usa la RPC pública V5.9 con créditos y deja de sustituirlos por una lectura privada. Reutiliza el mismo cálculo de Box Score del Mánager y conserva la advertencia de cobertura parcial. Pendientes conciliación con acumulados en LAB y créditos históricos faltantes. Archivo: `lib/swl_game_detail_page.dart`.
+- PF-11. Las fichas contrarias consultadas desde la pizarra usan la proyección pública y revalidan la publicación. Los peloteros del equipo propio que constan en la alineación conservan la ruta del mánager. Pendiente validación física.
+- 13 · PF-13. Deshacer el tercer out sigue pendiente de restauración transaccional de la media entrada, corredores, turnos y créditos.
+
+| Propuesta | Dependencias | Instalación SHA-256 | Reversión SHA-256 |
+| --- | --- | --- | --- |
+| 86 · directorio | 84 → 85 | bdbceb7a6eb52d5da69ce5821a6e3321d18c81f0f320d8eb1ce85844faad4226 | 5e026894728316bb940dc3b3de39f67d6aa02ab73fd0bf719543ba2981f86d10 |
+| 87 · notación defensiva | 57, 80 y 84 en LAB; independiente de 86 | 48180ca19fa1a0efd1e1651d8609c29c888465ef8efd444b3335c6b7fc021682 | da901e4b44e4c55128a673d3fcb8daf3b5e25d46f3479f00f5a8be3fe58bce08 |
+
+La propuesta 87 prepara persistencia para nuevas jugadas con vía capturada, proyección pública y reversión de funciones. Los registros históricos sin vía siguen sin notación. La reversión conserva las vías ya guardadas y deja de publicarlas. Requiere ensayo PostgreSQL aislado antes de solicitar autorización para LAB.
