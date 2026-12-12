@@ -134,9 +134,13 @@ jobs:
             echo '::error::La variable LAB debe contener una única huella SHA-256 válida.'
             exit 1
           fi
+          if [[ $expected != 266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04 ]]; then
+            echo '::error::La huella configurada difiere del certificado permanente LAB autorizado.'
+            exit 1
+          fi
           export SWL_LAB_SIGNING_CERT_SHA256="$expected"
           chmod +x android/gradlew
-          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=5 \
+          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=6 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
@@ -149,7 +153,7 @@ jobs:
         if: steps.lab_signing.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download 47548561321 --name SWL-V59-LAB-APK --dir previous-v59
+        run: gh run download 48711437517 --name SWL-V59-LAB-APK --dir previous-v59
       - name: Preparar prueba de arranque Android
         if: steps.lab_signing.outputs.ready == 'true'
         run: |
@@ -170,6 +174,8 @@ jobs:
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
           package=$("$analyzer" manifest application-id "$apk")
           test "$package" = 'com.softballworld.lineup.softball_world_lineup'
+          test "$("$analyzer" manifest version-code previous-v59/app-release.apk)" = 5
+          test "$("$analyzer" manifest version-code "$apk")" = 6
           printf '%s\n' "$package" > startup-evidence/package.txt
       - name: Arranque limpio y actualización en Android
         if: steps.lab_signing.outputs.ready == 'true'
