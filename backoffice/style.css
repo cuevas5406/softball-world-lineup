@@ -3,7 +3,7 @@
 #adPreview{overflow-x:auto;padding:.5rem 0}
 #adFrame{box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#0f1722}
 #adFrame img{object-fit:contain;display:block}
-#adFrame.carousel-preview{height:120px;padding:10px 30px;justify-content:space-between;gap:12px}
+#adFrame.carousel-preview{height:120px;background:#0f1722;border:1.5px solid #f59e0b;border-radius:14px;margin:0 16px;padding:10px 14px;justify-content:space-between;gap:12px}
 .carousel-preview img{width:60px;height:60px;flex:none}
-.carousel-preview strong{font-size:13px;flex:1}
+.carousel-preview strong{font-size:13px;font-weight:900;flex:1;min-width:0;overflow-wrap:anywhere}
 .carousel-preview span{background:#f59e0b;color:white;font-size:9px;font-weight:bold;padding:6px 10px;border-radius:18px}
