@@ -192,7 +192,14 @@ if(client) {
    el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
    const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true):rows;
    for(const row of visibleRows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
-    if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??item?.live??row,item??null);};li.append(' · ',campaignStatus(row),' ',edit);if(item?.draft)appendDraft(li);}
+    if(scope==='sponsors'){
+     const item=items.find(entry=>entry.campaign_id===row.id);
+     const edit=document.createElement('button');
+     edit.textContent='Editar';
+     edit.onclick=()=>openCampaign(item?.draft??item?.live??row,item??null);
+     li.append(' · ',campaignStatus(row),' ',edit);
+     if(item?.draft)appendDraft(li);
+    }
     if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent=scope==='photos'?'Revisar foto':'Editar estadio';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',scope==='photos'?({private:'Privada',published:'Publicada'}[row.photo_status]??'Pendiente'):[row.municipality,row.province].filter(Boolean).join(', '),' ',review);}
     el('results').append(li);
    }
