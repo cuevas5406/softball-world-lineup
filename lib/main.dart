@@ -28,7 +28,6 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // URL y Claves de tu servidor Supabase
@@ -38,16 +37,6 @@ const String kSwlBrandAsset = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launch
 const String kLabUrl = 'https://wgeziptdoabyicufnrfk.supabase.co';
 // Debe coincidir con AndroidManifest.xml y la allowlist de Supabase LAB.
 const String kAuthRedirectUrl = 'com.softballworld.lineup://login-callback';
-
-// FUNCIÓN PARA ABRIR ENLACES EXTERNOS (WHATSAPP O WEB DE PATROCINADORES)
-Future<void> openExternalUrl(String urlString) async {
-  final Uri uri = Uri.parse(urlString);
-  try {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } catch (e) {
-    debugPrint("Error abriendo enlace: $e");
-  }
-}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1804,33 +1793,6 @@ class MasterHomeTab extends StatefulWidget {
 }
 
 class _MasterHomeTabState extends State<MasterHomeTab> {
-  final PageController _bannerController = PageController();
-  int _currentBanner = 0;
-  Timer? _timer;
-  late var _campaigns = _loadCampaigns();
-  Future<List<SwlSponsor>> _loadCampaigns() => SwlSponsor.carouselPublications();
-  int _bannerCount = 3;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 3500), (t) {
-      if (t.tick % 18 == 0) setState(() => _campaigns = _loadCampaigns());
-      if (_bannerController.hasClients &&
-          !_bannerController.position.isScrollingNotifier.value) {
-        _currentBanner = (_currentBanner + 1) % _bannerCount;
-        _bannerController.animateToPage(_currentBanner, duration: const Duration(milliseconds: 600), curve: Curves.easeInOut);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _bannerController.dispose();
-    super.dispose();
-  }
-
   // DIÁLOGO PARA GENERAR PIN O ENLAZAR CON PIN (Punto 3)
   void _openPlayDialog() {
     final pinCtrl = TextEditingController();
@@ -1916,70 +1878,7 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
       child: Column(
         children: [
           const SizedBox(height: 10),
-          // CARRUSEL: PATROCINADORES CON CLIC REAL A WHATSAPP O WEB (Punto 1)
-          FutureBuilder<List<SwlSponsor>>(
-            future: _campaigns,
-            builder: (context, snapshot) {
-              final campaigns = {
-                for (final campaign in [...?snapshot.data])
-                  if (campaign.isAvailable(DateTime.now(), const {}))
-                    (campaign.name, campaign.image): campaign,
-              }.values;
-              _bannerCount = 3 + campaigns.length;
-              return SizedBox(
-                height: 120,
-                child: PageView(
-                  controller: _bannerController,
-                  onPageChanged: (i) => setState(() => _currentBanner = i),
-                  children: [
-                    // ALEX MONO -> ABRE WHATSAPP
-                    _sponsorCard(
-                      title: "PRESTAMOS ALEX MONO",
-                      subtitle: "Las mejores condiciones de pago en RD",
-                      color: const Color(0xFF2563EB),
-                      bg: Colors.black,
-                      icon: "🐵",
-                      btnText: "WHATSAPP",
-                      onTap: () => openExternalUrl("https://api.whatsapp.com/send?text=Hola%20Alex%20Mono%20solicito%20informacion%20de%20prestamo"),
-                    ),
-                    // CREDIGO -> ABRE SU PÁGINA WEB
-                    _sponsorCard(
-                      title: "CrediGo",
-                      subtitle: "Celulares a crédito sin papeleo en RD",
-                      color: const Color(0xFF0FA0EA),
-                      bg: Colors.white,
-                      isDark: true,
-                      icon: "📱",
-                      btnText: "VER WEB",
-                      onTap: () => openExternalUrl("https://credigo.do"),
-                    ),
-                    // DYNASTY -> ABRE SU PÁGINA
-                    _sponsorCard(
-                      title: "DYNASTY",
-                      subtitle: "Nuts & Fruit Lovers · El snack oficial del play",
-                      color: const Color(0xFFDC2626),
-                      bg: const Color(0xFFFFFBEB),
-                      isDark: true,
-                      icon: "👑",
-                      btnText: "CONOCER",
-                      onTap: () => openExternalUrl("https://instagram.com"),
-                    ),
-                    for (final campaign in campaigns)
-                      _sponsorCard(
-                        title: campaign.name,
-                        subtitle: '',
-                        color: const Color(0xFFF59E0B),
-                        bg: const Color(0xFF0F1722),
-                        icon: '⚾',
-                        image: campaign.image,
-                        btnText: campaign.destination.host == 'wa.me' ? 'WHATSAPP' : 'CONOCER',
-                        onTap: () => openExternalUrl(campaign.destination.toString()),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
+          const SwlSponsorCarousel(),
 
           const SizedBox(height: 16),
 
@@ -2021,38 +1920,7 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
   }
 
 
-  Widget _sponsorCard({required String title, required String subtitle, required Color color, required Color bg, required String icon, required String btnText, required VoidCallback onTap, bool isDark = false, Uri? image}) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: color, width: 1.5)),
-      child: Row(
-        children: [
-          if (image == null)
-            Text(icon, style: const TextStyle(fontSize: 26))
-          else
-            Image.network(image.toString(), width: 60, height: 60, fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Text(icon, style: const TextStyle(fontSize: 26))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(color: isDark ? Colors.black : Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
-                if (subtitle.isNotEmpty) Text(subtitle, style: TextStyle(color: isDark ? Colors.black54 : Colors.white70, fontSize: 9)),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-            onPressed: onTap,
-            child: Text(btnText, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
+
 }
 
 // =========================================================================

@@ -1,4 +1,4 @@
-import {profiles,bannerGeometry,carouselGeometry,campaignDestination,carouselContent} from './ad-preview.mjs';
+import {profiles,bannerGeometry,carouselGeometry,campaignDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
 import {campaignInput,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign} from './access.mjs';
 const el=id=>document.getElementById(id);
@@ -14,7 +14,7 @@ if(client) {
   }
   el('moduleTitle').textContent=moduleTitles[scope]??'Módulos administrativos';
   el('moduleStatus').textContent=scope?'':'Selecciona un módulo.';
-  if(scope)el('moduleTitle').focus();
+  if(scope){el('status').textContent=labels.ready;el('moduleTitle').focus();}
  }
  const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Inscríbete con tu aplicación autenticadora.',pending:'Hay una inscripción TOTP pendiente. Solicita al administrador que revise ese factor.',enrolling:'Agrega la cuenta a tu autenticador y verifica el primer código de seis dígitos.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
  function resetPreview(){
@@ -36,6 +36,37 @@ if(client) {
   }
  });};
  el('logout').onclick=()=>void run(async()=>{await access.logout();return {stage:'login'};});
+ function addCoverage(zone={}){
+  if(el('coverageRows').children.length>=20)return;
+  const row=document.createElement('div');row.className='coverage-row';
+  const type=document.createElement('select');type.name='level';type.setAttribute('aria-label','Tipo de zona');
+  for(const [value,label] of Object.entries({province:'Provincia',municipality:'Municipio',sector:'Sector',radius:'Radio'})){
+   type.add(new Option(label,value));
+  }
+  type.value=zone.level??'province';
+  row.append(type);
+  const fields={province:'Provincia',municipality:'Municipio',sector:'Sector',latitude:'Latitud',longitude:'Longitud',km:'Radio (km)'};
+  const labels={};
+  for(const [name,text] of Object.entries(fields)){
+   const label=document.createElement('label');label.textContent=text;
+   const input=document.createElement('input');input.name=name;input.value=zone[name]??'';
+   label.append(input);row.append(label);labels[name]=label;
+  }
+  function toggle(){
+   const keys={province:['province'],municipality:['province','municipality'],sector:['province','municipality','sector'],radius:['latitude','longitude','km']}[type.value];
+   for(const [key,label] of Object.entries(labels))label.hidden=!keys.includes(key);
+  }
+  type.onchange=toggle;toggle();
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Quitar zona';
+  remove.onclick=()=>{row.remove();resetPreview();};row.append(remove);
+  el('coverageRows').append(row);
+  resetPreview();
+ }
+ el('addCoverage').onclick=()=>addCoverage();
+ function appendDraft(li){
+  const badge=document.createElement('strong');badge.className='draft-badge';badge.textContent='Borrador pendiente';
+  li.append(' ',badge);
+ }
  function openCampaign(row=null,item=null){
   resetPreview();draftItem=item;editing=row;const form=el('campaign');form.reset();for(const button of form.querySelectorAll('button'))button.disabled=button.id==='publishCampaign';el('campaignTitle').textContent=row?'Editar campaña':'Nueva campaña';
   for(const key of ['name','image_url','whatsapp','phone','website','contact_url'])form.elements[key].value=row?.[key]??'';
@@ -43,6 +74,10 @@ if(client) {
   form.elements.enabled.checked=row?.enabled===true;
   if(!row)form.elements.starts_at.value=venueInput(new Date().toISOString());
   form.elements.category.value=row?.category??'Promoción';form.elements.position.value=row?.position??0;
+  el('coverageRows').replaceChildren();
+  for(const zone of row?.zones??[])addCoverage(zone);
+  el('imageGuide').textContent=editorialKind==='carousel'
+   ?'Imagen recomendada: 1500 × 500 px (3:1).':'Imagen recomendada: 1500 × 300 px (5:1).';
   el('carouselOptions').hidden=editorialKind!=='carousel';form.hidden=false;
  }
  function failStadium(){
@@ -157,13 +192,13 @@ if(client) {
    el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
    const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true):rows;
    for(const row of visibleRows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
-    if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??row,item??null);};li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
+    if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??item?.live??row,item??null);};li.append(' · ',campaignStatus(row),' ',edit);if(item?.draft)appendDraft(li);}
     if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent=scope==='photos'?'Revisar foto':'Editar estadio';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',scope==='photos'?({private:'Privada',published:'Publicada'}[row.photo_status]??'Pendiente'):[row.municipality,row.province].filter(Boolean).join(', '),' ',review);}
     el('results').append(li);
    }
    for(const item of items.filter(i=>scope==='carousel'||!i.campaign_id)){
     const row=item.draft??item.live;if(!row)continue;
-    const li=document.createElement('li');li.textContent=row.name+(item.draft?' · Borrador':'');
+    const li=document.createElement('li');li.textContent=row.name+(item.live?' · '+campaignStatus(item.live):'');if(item.draft)appendDraft(li);
     const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row,item);
     li.append(' ',edit);el('results').append(li);
    }
@@ -243,7 +278,8 @@ if(client) {
     challenge_archive_approve:'Aprobación de retiro',challenge_archive_restore:'Restauración o cancelación'};
    for(const row of rows){
     const li=document.createElement('li');
-    li.textContent=[actions[row.action],when.format(new Date(row.recorded_at)),row.target_id,row.destination_id].filter(Boolean).join(' · ');
+    li.title=[row.target_id,row.destination_id].filter(Boolean).join(' → ');
+    li.textContent=[actions[row.action],when.format(new Date(row.recorded_at)),row.object_name??row.target_id,row.destination_name??row.destination_id].filter(Boolean).join(' · ');
     el('results').append(li);
    }
    if(!rows.length)el('moduleStatus').textContent='No hay operaciones tuyas en los módulos autorizados.';
@@ -260,7 +296,9 @@ if(client) {
     enabled:form.elements.enabled.checked},editing);
   const validated=validateCampaign(raw);
   if(!validated.image_url)throw Error('Selecciona una imagen');
-  return {file,payload:editorialKind==='carousel'?carouselContent(validated,fields):validated};
+  const zones=coverage([...el('coverageRows').children].map(row=>
+    Object.fromEntries([...row.querySelectorAll('input,select')].map(input=>[input.name,input.value]))));
+  return {file,payload:{...(editorialKind==='carousel'?carouselContent(validated,fields):validated),zones}};
  }
  function preview(){
   resetPreview();
@@ -270,17 +308,12 @@ if(client) {
    const size=profiles[el('adDevice').value];
    const carousel=editorialKind==='carousel';
    const box=el('adFrame');const generation=imageGeneration;
-   box.style.width=(carousel?carouselGeometry(size).width:size)+'px';box.className=carousel?'carousel-preview':'banner-preview';
-   const img=new Image();img.alt=payload.name;
+   const geo=carousel?carouselGeometry(size):bannerGeometry(size);
+   box.style.width=geo.width+'px';
+   box.style.aspectRatio=geo.width+'/'+geo.height;
+   box.className=carousel?'carousel-preview':'banner-preview';
+   const img=new Image();img.alt=payload.name;box.append(img);
    const destination=campaignDestination(payload);
-   if(carousel){
-    const title=document.createElement('strong');title.textContent=payload.name;
-    const cta=document.createElement('span');cta.textContent=destination.includes('://wa.me/')?'WHATSAPP':'CONOCER';
-    box.append(img,title,cta);
-   }else{
-    const geo=bannerGeometry(size);
-    img.style.width=geo.width+'px';img.style.height=geo.height+'px';box.append(img);
-   }
    const link=el('adDestination');link.href=destination;
    el('adPreviewStatus').textContent='Cargando imagen…';el('adPreview').hidden=false;
    img.onload=()=>{
@@ -318,8 +351,8 @@ if(client) {
     if(publish)await access.editorial('publish',kind,draftItem);
     if(stamp===version){
      form.hidden=true;
-     el('status').textContent=publish?'Publicación confirmada.':'Borrador guardado.';
      await load(kind==='campaign'?'sponsors':'carousel');
+     if(version===stamp+1)el('moduleStatus').textContent=publish?'Publicación confirmada.':'Borrador guardado.';
     }
    }finally{
     if(stamp===version){controls.forEach(button=>button.disabled=false);resetPreview();}

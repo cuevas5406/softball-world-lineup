@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.Geocoder
+import java.util.Locale
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
@@ -15,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 
 internal class SwlStadiumGps(private val activity: Activity) {
     private val handler = Handler(Looper.getMainLooper())
+    private var forAds = false
     private var pending: MethodChannel.Result? = null
     private var cancellation: CancellationSignal? = null
     private val deadline = Runnable { finish(null) }
@@ -22,11 +25,12 @@ internal class SwlStadiumGps(private val activity: Activity) {
     private fun granted(permission: String) =
         activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    fun locate(result: MethodChannel.Result) {
+    fun locate(result: MethodChannel.Result, ads: Boolean = false) {
         if (pending != null) {
             result.error("GPS_BUSY", null, null)
             return
         }
+        forAds = ads
         pending = result
         if (granted(Manifest.permission.ACCESS_COARSE_LOCATION) ||
             granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
@@ -82,7 +86,29 @@ internal class SwlStadiumGps(private val activity: Activity) {
         val signal = cancellation
         cancellation = null
         signal?.cancel()
-        result.success(point?.let { listOf(it.latitude, it.longitude) })
+        if (!forAds || point == null) {
+            result.success(point?.let { listOf(it.latitude, it.longitude) })
+            return
+        }
+        if (!point.hasAccuracy() || point.accuracy > 250f) {
+            result.success(null)
+            return
+        }
+        Thread {
+            @Suppress("DEPRECATION")
+            val area = try {
+                Geocoder(activity, Locale.forLanguageTag("es-DO"))
+                    .getFromLocation(point.latitude, point.longitude, 1)?.firstOrNull()
+            } catch (_: Exception) { null }
+            handler.post {
+                result.success(area?.let {
+                    mapOf("country" to it.countryCode, "province" to it.adminArea,
+                        "municipality" to it.locality, "sector" to it.subLocality,
+                        "latitude" to point.latitude, "longitude" to point.longitude,
+                        "accuracy" to point.accuracy.toDouble())
+                })
+            }
+        }.start()
     }
 
     fun close() = finish(null)

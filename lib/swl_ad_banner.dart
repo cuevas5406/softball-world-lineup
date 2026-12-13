@@ -7,9 +7,16 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'swl_ad_location.dart';
+
 ({double width, double height}) swlSponsorBannerSize(double available) => (
   width: (available - 16).clamp(0.0, double.infinity).toDouble(),
-  height: (available / 6).clamp(60.0, 84.0).toDouble(),
+  height: ((available - 16) / 5).clamp(52.0, 180.0).toDouble(),
+);
+
+({double width, double height}) swlCarouselSize(double available) => (
+  width: (available - 32).clamp(0.0, double.infinity).toDouble(),
+  height: ((available - 32) / 3).clamp(80.0, 240.0).toDouble(),
 );
 
 const swlSponsorBackofficeEnabled = bool.fromEnvironment('SWL_V59_BACKOFFICE_ENABLED');
@@ -17,23 +24,27 @@ const swlSponsorBackofficeEnabled = bool.fromEnvironment('SWL_V59_BACKOFFICE_ENA
 class SwlSponsor {
   const SwlSponsor({required this.name, required this.image, required this.destination,
     required this.starts, required this.ends, this.enabled = true, this.scope = 'general',
-    this.target});
+    this.target, this.zones = const []});
 
   final String name, scope;
   final String? target;
   final Uri image, destination;
   final DateTime starts, ends;
   final bool enabled;
+  final List<Map> zones;
 
-  bool isAvailable(DateTime now, Map<String, Set<String>> scopes) =>
+  bool isAvailable(DateTime now, Map<String, Set<String>> scopes, [SwlAdLocation? location]) =>
       enabled && name.trim().isNotEmpty && !now.isBefore(starts) && now.isBefore(ends) &&
       _web(image) && _contact(destination) &&
+      (zones.isEmpty || zones.any((zone) => location?.matches(zone) == true)) &&
       (scope == 'general' || (target != null && scopes[scope]?.contains(target) == true));
 
   static bool _web(Uri uri) =>
       uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
 
-  static final configured = _read(const String.fromEnvironment('SWL_SPONSOR_CAMPAIGNS'));
+  static final configured = _read(const String.fromEnvironment('SWL_SPONSOR_CAMPAIGNS'))
+      .where((sponsor) => !RegExp(r'alex\s*mono|credi\s*go', caseSensitive: false)
+          .hasMatch(sponsor.name)).toList(growable: false);
 
   static Uri? contactDestination(Map<dynamic, dynamic> row) {
     for (final field in ['destination', 'contact_url', 'website']) {
@@ -77,23 +88,32 @@ class SwlSponsor {
 
   static Future<List<SwlSponsor>> carouselPublications() async {
     try {
-      final value = await Supabase.instance.client.rpc('swl_pf_carousel')
-          .timeout(const Duration(seconds: 6));
-      return value is List ? _parse(value) : const [];
+      return _fetchPlacement(Supabase.instance.client, 'carousel', const []);
     } catch (_) {
       return const [];
     }
   }
 
-  static Future<List<SwlSponsor>> _fetch(SupabaseClient client, List<String> teams) async {
+  static Future<List<SwlSponsor>> _fetch(SupabaseClient client, List<String> teams) =>
+      _fetchPlacement(client, 'banner', teams);
+
+  static Future<List<SwlSponsor>> _fetchPlacement(
+      SupabaseClient client, String placement, List<String> teams) async {
     try {
-      final value = await client.rpc('swl_v59_sponsor_campaigns', params: {'p_teams': teams})
-          .timeout(const Duration(seconds: 6));
+      final value = await client.rpc('swl_pf_ad_placement', params: {
+        'p_placement': placement, 'p_teams': teams,
+      }).timeout(const Duration(seconds: 6));
       return value is List ? _parse(value) : const [];
-    } catch (_) {
-      // A campaign outage leaves the normal ad priority and game controls usable.
-      return const [];
-    }
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202' && error.code != '42883') return const [];
+      try {
+        final value = await (placement == 'carousel'
+            ? client.rpc('swl_pf_carousel')
+            : client.rpc('swl_v59_sponsor_campaigns', params: {'p_teams': teams}))
+            .timeout(const Duration(seconds: 6));
+        return value is List ? _parse(value) : const [];
+      } catch (_) { return const []; }
+    } catch (_) { return const []; }
   }
 
   static List<SwlSponsor> _read(String raw) {
@@ -115,7 +135,8 @@ class SwlSponsor {
               SwlSponsor(name: '${row['name'] ?? ''}', image: image,
                 destination: destination, starts: starts, ends: ends,
                 enabled: row['enabled'] == true, scope: '${row['scope'] ?? 'general'}',
-                target: row['target']?.toString()),
+                target: row['target']?.toString(),
+                zones: row['zones'] is List ? (row['zones'] as List).whereType<Map>().toList() : const []),
   ];
 
 }
@@ -140,15 +161,18 @@ class SwlAdBanner extends StatelessWidget {
     }
     return FutureBuilder<List<SwlSponsor>>(
       future: SwlSponsor.remoteCampaigns(scopes['team'] ?? const {}),
-      builder: (_, snapshot) => _banner([
-        ...?snapshot.data, ...SwlSponsor.configured,
-      ]),
+      builder: (_, snapshot) => ValueListenableBuilder(
+        valueListenable: SwlAdLocation.current,
+        builder: (_, location, _) => _banner([
+          ...?snapshot.data, ...SwlSponsor.configured,
+        ], location),
+      ),
     );
   }
 
-  Widget _banner(List<SwlSponsor> active) {
+  Widget _banner(List<SwlSponsor> active, [SwlAdLocation? location]) {
     final date = now ?? DateTime.now();
-    final available = active.where((item) => item.isAvailable(date, scopes)).firstOrNull;
+    final available = active.where((item) => item.isAvailable(date, scopes, location)).firstOrNull;
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
       final sponsorSize = swlSponsorBannerSize(constraints.maxWidth);
@@ -337,49 +361,94 @@ class SwlSponsorCarousel extends StatefulWidget {
   State<SwlSponsorCarousel> createState() => _SwlSponsorCarouselState();
 }
 
-class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
-  late final _campaigns = SwlSponsor.carouselPublications();
-  final _pages = PageController(viewportFraction: .86);
+class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> with WidgetsBindingObserver {
+  var _campaigns = SwlSponsor.carouselPublications();
+  final _pages = PageController();
+  late final Timer _timer;
+  int _count = 0;
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(milliseconds: 3500), (tick) {
+      setState(() {
+        if (tick.tick % 18 == 0) _campaigns = SwlSponsor.carouselPublications();
+      });
+      if (_count > 1 && _pages.hasClients && !_pages.position.isScrollingNotifier.value) {
+        unawaited(_pages.animateToPage(((_pages.page ?? 0).round() + 1) % _count,
+          duration: const Duration(milliseconds: 600), curve: Curves.easeInOut));
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) SwlAdLocation.clear();
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer.cancel();
     _pages.dispose();
     super.dispose();
   }
 
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    await SwlAdLocation.locateOnce();
+    if (mounted) setState(() => _locating = false);
+  }
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<SwlSponsor>>(
-    future: _campaigns,
-    builder: (context, snapshot) {
-      final campaigns = {
-        for (final sponsor in [...?snapshot.data])
-          if (sponsor.isAvailable(DateTime.now(), const {}))
-            (sponsor.name, sponsor.image): sponsor,
-      }.values.toList();
-      if (campaigns.isEmpty) return const SizedBox.shrink();
-      return SizedBox(
-        height: 112,
-        child: PageView.builder(
-          controller: _pages,
-          itemCount: campaigns.length,
-          itemBuilder: (context, index) {
-            final sponsor = campaigns[index];
-            return Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () async {
-                  await launchUrl(sponsor.destination, mode: LaunchMode.externalApplication);
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: SwlAdLocation.current,
+    builder: (_, location, _) => FutureBuilder<List<SwlSponsor>>(
+      future: _campaigns,
+      builder: (_, snapshot) {
+        final campaigns = {
+          for (final sponsor in [...?snapshot.data])
+            if (sponsor.isAvailable(DateTime.now(), const {}, location))
+              sponsor.image: sponsor,
+        }.values.toList();
+        _count = campaigns.length;
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          if (campaigns.isNotEmpty)
+            LayoutBuilder(builder: (_, constraints) {
+              final size = swlCarouselSize(constraints.maxWidth);
+              return SizedBox(height: size.height, child: PageView.builder(
+                controller: _pages, itemCount: campaigns.length,
+                itemBuilder: (_, index) {
+                  final sponsor = campaigns[index];
+                  return Center(child: SizedBox(width: size.width, height: size.height,
+                    child: Material(
+                      borderRadius: BorderRadius.circular(14), clipBehavior: Clip.antiAlias,
+                      color: const Color(0xff0f1722),
+                      child: InkWell(
+                        onTap: () async {
+                          try { await launchUrl(sponsor.destination, mode: LaunchMode.externalApplication); }
+                          catch (_) { /* The ad destination is optional to the game. */ }
+                        },
+                        child: Semantics(label: sponsor.name, child: Image.network(
+                          sponsor.image.toString(), fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const SizedBox.expand(),
+                        )),
+                      ),
+                    ),
+                  ));
                 },
-                child: Semantics(
-                  label: sponsor.name,
-                  child: Image.network(sponsor.image.toString(), fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => Center(child: Text(sponsor.name))),
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    },
+              ));
+            }),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            TextButton(
+              onPressed: _locating ? null : location == null ? _locate : SwlAdLocation.clear,
+              child: Text(_locating ? 'Buscando ubicación…' : location == null
+                ? 'Usar ubicación para anuncios cercanos' : 'Volver a anuncios nacionales'),
+            ),
+        ]);
+      },
+    ),
   );
 }

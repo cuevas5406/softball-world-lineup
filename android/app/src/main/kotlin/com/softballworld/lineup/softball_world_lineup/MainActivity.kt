@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "swl/stadium_gps")
             .setMethodCallHandler { call, result ->
                 if (call.method == "locate") stadiumGps.locate(result)
+                else if (call.method == "locateAds") stadiumGps.locate(result, ads = true)
                 else result.notImplemented()
             }
         noticeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "swl/android_notices")

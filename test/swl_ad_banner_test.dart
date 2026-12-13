@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_ad_banner.dart';
+import 'package:softball_world_lineup/swl_ad_location.dart';
 
 void main() {
   final start = DateTime.utc(2026, 12);
@@ -9,9 +10,26 @@ void main() {
   final link = Uri.parse('https://wa.me/18095550100');
 
   test('Las campañas propias coinciden con la vista previa web', () {
-    expect(swlSponsorBannerSize(360), (width: 344.0, height: 60.0));
-    expect(swlSponsorBannerSize(800), (width: 784.0, height: 84.0));
-    expect(swlSponsorBannerSize(844), (width: 828.0, height: 84.0));
+    expect(swlSponsorBannerSize(360), (width: 344.0, height: 68.8));
+    expect(swlSponsorBannerSize(800), (width: 784.0, height: 156.8));
+    expect(swlSponsorBannerSize(844), (width: 828.0, height: 165.6));
+  });
+
+  test('Las zonas solo coinciden con ubicación válida y cobertura', () {
+    const place = SwlAdLocation({'country':'DO','province':'Santo Domingo',
+      'municipality':'Este','sector':'Alma Rosa','latitude':18.5,'longitude':-69.9,'accuracy':50});
+    final city = {'level':'municipality','province':'SANTO DOMINGO','municipality':'Este'};
+    final sector = {...city, 'level':'sector', 'sector':'Otro'};
+    final radius = {'level':'radius','latitude':18.5,'longitude':-69.9,'km':1};
+    expect(place.matches(city), isTrue);
+    expect(place.matches(sector), isFalse);
+    expect(place.matches(radius), isTrue);
+    expect(place.matches({...radius,'longitude':-70.0}), isFalse);
+    expect(place.matches({...radius,'km':.01}), isFalse);
+    final localized = SwlSponsor(name:'Local',image:image,destination:link,
+      starts:start,ends:end,zones:[sector,radius]);
+    expect(localized.isAvailable(start, {}), isFalse);
+    expect(localized.isAvailable(start, {}, place), isTrue);
   });
 
   test('Acepta WhatsApp y teléfono sin página web', () {

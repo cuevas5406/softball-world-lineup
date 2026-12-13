@@ -132,6 +132,10 @@ export function createAccess(client) {
   async function editorial(action,kind,item=null,payload=null) {
     const state=await inspect(), epoch=generation;
     if(state.stage!=='ready'||!state.capabilities.sponsors) throw Error('Sin permiso');
+    if(payload?.content?.zones?.length){
+      const geo=await client.rpc('swl_pf_ad_placement',{p_placement:'capabilities'});
+      if(geo.error||geo.data?.zones!==true||epoch!==generation)throw Error('Cobertura geográfica aún no disponible');
+    }
     const args={p_action:action,p_kind:kind};
     if(item){args.p_id=item.id;args.p_revision=item.revision;}
     if(payload)args.p_payload=payload;
