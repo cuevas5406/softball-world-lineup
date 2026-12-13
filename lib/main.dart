@@ -1,6 +1,6 @@
 import 'swl_identity_document.dart';
 import 'swl_stadium_directory.dart';
-import 'swl_ad_banner.dart' show SwlAdBanner, SwlSponsor;
+import 'swl_ad_banner.dart' show SwlAdBanner, SwlSponsorCarousel;
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_scoreboard_game_status.dart';

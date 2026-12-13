@@ -38,3 +38,5 @@ button:disabled{opacity:.6;cursor:default}
  .workspace nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));padding:.5rem}
  .workspace nav button{padding:.5rem}
 }
+#campaign{grid-template-columns:minmax(0,1fr)}
+#campaign fieldset,#adPreview{min-inline-size:0}

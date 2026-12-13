@@ -23,7 +23,7 @@ if(client) {
   el('adFrame').replaceChildren();el('adPreview').hidden=true;el('publishCampaign').disabled=true;
   el('adDestination').removeAttribute('href');
  }
- function hide(){resetPreview();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();selectModule(null);}
+ function hide(){resetPreview();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('results').replaceChildren();selectModule(null);}
  function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
@@ -180,7 +180,7 @@ if(client) {
  }
  async function load(scope){
   selectModule(scope);
-  resetPreview();const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
+  resetPreview();const stamp=++version;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
   try{
    const isEditorial=scope==='sponsors'||scope==='carousel';
    editorialKind=scope==='carousel'?'carousel':'campaign';
@@ -209,7 +209,7 @@ if(client) {
  el('archive').onclick=()=>{
   selectModule('archive');
   resetPreview();++version;
-  editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;
+  editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('campaign').hidden=true;el('newCampaign').hidden=true;
   const item=document.createElement('li');
   const form=document.createElement('form');
   const label=document.createElement('label');label.textContent='Identificador del encuentro ';
@@ -266,7 +266,7 @@ if(client) {
   selectModule('audit');
   resetPreview();
   const stamp=++version;
-  editing=null;el('campaign').reset();el('campaign').hidden=true;
+  editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('campaign').hidden=true;
   el('newCampaign').hidden=true;el('results').replaceChildren();
   try{
    const rows=await access.audit();
@@ -286,7 +286,7 @@ if(client) {
   }catch{if(stamp===version)el('moduleStatus').textContent='La consulta de auditoría no está disponible.';}
  };
  el('newCampaign').onclick=()=>openCampaign();
- el('cancelCampaign').onclick=()=>{resetPreview();editing=null;el('campaign').reset();el('campaign').hidden=true;};
+ el('cancelCampaign').onclick=()=>{resetPreview();editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('campaign').hidden=true;};
  function formContent(){
   const form=el('campaign');
   if(!form.reportValidity())throw Error('Revisa el formulario');
