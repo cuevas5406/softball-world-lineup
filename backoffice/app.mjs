@@ -4,7 +4,7 @@ const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null;
- const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Inscríbete con tu aplicación autenticadora.',enrolling:'Agrega la cuenta a tu autenticador y verifica el primer código de seis dígitos.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
+ const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Inscríbete con tu aplicación autenticadora.',pending:'Hay una inscripción TOTP pendiente. Solicita al administrador que revise ese factor.',enrolling:'Agrega la cuenta a tu autenticador y verifica el primer código de seis dígitos.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
  function hide(){el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
  function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
@@ -147,7 +147,7 @@ if(client) {
    if(stamp!==version)return;const state=await access.inspect();if(stamp!==version)return;show(state);el('status').textContent='Guardado confirmado.';await load('sponsors');
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Guardado no confirmado. Actualiza las campañas antes de reintentar.';const state=await access.inspect().catch(()=>null);if(stamp===version&&state?.stage==='ready'){show(state);el('status').textContent='Guardado no confirmado. Consulta las campañas antes de reintentar.';}}}
  };
- client.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event)){access.clear();version++;hide();setTimeout(()=>void run(()=>access.inspect()),0);}});
+ client.auth.onAuthStateChange((event,session)=>{if(access.keepEnrollment(event,session))return;if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event)){access.clear();version++;hide();setTimeout(()=>void run(()=>access.inspect()),0);}});
 
  // A role can be revoked without a browser auth event. Recheck while privileged
  // content is visible and discard responses from an earlier view.

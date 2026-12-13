@@ -35,11 +35,21 @@ function normalizeTotpQr(value) {
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 
+export function enrollmentSessionKey(session) {
+  try {
+    const token=session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    const claims=JSON.parse(atob(token));
+    return typeof claims.session_id==='string' && claims.sub===session.user?.id
+      ? claims.sub+':'+claims.session_id : null;
+  } catch {return null;}
+}
+
 export function createAccess(client) {
   let generation=0;
   let capabilities=null;
   let factor=null;
-  const clear=()=>{generation++;capabilities=null;factor=null;};
+  let enrollmentSession=null;
+  const clear=()=>{generation++;capabilities=null;factor=null;enrollmentSession=null;};
   async function inspect() {
     clear(); const epoch=generation;
     const {data,error}=await client.auth.getSession();
@@ -51,7 +61,8 @@ export function createAccess(client) {
       const list=await client.auth.mfa.listFactors();
       if(list.error || epoch!==generation) throw Error('MFA no confirmado');
       factor=list.data.totp.find(f=>f.status==='verified')?.id;
-      return {stage:factor?'mfa':'enroll'};
+      const pending=(list.data.all??list.data.totp).some(f=>f.factor_type==='totp'&&f.status==='unverified');
+      return {stage:factor?'mfa':pending?'pending':'enroll'};
     }
     const result=await client.rpc('swl_pf_backoffice_capabilities');
     if(result.error || epoch!==generation) throw Error('Permisos no confirmados');
@@ -68,12 +79,19 @@ export function createAccess(client) {
     const state=await inspect();
     const epoch=generation;
     if(state.stage!=='enroll') throw Error('Inscripción no disponible');
+    const session=await client.auth.getSession();
+    const key=enrollmentSessionKey(session.data?.session);
+    if(!key || epoch!==generation) throw Error('Sesión no confirmada');
+    enrollmentSession=key;
     const permission=await client.rpc('swl_pf_backoffice_totp_enrollment_allowed');
     if(permission.error || permission.data!==true || epoch!==generation)
       throw Error('Inscripción no autorizada');
     const result=await client.auth.mfa.enroll({
       factorType:'totp',friendlyName:'SWL LAB '+crypto.randomUUID(),
     });
+    const after=await client.auth.getSession();
+    if(epoch!==generation || enrollmentSession!==enrollmentSessionKey(after.data?.session))
+      throw Error('Sesión modificada');
     const qr=normalizeTotpQr(result.data?.totp?.qr_code);
     const rawKey=result.data?.totp?.secret;
     const setupKey=typeof rawKey==='string' && /^[A-Z2-7]{16,128}$/i.test(rawKey) ? rawKey : null;
@@ -82,6 +100,10 @@ export function createAccess(client) {
       throw Error('Inscripción no confirmada');
     factor=result.data.id;
     return {stage:'enrolling',qr,setupKey};
+  }
+  function keepEnrollment(event,session) {
+    return ['TOKEN_REFRESHED','SIGNED_IN','MFA_CHALLENGE_VERIFIED'].includes(event) &&
+      enrollmentSession!==null && enrollmentSession===enrollmentSessionKey(session);
   }
   async function verify(code) {
     if(!factor || !/^\d{6}$/.test(code)) throw Error('Código inválido');
@@ -149,7 +171,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,enroll,verify,read,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,keepEnrollment,verify,read,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

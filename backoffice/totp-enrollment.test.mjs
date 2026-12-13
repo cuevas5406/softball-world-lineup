@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {createAccess} from './access.mjs';
 
-let permitted=false, verified=false, enrollments=0;
+let permitted=false, verified=false, enrollments=0, pending=true;
+const session={user:{id:'u'},access_token:'fixture.'+btoa(JSON.stringify({sub:'u',session_id:'same'}))+'.fixture'};
 const raw='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect fill="#000" width="8" height="8"/></svg>';
 const client={
-  auth:{getSession:async()=>({data:{session:{}}}),mfa:{
+  auth:{getSession:async()=>({data:{session}}),mfa:{
     getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:verified?'aal2':'aal1'}}),
-    listFactors:async()=>({data:{totp:[{id:'abandoned',status:'unverified'}]}}),
+    listFactors:async()=>({data:{totp:pending?[{id:'abandoned',factor_type:'totp',status:'unverified'}]:[]}}),
     enroll:async args=>{
       enrollments++;
       assert.equal(args.factorType,'totp');
@@ -24,11 +25,17 @@ const client={
   rpc:async name=>({data:name.endsWith('allowed')?permitted:{sponsors:true,stadiums:true,archive:false}}),
 };
 const access=createAccess(client);
+assert.equal((await access.inspect()).stage,'pending');
+await assert.rejects(()=>access.enroll(),/no disponible/);
+pending=false;
 await assert.rejects(()=>access.enroll(),/no autorizada/);
 assert.equal(enrollments,0);
 permitted=true;
 const state=await access.enroll();
 assert.equal(state.stage,'enrolling');
+assert.equal(access.keepEnrollment('TOKEN_REFRESHED',session),true);
+assert.equal(access.keepEnrollment('SIGNED_OUT',null),false);
+assert.equal(access.keepEnrollment('SIGNED_IN',{...session,user:{id:'other'}}),false);
 assert.equal(state.qr,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(raw));
 assert.equal((await access.inspect()).stage,'enroll');
 await access.enroll();
