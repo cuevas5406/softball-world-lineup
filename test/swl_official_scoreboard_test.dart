@@ -46,7 +46,10 @@ void main() {
         autoRefreshToken: false,
       ),
       httpClient: MockClient((request) async {
-        if (!request.url.path.endsWith('/swl_v59_sponsor_campaigns')) {
+        final rpc = request.url.path.split('/').last;
+        if (rpc == 'swl_pf_ad_placement') {
+          expect(jsonDecode(request.body)['p_placement'], 'banner');
+        } else if (rpc != 'swl_v59_sponsor_campaigns') {
           methods.add(request.method);
         }
         final response =
