@@ -12,7 +12,7 @@ if(!sdk.length)throw Error('SDK vacío');
 const config={url:'https://wgeziptdoabyicufnrfk.supabase.co',publishableKey:process.env.SWL_PORTAL_PUBLISHABLE_KEY};
 validateConfig(config);
 await mkdir(resolve(output,'vendor'),{recursive:true});
-for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs'])await copyFile(resolve(root,name),resolve(output,name));
+for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs','ad-preview.mjs'])await copyFile(resolve(root,name),resolve(output,name));
 await writeFile(resolve(output,'vendor/supabase.mjs'),sdk);
 await writeFile(resolve(output,'config.json'),JSON.stringify(config));
 console.log('Portal LAB empaquetado localmente; no desplegado.');

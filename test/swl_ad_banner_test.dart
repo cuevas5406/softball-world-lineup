@@ -8,6 +8,12 @@ void main() {
   final image = Uri.parse('https://example.invalid/banner.png');
   final link = Uri.parse('https://wa.me/18095550100');
 
+  test('Las campañas propias coinciden con la vista previa web', () {
+    expect(swlSponsorBannerSize(360), (width: 344.0, height: 60.0));
+    expect(swlSponsorBannerSize(800), (width: 784.0, height: 84.0));
+    expect(swlSponsorBannerSize(844), (width: 828.0, height: 84.0));
+  });
+
   test('Acepta WhatsApp y teléfono sin página web', () {
     expect(SwlSponsor.contactDestination({'whatsapp': '+1 (809) 555-0100'}), link);
     expect(SwlSponsor.contactDestination({'phone': '+1 809 555-0100'}),

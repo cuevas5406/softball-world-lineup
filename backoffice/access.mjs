@@ -122,6 +122,29 @@ export function createAccess(client) {
     if(result.error || epoch!==generation || !Array.isArray(result.data)) throw Error('Consulta no confirmada');
     return result.data;
   }
+  async function editorial(action,kind,item=null,payload=null) {
+    const state=await inspect(), epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.sponsors) throw Error('Sin permiso');
+    const args={p_action:action,p_kind:kind};
+    if(item){args.p_id=item.id;args.p_revision=item.revision;}
+    if(payload)args.p_payload=payload;
+    const result=await client.rpc('swl_pf_editorial',args);
+    if(result.error||epoch!==generation)throw Error('Acción editorial no confirmada');
+    if(action==='list'&&!Array.isArray(result.data))throw Error('Listado inválido');
+    if(action!=='list'&&!result.data?.id)throw Error('Registro no confirmado');
+    return result.data;
+  }
+  async function uploadAdImage(file){
+    const state=await inspect(),epoch=generation;
+    const types={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
+    if(state.stage!=='ready'||!state.capabilities.sponsors)throw Error('Sin permiso');
+    if(!types[file.type]||file.size<1||file.size>5*1024*1024)throw Error('Imagen no admitida');
+    const bucket=client.storage.from('swl-sponsor-banners');
+    const path=crypto.randomUUID()+'.'+types[file.type];
+    const result=await bucket.upload(path,file,{upsert:false,contentType:file.type});
+    if(result.error||epoch!==generation)throw Error('Carga no confirmada');
+    return bucket.getPublicUrl(path).data.publicUrl;
+  }
   async function saveCampaign(data, existing=null) {
     const state=await inspect(); const epoch=generation;
     if(state.stage!=='ready'||!state.capabilities.sponsors) throw Error('Sin permiso');
@@ -171,7 +194,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,enroll,keepEnrollment,verify,read,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,keepEnrollment,verify,read,editorial,uploadAdImage,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

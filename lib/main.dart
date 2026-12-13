@@ -1807,13 +1807,17 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
   final PageController _bannerController = PageController();
   int _currentBanner = 0;
   Timer? _timer;
-  late final _campaigns = SwlSponsor.remoteCampaigns(const {});
+  late var _campaigns = _loadCampaigns();
+  Future<List<SwlSponsor>> _loadCampaigns() => Future.wait([
+    SwlSponsor.carouselPublications(), SwlSponsor.remoteCampaigns(const {}),
+  ]).then((lists) => lists.expand((list) => list).toList());
   int _bannerCount = 3;
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(milliseconds: 3500), (t) {
+      if (t.tick % 18 == 0) setState(() => _campaigns = _loadCampaigns());
       if (_bannerController.hasClients &&
           !_bannerController.position.isScrollingNotifier.value) {
         _currentBanner = (_currentBanner + 1) % _bannerCount;

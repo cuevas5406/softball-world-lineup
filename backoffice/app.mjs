@@ -1,12 +1,19 @@
+import {profiles,bannerGeometry,campaignDestination,carouselContent} from './ad-preview.mjs';
 import {campaignInput,venueInput} from './campaign-form.mjs';
-import {createAccess,revalidateCapabilities} from './access.mjs';
+import {createAccess,revalidateCapabilities,validateCampaign} from './access.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
- const access=createAccess(client); let version=0; let editing=null; let activePermissions=null;
+ const access=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
  const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Inscríbete con tu aplicación autenticadora.',pending:'Hay una inscripción TOTP pendiente. Solicita al administrador que revise ese factor.',enrolling:'Agrega la cuenta a tu autenticador y verifica el primer código de seis dígitos.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
- function hide(){el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
- function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ function resetPreview(){
+  imageGeneration++;previewSignature=null;previewFile=null;
+  if(imageUrl){URL.revokeObjectURL(imageUrl);imageUrl=null;}
+  el('adFrame').replaceChildren();el('adPreview').hidden=true;el('publishCampaign').disabled=true;
+  el('adDestination').removeAttribute('href');
+ }
+ function hide(){resetPreview();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
+ function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
  el('enroll').onclick=()=>void run(()=>access.enroll());
@@ -18,11 +25,14 @@ if(client) {
   }
  });};
  el('logout').onclick=()=>void run(async()=>{await access.logout();return {stage:'login'};});
- function openCampaign(row=null){
-  editing=row;const form=el('campaign');form.reset();el('campaignTitle').textContent=row?'Editar campaña':'Nueva campaña';
+ function openCampaign(row=null,item=null){
+  resetPreview();draftItem=item;editing=row;const form=el('campaign');form.reset();for(const button of form.querySelectorAll('button'))button.disabled=button.id==='publishCampaign';el('campaignTitle').textContent=row?'Editar campaña':'Nueva campaña';
   for(const key of ['name','image_url','whatsapp','phone','website','contact_url'])form.elements[key].value=row?.[key]??'';
   for(const key of ['starts_at','ends_at'])form.elements[key].value=venueInput(row?.[key]);
-  form.elements.enabled.checked=row?.enabled===true;form.hidden=false;
+  form.elements.enabled.checked=row?.enabled===true;
+  if(!row)form.elements.starts_at.value=venueInput(new Date().toISOString());
+  form.elements.category.value=row?.category??'Promoción';form.elements.position.value=row?.position??0;
+  el('carouselOptions').hidden=editorialKind!=='carousel';form.hidden=false;
  }
  async function reviewStadium(row,li,rows){
   const stamp=++version;el('results').replaceChildren(li);
@@ -71,20 +81,32 @@ if(client) {
   }
  }
  async function load(scope){
-  const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
+  resetPreview();const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
   try{
-   const rows=await access.read(scope);if(stamp!==version)return;
-   el('newCampaign').hidden=scope!=='sponsors';
+   const isEditorial=scope==='sponsors'||scope==='carousel';
+   editorialKind=scope==='carousel'?'carousel':'campaign';
+   const rows=scope==='carousel'?[]:await access.read(scope);
+   if(stamp!==version)return;
+   const items=isEditorial?await access.editorial('list',editorialKind):[];
+   if(stamp!==version)return;
+   el('newCampaign').hidden=!isEditorial;
+   el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
    for(const row of rows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
-    if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row);li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
+    if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??row,item??null);};li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
     if(scope==='stadiums'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li,rows);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
     el('results').append(li);
    }
+   for(const item of items.filter(i=>scope==='carousel'||!i.campaign_id)){
+    const row=item.draft??item.live;if(!row)continue;
+    const li=document.createElement('li');li.textContent=row.name+(item.draft?' · Borrador':'');
+    const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row,item);
+    li.append(' ',edit);el('results').append(li);
+   }
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}
  }
- for(const scope of ['sponsors','stadiums'])el(scope).onclick=()=>void load(scope);
+ for(const scope of ['sponsors','stadiums','carousel'])el(scope).onclick=()=>void load(scope);
  el('archive').onclick=()=>{
-  ++version;
+  resetPreview();++version;
   editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;
   const item=document.createElement('li');
   const form=document.createElement('form');
@@ -139,14 +161,81 @@ if(client) {
   };
  };
  el('newCampaign').onclick=()=>openCampaign();
- el('cancelCampaign').onclick=()=>{editing=null;el('campaign').reset();el('campaign').hidden=true;};
- el('campaign').onsubmit=async e=>{
-  e.preventDefault();const form=e.target;const stamp=++version;const row=editing;
-  const fields=Object.fromEntries(new FormData(form));fields.enabled=form.elements.enabled.checked;
-  hide();try{const data=campaignInput(fields,row);await access.saveCampaign(data,row);
-   if(stamp!==version)return;const state=await access.inspect();if(stamp!==version)return;show(state);el('status').textContent='Guardado confirmado.';await load('sponsors');
-  }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Guardado no confirmado. Actualiza las campañas antes de reintentar.';const state=await access.inspect().catch(()=>null);if(stamp===version&&state?.stage==='ready'){show(state);el('status').textContent='Guardado no confirmado. Consulta las campañas antes de reintentar.';}}}
- };
+ el('cancelCampaign').onclick=()=>{resetPreview();editing=null;el('campaign').reset();el('campaign').hidden=true;};
+ function formContent(){
+  const form=el('campaign');
+  if(!form.reportValidity())throw Error('Revisa el formulario');
+  const fields=Object.fromEntries(new FormData(form));
+  const file=form.elements.image_file.files[0]??null;
+  const raw=campaignInput({...fields,image_url:file?'https://preview.invalid/image':fields.image_url,
+    enabled:form.elements.enabled.checked},editing);
+  const validated=validateCampaign(raw);
+  if(!validated.image_url)throw Error('Selecciona una imagen');
+  return {file,payload:editorialKind==='carousel'?carouselContent(validated,fields):validated};
+ }
+ function preview(){
+  resetPreview();
+  try{
+   const {file,payload}=formContent();
+   const size=profiles[el('adDevice').value];
+   const carousel=editorialKind==='carousel';
+   const box=el('adFrame');const generation=imageGeneration;
+   box.style.width=size+'px';box.className=carousel?'carousel-preview':'banner-preview';
+   const img=new Image();img.alt=payload.name;
+   const destination=campaignDestination(payload);
+   if(carousel){
+    const title=document.createElement('strong');title.textContent=payload.name;
+    const cta=document.createElement('span');cta.textContent=destination.includes('://wa.me/')?'WHATSAPP':'CONOCER';
+    box.append(img,title,cta);
+   }else{
+    const geo=bannerGeometry(size);
+    img.style.width=geo.width+'px';img.style.height=geo.height+'px';box.append(img);
+   }
+   const link=el('adDestination');link.href=destination;
+   el('adPreviewStatus').textContent='Cargando imagen…';el('adPreview').hidden=false;
+   img.onload=()=>{
+    if(generation!==imageGeneration)return;
+    previewSignature=JSON.stringify(payload);previewFile=file;
+    el('publishCampaign').disabled=false;
+    el('adPreviewStatus').textContent='Imagen completa, sin recorte. Revisa tamaño, legibilidad y destino.';
+   };
+   img.onerror=()=>{if(generation===imageGeneration)el('adPreviewStatus').textContent='La imagen no se pudo cargar.';};
+   if(file)imageUrl=URL.createObjectURL(file);
+   img.src=imageUrl??payload.image_url;
+  }catch(error){el('status').textContent=error.message;}
+ }
+ el('previewCampaign').onclick=preview;
+ el('adDevice').onchange=preview;
+ el('campaign').oninput=e=>{if(e.target.id!=='adDevice')resetPreview();};
+ async function saveEditorial(publish){
+  try{
+   const {file,payload}=formContent();
+   if(publish&&(previewSignature!==JSON.stringify(payload)||file!==previewFile))throw Error('Revisa la vista previa antes de publicar');
+   if(publish&&!globalThis.confirm('¿Confirmar la publicación con el horario seleccionado?'))return;
+   const kind=editorialKind, row=editing, item=draftItem, stamp=++version;
+   const form=el('campaign');
+   const controls=[...form.querySelectorAll('button')];
+   for(const button of controls)button.disabled=true;
+   try{
+    if(file)payload.image_url=await access.uploadAdImage(file);
+    if(stamp!==version)return;
+    draftItem=await access.editorial('draft',kind,item,{content:payload,
+      campaign_id:kind==='campaign'?(item?.campaign_id??row?.id):null,
+      base_revision:kind==='campaign'?(item?.base_revision??row?.revision):null});
+    if(stamp!==version)return;
+    if(publish)await access.editorial('publish',kind,draftItem);
+    if(stamp===version){
+     form.hidden=true;
+     el('status').textContent=publish?'Publicación confirmada.':'Borrador guardado.';
+     await load(kind==='campaign'?'sponsors':'carousel');
+    }
+   }finally{
+    if(stamp===version){controls.forEach(button=>button.disabled=false);resetPreview();}
+   }
+  }catch(error){el('status').textContent=error.message;}
+ }
+ el('saveDraft').onclick=()=>void saveEditorial(false);
+ el('campaign').onsubmit=e=>{e.preventDefault();void saveEditorial(true);};
  client.auth.onAuthStateChange((event,session)=>{
   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event) ||
      access.keepEnrollment(event,session)) return;

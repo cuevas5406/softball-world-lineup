@@ -7,6 +7,11 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+({double width, double height}) swlSponsorBannerSize(double available) => (
+  width: (available - 16).clamp(0.0, double.infinity).toDouble(),
+  height: (available / 6).clamp(60.0, 84.0).toDouble(),
+);
+
 const swlSponsorBackofficeEnabled = bool.fromEnvironment('SWL_V59_BACKOFFICE_ENABLED');
 
 class SwlSponsor {
@@ -68,6 +73,16 @@ class SwlSponsor {
     final now = DateTime.now();
     _campaignCache.removeWhere((_, value) => now.difference(value.$1) > const Duration(minutes: 2));
     return _campaignCache.putIfAbsent(key, () => (now, _fetch(client, teams))).$2;
+  }
+
+  static Future<List<SwlSponsor>> carouselPublications() async {
+    try {
+      final value = await Supabase.instance.client.rpc('swl_pf_carousel')
+          .timeout(const Duration(seconds: 6));
+      return value is List ? _parse(value) : const [];
+    } catch (_) {
+      return const [];
+    }
   }
 
   static Future<List<SwlSponsor>> _fetch(SupabaseClient client, List<String> teams) async {
@@ -136,6 +151,7 @@ class SwlAdBanner extends StatelessWidget {
     final available = active.where((item) => item.isAvailable(date, scopes)).firstOrNull;
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
+      final sponsorSize = swlSponsorBannerSize(constraints.maxWidth);
       final networkAllowed = readOnly && constraints.maxWidth >= 320;
       Widget withoutSponsor() => networkAllowed && networkBanner != null
           ? networkBanner!(fallback)
@@ -153,7 +169,7 @@ class SwlAdBanner extends StatelessWidget {
             withoutSponsor()
           else
             Image.network(available.image.toString(),
-                width: 320, height: 50, fit: BoxFit.contain,
+                width: sponsorSize.width, height: sponsorSize.height, fit: BoxFit.contain,
                 frameBuilder: (_, image, frame, synchronous) {
                   if (!synchronous && frame == null) return fallback;
                   return Semantics(

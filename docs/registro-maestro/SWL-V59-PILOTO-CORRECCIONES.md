@@ -167,3 +167,13 @@ Archivos del commit `ef45e5a015851860de57a13d525b2f5e48fd8d2a`, cotejados por SH
 | 92 | 2026-12-13 01:22:39.591102+00 |
 
 Se comprobaron firmas y permisos de las RPC de Flutter para Deshacer, rival externo, estadios y fotos. Pendiente validación funcional en dispositivos. Las propuestas 86 y 87 permanecen instaladas. La clave documental, las purgas, los operadores y la APK quedan fuera de este corte.
+
+### Publicidad adaptable y carrusel editorial
+
+Evidencia física aportada por el arquitecto: acceso Backoffice desde PC y celular, TOTP mediante clave manual, aprobación del estadio Play La Altagracia, creación de Cuevas Burger - Combo KLK y visualización en la APK existente. La evidencia corresponde al corte anterior.
+
+Flutter usa ancho disponible menos 16 dp y altura entre 60 y 84 dp para campañas propias, con imagen contenida. AdMob conserva el formato de 320 × 50. El carrusel de Inicio conserva las tarjetas originales y el intervalo de rotación, y consulta por separado las publicaciones administradas. Backoffice incorpora Carrusel, subida directa de imágenes, borradores, horarios, orden, categorías, enlaces y revisión previa en celular, tablet y horizontal.
+
+Pasaron las pruebas dirigidas JavaScript de geometría, enlace WhatsApp y contrato del formulario y acceso. La propuesta 93 se preparó sin ejecutar SQL. Quedan pendientes su ensayo PostgreSQL, la comprobación real de subida con MFA y la validación física del nuevo diseño en Flutter. No se desplegó Backoffice ni se generó APK.
+
+[Propuesta 93, dependencias, huellas y reversión](../../propuestas_lab/93_publicidad_editorial/README.md).
