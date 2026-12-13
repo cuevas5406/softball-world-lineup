@@ -118,3 +118,14 @@ Reversiones con efectos operativos
 ### Habilitación documental separada
 
 La consulta de solo lectura confirmó que las RPC de 81 existen y la tabla privada carece de clave. El guardado debe permanecer bloqueado hasta que el custodio provea su clave respaldada. Instalar el certificado CA en el cliente PostgreSQL de confianza y ejecutar [el asistente de custodia](../../scripts/swl_provision_lab_document_key.py) primero sin `--enable` para consultar presencia y ACL. Después de una autorización específica y de comprobar que el proveedor y el cliente no capturan parámetros en trazas, `--enable` permite vincular el valor ingresado sin eco a una sentencia parametrizada. El asistente exige conexión directa LAB con TLS verificado y no imprime el valor. Validar recuperación y guardado con un documento sintético antes del uso real. La activación de purga de 81 se tramita por separado.
+
+## Propuesta 93 · autorización pendiente
+
+Proyecto exclusivo LAB `wgeziptdoabyicufnrfk`. Requiere la 75, el gestor de campañas vigente y las políticas MFA del bucket `swl-sponsor-banners`. Aplicar el archivo íntegro en una sesión autorizada, con preservación comprobada antes del COMMIT. Confirmar desde otra sesión. La reversión requiere autorización propia y conserva datos.
+
+| Artefacto | SHA-256 |
+| --- | --- |
+| [Instalación](../../propuestas_lab/93_publicidad_editorial/instalacion.sql) | `b9662de5e9d6f15730080e313380c8d6cba6e061b41947ef514ee0bfc8df1fbe` |
+| [Reversión](../../propuestas_lab/93_publicidad_editorial/reversion.sql) | `15012320105c728aab9b745ea23c8e7b231eb66c7cc65e303b94061115c5b17e` |
+
+[Ensayo reproducible](../../propuestas_lab/93_publicidad_editorial/ensayo.py). PostgreSQL 17.11 aislado confirmó que el borrador no aparece en el catálogo público, la edición no reemplaza la campaña vigente antes de publicar, la visibilidad respeta orden y horario, y un escritor concurrente no publica una revisión obsoleta.

@@ -87,7 +87,7 @@ El propietario confirmó que las 34 fichas existentes de LAB son ficticias. Se p
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | — | Sí | 73 instalada en LAB. Pendiente validar invitación y alineación con cuentas de prueba. |
-| 19 | Backoffice web privado | Parcial | Campañas, estadios, MFA aislado, retiro y auditoría; empaquetado y arranque local en Chromium | — | Sí | 75 y 78 instaladas en LAB. Pendientes cuentas designadas y pruebas integradas con MFA. |
+| 19 | Backoffice web privado | Sí para campañas, estadios, fotografías, carrusel y retiro reversible de retos elegibles | MFA y retiro aislados. Propuesta 93 ensayada en PostgreSQL 17.11, incluyendo concurrencia y reversión | 93 | Sí | 75 y 78 instaladas. Validación física previa confirmada para acceso MFA, campañas y estadio. Pendientes prueba real del editor 93 y designación autorizada de dos operadores para ensayar retiro y restauración. |
 | 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | — | Sí | 74 y 78 instaladas en LAB. Pendientes operadores y prueba controlada. Los partidos vinculados requieren política expresa de retiro. |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 
