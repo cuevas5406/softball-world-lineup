@@ -51,7 +51,7 @@ APK evaluada: `8453a1da064f72dead6f443bc83e4fea9529c163`. Base de programación 
 | --- | --- |
 | 01 · Carrusel / PF-12 | Pendiente reproducir con campañas disponibles y cotejar con la presentación original. |
 | 02 · Roster / PF-05, PF-07 | La propuesta 83 ya incluye la RPC del roster oficial. Pendiente reproducir la pantalla vacía con el equipo del piloto y validar exportación. |
-| 03–07 | La descripción numerada original sigue sin recuperarse. La matriz de 21 requisitos PF es una fuente independiente. |
+| 03–07 | El supervisor identificó los cinco temas. La descripción literal completa requiere corroboración. La matriz de 21 requisitos PF usa una numeración independiente. |
 | 08 · Directorio / PF-11, PF-16 | Flutter ya pide la primera página de peloteros al entrar y permite cargar las siguientes. La propuesta 86 habilita la consulta vacía explícita sin cambiar la elegibilidad. Requiere autorización SQL y validación física. Archivos: `lib/swl_role_screens.dart`, `propuestas_lab/86_pf11_directorio/`. |
 | 10 · Diamante, historial y fichas / PF-11, PF-13 | El historial de pizarra oculta la jugada referenciada por una reversión y el marcador de reversión. Se conserva la lectura de eventos brutos para Deshacer. Pendientes la secuencia natural común, textos por rol y accesos a fichas. Archivos: `lib/swl_history_events.dart`, `lib/swl_advanced_scoreboard.dart`, `test/swl_history_events_test.dart`. |
 | 13 · Deshacer tercer out / PF-13 | La función archivada de la propuesta 55 exige misma media entrada y de uno a dos outs para un out simple. El cambio automático de media entrada invalida esas condiciones. Pendiente propuesta integral que restaure estado previo y autorización concurrente. |
@@ -133,11 +133,11 @@ Las revisiones de 91 y 92 sustituyen sus artefactos del corte `66b58a4`. La 91 l
 | --- | --- | --- |
 | 01 | Carrusel restaurado en Flutter con su rotación original. Regresión general del corte aceptado. | Validación física con campañas vigentes. |
 | 02 | Roster y exportación comparten la lectura autorizada. Prueba dirigida de UUID, código, posición secundaria y refuerzo. | Reproducir el equipo afectado y exportar en dispositivo. |
-| 03 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
-| 04 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
-| 05 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
-| 06 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
-| 07 | Sin descripción individual en el registro del piloto. | Identificar la incidencia antes de certificar su cierre. |
+| 03 | Visibilidad deportiva. Política y filtros del Fanático; ensayos 82 y 84 de alta, privacidad y revocación. | Corroborar descripción literal del piloto y validar en dispositivo. |
+| 04 | Búsqueda de equipos. Directorio inicial paginado y RPC de búsqueda al escribir; pendiente cotejo físico con cuenta independiente. | Corroborar descripción literal del piloto y validar en dispositivo. |
+| 05 | Campañas publicitarias. Ensayo 93 y vista previa del portal; comprobar anuncio en dispositivo. | Corroborar descripción literal del piloto y validar en dispositivo. |
+| 06 | Nombres e historial del Fanático. Ensayo 84 de nombres autorizados, reserva y revocación; regresión Flutter del historial. | Corroborar descripción literal del piloto y validar en dispositivo. |
+| 07 | Orden C/H/E del marcador. Columnas después de las entradas. Regresión Flutter con aserciones en orden C, H, E. | Corroborar descripción literal del piloto y validar en dispositivo. |
 | 08 | Directorio carga peloteros y equipos al abrir. Paginación y privacidad ensayadas. | 86 y validación física. |
 | 09 | Registro contemporáneo del 12 de diciembre, 12:46:33 UTC: anotación tradicional supera 12 s y falla intermitentemente en SWL-879360; la sincronización responde. La propuesta 83 reduce consultas previas y está instalada en LAB. | Medir confirmación en dispositivo. El ensayo interno no acredita el objetivo inferior a un segundo. |
 | 10 | Diamante, detalle de Mánager, historial de Fanático y fichas públicas contrarias implementados. Notación ensayada. | 87 y validación física. |

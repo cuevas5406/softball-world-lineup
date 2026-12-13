@@ -64,7 +64,9 @@ if(client) {
     publish.textContent='Publicar foto';
     publish.disabled=true;
     const retain=document.createElement('button');
-    retain.textContent='Mantener foto privada';
+    const published=row.photo_status==='published';
+    publish.hidden=published;
+    retain.textContent=published?'Retirar foto publicada':'Mantener foto privada';
     async function decide(value){
      if(stamp!==version||!globalThis.confirm('¿Confirmar la decisión sobre esta foto?'))return;
      const operation=++version;
@@ -153,10 +155,10 @@ if(client) {
    if(stamp!==version)return;
    el('newCampaign').hidden=!isEditorial;
    el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
-   const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true&&row.photo_status!=='published'):rows;
+   const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true):rows;
    for(const row of visibleRows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
     if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??row,item??null);};li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
-    if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent=scope==='photos'?'Revisar foto':'Editar estadio';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',scope==='photos'?(row.photo_status==='private'?'Privada':'Pendiente'):[row.municipality,row.province].filter(Boolean).join(', '),' ',review);}
+    if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent=scope==='photos'?'Revisar foto':'Editar estadio';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',scope==='photos'?({private:'Privada',published:'Publicada'}[row.photo_status]??'Pendiente'):[row.municipality,row.province].filter(Boolean).join(', '),' ',review);}
     el('results').append(li);
    }
    for(const item of items.filter(i=>scope==='carousel'||!i.campaign_id)){

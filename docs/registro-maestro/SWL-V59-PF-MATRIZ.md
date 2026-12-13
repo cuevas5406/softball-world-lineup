@@ -146,7 +146,7 @@ El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislad
 | Auditoría | Registros existentes de operaciones, 94 para consulta propia y registro nuevo de la edición del estadio en 95. |
 | Seguridad documental | 81 instalada. Habilitación criptográfica y prueba con datos sintéticos mediante custodia separada. |
 
-El mandato recuperado enumera estos ámbitos. Falta el documento original del centro administrativo si contiene otros módulos aprobados y el registro numerado de las incidencias físicas 03–07. Para 09 se recuperó el registro contemporáneo de SWL-879360; 11 y 12 se conservan como correspondencias por confirmar con el listado original.
+El mandato recuperado enumera estos ámbitos. El cotejo cubre los módulos del mandato disponible. Las referencias 03–07 se recuperaron del supervisor y su descripción literal completa requiere corroboración. Para 09 se recuperó el registro contemporáneo de SWL-879360; 11 y 12 se conservan como correspondencias por confirmar con el listado original.
 
 En `b66ebb5` pasaron el ensayo 95 en PostgreSQL 17.11 aislado, Chromium con servicios simulados, cinco suites JavaScript y 90 contratos Python. GitHub Actions aprobó [Flutter y bundle sin firma](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49115923276), [portal](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49115923292) y [PF-19 aislado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49115923316). El paso APK fue omitido. La instalación 95 se confirmó posteriormente en LAB.
 
@@ -158,3 +158,12 @@ Proyecto `wgeziptdoabyicufnrfk`, PostgreSQL 17.11. Se cotejaron los commits y SH
 [Propuesta 96](../../propuestas_lab/96_pf19_auditoria_estadios/README.md), instalada en LAB. El ensayo aislado confirmó visibilidad de la edición y unificación propias con MFA, aislamiento por cuenta y conservación de ambos registros al revertir. Pasaron cinco suites JavaScript. Continúan pendientes el recorrido con operadores y la custodia documental.
 
 **Instalación 96.** En LAB `wgeziptdoabyicufnrfk` se cotejaron 91, 94 y 95 y la huella autorizada del commit `c19c9b1c1dc5df9dad3460d31d3038555b24006f`. Una sesión independiente confirmó el COMMIT el 13 de diciembre de 2026 a las 10:04:59, hora dominicana. Se mantuvieron las huellas de 83 tablas, seis secuencias, políticas de Storage, definiciones MFA y metadatos de la RPC. El ZIP LAB del mismo corte pasó cinco suites JavaScript y la comprobación de integridad; SHA-256 `1d3cd58720899a1c6c6c7c26e168edc7a80f0bd852f46e5fb10e94ac8ac33566`. Publicación y validación con operadores pendientes.
+
+
+### Balance de programación del piloto
+
+La tabla PF 01–21 conserva el alcance aprobado y el estado individual. Los cortes instalados en LAB y los ensayos de regresión respaldan el cierre de programación conocido. PF-09 de esta matriz corresponde a instalación en tableta y conserva su control físico. La incidencia 09 del piloto del 12 de diciembre corresponde a rendimiento de anotación en SWL-879360 y requiere una medición real.
+
+Se cotejaron 03 visibilidad, 04 búsqueda, 05 campañas, 06 nombres e historial, 07 orden C/H/E, 09 anotación, 11 anulaciones y 12 ficha del rival con las rutas vigentes y los ensayos. Las referencias 03–07 tienen descripción literal pendiente; 11–12 conservan numeración original por confirmar. No se repite la instalación de 96.
+
+PF-19 conserva MFA y permisos, campañas y carrusel, catálogo de estadios, moderación de fotografías, retiro reversible, auditoría propia y custodia documental. Se corrigió la bandeja que ocultaba las fotografías publicadas y, por tanto, impedía retirarlas desde el portal. El retiro usa la decisión MFA existente y devuelve la foto a estado privado. Pendientes operativos: empaquetar y publicar el corte actualizado del portal LAB, revisar con operadores y completar la custodia documental. Sigue pendiente la validación en dispositivos.

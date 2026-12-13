@@ -101,7 +101,16 @@ void main() {
     await tester.pumpAndSettle();
     final ad = find.text('Publicidad');
     expect(ad, findsOneWidget);
-    expect(tester.getTopLeft(find.text('E')).dx, greaterThan(tester.getTopLeft(find.descendant(of: find.byType(Table), matching: find.text('1')).first).dx));
+    final firstInning = find.descendant(
+      of: find.byType(Table), matching: find.text('1'),
+    ).first;
+    final firstInningX = tester.getTopLeft(firstInning).dx;
+    final runsX = tester.getTopLeft(find.text('C')).dx;
+    final hitsX = tester.getTopLeft(find.text('H')).dx;
+    final errorsX = tester.getTopLeft(find.text('E')).dx;
+    expect(runsX, greaterThan(firstInningX));
+    expect(hitsX, greaterThan(runsX));
+    expect(errorsX, greaterThan(hitsX));
     expect(tester.getTopLeft(ad).dy,
       greaterThan(tester.getBottomLeft(find.text('Esperando primera jugada...')).dy));
     if (folder != null) {
