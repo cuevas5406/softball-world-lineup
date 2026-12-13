@@ -125,7 +125,7 @@ export function createAccess(client) {
   async function read(scope) {
     const state=await inspect(); const epoch=generation;
     if(state.stage!=='ready'||!capabilities?.[scope]||!['sponsors','stadiums'].includes(scope)) throw Error('Sin permiso');
-    const result=await client.rpc(scope==='sponsors'?'swl_pf_backoffice_sponsors':'swl_pf_backoffice_stadiums');
+    const result=await client.rpc(scope==='sponsors'?'swl_pf_backoffice_sponsors':'swl_pf_backoffice_stadium_catalog');
     if(result.error || epoch!==generation || !Array.isArray(result.data)) throw Error('Consulta no confirmada');
     return result.data;
   }
@@ -173,6 +173,17 @@ export function createAccess(client) {
        !result.data.startsWith('iVBORw0KGgo')||!/^[A-Za-z0-9+/]+={0,2}$/.test(result.data)) throw Error('Foto no verificada');
     return result.data;
   }
+  async function editStadium(row, data) {
+    const state=await inspect(),epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.stadiums)throw Error('Sin permiso');
+    const result=await client.rpc('swl_pf_backoffice_stadium_edit',{
+      p_id:row.id,p_revision:row.revision,p_data:data,
+    });
+    if(epoch!==generation)throw Error('Sesión cambiada');
+    if(result.error?.code==='23505')throw Error('Posible duplicado. Revisa los estadios y usa Unificar duplicado.');
+    if(result.error?.code==='40001')throw Error('El estadio cambió. Abre de nuevo el registro.');
+    if(result.error)throw Error('Edición no confirmada.');
+  }
   async function mergeStadium(source,target) {
     const state=await inspect();
     const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -201,7 +212,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,uploadAdImage,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,uploadAdImage,saveCampaign,stadiumPicture,editStadium,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

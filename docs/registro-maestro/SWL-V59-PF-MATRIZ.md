@@ -87,7 +87,7 @@ El propietario confirmó que las 34 fichas existentes de LAB son ficticias. Se p
 | 16 | Buscador directo | Sí | Widgets y regresiones de búsqueda y privacidad | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 | 17 | Navegación horizontal | Sí | PageView de Mánager/Pelotero; regresión de límites y teclado de Fanático aprobada | — | Sí | Comprobar gestos en dispositivos y formularios |
 | 18 | Rival externo | Sí, candidata | Ensayo 73 y concurrencia aprobados | — | Sí | 73 instalada en LAB. Pendiente validar invitación y alineación con cuentas de prueba. |
-| 19 | Backoffice web privado | Sí para campañas, estadios, fotografías, carrusel y retiro reversible de retos elegibles | MFA y retiro aislados. Propuesta 93 ensayada en PostgreSQL 17.11, incluyendo concurrencia y reversión | 94 pendiente | Sí | 75, 78 y 93 instaladas. Navegación por permisos, fotografías pendientes y actividad propia implementadas. Pendientes autorización 94, actualización del portal LAB, recorrido editorial y dos operadores de retiro. |
+| 19 | Backoffice web privado | Sí para campañas, estadios, fotografías, carrusel y retiro reversible de retos elegibles | MFA y retiro aislados. Propuesta 93 ensayada en PostgreSQL 17.11, incluyendo concurrencia y reversión | 94 y 95 pendientes | Sí | 75, 78 y 93 instaladas. Navegación por permisos, fotografías pendientes y actividad propia implementadas. Pendientes autorización 94 y 95, actualización del portal LAB, recorrido editorial y dos operadores de retiro. |
 | 20 | Cancelación y retiro administrativo | Sí, para cancelados o rechazados sin partido vinculado | Concurrencia, avisos, MFA, restauración y auditoría | — | Sí | 74 y 78 instaladas en LAB. Pendientes operadores y prueba controlada. Los partidos vinculados requieren política expresa de retiro. |
 | 21 | Inicio 30 minutos antes | Sí | Umbral, invalidación, concurrencia y reversión | 82 instalada | Sí | Validar el recorrido en LAB con cuentas designadas. |
 
@@ -132,3 +132,18 @@ El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislad
 **PF-12 y PF-19, integración 93.** Archivo autorizado del commit `7285c18e24606f7934bce674bbe3d3aa8c7c396a`, SHA-256 `b9662de5e9d6f15730080e313380c8d6cba6e061b41947ef514ee0bfc8df1fbe`, instalado en una transacción en LAB `wgeziptdoabyicufnrfk`. COMMIT confirmado desde otra sesión el 13 de diciembre de 2026 a las 08:47:20, hora dominicana. El control anterior al COMMIT y la lectura independiente coincidieron para 82 tablas preexistentes, seis secuencias y políticas de Storage, incluida la campaña de Cuevas Burger, sus registros de imágenes y el bucket de 2 MiB. RLS activa, lectura pública del carrusel vacío y edición sin sesión MFA rechazada. Pasaron cinco pruebas JavaScript del portal. Pendientes el recorrido editorial con el administrador MFA y dos operadores autorizados para el retiro y la restauración. La clave documental mantiene su trámite independiente.
 
 **Cierre PF-19.** La navegación usa las capacidades de la sesión, incluye bandeja de fotografías bajo permisos de estadios y ofrece auditoría propia sin exponer otros operadores ni documentos. El alcance comprobado incluye MFA, permisos, campañas/carrusel, estadios y fotos, retiro con doble aprobación, auditoría y seguridad documental. La custodia documental sigue su trámite operativo separado. Propuesta 94 ensayada en PostgreSQL 17.11 aislado con las dependencias 75, 78 y 93. Pasaron 90 contratos Python, cinco suites JavaScript y una prueba Chromium con servicios simulados, en 390 y 1280 píxeles. GitHub Actions aprobó [Flutter, contratos y bundle sin firma](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49112038291), [PF-19 aislado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49112038322) y [portal](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49112038334) en el corte 49d2d74. El paso de compilación APK figura omitido. Sigue pendiente la comprobación física.
+
+
+### PF-19 · cotejo de ámbitos recuperados
+
+| Ámbito | Evidencia y pendiente |
+| --- | --- |
+| Identidad, MFA y permisos | Sesión MFA y permisos por ámbito en 75 y 78. Acceso físico previo con TOTP; validar el portal actualizado. |
+| Campañas y carrusel | 93 instalada. Vista previa, borrador y publicación programada ensayados; validación editorial real pendiente. |
+| Catálogo de estadios | 91 instalada para selección inmediata. 95 prepara edición administrativa de nombre, dirección, municipio y coordenadas, con control de versión y auditoría. |
+| Fotografías | Bandeja separada. En 95 la aprobación gobierna la fotografía y no restringe el uso del estadio desde un partido o como destino de unificación. |
+| Retiro y restauración | 78 instalada; conserva dos operadores para el retiro y auditoría. Designación y recorrido controlado pendientes. |
+| Auditoría | Registros existentes de operaciones, 94 para consulta propia y registro nuevo de la edición del estadio en 95. |
+| Seguridad documental | 81 instalada. Habilitación criptográfica y prueba con datos sintéticos mediante custodia separada. |
+
+El mandato recuperado enumera estos ámbitos. Falta el documento original del centro administrativo si contiene otros módulos aprobados y el registro numerado de las incidencias físicas 03–07. Para 09 se recuperó el registro contemporáneo de SWL-879360; 11 y 12 se conservan como correspondencias por confirmar con el listado original.

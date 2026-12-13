@@ -68,8 +68,7 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
           for (final row in rows.whereType<Map>())
             ListTile(
               title: Text('${row['name']}'),
-              subtitle: Text('${row['municipality']}, ${row['province']}'
-                '${row['approved'] == true ? '' : ' · Pendiente de revisión'}'),
+              subtitle: Text('${row['municipality']}, ${row['province']}'),
               onTap: widget.selectForGame ? () => Navigator.pop(context,
                 (id: row['id'] as String, name: row['name'] as String)) : null,
               trailing: IconButton(icon: const Icon(Icons.location_on_outlined),

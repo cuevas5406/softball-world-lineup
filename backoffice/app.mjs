@@ -45,33 +45,81 @@ if(client) {
   form.elements.category.value=row?.category??'Promoción';form.elements.position.value=row?.position??0;
   el('carouselOptions').hidden=editorialKind!=='carousel';form.hidden=false;
  }
+ function failStadium(){
+  hide();el('logout').hidden=false;
+  el('status').textContent='Operación no confirmada. Vuelve a consultar.';
+ }
  async function reviewStadium(row,li,rows,scope){
   const stamp=++version;el('results').replaceChildren(li);
   const back=document.createElement('button');back.textContent='Volver al listado';
   back.onclick=()=>void load(scope);
   li.replaceChildren(back,document.createTextNode(String(row.name??'Estadio')+' · '+String(row.municipality??'')+' · '+String(row.address??'')));
-  let canApprove=row.has_photo!==true;
-  const approve=document.createElement('button');approve.textContent='Aprobar estadio';approve.disabled=!canApprove;
-  if(row.has_photo===true){
-   try{const photo=await access.stadiumPicture(row.id);if(stamp!==version)return;
-    const img=document.createElement('img');img.alt='Fotografía del estadio';img.style.maxWidth='100%';
-    img.onload=()=>{if(stamp===version){canApprove=true;approve.disabled=false;}};
-    img.onerror=()=>{if(stamp===version){canApprove=false;approve.disabled=true;li.append(' · Foto no verificada');}};
-    img.src='data:image/png;base64,'+photo;li.append(img);
-   }catch{if(stamp!==version)return;li.append(' · Foto no verificada');}
+  if(scope==='photos'){
+   try{
+    const photo=await access.stadiumPicture(row.id);
+    if(stamp!==version)return;
+    const img=document.createElement('img');
+    img.alt='Fotografía del estadio';
+    const publish=document.createElement('button');
+    publish.textContent='Publicar foto';
+    publish.disabled=true;
+    const retain=document.createElement('button');
+    retain.textContent='Mantener foto privada';
+    async function decide(value){
+     if(stamp!==version||!globalThis.confirm('¿Confirmar la decisión sobre esta foto?'))return;
+     const operation=++version;
+     publish.disabled=retain.disabled=true;
+     try{
+      await access.decideStadium(row.id,value);
+      if(operation===version)await load(scope);
+     }catch{if(operation===version){failStadium();}}
+    }
+    img.onload=()=>{if(stamp===version)publish.disabled=false;};
+    img.onerror=()=>{if(stamp===version)li.append(' · Foto no verificada');};
+    publish.onclick=()=>void decide(true);
+    retain.onclick=()=>void decide(false);
+    img.src='data:image/png;base64,'+photo;
+    li.append(img,publish,retain);
+   }catch{if(stamp===version)failStadium();}
+   return;
   }
-  if(stamp!==version)return;
-  const keep=document.createElement('button');keep.textContent='Mantener privado';
-  async function decision(value){
-   if(stamp!==version||(value&&!canApprove))return;
-   if(!globalThis.confirm(value?'¿Aprobar este estadio?':'¿Mantener este estadio privado?'))return;
-   const operation=++version;hide();
-   try{await access.decideStadium(row.id,value);if(operation!==version)return;
-    const state=await access.inspect();if(operation!==version)return;show(state);el('status').textContent='Revisión confirmada.';await load(scope);
-   }catch{if(operation===version){hide();el('logout').hidden=false;el('status').textContent='Revisión no confirmada. Vuelve a consultar antes de reintentar.';}}
+  const form=document.createElement('form');
+  const fields=[
+   ['name','Nombre',120],['address','Dirección',180],['municipality','Municipio',80],
+   ['latitude','Latitud',90],['longitude','Longitud',180],
+  ];
+  for(const [key,label,limit] of fields){
+   const wrapper=document.createElement('label');
+   wrapper.textContent=label;
+   const input=document.createElement('input');
+   input.name=key;
+   input.value=row[key]??'';
+   input.required=key!=='address';
+   if(key==='latitude'||key==='longitude'){
+    input.type='number';input.min=-limit;input.max=limit;input.step='0.00001';
+   }else input.maxLength=limit;
+   wrapper.append(input);form.append(wrapper);
   }
-  approve.onclick=()=>void decision(true);keep.onclick=()=>void decision(false);li.append(approve,keep);
-  const targets=rows.filter(candidate=>candidate.id!==row.id&&candidate.approved===true);
+  const save=document.createElement('button');save.textContent='Guardar cambios';
+  form.append(save);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(stamp!==version)return;
+   const data=Object.fromEntries(new FormData(form));
+   const operation=++version;
+   save.disabled=true;
+   try{
+    await access.editStadium(row,data);
+    if(operation===version)await load(scope);
+   }catch(error){
+    if(operation===version){
+     await load(scope);
+     if(version===operation+1)el('moduleStatus').textContent=error.message;
+    }
+   }
+  };
+  li.append(form);
+  const targets=rows.filter(candidate=>candidate.id!==row.id);
   if(targets.length){
    const label=document.createElement('label');label.textContent='Conservar como ';
    const target=document.createElement('select');
@@ -105,10 +153,10 @@ if(client) {
    if(stamp!==version)return;
    el('newCampaign').hidden=!isEditorial;
    el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
-   const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true&&row.approved!==true):rows;
+   const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true&&row.photo_status!=='published'):rows;
    for(const row of visibleRows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
     if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??row,item??null);};li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
-    if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
+    if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent=scope==='photos'?'Revisar foto':'Editar estadio';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',scope==='photos'?(row.photo_status==='private'?'Privada':'Pendiente'):[row.municipality,row.province].filter(Boolean).join(', '),' ',review);}
     el('results').append(li);
    }
    for(const item of items.filter(i=>scope==='carousel'||!i.campaign_id)){
