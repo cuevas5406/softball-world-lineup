@@ -68,7 +68,7 @@ export function createAccess(client) {
     if(result.error || epoch!==generation) throw Error('Permisos no confirmados');
     capabilities={sponsors:result.data?.sponsors===true,stadiums:result.data?.stadiums===true,
       archive:result.data?.archive===true};
-    return {stage:Object.values(capabilities).some(Boolean)?'ready':'denied',capabilities:{...capabilities}};
+    return {stage:Object.values(capabilities).some(Boolean)?'ready':'denied',capabilities:{...capabilities},sessionKey:enrollmentSessionKey(data.session)};
   }
   async function login(email,password) {
     clear(); const result=await client.auth.signInWithPassword({email,password});

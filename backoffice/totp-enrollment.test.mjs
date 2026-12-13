@@ -41,4 +41,4 @@ assert.equal(state.qr,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(raw
 assert.equal((await access.inspect()).stage,'enroll');
 await access.enroll();
 await assert.rejects(()=>access.verify('111111'),/código/);
-assert.deepEqual(await access.verify('123456'),{stage:'ready',capabilities:{sponsors:true,stadiums:true,archive:false}});
+assert.deepEqual(await access.verify('123456'),{stage:'ready',capabilities:{sponsors:true,stadiums:true,archive:false},sessionKey:'u:same'});
