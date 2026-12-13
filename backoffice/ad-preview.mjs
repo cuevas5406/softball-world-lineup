@@ -2,6 +2,9 @@ export const profiles={Celular:360,Tablet:800,Horizontal:844};
 export function bannerGeometry(width){
  return {width:Math.max(0,width-16),height:Math.max(60,Math.min(84,width/6))};
 }
+export function carouselGeometry(width){
+ return {width:Math.max(0,width-32),height:120};
+}
 export function campaignDestination(row){
  return row.contact_url||row.website||(row.whatsapp?'https://wa.me/'+row.whatsapp:
   row.phone?'tel:+'+row.phone:'');
