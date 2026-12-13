@@ -20,6 +20,21 @@ export async function revalidateCapabilities(client, previous, timeoutMs = 5000)
   }
 }
 
+function normalizeTotpQr(value) {
+  if(typeof value!=='string' || value.length>200000) return null;
+  const prefix=/^data:image\/svg\+xml(?:;utf-8|;charset=utf-8|;base64)?,/i;
+  const header=value.match(prefix)?.[0];
+  if(header?.toLowerCase().endsWith(';base64,')) {
+    return /^[A-Za-z0-9+/]+={0,2}$/.test(value.slice(header.length)) ? value : null;
+  }
+  let svg=value.slice(header?.length??0).trim();
+  if(svg.startsWith('%')) {
+    try{svg=decodeURIComponent(svg);}catch{return null;}
+  }
+  if(!/^(?:<\?xml[^>]*\?>\s*)?<svg(?:\s|>)/i.test(svg)) return null;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
 export function createAccess(client) {
   let generation=0;
   let capabilities=null;
@@ -48,6 +63,25 @@ export function createAccess(client) {
     clear(); const result=await client.auth.signInWithPassword({email,password});
     if(result.error) throw Error('No se confirmó el acceso');
     return inspect();
+  }
+  async function enroll() {
+    const state=await inspect();
+    const epoch=generation;
+    if(state.stage!=='enroll') throw Error('Inscripción no disponible');
+    const permission=await client.rpc('swl_pf_backoffice_totp_enrollment_allowed');
+    if(permission.error || permission.data!==true || epoch!==generation)
+      throw Error('Inscripción no autorizada');
+    const result=await client.auth.mfa.enroll({
+      factorType:'totp',friendlyName:'SWL LAB '+crypto.randomUUID(),
+    });
+    const qr=normalizeTotpQr(result.data?.totp?.qr_code);
+    const rawKey=result.data?.totp?.secret;
+    const setupKey=typeof rawKey==='string' && /^[A-Z2-7]{16,128}$/i.test(rawKey) ? rawKey : null;
+    if(result.error || epoch!==generation || typeof result.data?.id!=='string' ||
+       (!qr && !setupKey))
+      throw Error('Inscripción no confirmada');
+    factor=result.data.id;
+    return {stage:'enrolling',qr,setupKey};
   }
   async function verify(code) {
     if(!factor || !/^\d{6}$/.test(code)) throw Error('Código inválido');
@@ -115,7 +149,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,verify,read,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,verify,read,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {createAccess} from './access.mjs';
+
+let permitted=false, verified=false, enrollments=0;
+const raw='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect fill="#000" width="8" height="8"/></svg>';
+const client={
+  auth:{getSession:async()=>({data:{session:{}}}),mfa:{
+    getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:verified?'aal2':'aal1'}}),
+    listFactors:async()=>({data:{totp:[{id:'abandoned',status:'unverified'}]}}),
+    enroll:async args=>{
+      enrollments++;
+      assert.equal(args.factorType,'totp');
+      assert.match(args.friendlyName,/^SWL LAB [a-f0-9-]{36}$/);
+      return {data:{id:'new',totp:{qr_code:'data:image/svg+xml;utf-8,'+raw}}};
+    },
+    challenge:async({factorId})=>{assert.equal(factorId,'new');return {data:{id:'challenge'}};},
+    verify:async args=>{
+      assert.equal(args.challengeId,'challenge');
+      if(args.code!=='123456')return {error:true};
+      verified=true;
+      return {};
+    },
+  }},
+  rpc:async name=>({data:name.endsWith('allowed')?permitted:{sponsors:true,stadiums:true,archive:false}}),
+};
+const access=createAccess(client);
+await assert.rejects(()=>access.enroll(),/no autorizada/);
+assert.equal(enrollments,0);
+permitted=true;
+const state=await access.enroll();
+assert.equal(state.stage,'enrolling');
+assert.equal(state.qr,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(raw));
+assert.equal((await access.inspect()).stage,'enroll');
+await access.enroll();
+await assert.rejects(()=>access.verify('111111'),/código/);
+assert.deepEqual(await access.verify('123456'),{stage:'ready',capabilities:{sponsors:true,stadiums:true,archive:false}});

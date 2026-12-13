@@ -4,13 +4,15 @@ const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null;
- const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Se requiere un factor TOTP inscrito por el administrador.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
- function hide(){activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','logout','modules','sponsors','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
- function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('mfa').hidden=state.stage!=='mfa';el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Inscríbete con tu aplicación autenticadora.',enrolling:'Agrega la cuenta a tu autenticador y verifica el primer código de seis dígitos.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
+ function hide(){el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
+ function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
- el('mfa').onsubmit=e=>{e.preventDefault();const code=new FormData(e.target).get('code');e.target.reset();void run(async()=>{
+ el('enroll').onclick=()=>void run(()=>access.enroll());
+ el('mfa').onsubmit=e=>{e.preventDefault();const qr=el('totpQr').getAttribute('src');const setupKey=el('totpSetupKey').textContent;const code=new FormData(e.target).get('code');e.target.reset();void run(async()=>{
   try{return await access.verify(code);}catch{
+   if(qr||setupKey)return {stage:'enrolling',qr,setupKey,message:'Código no confirmado. Inténtalo de nuevo.'};
    const state=await access.inspect();
    return state.stage==='mfa'?{...state,message:'Código no confirmado. Inténtalo de nuevo.'}:state;
   }
