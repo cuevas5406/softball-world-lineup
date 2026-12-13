@@ -1808,9 +1808,7 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
   int _currentBanner = 0;
   Timer? _timer;
   late var _campaigns = _loadCampaigns();
-  Future<List<SwlSponsor>> _loadCampaigns() => Future.wait([
-    SwlSponsor.carouselPublications(), SwlSponsor.remoteCampaigns(const {}),
-  ]).then((lists) => lists.expand((list) => list).toList());
+  Future<List<SwlSponsor>> _loadCampaigns() => SwlSponsor.carouselPublications();
   int _bannerCount = 3;
 
   @override
@@ -1923,7 +1921,7 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
             future: _campaigns,
             builder: (context, snapshot) {
               final campaigns = {
-                for (final campaign in [...SwlSponsor.configured, ...?snapshot.data])
+                for (final campaign in [...?snapshot.data])
                   if (campaign.isAvailable(DateTime.now(), const {}))
                     (campaign.name, campaign.image): campaign,
               }.values;
