@@ -138,7 +138,7 @@ export function createAccess(client) {
     const state=await inspect(),epoch=generation;
     const types={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
     if(state.stage!=='ready'||!state.capabilities.sponsors)throw Error('Sin permiso');
-    if(!types[file.type]||file.size<1||file.size>5*1024*1024)throw Error('Imagen no admitida');
+    if(!types[file.type]||file.size<1||file.size>2*1024*1024)throw Error('Imagen no admitida');
     const bucket=client.storage.from('swl-sponsor-banners');
     const path=crypto.randomUUID()+'.'+types[file.type];
     const result=await bucket.upload(path,file,{upsert:false,contentType:file.type});
