@@ -338,7 +338,7 @@ class SwlSponsorCarousel extends StatefulWidget {
 }
 
 class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
-  late final _campaigns = SwlSponsor.remoteCampaigns(const {});
+  late final _campaigns = SwlSponsor.carouselPublications();
   final _pages = PageController(viewportFraction: .86);
 
   @override
@@ -352,7 +352,7 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
     future: _campaigns,
     builder: (context, snapshot) {
       final campaigns = {
-        for (final sponsor in [...SwlSponsor.configured, ...?snapshot.data])
+        for (final sponsor in [...?snapshot.data])
           if (sponsor.isAvailable(DateTime.now(), const {}))
             (sponsor.name, sponsor.image): sponsor,
       }.values.toList();
