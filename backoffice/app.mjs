@@ -237,11 +237,11 @@ if(client) {
    const when=new Intl.DateTimeFormat('es-DO',{dateStyle:'short',timeStyle:'short',timeZone:'America/Santo_Domingo'});
    const actions={sponsor_create:'Creación de campaña',sponsor_update:'Edición de campaña',
     editorial_publish:'Publicación editorial',stadium_approve:'Aprobación de estadio',
-    stadium_private:'Estadio mantenido privado',challenge_archive_request:'Solicitud de retiro',
+    stadium_private:'Estadio mantenido privado',stadium_edit:'Edición de estadio',stadium_merge:'Unificación de estadios',challenge_archive_request:'Solicitud de retiro',
     challenge_archive_approve:'Aprobación de retiro',challenge_archive_restore:'Restauración o cancelación'};
    for(const row of rows){
     const li=document.createElement('li');
-    li.textContent=[actions[row.action],when.format(new Date(row.recorded_at)),row.target_id].filter(Boolean).join(' · ');
+    li.textContent=[actions[row.action],when.format(new Date(row.recorded_at)),row.target_id,row.destination_id].filter(Boolean).join(' · ');
     el('results').append(li);
    }
    if(!rows.length)el('moduleStatus').textContent='No hay operaciones tuyas en los módulos autorizados.';

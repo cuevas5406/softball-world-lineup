@@ -130,6 +130,10 @@ Proyecto exclusivo LAB `wgeziptdoabyicufnrfk`. Requiere la 75, el gestor de camp
 
 [Ensayo reproducible](../../propuestas_lab/93_publicidad_editorial/ensayo.py). PostgreSQL 17.11 aislado confirmó que el borrador no aparece en el catálogo público, la edición no reemplaza la campaña vigente antes de publicar, la visibilidad respeta orden y horario, y un escritor concurrente no publica una revisión obsoleta.
 
-## Propuesta 94 · auditoría propia
+## Propuesta 94 · auditoría propia instalada en LAB
 
-[Artefactos y huellas finales](../../propuestas_lab/94_pf19_auditoria/README.md). LAB exclusivamente. Después de 75, 78 y 93. Requiere autorización de instalación y comprobación de preservación desde otra sesión. Después se puede actualizar el portal LAB y probar con la cuenta MFA existente. Continúan separados la designación de dos operadores de retiro, la custodia documental y la autorización de la APK consolidada.
+[Artefactos y huellas finales](../../propuestas_lab/94_pf19_auditoria/README.md). LAB exclusivamente. Después de 75, 78 y 93. Instalación y preservación confirmadas desde otra sesión. La actualización del portal LAB y su prueba con la cuenta MFA existente siguen pendientes. Continúan separados la designación de dos operadores de retiro, la custodia documental y la autorización de la APK consolidada.
+
+## Propuestas 95 y 96 · estadios y auditoría visible
+
+95 instalada en LAB y confirmada desde una sesión independiente. [96 preparada para autorización posterior](../../propuestas_lab/96_pf19_auditoria_estadios/README.md). Requiere 91, 94 y 95. La reversión requiere autorización independiente.
