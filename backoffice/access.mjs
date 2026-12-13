@@ -115,6 +115,13 @@ export function createAccess(client) {
     if(result.error || epoch!==generation) throw Error('No se confirmó el código');
     return inspect();
   }
+  async function audit() {
+    const state=await inspect(),epoch=generation;
+    if(state.stage!=='ready')throw Error('Sin permiso');
+    const result=await client.rpc('swl_pf_backoffice_my_audit');
+    if(result.error||epoch!==generation||!Array.isArray(result.data))throw Error('Consulta no confirmada');
+    return result.data;
+  }
   async function read(scope) {
     const state=await inspect(); const epoch=generation;
     if(state.stage!=='ready'||!capabilities?.[scope]||!['sponsors','stadiums'].includes(scope)) throw Error('Sin permiso');
@@ -194,7 +201,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,enroll,keepEnrollment,verify,read,editorial,uploadAdImage,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,uploadAdImage,saveCampaign,stadiumPicture,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

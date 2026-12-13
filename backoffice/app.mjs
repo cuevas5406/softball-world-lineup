@@ -5,6 +5,17 @@ const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
+ const moduleTitles={sponsors:'Campañas publicitarias',carousel:'Carrusel',stadiums:'Revisión de estadios',
+  photos:'Fotografías pendientes',archive:'Retiro administrativo',audit:'Mi actividad auditada'};
+ function selectModule(scope){
+  for(const id of Object.keys(moduleTitles)){
+   if(id===scope)el(id).setAttribute('aria-current','page');
+   else el(id).removeAttribute('aria-current');
+  }
+  el('moduleTitle').textContent=moduleTitles[scope]??'Módulos administrativos';
+  el('moduleStatus').textContent=scope?'':'Selecciona un módulo.';
+  if(scope)el('moduleTitle').focus();
+ }
  const labels={login:'Inicia sesión.',mfa:'Verifica tu autenticador.',enroll:'Inscríbete con tu aplicación autenticadora.',pending:'Hay una inscripción TOTP pendiente. Solicita al administrador que revise ese factor.',enrolling:'Agrega la cuenta a tu autenticador y verifica el primer código de seis dígitos.',ready:'Acceso autorizado.',denied:'Sin permisos administrativos.'};
  function resetPreview(){
   imageGeneration++;previewSignature=null;previewFile=null;
@@ -12,8 +23,8 @@ if(client) {
   el('adFrame').replaceChildren();el('adPreview').hidden=true;el('publishCampaign').disabled=true;
   el('adDestination').removeAttribute('href');
  }
- function hide(){resetPreview();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','archive','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();}
- function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ function hide(){resetPreview();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('results').replaceChildren();selectModule(null);}
+ function show(state){hide();if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
  el('enroll').onclick=()=>void run(()=>access.enroll());
@@ -34,9 +45,11 @@ if(client) {
   form.elements.category.value=row?.category??'Promoción';form.elements.position.value=row?.position??0;
   el('carouselOptions').hidden=editorialKind!=='carousel';form.hidden=false;
  }
- async function reviewStadium(row,li,rows){
+ async function reviewStadium(row,li,rows,scope){
   const stamp=++version;el('results').replaceChildren(li);
-  li.replaceChildren(document.createTextNode(String(row.name??'Estadio')+' · '+String(row.municipality??'')+' · '+String(row.address??'')));
+  const back=document.createElement('button');back.textContent='Volver al listado';
+  back.onclick=()=>void load(scope);
+  li.replaceChildren(back,document.createTextNode(String(row.name??'Estadio')+' · '+String(row.municipality??'')+' · '+String(row.address??'')));
   let canApprove=row.has_photo!==true;
   const approve=document.createElement('button');approve.textContent='Aprobar estadio';approve.disabled=!canApprove;
   if(row.has_photo===true){
@@ -54,7 +67,7 @@ if(client) {
    if(!globalThis.confirm(value?'¿Aprobar este estadio?':'¿Mantener este estadio privado?'))return;
    const operation=++version;hide();
    try{await access.decideStadium(row.id,value);if(operation!==version)return;
-    const state=await access.inspect();if(operation!==version)return;show(state);el('status').textContent='Revisión confirmada.';await load('stadiums');
+    const state=await access.inspect();if(operation!==version)return;show(state);el('status').textContent='Revisión confirmada.';await load(scope);
    }catch{if(operation===version){hide();el('logout').hidden=false;el('status').textContent='Revisión no confirmada. Vuelve a consultar antes de reintentar.';}}
   }
   approve.onclick=()=>void decision(true);keep.onclick=()=>void decision(false);li.append(approve,keep);
@@ -74,26 +87,28 @@ if(client) {
     try{
      await access.mergeStadium(row.id,destination);if(operation!==version)return;
      const state=await access.inspect();if(operation!==version)return;
-     show(state);el('status').textContent='Unificación confirmada.';await load('stadiums');
+     show(state);el('status').textContent='Unificación confirmada.';await load(scope);
     }catch{if(operation===version){hide();el('logout').hidden=false;el('status').textContent='Unificación no confirmada. Vuelve a consultar.';}}
    };
    li.append(label,merge);
   }
  }
  async function load(scope){
+  selectModule(scope);
   resetPreview();const stamp=++version;editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;el('results').replaceChildren();
   try{
    const isEditorial=scope==='sponsors'||scope==='carousel';
    editorialKind=scope==='carousel'?'carousel':'campaign';
-   const rows=scope==='carousel'?[]:await access.read(scope);
+   const rows=scope==='carousel'?[]:await access.read(scope==='photos'?'stadiums':scope);
    if(stamp!==version)return;
    const items=isEditorial?await access.editorial('list',editorialKind):[];
    if(stamp!==version)return;
    el('newCampaign').hidden=!isEditorial;
    el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
-   for(const row of rows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
+   const visibleRows=scope==='photos'?rows.filter(row=>row.has_photo===true&&row.approved!==true):rows;
+   for(const row of visibleRows){const li=document.createElement('li');li.textContent=String(row.name??'Sin nombre');
     if(scope==='sponsors'){const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>{const item=items.find(i=>i.campaign_id===row.id);openCampaign(item?.draft??row,item??null);};li.append(' · ',row.enabled?'Activada':'Desactivada',' ',edit);}
-    if(scope==='stadiums'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li,rows);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
+    if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent='Revisar';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',row.approved?'Aprobado':'Privado',' ',review);}
     el('results').append(li);
    }
    for(const item of items.filter(i=>scope==='carousel'||!i.campaign_id)){
@@ -102,10 +117,12 @@ if(client) {
     const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>openCampaign(row,item);
     li.append(' ',edit);el('results').append(li);
    }
+   if(!el('results').children.length)el('moduleStatus').textContent='No hay registros para mostrar.';
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}
  }
- for(const scope of ['sponsors','stadiums','carousel'])el(scope).onclick=()=>void load(scope);
+ for(const scope of ['sponsors','stadiums','photos','carousel'])el(scope).onclick=()=>void load(scope);
  el('archive').onclick=()=>{
+  selectModule('archive');
   resetPreview();++version;
   editing=null;el('campaign').reset();el('campaign').hidden=true;el('newCampaign').hidden=true;
   const item=document.createElement('li');
@@ -160,6 +177,28 @@ if(client) {
    }catch{if(request===version&&item.isConnected)detail.textContent='Consulta no confirmada.';}
   };
  };
+ el('audit').onclick=async()=>{
+  selectModule('audit');
+  resetPreview();
+  const stamp=++version;
+  editing=null;el('campaign').reset();el('campaign').hidden=true;
+  el('newCampaign').hidden=true;el('results').replaceChildren();
+  try{
+   const rows=await access.audit();
+   if(stamp!==version)return;
+   const when=new Intl.DateTimeFormat('es-DO',{dateStyle:'short',timeStyle:'short',timeZone:'America/Santo_Domingo'});
+   const actions={sponsor_create:'Creación de campaña',sponsor_update:'Edición de campaña',
+    editorial_publish:'Publicación editorial',stadium_approve:'Aprobación de estadio',
+    stadium_private:'Estadio mantenido privado',challenge_archive_request:'Solicitud de retiro',
+    challenge_archive_approve:'Aprobación de retiro',challenge_archive_restore:'Restauración o cancelación'};
+   for(const row of rows){
+    const li=document.createElement('li');
+    li.textContent=[actions[row.action],when.format(new Date(row.recorded_at)),row.target_id].filter(Boolean).join(' · ');
+    el('results').append(li);
+   }
+   if(!rows.length)el('moduleStatus').textContent='No hay operaciones tuyas en los módulos autorizados.';
+  }catch{if(stamp===version)el('moduleStatus').textContent='La consulta de auditoría no está disponible.';}
+ };
  el('newCampaign').onclick=()=>openCampaign();
  el('cancelCampaign').onclick=()=>{resetPreview();editing=null;el('campaign').reset();el('campaign').hidden=true;};
  function formContent(){
@@ -175,6 +214,7 @@ if(client) {
  }
  function preview(){
   resetPreview();
+  let stamp=version;
   try{
    const {file,payload}=formContent();
    const size=profiles[el('adDevice').value];
@@ -208,11 +248,13 @@ if(client) {
  el('adDevice').onchange=preview;
  el('campaign').oninput=e=>{if(e.target.id!=='adDevice')resetPreview();};
  async function saveEditorial(publish){
+  let stamp=version;
   try{
    const {file,payload}=formContent();
    if(publish&&(previewSignature!==JSON.stringify(payload)||file!==previewFile))throw Error('Revisa la vista previa antes de publicar');
    if(publish&&!globalThis.confirm('¿Confirmar la publicación con el horario seleccionado?'))return;
-   const kind=editorialKind, row=editing, item=draftItem, stamp=++version;
+   const kind=editorialKind, row=editing, item=draftItem;
+   stamp=++version;
    const form=el('campaign');
    const controls=[...form.querySelectorAll('button')];
    for(const button of controls)button.disabled=true;
@@ -232,7 +274,7 @@ if(client) {
    }finally{
     if(stamp===version){controls.forEach(button=>button.disabled=false);resetPreview();}
    }
-  }catch(error){el('status').textContent=error.message;}
+  }catch(error){if(stamp===version)el('status').textContent=error.message;}
  }
  el('saveDraft').onclick=()=>void saveEditorial(false);
  el('campaign').onsubmit=e=>{e.preventDefault();void saveEditorial(true);};

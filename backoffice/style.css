@@ -7,3 +7,35 @@
 .carousel-preview img{width:60px;height:60px;flex:none}
 .carousel-preview strong{font-size:13px;font-weight:900;flex:1;min-width:0;overflow-wrap:anywhere}
 .carousel-preview span{background:#f59e0b;color:white;font-size:9px;font-weight:bold;padding:6px 10px;border-radius:18px}
+
+:root{--surface:#172331;--line:#465568;--accent:#ffc107}
+main{max-width:72rem;margin:1.5rem auto;padding:clamp(.75rem,3vw,2rem)}
+.portal-header{display:flex;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem}
+.portal-header .swl-logo{width:64px;height:64px;margin:0;flex:none}
+.portal-header h1,.brand{margin:0}
+.portal-header h1{font-size:clamp(1.15rem,3vw,1.75rem)}
+.brand{font-size:.875rem;color:#cbd5e1}
+#logout{margin-inline-start:auto;background:var(--surface);color:#fff}
+#login,#mfa{max-width:25rem}
+.workspace{display:grid;grid-template-columns:minmax(11rem,15rem) minmax(0,1fr);gap:1rem}
+.workspace nav,.module-panel{background:var(--surface);border:1px solid var(--line);border-radius:.75rem;padding:1rem}
+.workspace nav{display:grid;align-content:start;gap:.375rem}
+.workspace nav button{margin:0;text-align:start;background:transparent;color:#fff;border-color:transparent}
+.workspace nav button:hover,.workspace nav button[aria-current]{border-color:var(--accent)}
+.workspace nav button[aria-current]{color:var(--accent);font-weight:700}
+.module-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.module-header h2{margin:0}
+#results{list-style:none;padding:0;margin:0;overflow-wrap:anywhere}
+#results img{display:block;margin-block:.5rem;max-height:25rem;object-fit:contain}
+#campaign{margin-top:1rem;max-width:42rem}
+#campaign input,#campaign select{min-width:0}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#adDestination{color:var(--accent)}
+@media(max-width:43rem){
+ main{margin-top:.25rem}
+ .portal-header .swl-logo{width:48px;height:48px}
+ .workspace{grid-template-columns:minmax(0,1fr)}
+ .workspace nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));padding:.5rem}
+ .workspace nav button{padding:.5rem}
+}

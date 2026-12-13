@@ -111,3 +111,15 @@ archiveEnabled = false;
 await assert.rejects(() => a.archiveChallenge(archiveId), /Sin permiso/);
 assert.equal(await revalidateCapabilities(capabilitiesClient({data: {archive: false}}),
   {archive: true}), false);
+
+await assert.rejects(() => a.audit(), /Sin permiso/);
+archiveEnabled = true;
+let completeAudit;
+client.rpc = name => name.endsWith('capabilities')
+  ? Promise.resolve({data: {archive: true}})
+  : new Promise(resolve => {completeAudit = resolve;});
+const previousAudit = a.audit();
+while (!completeAudit) await new Promise(resolve => setImmediate(resolve));
+a.clear();
+completeAudit({data: [{action: 'challenge_archive_request'}]});
+await assert.rejects(previousAudit, /Consulta no confirmada/);
