@@ -153,3 +153,17 @@ Las revisiones de 91 y 92 sustituyen sus artefactos del corte `66b58a4`. La 91 l
 | 20 | RPC de 81 instalada. Causa confirmada: clave de custodia ausente. Asistente preparado. | Autorización documental separada y prueba sintética de guardado y recuperación. |
 
 Los créditos nuevos requieren captura válida. El motor rechaza atribuciones incompatibles y marca la cobertura insuficiente. El ponche acredita al receptor activo cuando se identifica; el sistema conserva la posibilidad de anotar una jugada sin imputar créditos dudosos. El partido sintético concilió 18 PO, 2 A y 1 E para el local y 18 PO para el visitante. El crédito revertido quedó excluido y las tasas quedaron indeterminadas cuando faltaba cobertura.
+
+## Instalación renovada 88–92 en LAB
+
+Archivos del commit `ef45e5a015851860de57a13d525b2f5e48fd8d2a`, cotejados por SHA-256. Proyecto `wgeziptdoabyicufnrfk`, PostgreSQL 17.11. Se confirmaron los COMMIT mediante consultas independientes. El control previo al COMMIT y la lectura posterior coincidieron con la línea base de 77 tablas, seis secuencias, tres partidos protegidos y las políticas de Storage.
+
+| Propuesta | Confirmación independiente (UTC) |
+| --- | --- |
+| 88 | 2026-12-13 01:18:12.540717+00 |
+| 89 | 2026-12-13 01:18:13.897221+00 |
+| 90 | 2026-12-13 01:18:15.028078+00 |
+| 91 | 2026-12-13 01:18:15.921419+00 |
+| 92 | 2026-12-13 01:22:39.591102+00 |
+
+Se comprobaron firmas y permisos de las RPC de Flutter para Deshacer, rival externo, estadios y fotos. Pendiente validación funcional en dispositivos. Las propuestas 86 y 87 permanecen instaladas. La clave documental, las purgas, los operadores y la APK quedan fuera de este corte.
