@@ -187,7 +187,10 @@ class SwlAdBanner extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 6),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Publicidad', style: TextStyle(color: Color(0xffb8c2d0), fontSize: 10)),
+          if (readOnly && active.any((item) => item.zones.isNotEmpty))
+            const _AdLocationControl(compact: true)
+          else
+            const Text('Publicidad', style: TextStyle(color: Color(0xffb8c2d0), fontSize: 10)),
           const SizedBox(height: 3),
           if (available == null)
             withoutSponsor()
@@ -361,17 +364,15 @@ class SwlSponsorCarousel extends StatefulWidget {
   State<SwlSponsorCarousel> createState() => _SwlSponsorCarouselState();
 }
 
-class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> with WidgetsBindingObserver {
+class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
   var _campaigns = SwlSponsor.carouselPublications();
   final _pages = PageController();
   late final Timer _timer;
   int _count = 0;
-  bool _locating = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(milliseconds: 3500), (tick) {
       setState(() {
         if (tick.tick % 18 == 0) _campaigns = SwlSponsor.carouselPublications();
@@ -384,22 +385,10 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> with WidgetsBin
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) SwlAdLocation.clear();
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _timer.cancel();
     _pages.dispose();
     super.dispose();
-  }
-
-  Future<void> _locate() async {
-    setState(() => _locating = true);
-    await SwlAdLocation.locateOnce();
-    if (mounted) setState(() => _locating = false);
   }
 
   @override
@@ -441,14 +430,61 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> with WidgetsBin
                 },
               ));
             }),
-          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-            TextButton(
-              onPressed: _locating ? null : location == null ? _locate : SwlAdLocation.clear,
-              child: Text(_locating ? 'Buscando ubicación…' : location == null
-                ? 'Usar ubicación para anuncios cercanos' : 'Volver a anuncios nacionales'),
-            ),
+          if (snapshot.data?.any((item) => item.zones.isNotEmpty) == true)
+            const _AdLocationControl(),
         ]);
       },
     ),
   );
+}
+
+
+class _AdLocationControl extends StatefulWidget {
+  const _AdLocationControl({this.compact = false});
+  final bool compact;
+
+  @override
+  State<_AdLocationControl> createState() => _AdLocationControlState();
+}
+
+class _AdLocationControlState extends State<_AdLocationControl> with WidgetsBindingObserver {
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) SwlAdLocation.clear();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    await SwlAdLocation.locateOnce();
+    if (mounted) setState(() => _locating = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return widget.compact ? const Text('Publicidad', style: TextStyle(fontSize: 10))
+          : const SizedBox.shrink();
+    }
+    return ValueListenableBuilder(valueListenable: SwlAdLocation.current,
+      builder: (_, location, _) => TextButton(
+        onPressed: _locating ? null : location == null ? _locate : SwlAdLocation.clear,
+        child: Text(_locating ? 'Buscando ubicación…' : location == null
+          ? 'Usar ubicación para anuncios cercanos' : 'Volver a anuncios nacionales'),
+      ),
+    );
+  }
 }
