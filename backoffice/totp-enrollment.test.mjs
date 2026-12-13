@@ -34,6 +34,7 @@ permitted=true;
 const state=await access.enroll();
 assert.equal(state.stage,'enrolling');
 assert.equal(access.keepEnrollment('TOKEN_REFRESHED',session),true);
+assert.equal(access.keepEnrollment('USER_UPDATED',session),true);
 assert.equal(access.keepEnrollment('SIGNED_OUT',null),false);
 assert.equal(access.keepEnrollment('SIGNED_IN',{...session,user:{id:'other'}}),false);
 assert.equal(state.qr,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(raw));

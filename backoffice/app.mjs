@@ -147,7 +147,16 @@ if(client) {
    if(stamp!==version)return;const state=await access.inspect();if(stamp!==version)return;show(state);el('status').textContent='Guardado confirmado.';await load('sponsors');
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Guardado no confirmado. Actualiza las campañas antes de reintentar.';const state=await access.inspect().catch(()=>null);if(stamp===version&&state?.stage==='ready'){show(state);el('status').textContent='Guardado no confirmado. Consulta las campañas antes de reintentar.';}}}
  };
- client.auth.onAuthStateChange((event,session)=>{if(access.keepEnrollment(event,session))return;if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event)){access.clear();version++;hide();setTimeout(()=>void run(()=>access.inspect()),0);}});
+ client.auth.onAuthStateChange((event,session)=>{
+  if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED','MFA_CHALLENGE_VERIFIED'].includes(event) ||
+     access.keepEnrollment(event,session)) return;
+  access.clear();
+  const scheduledVersion=++version;
+  hide();
+  setTimeout(()=>{
+   if(scheduledVersion===version) void run(()=>access.inspect());
+  },0);
+ });
 
  // A role can be revoked without a browser auth event. Recheck while privileged
  // content is visible and discard responses from an earlier view.

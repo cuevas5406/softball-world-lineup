@@ -102,7 +102,7 @@ export function createAccess(client) {
     return {stage:'enrolling',qr,setupKey};
   }
   function keepEnrollment(event,session) {
-    return ['TOKEN_REFRESHED','SIGNED_IN','MFA_CHALLENGE_VERIFIED'].includes(event) &&
+    return ['TOKEN_REFRESHED','SIGNED_IN','USER_UPDATED','MFA_CHALLENGE_VERIFIED'].includes(event) &&
       enrollmentSession!==null && enrollmentSession===enrollmentSessionKey(session);
   }
   async function verify(code) {
