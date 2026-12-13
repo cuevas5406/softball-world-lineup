@@ -1,4 +1,4 @@
-import {profiles,bannerGeometry,campaignDestination,carouselContent} from './ad-preview.mjs';
+import {profiles,bannerGeometry,carouselGeometry,campaignDestination,carouselContent} from './ad-preview.mjs';
 import {campaignInput,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign} from './access.mjs';
 const el=id=>document.getElementById(id);
@@ -180,7 +180,7 @@ if(client) {
    const size=profiles[el('adDevice').value];
    const carousel=editorialKind==='carousel';
    const box=el('adFrame');const generation=imageGeneration;
-   box.style.width=size+'px';box.className=carousel?'carousel-preview':'banner-preview';
+   box.style.width=(carousel?carouselGeometry(size).width:size)+'px';box.className=carousel?'carousel-preview':'banner-preview';
    const img=new Image();img.alt=payload.name;
    const destination=campaignDestination(payload);
    if(carousel){
