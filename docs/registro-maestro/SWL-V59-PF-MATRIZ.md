@@ -147,3 +147,5 @@ El [dossier SQL](SWL-V59-PF-DOSSIER-AUTORIZACION.md) incluye la evidencia aislad
 | Seguridad documental | 81 instalada. Habilitación criptográfica y prueba con datos sintéticos mediante custodia separada. |
 
 El mandato recuperado enumera estos ámbitos. Falta el documento original del centro administrativo si contiene otros módulos aprobados y el registro numerado de las incidencias físicas 03–07. Para 09 se recuperó el registro contemporáneo de SWL-879360; 11 y 12 se conservan como correspondencias por confirmar con el listado original.
+
+En `b66ebb5` pasaron el ensayo 95 en PostgreSQL 17.11 aislado, Chromium con servicios simulados, cinco suites JavaScript y 90 contratos Python. GitHub Actions aprobó [Flutter y bundle sin firma](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49115923276), [portal](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49115923292) y [PF-19 aislado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49115923316). El paso APK fue omitido. La instalación 95 sigue pendiente.
