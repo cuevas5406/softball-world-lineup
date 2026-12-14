@@ -84,8 +84,11 @@ export function createAccess(client) {
     if(!key || epoch!==generation) throw Error('Sesión no confirmada');
     enrollmentSession=key;
     const permission=await client.rpc('swl_pf_backoffice_totp_enrollment_allowed');
-    if(permission.error || permission.data!==true || epoch!==generation)
-      throw Error('Inscripción no autorizada');
+    if(epoch!==generation) throw Error('Sesión modificada');
+    if(permission.error || typeof permission.data!=='boolean')
+      return {stage:'enroll',message:'No se pudo comprobar la autorización de inscripción. Inténtalo de nuevo.'};
+    if(!permission.data)
+      return {stage:'enrollmentDenied',message:'Esta cuenta LAB requiere autorización de inscripción del autenticador.'};
     const result=await client.auth.mfa.enroll({
       factorType:'totp',friendlyName:'SWL LAB '+crypto.randomUUID(),
     });
