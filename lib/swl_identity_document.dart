@@ -1,3 +1,4 @@
+import 'swl_document_edge.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -81,8 +82,7 @@ class _DocumentDialogState extends State<_DocumentDialog> with WidgetsBindingObs
     setState(() { _busy = true; _message = null; });
     try {
       final managed = widget.team != null;
-      final response = await widget.client.rpc(
-        managed ? 'swl_pf_team_document' : 'swl_pf_my_identity_document', params: {
+      final response = await swlCallDocumentEdge(widget.client, {
         'p_action': managed ? 'capture' : action,
         if (managed) ...{'p_team': widget.team, 'p_player': widget.player},
         if (action == 'save') ...{'p_kind': _kind, 'p_number': _number.text.trim()},

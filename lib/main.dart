@@ -1,3 +1,4 @@
+import 'swl_document_edge.dart';
 import 'swl_identity_document.dart';
 import 'swl_stadium_directory.dart';
 import 'swl_ad_banner.dart' show SwlAdBanner, SwlSponsorCarousel;
@@ -3595,7 +3596,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
         date: swlVenueDate(DateTime.now(), withTime: false),
         readAuthorizedDocument: (playerId) async {
           if (!await canShare()) throw StateError('Permiso no vigente');
-          final data = await client.rpc('swl_pf_team_document', params: {
+          final data = await swlCallDocumentEdge(client, {
             'p_team': teamId, 'p_player': playerId, 'p_action': 'export',
           }).timeout(const Duration(seconds: 12));
           if (!sameTeam() || data is! Map || data['number'] is! String) {

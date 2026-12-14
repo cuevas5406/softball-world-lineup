@@ -1,0 +1,3 @@
+# This worker validates the caller at Supabase Auth before handling any document.
+[functions.swl-document-edge]
+verify_jwt = false

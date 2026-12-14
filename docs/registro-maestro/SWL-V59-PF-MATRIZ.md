@@ -201,3 +201,9 @@ Pendiente del administrador de Supabase LAB: habilitar de forma controlada y tem
 ### PF-06 · Custodia automática con Vault
 
 La [propuesta 98](../../propuestas_lab/98_pf06_vault/README.md) prepara generación criptográfica de 32 bytes dentro del servidor y custodia en Vault, manteniendo el motor de 81. Pasó el ensayo PostgreSQL 17.11 aislado con Vault simulado cifrado. La instalación y la recuperación real siguen pendientes de autorización, verificación de los consumidores de Vault y comprobación de permisos del proveedor. Se descarta la clave previamente expuesta. La validación se limita a documentos sintéticos. No se ejecutó SQL en LAB ni se generó APK.
+
+### PF-06 · Candidata Edge 99 y retiro administrativo
+
+La propuesta 98 permanece suspendida. La [candidata 99](../../propuestas_lab/99_pf06_edge/README.md) cifra documentos con AES-GCM antes de tocar PostgreSQL, preserva las reglas documentales de 81 y limita la envoltura SQL a un rol dedicado. Incluye generación automática y recuperación de la clave desde un respaldo RSA-OAEP cifrado, validada localmente con una identidad sintética. Permanecen pendientes la autorización, la configuración custodiada y el ensayo real en LAB. No se instalaron el SQL ni el worker. No se utilizaron documentos reales.
+
+El ensayo aislado de retiro reversible 78 terminó con PF20_ADMIN_ARCHIVE_VERIFIED. El recorrido real con dos operadores y dispositivos sigue pendiente de autorización y coordinación. El Worker de notificaciones y las funciones deportivas no se cambiaron.
