@@ -292,3 +292,9 @@ El 14 de diciembre de 2026, una consulta de solo lectura confirmó un TOTP verif
 
 Consulta redactada para envío. El rol dedicado continúa NOLOGIN y la salida de PF-06 sigue condicionada a la certificación del canal, la custodia operativa y las autorizaciones separadas de provisión y despliegue. Sin escrituras en LAB, nuevos permisos ni compilaciones durante esta verificación.
 
+### PF-20 y PF-06 · Autorizaciones recibidas y acceso requerido
+
+PF-20 quedó autorizado en LAB para dos designaciones temporales, creación de un único reto sintético por el flujo de aplicación, retiro reversible y revocación al cierre. La consulta previa encontró tres sesiones AAL2 registradas para A y una para B, sin vencimiento explícito alcanzado, y cero designaciones vigentes. El conector de base permite verificar metadatos, pero no abre las sesiones Auth reales de los operadores ni del mánager que creará el reto. Para ejecutar el ensayo hacen falta, en el portal o cliente LAB, las sesiones utilizables de A y B y un mánager de prueba habilitado para crear el reto por el flujo normal. Se dejó intacta la lista de operadores hasta disponer de esas sesiones y del flujo de creación. Los seis retos existentes permanecen fuera del ensayo.
+
+El envío PF-06 al soporte oficial quedó autorizado. El formulario oficial requiere una sesión interactiva del Dashboard o un canal de correo habilitado. El conector Supabase de esta sesión carece de herramienta de tickets y el correo no está conectado. No hay número de solicitud ni respuesta. El texto preparado debe pedir expresamente compatibilidad con el plan actual, automatización sin intervención manual del arquitecto, y certificar que contraseña y verificador SCRAM no se registran en éxito ni fallo. La consulta es informativa y no autoriza al proveedor a modificar LAB. Sigue vigente NOLOGIN para `swl_pf99_edge`.
+
