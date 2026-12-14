@@ -272,3 +272,23 @@ La guía de Supabase confirma que el enmascarado de una sentencia correcta no cu
 
 La consulta queda disponible para envío autorizado. No se generaron credenciales ni se modificó LOGIN, secretos o despliegue.
 
+### PF-20 · MFA verificado y autorización preparada para ensayo LAB
+
+El 14 de diciembre de 2026, una consulta de solo lectura confirmó un TOTP verificado por operador, tres sesiones AAL2 registradas para A y una para B sin vencimiento explícito alcanzado. La autorización temporal de B se consumió el 14 de diciembre a las 22:50:16 UTC. Las filas de sesión son evidencia del estado de Auth. Al abrir el ensayo se revalida el token vigente de cada titular mediante la RPC de Backoffice. La tabla de designación está vacía y las dos RPC de retiro existen. El mensaje de B «Sin permisos administrativos» corresponde a esa ausencia de designación.
+
+**Autorización propuesta.** En LAB `wgeziptdoabyicufnrfk`, autorizar en una ventana coordinada la designación de retiro exclusivamente de A (cuenta terminada en `d97f`) y B (cuenta terminada en `035f`), el ensayo sobre un único reto sintético identificado por UUID y la retirada de esas dos designaciones al finalizar o abortar. El inventario encontró seis retos que cumplen los filtros de estado, ausencia de partido y ausencia de cancelación pendiente. Ninguno quedó acreditado como sintético en esta revisión. Identificar un reto sintético con procedencia verificable, o autorizar expresamente crear y cancelar/rechazar uno mediante el flujo normal de LAB. Cotejar el UUID y su procedencia antes de conceder permisos. El esquema actual no expira las altas automáticamente, por lo que se incluye su retirada explícita en la misma autorización. Excluir altas para otras capacidades y cambios sobre retos reales.
+
+**Ensayo preparado.** Antes del alta, comprobar denegación para cuenta sin designación. Tras el alta, comprobar denegación de AAL1, releer la revisión vigente y confirmar el UUID exacto. A solicita, intenta autoaprobar y recibe denegación. B comprueba que una revisión atrasada se rechaza y aprueba con la revisión vigente. Verificar ocultación en Agenda. Restaurar el reto, verificar reaparición y cotejar estado fuente e integridad del registro original. Verificar los tres eventos de auditoría con actor y objetivo. Si se aborta con el reto solicitado o archivado, restaurarlo antes de retirar las designaciones. Confirmar denegación de ambos operadores después de retirarlas. Este ensayo y sus altas siguen pendientes de aprobación.
+
+#### PF-06 · Mensaje listo para soporte de Supabase
+
+**Asunto** · Provisión segura de una credencial PostgreSQL para un rol dedicado en Supabase
+
+> Usamos PostgreSQL 17.11 en un proyecto Supabase alojado de laboratorio. Una Edge Function debe conectarse por TLS con un rol dedicado de mínimo privilegio, actualmente NOLOGIN. ¿Ofrecen un mecanismo administrado y automatizable para generar o rotar únicamente la contraseña de ese rol?
+>
+> Necesitamos confirmar que ni la contraseña ni su verificador SCRAM aparecen en logs de sentencias o errores, auditoría, `pg_stat_statements` ni trazas de la plataforma, incluso si el alta falla. El proyecto registra DDL y el instalador carece de SET para los controles de sesión pertinentes. La API pública de rotación de contraseña de la base no muestra un selector de rol.
+>
+> Si existe un canal compatible, ¿podrían indicar el procedimiento admitido, los permisos mínimos y la forma de certificarlo en un proyecto desechable con valores sintéticos? La prueba debe cubrir tanto el alta correcta como un fallo y su reversión. La credencial de la base principal del proyecto debe conservarse.
+
+Consulta redactada para envío. El rol dedicado continúa NOLOGIN y la salida de PF-06 sigue condicionada a la certificación del canal, la custodia operativa y las autorizaciones separadas de provisión y despliegue. Sin escrituras en LAB, nuevos permisos ni compilaciones durante esta verificación.
+
