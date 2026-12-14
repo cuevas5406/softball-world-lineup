@@ -209,3 +209,7 @@ La propuesta 98 permanece suspendida. La [candidata 99](../../propuestas_lab/99_
 El ensayo aislado de retiro reversible 78 terminó con PF20_ADMIN_ARCHIVE_VERIFIED. El recorrido real con dos operadores y dispositivos sigue pendiente de autorización y coordinación. El Worker de notificaciones y las funciones deportivas no se cambiaron.
 
 El corte `e68e94b` aprobó [Flutter y 90 contratos Python](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49310516481). El paso APK fue omitido. Pasaron seis suites JavaScript, recuperación de respaldo sintético y ensayos PostgreSQL 17.11 de 77, 78, 80, 83, 93, 96, 97 y 99. La prueba Edge local usó servicios simulados y el ensayo SQL usó PostgreSQL aislado. El ensayo de integración en LAB y las pruebas físicas siguen pendientes.
+
+### PF-06 · Prevalidación operativa 99
+
+El 14 de diciembre se confirmó por metadatos que el rol instalador de LAB tiene CREATEROLE, que PF99 no está instalado, que la custodia previa y las dos tablas documentales están vacías, y que el cron seguía exitoso. El [procedimiento operativo](../../propuestas_lab/99_pf06_edge/OPERACION-LAB.md) distingue SQL, provisión y despliegue, documenta el límite de los clientes anteriores y deja preparado el guion de retiro reversible. LAB registra cero operadores de retiro. Pendientes: autorizar cambios, certificar la provisión de la contraseña del rol sin trazas, custodio y recuperación real, conectividad del worker y corte de clientes. No hubo escrituras ni APK. 66 y 98 siguen suspendidas.
