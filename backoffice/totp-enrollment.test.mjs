@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createAccess} from './access.mjs';
 
-let permitted=false, verified=false, enrollments=0, pending=true;
+let permitted=false, verified=false, enrollments=0, pending=true, permissionUnavailable=false;
 const session={user:{id:'u'},access_token:'fixture.'+btoa(JSON.stringify({sub:'u',session_id:'same'}))+'.fixture'};
 const raw='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect fill="#000" width="8" height="8"/></svg>';
 const client={
@@ -22,13 +22,20 @@ const client={
       return {};
     },
   }},
-  rpc:async name=>({data:name.endsWith('allowed')?permitted:{sponsors:true,stadiums:true,archive:false}}),
+  rpc:async name=>{
+    if(name.endsWith('allowed')) return permissionUnavailable?{error:true}:{data:permitted};
+    assert.equal(verified,true);
+    return {data:{sponsors:true,stadiums:true,archive:false}};
+  },
 };
 const access=createAccess(client);
 assert.equal((await access.inspect()).stage,'pending');
 await assert.rejects(()=>access.enroll(),/no disponible/);
 pending=false;
-await assert.rejects(()=>access.enroll(),/no autorizada/);
+assert.equal((await access.enroll()).stage,'enrollmentDenied');
+permissionUnavailable=true;
+assert.equal((await access.enroll()).stage,'enroll');
+permissionUnavailable=false;
 assert.equal(enrollments,0);
 permitted=true;
 const state=await access.enroll();
