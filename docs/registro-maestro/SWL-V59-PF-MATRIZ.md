@@ -256,3 +256,19 @@ Sin LOGIN, provisión, despliegue, documentos reales ni APK. Las propuestas 66, 
 
 **Retiro reversible.** Se identificó una cuenta LAB activa con un factor verificado y una candidata existente con inicio reciente. Los identificadores de cuenta se conservan fuera de Git. Confirmar que la candidata pertenece a un operador distinto y que es una cuenta autorizada para pruebas. Su titular debe enrolar MFA por el flujo normal y ambos operadores deben acreditar sesiones vigentes AAL2. Autorizar un alta acotada a las dos filas de operador, un único reto sintético cancelado o rechazado sin partido asociado ni cancelación pendiente y la revocación de ambas altas al cierre. Validar que AAL1 o una cuenta sin designación reciben denegación; que A solicita con UUID de confirmación y revisión vigente y no puede autoaprobar; que B aprueba y el reto sale de Agenda; y que al restaurarlo reaparece con estado fuente y partido asociado preservados. Verificar el rechazo de una revisión atrasada y los tres eventos de auditoría con sus actores. Cero cambios en LAB durante esta revisión.
 
+### PF-20 · Instalación de propuesta 100 y ventana MFA de B
+
+En LAB `wgeziptdoabyicufnrfk`, la rama `pruebas-de-V5.9` coincidió con el commit autorizado `0e0df73e52916d575a5e5fa972e466d1c86c613e`. Se cotejó SHA-256 `8a25a5047c75bd84ba3440c05342b3cb9f4413ac6be3abac1107f12460d28470`, huella de la RPC anterior, capacidad de bloqueo y TRIGGER, cuenta B activa sin TOTP y factor verificado de A. Se ejecutó únicamente el archivo autorizado en una transacción. El backend independiente 173627 confirmó el COMMIT el 14 de diciembre de 2026 a las 22:46:58 UTC.
+
+La fila única de autorización corresponde a la cuenta B terminada en 035f. Su vigencia va de 2026-12-14 22:46:45 UTC a 2026-12-15 22:46:45 UTC. Al verificar estaba sin consumir y el disparador estaba activo. A conserva su factor verificado. B carece de designación de retiro y de permisos de Publicidad y Estadios. Se conservaron la ACL de la RPC y las comprobaciones administrativas AAL2. Coincidieron las huellas de 116 tablas preexistentes y siete secuencias de public, swl_private, auth y storage. La prueba aislada de la propuesta comprobó el consumo persistente al verificar un TOTP y la reversión. La inscripción real de B y la comprobación posterior de AAL2 y consumo quedan pendientes de que su titular verifique el código.
+
+[Propuesta y reversión](../../propuestas_lab/100_mfa_operador_b/README.md)
+
+#### PF-06 · Consulta preparada para Supabase
+
+La guía de Supabase confirma que el enmascarado de una sentencia correcta no cubre errores y que las estadísticas pueden conservar el SQL de cambios de contraseña. El API publicado para la contraseña de base actúa a nivel de proyecto. El rol dedicado de 99B permanece NOLOGIN. Consulta preparada para el proveedor:
+
+> ¿Existe un canal administrado y automatizable para generar o rotar la credencial de un rol PostgreSQL dedicado en un proyecto alojado, sin rotar la contraseña principal del proyecto? Necesitamos confirmar que la contraseña y su verificador SCRAM no se registran en trazas, errores, auditoría ni estadísticas, también en rutas de fallo. Si el canal existe, solicito el procedimiento para validarlo con credenciales sintéticas en un entorno desechable y conocer los permisos mínimos del runner.
+
+La consulta queda disponible para envío autorizado. No se generaron credenciales ni se modificó LOGIN, secretos o despliegue.
+
