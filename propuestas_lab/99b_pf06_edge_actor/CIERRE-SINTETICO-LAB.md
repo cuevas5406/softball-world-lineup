@@ -24,3 +24,17 @@ El inventario previo encontró cero accesos efectivos de lectura o escritura a t
 ## PF-20
 
 La autorización de retiro reversible sigue vigente. LAB tiene cero designaciones. La ejecución necesita el cliente LAB con un mánager de pruebas para crear el reto por el flujo normal y una sesión real AAL2 para cada operador en Backoffice. La consulta de metadatos de Auth acredita el estado registrado de las sesiones, pero no entrega una sesión de cliente utilizable. Las altas temporales se dejan para el momento en que estén disponibles el reto nuevo y las sesiones de A y B.
+
+## Runner preparado para autorización
+
+Usar [el script de provisión](../../scripts/swl_provision_document_edge_lab.py) del commit `c19e68568233982134482b9d512de7fc0f05595e`, SHA-256 `a5002fc566c350452899c3a47d30c400f0eb459f204b81da97fc1083107bf40e`. El worker a desplegar sigue fijado al commit del apartado inicial. Cotejar ambas referencias por separado desde el runner.
+
+El runner requiere Python con psycopg 3 y libpq disponibles, conectividad directa al host LAB, CA de confianza para verificar nombre y certificado, la conexión administrativa ya custodiada como `SWL_LAB_ADMIN_DSN` y autorización de lectura/escritura de secretos LAB mediante `SWL_LAB_MANAGEMENT_TOKEN`. Inyectar estos valores desde almacenamiento seguro del runner. Usar un solo operador durante la ventana del piloto. El script utiliza un candado PostgreSQL de sesión para serializar otras ejecuciones del mismo script; coordinar también cambios hechos por vías externas. La preparación RSA usa el ayudante existente y el material del custodio.
+
+```sh
+python scripts/swl_provision_document_edge_lab.py provision --project wgeziptdoabyicufnrfk --recipient RUTA_CUSTODIADA --backup RESPALDO_CIFRADO
+python scripts/swl_provision_document_edge_lab.py cleanup --project wgeziptdoabyicufnrfk
+```
+
+Ejecutar la limpieza al cerrar o abortar la ventana. Tras un resultado incierto, usar la misma limpieza autorizada, corroborar NOLOGIN, sesiones cerradas y secretos ausentes desde la administración LAB y registrar el resultado. El despliegue se ejecuta por separado con el código fijado. Las cuatro pruebas locales con dobles aprobaron el destino fijo, la provisión sin incluir la contraseña en el SQL, el rechazo de nombres ocupados y la limpieza tras respuesta incierta de la API. TLS, permisos reales, secretos, limpieza y despliegue aún requieren un ensayo autorizado en LAB.
+
