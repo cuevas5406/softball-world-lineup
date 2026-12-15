@@ -2,6 +2,13 @@ name: PF-06 · Piloto sintético V5.9 LAB
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Operación PF-06 LAB
+        type: choice
+        options: [hosted-preflight, dedicated-pilot]
+        default: hosted-preflight
+        required: true
 
 permissions:
   contents: read
@@ -15,8 +22,28 @@ defaults:
     shell: bash
 
 jobs:
+  hosted-preflight:
+    if: ${{ github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'hosted-preflight' }}
+    runs-on: ubuntu-24.04
+    environment: PF06-LAB
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Prepare the PostgreSQL client
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pf06-venv"
+          "$RUNNER_TEMP/pf06-venv/bin/python" -m pip install --quiet --disable-pip-version-check 'psycopg[binary]==3.3.3'
+      - name: Verify IPv4 session pooler and TLS without writes
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_POOLER_HOST: ${{ vars.SWL_LAB_POOLER_HOST }}
+        run: |
+          "$RUNNER_TEMP/pf06-venv/bin/python" propuestas_lab/99b_pf06_edge_actor/hosted/swl_check_pf06_hosted_pooler.py
+
   pilot:
-    if: github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch'
+    if: ${{ github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'dedicated-pilot' }}
     runs-on: [self-hosted, linux, swl-pf06-lab]
     environment: PF06-LAB
     timeout-minutes: 15
