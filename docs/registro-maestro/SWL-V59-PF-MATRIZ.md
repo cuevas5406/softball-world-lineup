@@ -318,3 +318,13 @@ Reto sintético exclusivo `PF20-PRUEBA-LAB`, UUID `4ca4a90a-6189-4075-852e-0d347
 
 PF-20 se ejecutó sin activar PF-06 y sin generar APK.
 
+### PF-20 · Cierre de las dos validaciones negativas en LAB
+
+El 15 de diciembre de 2026 se probó directamente la función `swl_pf_backoffice_archive_act` del servidor con contexto de petición autenticada y una sesión AAL2 real vigente de B, usando exclusivamente el reto sintético `4ca4a90a-6189-4075-852e-0d34700b802f`. No se repitió el retiro ni la restauración ya aprobados.
+
+- **Autoaprobación** · En el backend 201208, B solicitó de forma transitoria un retiro en revisión 4 e intentó aprobar su propia solicitud con esa misma revisión. PostgreSQL devolvió SQLSTATE `42501`, `PF_ARCHIVE_TRANSITION`. La aprobación rechazada no cambió el estado ni añadió auditoría. ROLLBACK eliminó la solicitud de control y la designación temporal.
+- **Revisión desactualizada** · En el backend 201216 se preparó solo dentro de la transacción una revisión 4 pendiente, conservando el solicitante original A. B, como segundo operador, llamó a la aprobación con la revisión anterior 3. PostgreSQL devolvió SQLSTATE `40001`, `PF_ARCHIVE_STALE`, sin cambiar estado ni auditoría. ROLLBACK eliminó ese estado de control y la designación temporal. No se creó ni se imitó una sesión de A.
+- **Comprobación independiente** · El backend 201219 confirmó cero designaciones, dos factores TOTP verificados y el estado previo RESTORED, revisión 3, con el reto CANCELLED y sin partido vinculado. Quedaron solamente los tres eventos reales: solicitud de A, aprobación y restauración de B. Se conservó la prueba física de reaparición y revocación en Backoffice. **PF-20 cerrado.**
+
+Se retomó PF-06 sin repetir el preflight TLS aprobado. El control en LAB confirmó que `swl_pf99_edge` sigue NOLOGIN, que las dos cuentas Auth sintéticas de PF-06 aún no existen y que `swl-document-edge` no está desplegado. El paquete fijado `bda9e8d57521eeaa20f05e45fe137452c70e9def` conserva sus 16 huellas cotejadas. Para ejecutar faltan el recibo de recuperación de un custodio real y la autorización del arquitecto sobre ese paquete exacto. El permiso para el piloto anterior no se extiende automáticamente a este ejecutor, alta sintética y modalidad de custodia. Sin APK ni V6.0.
+
