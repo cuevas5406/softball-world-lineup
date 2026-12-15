@@ -328,3 +328,13 @@ El 15 de diciembre de 2026 se probó directamente la función `swl_pf_backoffice
 
 Se retomó PF-06 sin repetir el preflight TLS aprobado. El control en LAB confirmó que `swl_pf99_edge` sigue NOLOGIN, que las dos cuentas Auth sintéticas de PF-06 aún no existen y que `swl-document-edge` no está desplegado. El paquete fijado `bda9e8d57521eeaa20f05e45fe137452c70e9def` conserva sus 16 huellas cotejadas. Para ejecutar faltan el recibo de recuperación de un custodio real y la autorización del arquitecto sobre ese paquete exacto. El permiso para el piloto anterior no se extiende automáticamente a este ejecutor, alta sintética y modalidad de custodia. Sin APK ni V6.0.
 
+### PF-06 · Paquete autorizado y modo alojado registrado
+
+El arquitecto autorizó el paquete exacto `bda9e8d57521eeaa20f05e45fe137452c70e9def` exclusivamente para LAB `wgeziptdoabyicufnrfk`, condicionado al recibo real de custodia antes de habilitar LOGIN y con vigencia máxima de 24 horas. Se descargaron y cotejaron de nuevo las 16 huellas de `SHA256.txt` y `DEPENDENCIAS-SHA256.txt`, sin discrepancias.
+
+- `pruebas-de-V5.9`, commit `4b8d2f8de3b98618629823f5132dd1c6b7652d80`: habilita la opción manual `hosted-pilot` usando el YAML autorizado. GitHub registró el mismo blob de la propuesta.
+- `main`, commit `35bddca009abac75001e2f41e2ded9e49b3f8dbd`: registro inerte exacto. El único archivo modificado en cada commit es `.github/workflows/pf06-lab.yml`. En main el trabajo está deshabilitado y carece de permisos.
+- En LAB se confirmó `NOLOGIN`, cero conexiones del rol y cero cuentas sintéticas del fixture. No se inició el workflow, no se ejecutó el fixture, no se cargaron secretos y no se desplegó Edge. PF-20 permanece cerrado.
+
+**Insumo pendiente** · El custodio debe ejecutar el ayudante offline del paquete con su identidad RSA en un entorno existente bajo su control, confirmar la recuperación, mantener el respaldo y la identidad privada fuera de GitHub y LAB, y transferir la clave única al secreto protegido de `PF06-LAB`. La huella del PEM público debe estar aprobada por el arquitecto y el recibo firmado debe estar instalado antes de lanzar `hosted-pilot`. No se ha recibido evidencia de un custodio operativo ni de esa huella y recibo reales. No se generan ni se transfieren valores por chat, no se contrata un proveedor y no se repite el preflight TLS. La autorización de ejecución ya está concedida y se mantiene al completar la custodia.
+
