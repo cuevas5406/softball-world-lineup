@@ -1,0 +1,20 @@
+name: PF-06 · Piloto sintético V5.9 LAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Operación PF-06 LAB
+        type: choice
+        options: [hosted-preflight, dedicated-pilot]
+        default: hosted-preflight
+        required: true
+
+permissions: {}
+
+jobs:
+  registry-only:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
