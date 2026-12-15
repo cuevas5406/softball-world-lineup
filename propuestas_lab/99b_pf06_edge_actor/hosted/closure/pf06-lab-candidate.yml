@@ -1,0 +1,227 @@
+name: PF-06 · Piloto sintético V5.9 LAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Operación PF-06 LAB
+        type: choice
+        options: [hosted-preflight, dedicated-pilot, hosted-pilot]
+        default: hosted-preflight
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swl-pf06-lab-wgeziptdoabyicufnrfk
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  hosted-preflight:
+    if: ${{ github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'hosted-preflight' }}
+    runs-on: ubuntu-24.04
+    environment: PF06-LAB
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Prepare the PostgreSQL client
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pf06-venv"
+          "$RUNNER_TEMP/pf06-venv/bin/python" -m pip install --quiet --disable-pip-version-check 'psycopg[binary]==3.3.3'
+      - name: Verify IPv4 session pooler and TLS without writes
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_POOLER_HOST: ${{ vars.SWL_LAB_POOLER_HOST }}
+        run: |
+          "$RUNNER_TEMP/pf06-venv/bin/python" propuestas_lab/99b_pf06_edge_actor/hosted/swl_check_pf06_hosted_pooler.py
+
+  pilot:
+    if: ${{ github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'dedicated-pilot' }}
+    runs-on: [self-hosted, linux, swl-pf06-lab]
+    environment: PF06-LAB
+    timeout-minutes: 15
+    outputs:
+      armed: ${{ steps.prepare.outputs.armed }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          path: orchestration
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: c19e68568233982134482b9d512de7fc0f05595e
+          persist-credentials: false
+          path: approved
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: f5d1639c4eaeee81ea6b44dcce97b86aa1d08ed9
+          persist-credentials: false
+          path: edge
+      - name: Verify pinned runner and test pinned Edge handler locally
+        run: |
+          printf '%s\n' 'a5002fc566c350452899c3a47d30c400f0eb459f204b81da97fc1083107bf40e  approved/scripts/swl_provision_document_edge_lab.py' | sha256sum --check --status
+          python -c 'import psycopg'
+          supabase --version
+          node --test edge/supabase/functions/swl-document-edge/handler.test.mjs
+      - name: Verify fixture, TLS, empty slots and external escrow
+        id: prepare
+        env:
+          SWL_LAB_ADMIN_DSN: ${{ secrets.SWL_LAB_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+          SWL_PF06_SYNTHETIC_FIXTURE: ${{ secrets.SWL_PF06_SYNTHETIC_FIXTURE }}
+          SWL_PF06_CUSTODY_URLS: ${{ secrets.SWL_PF06_CUSTODY_URLS }}
+        run: |
+          umask 077
+          directory=$(mktemp -d "$RUNNER_TEMP/swl-pf06.XXXXXXXX")
+          printf 'directory=%s\n' "$directory" >> "$GITHUB_OUTPUT"
+          PYTHONPATH="$GITHUB_WORKSPACE/approved/scripts" python orchestration/scripts/swl_test_document_edge_lab.py prepare "$directory"
+          echo 'armed=true' >> "$GITHUB_OUTPUT"
+      - name: Provision, deploy and test
+        env:
+          SWL_LAB_ADMIN_DSN: ${{ secrets.SWL_LAB_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+          SWL_PF06_SYNTHETIC_FIXTURE: ${{ secrets.SWL_PF06_SYNTHETIC_FIXTURE }}
+          BACKUP_DIR: ${{ steps.prepare.outputs.directory }}
+        run: |
+          cleanup() {
+            local original=$?
+            trap - EXIT INT TERM
+            local failed=0
+            python approved/scripts/swl_provision_document_edge_lab.py cleanup --project wgeziptdoabyicufnrfk || failed=1
+            PYTHONPATH="$GITHUB_WORKSPACE/approved/scripts" python orchestration/scripts/swl_test_document_edge_lab.py revoke || failed=1
+            if [ "$failed" -ne 0 ]; then exit 1; fi
+            exit "$original"
+          }
+          trap cleanup EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          python approved/scripts/swl_provision_document_edge_lab.py provision --project wgeziptdoabyicufnrfk --recipient /run/swl-pf06/custodian.pem --backup "$BACKUP_DIR/external-copy.bin"
+          (
+            cd edge
+            SUPABASE_ACCESS_TOKEN="$SWL_LAB_MANAGEMENT_TOKEN" supabase functions deploy swl-document-edge --project-ref wgeziptdoabyicufnrfk --use-api > /dev/null 2>&1
+          ) || { echo 'PF06 Edge deployment failed. Sensitive diagnostics suppressed.'; exit 1; }
+          PYTHONPATH="$GITHUB_WORKSPACE/approved/scripts" python orchestration/scripts/swl_test_document_edge_lab.py test
+      - name: Remove temporary encrypted copies
+        if: always() && steps.prepare.outputs.directory != ''
+        env:
+          BACKUP_DIR: ${{ steps.prepare.outputs.directory }}
+        run: |
+          case "$BACKUP_DIR" in
+            "$RUNNER_TEMP"/swl-pf06.*) rm -f -- "$BACKUP_DIR/recipient.pem" "$BACKUP_DIR/backup.bin" "$BACKUP_DIR/external-copy.bin"; rmdir -- "$BACKUP_DIR" ;;
+            *) exit 1 ;;
+          esac
+
+  verify-revocation:
+    needs: pilot
+    if: always() && github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && needs.pilot.outputs.armed == 'true'
+    runs-on: [self-hosted, linux, swl-pf06-lab]
+    environment: PF06-LAB
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          path: orchestration
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: c19e68568233982134482b9d512de7fc0f05595e
+          path: approved
+          persist-credentials: false
+      - name: Verify cleanup independently and retry if necessary
+        env:
+          SWL_LAB_ADMIN_DSN: ${{ secrets.SWL_LAB_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+        run: |
+          printf '%s\n' 'a5002fc566c350452899c3a47d30c400f0eb459f204b81da97fc1083107bf40e  approved/scripts/swl_provision_document_edge_lab.py' | sha256sum --check --status
+          export PYTHONPATH="$GITHUB_WORKSPACE/approved/scripts"
+          if ! python orchestration/scripts/swl_test_document_edge_lab.py verify; then
+            python approved/scripts/swl_provision_document_edge_lab.py cleanup --project wgeziptdoabyicufnrfk
+            python orchestration/scripts/swl_test_document_edge_lab.py revoke
+            python orchestration/scripts/swl_test_document_edge_lab.py verify
+          fi
+
+  hosted-pilot:
+    if: ${{ github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'hosted-pilot' }}
+    runs-on: ubuntu-24.04
+    environment: PF06-LAB
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 15
+    outputs:
+      armed: ${{ steps.prepare.outputs.armed }}
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts:${{ github.workspace }}/propuestas_lab/99b_pf06_edge_actor/hosted
+      SWL_LAB_POOLER_HOST: ${{ vars.SWL_LAB_POOLER_HOST }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: f5d1639c4eaeee81ea6b44dcce97b86aa1d08ed9
+          persist-credentials: false
+          path: edge
+      - uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf
+        with:
+          version: 2.78.1
+      - name: Install pilot clients
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pf06-hosted"
+          "$RUNNER_TEMP/pf06-hosted/bin/python" -m pip install --quiet --disable-pip-version-check 'psycopg[binary]==3.3.3' 'boto3==1.44.23'
+      - name: Check synthetic fixture and reserve clean slots
+        id: prepare
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+          SWL_PF06_SYNTHETIC_FIXTURE: ${{ secrets.SWL_PF06_SYNTHETIC_FIXTURE }}
+        run: |
+          "$RUNNER_TEMP/pf06-hosted/bin/python" propuestas_lab/99b_pf06_edge_actor/hosted/closure/swl_pf06_hosted_pilot.py preflight
+          echo 'armed=true' >> "$GITHUB_OUTPUT"
+      - name: External custody, deploy and test
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+          SWL_PF06_SYNTHETIC_FIXTURE: ${{ secrets.SWL_PF06_SYNTHETIC_FIXTURE }}
+          SWL_PF06_KMS_CUSTODY: ${{ vars.SWL_PF06_KMS_CUSTODY }}
+          SWL_PF06_OFFLINE_DOCUMENT_KEY: ${{ secrets.SWL_PF06_OFFLINE_DOCUMENT_KEY }}
+          SWL_PF06_OFFLINE_RECEIPT: ${{ vars.SWL_PF06_OFFLINE_RECEIPT }}
+          SWL_PF06_CUSTODIAN_PUBLIC_PEM_B64: ${{ vars.SWL_PF06_CUSTODIAN_PUBLIC_PEM_B64 }}
+          SWL_PF06_CUSTODIAN_PUBLIC_SHA256: ${{ vars.SWL_PF06_CUSTODIAN_PUBLIC_SHA256 }}
+          SWL_PF06_EDGE_CHECKOUT: ${{ github.workspace }}/edge
+        run: |
+          "$RUNNER_TEMP/pf06-hosted/bin/python" propuestas_lab/99b_pf06_edge_actor/hosted/closure/swl_pf06_hosted_pilot.py pilot
+
+  hosted-verify-revocation:
+    needs: hosted-pilot
+    if: ${{ always() && github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'hosted-pilot' && needs.hosted-pilot.outputs.armed == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: PF06-LAB
+    timeout-minutes: 6
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts:${{ github.workspace }}/propuestas_lab/99b_pf06_edge_actor/hosted
+      SWL_LAB_POOLER_HOST: ${{ vars.SWL_LAB_POOLER_HOST }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Independently verify revocation
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pf06-hosted"
+          py="$RUNNER_TEMP/pf06-hosted/bin/python"
+          "$py" -m pip install --quiet --disable-pip-version-check 'psycopg[binary]==3.3.3'
+          entry=propuestas_lab/99b_pf06_edge_actor/hosted/closure/swl_pf06_hosted_pilot.py
+          if ! "$py" "$entry" verify; then
+            "$py" "$entry" cleanup
+            "$py" "$entry" verify
+          fi
