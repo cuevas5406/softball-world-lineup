@@ -2,7 +2,7 @@ import io
 import unittest
 from unittest.mock import Mock
 
-from swl_check_pf06_hosted_pooler import PROJECT, pooler_parameters
+from swl_check_pf06_hosted_pooler import PROJECT, connect_error, pooler_parameters
 from swl_pf06_managed_custody import stage_and_verify
 
 
@@ -19,6 +19,19 @@ class HostedPreparation(unittest.TestCase):
         ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 pooler_parameters({**params, **change}, self.host)
+
+    def test_connection_errors_emit_only_fixed_diagnostics(self):
+        fixture = "postgresql://postgres:fake-secret@fixture.invalid/postgres"
+        for detail, code in (
+            ("Tenant or user not found", "POOLER_TENANT_NOT_FOUND"),
+            ("password authentication failed", "AUTH_PASSWORD_REJECTED"),
+            ("SSL certificate verify failed", "TLS_VERIFICATION_FAILED"),
+            ("could not translate host name", "DNS_RESOLUTION_FAILED"),
+            ("connection timed out", "NETWORK_TIMEOUT"),
+            ("unexpected pg error", "CONNECT_FAILED_UNCLASSIFIED"),
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(connect_error(RuntimeError(f"{detail} {fixture}")), code)
 
     def test_custody_writes_only_ciphertext_and_requires_readback(self):
         kms, storage = Mock(), Mock()
