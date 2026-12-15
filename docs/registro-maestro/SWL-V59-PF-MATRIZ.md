@@ -306,3 +306,15 @@ LAB confirmó NOLOGIN y NOINHERIT, cero sesiones del rol y cero filas en las dos
 
 La ejecución se detuvo antes de habilitar LOGIN. El runner de esta sesión carece de `SWL_LAB_ADMIN_DSN`, `SWL_LAB_MANAGEMENT_TOKEN` y del material custodiado para el respaldo operacional. El conector SQL autenticado no proporciona esos insumos al runner ni permite gestionar ambos secretos de proyecto mediante el procedimiento autorizado. Para continuar, el operador del runner debe vincular los insumos mediante su gestor de secretos y habilitar la custodia externa. No se requieren valores por chat. Sigue vigente la autorización de ejecución y revocación concedida. Sin provisión, despliegue ni APK.
 
+### PF-20 · Retiro y restauración verificados con APK y Backoffice LAB
+
+Reto sintético exclusivo `PF20-PRUEBA-LAB`, UUID `4ca4a90a-6189-4075-852e-0d34700b802f`. Creado y programado como externo desde la APK LAB y cancelado en Agenda, sin partido asociado ni solicitud de cancelación pendiente. Se habilitaron temporalmente únicamente los dos operadores autorizados, con sesiones AAL2 registradas y acceso comprobado en Backoffice.
+
+- **Solicitud**: A (d97f) registró la revisión 1. El Backoffice de A mostró solo la opción de restaurar/cancelar solicitud. No se ejecutó una llamada de autoaprobación contra el servidor en el recorrido real.
+- **Aprobación**: B (035f) aprobó con la revisión vigente. LAB registró ARCHIVED, revisión 2. El arquitecto confirmó que el reto desapareció de Cancelados o rechazados en la Agenda de la APK.
+- **Restauración**: B restauró el reto. LAB registró RESTORED, revisión 3. El arquitecto confirmó su reaparición en Cancelados o rechazados. El encuentro conservó estado CANCELLED y ningún partido asociado. Auditoría: solicitud de A, aprobación y restauración de B, tres eventos.
+- **Cierre de acceso**: se retiraron las dos designaciones temporales y una consulta independiente confirmó cero designaciones y ambos factores TOTP verificados. No se modificaron otras concesiones ni se operó sobre los seis retos existentes.
+- **Límite de la comprobación real**: al cambiar de pantalla el navegador perdía la consulta del reto. La prueba de rechazo del servidor con revisión desactualizada y la llamada de autoaprobación no se reprodujeron en este recorrido. Consultar el ensayo aislado de propuesta 78 como evidencia separada. La revocación en LAB está confirmada por metadatos; falta comprobar el mensaje de acceso del portal tras la recarga.
+
+PF-20 se ejecutó sin activar PF-06 y sin generar APK.
+
