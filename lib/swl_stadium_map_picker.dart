@@ -72,7 +72,7 @@ class _MapPickerState extends State<_MapPicker> {
       if (await file.exists() && await meta.exists()) {
         cached = jsonDecode(await meta.readAsString()) as Map<String, dynamic>;
         if (DateTime.now().millisecondsSinceEpoch < (cached['expires'] as int)) {
-          return file.readAsBytes();
+          return await file.readAsBytes();
         }
       }
       final req = await _http.getUrl(Uri.https('tile.openstreetmap.org', '/$key.png'))
