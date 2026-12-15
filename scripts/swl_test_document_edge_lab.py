@@ -175,8 +175,8 @@ def scoped_revoke(connection):
     ).fetchone() == (True,), "synthetic consent cleanup")
 
 
-def run_checks():
-    with admin() as connection:
+def run_checks(admin_factory=admin):
+    with admin_factory() as connection:
         key, team, other, player, logins = fixture(connection)
         before = sports(connection, [team, other])
         initial_cron = cron(connection)
@@ -246,8 +246,8 @@ def run_checks():
         print("PF06 live synthetic Edge checks passed")
 
 
-def verify_clean():
-    with admin() as connection:
+def verify_clean(admin_factory=admin):
+    with admin_factory() as connection:
         state = connection.execute(
             "SELECT NOT rolcanlogin,rolpassword IS NULL,"
             "NOT EXISTS(SELECT FROM pg_stat_activity WHERE usename=rolname)"
