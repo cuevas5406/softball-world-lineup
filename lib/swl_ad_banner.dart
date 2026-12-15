@@ -88,7 +88,7 @@ class SwlSponsor {
 
   static Future<List<SwlSponsor>> carouselPublications() async {
     try {
-      return _fetchPlacement(Supabase.instance.client, 'carousel', const []);
+      return await _fetchPlacement(Supabase.instance.client, 'carousel', const []);
     } catch (_) {
       return const [];
     }
