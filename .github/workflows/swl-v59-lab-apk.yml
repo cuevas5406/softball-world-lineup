@@ -40,6 +40,34 @@ jobs:
           flutter test --no-pub --reporter expanded --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
           flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
           python3 -m unittest discover -s test -p 'test_*.py'
+      - name: Verificar firma permanente, logo oficial y configuración LAB
+        env:
+          LAB_STORE: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
+          LAB_STORE_PASS: ${{ secrets.SWL_LAB_SIGNING_STORE_PASSWORD }}
+          LAB_KEY_PASS: ${{ secrets.SWL_LAB_SIGNING_KEY_PASSWORD }}
+          LAB_ALIAS: ${{ secrets.SWL_LAB_SIGNING_KEY_ALIAS }}
+          LAB_CERT: ${{ vars.SWL_LAB_SIGNING_CERT_SHA256 }}
+          LAB_PUBLISHABLE_KEY: ${{ secrets.SWL_LAB_PUBLISHABLE_KEY }}
+        run: |
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          expected=266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04
+          [[ -n "$LAB_ALIAS" && -n "$LAB_PUBLISHABLE_KEY" ]]
+          mapfile -t fingerprints < <(printf '%s\n' "$LAB_CERT" | grep -Eio '([a-f0-9]{2}:){31}[a-f0-9]{2}|[a-f0-9]{64}')
+          [[ ${#fingerprints[@]} -eq 1 ]]
+          configured=${fingerprints[0],,}
+          [[ "${configured//:/}" == "$expected" ]]
+          printf '%s' "$LAB_STORE" | base64 --decode > "$tmp/lab.keystore"
+          keytool -exportcert -alias "$LAB_ALIAS" -keystore "$tmp/lab.keystore" -storepass:env LAB_STORE_PASS -file "$tmp/lab.der" > /dev/null 2>&1
+          printf '%s  %s\n' "$expected" "$tmp/lab.der" | sha256sum --check --status
+          export LAB_VERIFY_PASS="$(openssl rand -hex 24)"
+          keytool -importkeystore -srckeystore "$tmp/lab.keystore" -srcstorepass:env LAB_STORE_PASS -srcalias "$LAB_ALIAS" -srckeypass:env LAB_KEY_PASS -destkeystore "$tmp/check.p12" -deststoretype PKCS12 -deststorepass:env LAB_VERIFY_PASS -noprompt > /dev/null 2>&1
+          echo 'Certificado permanente LAB y acceso a clave verificados.'
+          logo=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          printf '%s  %s\n' '5a87193207b459fd005c378347afb8f58a9f31c0b9c54b2a341609f7528aa52a' "$logo" | sha256sum --check
+          grep -Fq 'applicationId = "com.softballworld.lineup.softball_world_lineup"' android/app/build.gradle.kts
+          grep -Fq "$logo" pubspec.yaml
       - name: Compilar bundle interno sin firma
         if: github.event_name == 'workflow_dispatch'
         run: |
