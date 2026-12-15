@@ -4,10 +4,15 @@ import 'package:softball_world_lineup/swl_document_edge.dart';
 import 'package:softball_world_lineup/swl_identity_document.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class _NoNetworkClient implements SupabaseClient {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('El modo documental inactivo no debe usar Supabase.');
+}
+
 void main() {
   testWidgets('El modo LAB inactivo omite ambos diálogos documentales', (tester) async {
-    final client = SupabaseClient('https://example.invalid', 'synthetic');
-    addTearDown(client.dispose);
+    final client = _NoNetworkClient();
     late BuildContext context;
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (value) {
       context = value;
@@ -21,8 +26,11 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     await personal;
     await managed;
+  });
+
+  test('El modo LAB inactivo rechaza la exportación antes de usar Edge', () async {
     await expectLater(
-      swlCallDocumentEdge(client, {'p_action': 'export'}),
+      swlCallDocumentEdge(_NoNetworkClient(), {'p_action': 'export'}),
       throwsA(isA<PostgrestException>().having(
         (error) => error.message, 'message', 'PF_DOCUMENT_STORAGE_UNAVAILABLE',
       )),
