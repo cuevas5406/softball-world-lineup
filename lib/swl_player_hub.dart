@@ -1,3 +1,4 @@
+import 'swl_document_edge.dart';
 import 'swl_identity_document.dart';
 import 'swl_ad_banner.dart';
 import 'swl_fielding_stats.dart';
@@ -565,9 +566,10 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
                 'pending' => 'Visibilidad deportiva · Pendiente',
                 _ => 'Visibilidad deportiva',
               })),
-          OutlinedButton.icon(
-            onPressed: () => swlShowIdentityDocument(context, Supabase.instance.client),
-            icon: const Icon(Icons.lock_outline), label: const Text('Documento privado')),
+          if (swlDocumentEdgeEnabled)
+            OutlinedButton.icon(
+              onPressed: () => swlShowIdentityDocument(context, Supabase.instance.client),
+              icon: const Icon(Icons.lock_outline), label: const Text('Documento privado')),
           FilledButton.icon(onPressed: _openCard, icon: const Icon(Icons.badge_outlined), label: const Text('Tarjeta deportiva')),
         ]),
       ]),
