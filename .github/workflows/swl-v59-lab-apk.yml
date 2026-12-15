@@ -1,0 +1,11 @@
+name: SWL V5.9 LAB - ZIP y APK
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  registro:
+    if: ${{ false }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 0
