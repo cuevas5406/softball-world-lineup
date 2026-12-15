@@ -2,7 +2,7 @@ import io
 import unittest
 from unittest.mock import Mock
 
-from swl_check_pf06_hosted_pooler import PROJECT, connect_error, pooler_parameters
+from swl_check_pf06_hosted_pooler import CA_FILE, PROJECT, connect_error, pooler_parameters
 from swl_pf06_managed_custody import stage_and_verify
 
 
@@ -12,7 +12,9 @@ class HostedPreparation(unittest.TestCase):
 
     def test_pooler_uses_session_port_and_verified_tls(self):
         params = dict(host=self.host, user=f"postgres.{PROJECT}", dbname="postgres", password="fixture")
-        self.assertEqual(pooler_parameters(params, self.host)["sslmode"], "verify-full")
+        options = pooler_parameters(params, self.host)
+        self.assertEqual(options["sslmode"], "verify-full")
+        self.assertEqual(options["sslrootcert"], str(CA_FILE.resolve()))
         for change in (
             {"port": "6543"}, {"user": "postgres.another"}, {"host": "example.invalid"},
             {"hostaddr": "127.0.0.1"},
@@ -25,7 +27,8 @@ class HostedPreparation(unittest.TestCase):
         for detail, code in (
             ("Tenant or user not found", "POOLER_TENANT_NOT_FOUND"),
             ("password authentication failed", "AUTH_PASSWORD_REJECTED"),
-            ("SSL certificate verify failed", "TLS_VERIFICATION_FAILED"),
+            ("SSL certificate verify failed", "TLS_CERTIFICATE_CHAIN_FAILED"),
+            ("server certificate does not match host name", "TLS_HOSTNAME_MISMATCH"),
             ("could not translate host name", "DNS_RESOLUTION_FAILED"),
             ("connection timed out", "NETWORK_TIMEOUT"),
             ("unexpected pg error", "CONNECT_FAILED_UNCLASSIFIED"),
