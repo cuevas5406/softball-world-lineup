@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Read-only check of the LAB Supavisor session endpoint from a hosted runner."""
+import hashlib
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -29,6 +31,10 @@ def connect_error(error):
         return "AUTH_PASSWORD_MISSING"
     if state == "28000" or "authentication" in message:
         return "AUTH_REJECTED"
+    if "does not match host name" in message or "hostname mismatch" in message:
+        return "TLS_HOSTNAME_MISMATCH"
+    if "certificate verify failed" in message or "certificate has expired" in message:
+        return "TLS_CERTIFICATE_CHAIN_FAILED"
     if "certificate" in message or "ssl" in message or "tls" in message:
         return "TLS_VERIFICATION_FAILED"
     if "could not translate host" in message or "name resolution" in message or "getaddrinfo" in message:
@@ -41,6 +47,8 @@ def connect_error(error):
 
 PROJECT = "wgeziptdoabyicufnrfk"
 ROLE = "swl_pf99_edge"
+CA_SHA256 = "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7"
+CA_FILE = Path(__file__).with_name("prod-ca-2021.crt")
 POOLER = re.compile(r"aws-[0-9]+-us-east-1\.pooler\.supabase\.com")
 
 
@@ -63,7 +71,7 @@ def pooler_parameters(parameters, expected_host):
         **parameters,
         "port": "5432",
         "sslmode": "verify-full",
-        "sslrootcert": "system",
+        "sslrootcert": str(CA_FILE.resolve()),
         "gssencmode": "disable",
         "connect_timeout": 10,
         "application_name": "swl-pf06-hosted-preflight",
@@ -81,7 +89,13 @@ def check():
     except (psycopg.Error, ValueError, UnicodeError):
         raise PreflightError("DSN_PARSE_FAILED") from None
     params = pooler_parameters(parsed, host)
-    print("PF06 hosted preflight: configuration validated", flush=True)
+    try:
+        digest = hashlib.sha256(CA_FILE.read_bytes()).hexdigest()
+    except OSError:
+        raise PreflightError("TLS_PROVIDER_CA_MISSING") from None
+    if digest != CA_SHA256:
+        raise PreflightError("TLS_PROVIDER_CA_HASH_MISMATCH")
+    print("PF06 hosted preflight: configuration and pinned Supabase CA validated", flush=True)
     try:
         session = psycopg.connect(**params, autocommit=True)
     except psycopg.Error as exc:
