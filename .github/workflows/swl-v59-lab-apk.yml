@@ -41,31 +41,37 @@ jobs:
           flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
           python3 -m unittest discover -s test -p 'test_*.py'
       - name: Compilar bundle interno sin firma
+        if: github.event_name == 'workflow_dispatch'
         run: |
           flutter build bundle --release --no-pub
           logo=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cmp "$logo" "build/flutter_assets/$logo"
       - name: Descargar APK LAB estable de V5.8
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 46800153479 --name SWL-V58-LAB-APK --dir previous
       - name: Registrar certificado y tamaño de la APK LAB V5.8
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p entrega
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$apksigner" verify --print-certs previous/app-release.apk > entrega/certificado-lab-v58.txt
           stat -c %s previous/app-release.apk > entrega/tamano-lab-v58-bytes.txt
       - name: Comparar recursos del bundle interno con V5.8
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p entrega
           python3 scripts/swl_compare_apks.py --bundle previous/app-release.apk build/flutter_assets | tee entrega/recursos-v58-v59.json
       - name: Empaquetar fuentes y evidencia
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p entrega
           git archive --format=zip --output=entrega/Softball-World-Lineup-V5.9-fuentes.zip HEAD
           unzip -tq entrega/Softball-World-Lineup-V5.9-fuentes.zip
           cp pubspec.lock entrega/
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: SWL-V59-fuentes-y-evidencia
           path: |
@@ -74,7 +80,7 @@ jobs:
           if-no-files-found: error
       - name: Comprobar disponibilidad de firma LAB
         id: lab_signing
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-v59]')
+        if: github.event_name == 'workflow_dispatch'
         env:
           LAB_KEYSTORE_BASE64: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
           WORKFLOW_EVENT: ${{ github.event_name }}
