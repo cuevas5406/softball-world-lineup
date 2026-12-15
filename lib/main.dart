@@ -3357,7 +3357,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                     )
                   : const SizedBox.shrink(),
               ),
-            if (teamId != null && playerId != null)
+            if (swlDocumentEdgeEnabled && teamId != null && playerId != null)
               FutureBuilder<bool>(
                 future: _canRemovePlayer,
                 builder: (_, permission) => permission.data == true
@@ -3594,7 +3594,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
       await swlShareRoster(context, _selectedTeamName ?? widget.teamName, roster,
         canShare: canShare, manager: widget.userName, teamLogoUrl: logo,
         date: swlVenueDate(DateTime.now(), withTime: false),
-        readAuthorizedDocument: (playerId) async {
+        readAuthorizedDocument: swlDocumentEdgeEnabled ? (playerId) async {
           if (!await canShare()) throw StateError('Permiso no vigente');
           final data = await swlCallDocumentEdge(client, {
             'p_team': teamId, 'p_player': playerId, 'p_action': 'export',
@@ -3603,7 +3603,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
             throw StateError('Documento no disponible');
           }
           return '${data['kind']}: ${data['number']}';
-        });
+        } : null);
     } catch (_) {
       if (sameTeam() && mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo compartir el roster.')),
