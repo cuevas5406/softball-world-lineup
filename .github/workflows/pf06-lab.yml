@@ -6,7 +6,7 @@ on:
       mode:
         description: Operación PF-06 LAB
         type: choice
-        options: [hosted-preflight, dedicated-pilot]
+        options: [hosted-preflight, dedicated-pilot, hosted-pilot]
         default: hosted-preflight
         required: true
 
