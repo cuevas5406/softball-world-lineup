@@ -6,7 +6,7 @@ on:
       mode:
         description: Operación PF-06 LAB
         type: choice
-        options: [hosted-preflight, dedicated-pilot]
+        options: [hosted-preflight, dedicated-pilot, hosted-pilot]
         default: hosted-preflight
         required: true
 
@@ -145,4 +145,83 @@ jobs:
             python approved/scripts/swl_provision_document_edge_lab.py cleanup --project wgeziptdoabyicufnrfk
             python orchestration/scripts/swl_test_document_edge_lab.py revoke
             python orchestration/scripts/swl_test_document_edge_lab.py verify
+          fi
+
+  hosted-pilot:
+    if: ${{ github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'hosted-pilot' }}
+    runs-on: ubuntu-24.04
+    environment: PF06-LAB
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 15
+    outputs:
+      armed: ${{ steps.prepare.outputs.armed }}
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts:${{ github.workspace }}/propuestas_lab/99b_pf06_edge_actor/hosted
+      SWL_LAB_POOLER_HOST: ${{ vars.SWL_LAB_POOLER_HOST }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: f5d1639c4eaeee81ea6b44dcce97b86aa1d08ed9
+          persist-credentials: false
+          path: edge
+      - uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf
+        with:
+          version: 2.78.1
+      - name: Install pilot clients
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pf06-hosted"
+          "$RUNNER_TEMP/pf06-hosted/bin/python" -m pip install --quiet --disable-pip-version-check 'psycopg[binary]==3.3.3' 'boto3==1.44.23'
+      - name: Check synthetic fixture and reserve clean slots
+        id: prepare
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+          SWL_PF06_SYNTHETIC_FIXTURE: ${{ secrets.SWL_PF06_SYNTHETIC_FIXTURE }}
+        run: |
+          "$RUNNER_TEMP/pf06-hosted/bin/python" propuestas_lab/99b_pf06_edge_actor/hosted/closure/swl_pf06_hosted_pilot.py preflight
+          echo 'armed=true' >> "$GITHUB_OUTPUT"
+      - name: External custody, deploy and test
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+          SWL_PF06_SYNTHETIC_FIXTURE: ${{ secrets.SWL_PF06_SYNTHETIC_FIXTURE }}
+          SWL_PF06_KMS_CUSTODY: ${{ vars.SWL_PF06_KMS_CUSTODY }}
+          SWL_PF06_OFFLINE_DOCUMENT_KEY: ${{ secrets.SWL_PF06_OFFLINE_DOCUMENT_KEY }}
+          SWL_PF06_OFFLINE_RECEIPT: ${{ vars.SWL_PF06_OFFLINE_RECEIPT }}
+          SWL_PF06_CUSTODIAN_PUBLIC_PEM_B64: ${{ vars.SWL_PF06_CUSTODIAN_PUBLIC_PEM_B64 }}
+          SWL_PF06_CUSTODIAN_PUBLIC_SHA256: ${{ vars.SWL_PF06_CUSTODIAN_PUBLIC_SHA256 }}
+          SWL_PF06_EDGE_CHECKOUT: ${{ github.workspace }}/edge
+        run: |
+          "$RUNNER_TEMP/pf06-hosted/bin/python" propuestas_lab/99b_pf06_edge_actor/hosted/closure/swl_pf06_hosted_pilot.py pilot
+
+  hosted-verify-revocation:
+    needs: hosted-pilot
+    if: ${{ always() && github.repository == 'cuevas5406/softball-world-lineup' && github.ref == 'refs/heads/pruebas-de-V5.9' && github.event_name == 'workflow_dispatch' && inputs.mode == 'hosted-pilot' && needs.hosted-pilot.outputs.armed == 'true' }}
+    runs-on: ubuntu-24.04
+    environment: PF06-LAB
+    timeout-minutes: 6
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts:${{ github.workspace }}/propuestas_lab/99b_pf06_edge_actor/hosted
+      SWL_LAB_POOLER_HOST: ${{ vars.SWL_LAB_POOLER_HOST }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Independently verify revocation
+        env:
+          SWL_LAB_POOLER_ADMIN_DSN: ${{ secrets.SWL_LAB_POOLER_ADMIN_DSN }}
+          SWL_LAB_MANAGEMENT_TOKEN: ${{ secrets.SWL_LAB_MANAGEMENT_TOKEN }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pf06-hosted"
+          py="$RUNNER_TEMP/pf06-hosted/bin/python"
+          "$py" -m pip install --quiet --disable-pip-version-check 'psycopg[binary]==3.3.3'
+          entry=propuestas_lab/99b_pf06_edge_actor/hosted/closure/swl_pf06_hosted_pilot.py
+          if ! "$py" "$entry" verify; then
+            "$py" "$entry" cleanup
+            "$py" "$entry" verify
           fi
