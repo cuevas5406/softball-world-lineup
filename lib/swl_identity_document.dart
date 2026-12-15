@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> swlShowIdentityDocument(BuildContext context, SupabaseClient client) =>
-    showDialog<void>(context: context, builder: (_) => _DocumentDialog(client));
+    swlDocumentEdgeEnabled
+        ? showDialog<void>(context: context, builder: (_) => _DocumentDialog(client))
+        : Future<void>.value();
 
 Future<void> swlShowManagedIdentityDocument(
   BuildContext context, SupabaseClient client, String team, String player,
-) => showDialog<void>(context: context,
-  builder: (_) => _DocumentDialog(client, team: team, player: player));
+) => swlDocumentEdgeEnabled
+    ? showDialog<void>(context: context,
+        builder: (_) => _DocumentDialog(client, team: team, player: player))
+    : Future<void>.value();
 
 class _DocumentDialog extends StatefulWidget {
   const _DocumentDialog(this.client, {this.team, this.player});
