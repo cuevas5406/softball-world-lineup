@@ -82,16 +82,12 @@ class SwlSponsor {
     final teams = ids.toList()..sort();
     final key = '${client.auth.currentUser?.id}:${teams.join(",")}';
     final now = DateTime.now();
-    _campaignCache.removeWhere((_, value) => now.difference(value.$1) > const Duration(minutes: 2));
+    _campaignCache.removeWhere((_, value) => now.difference(value.$1) > const Duration(seconds: 30));
     return _campaignCache.putIfAbsent(key, () => (now, _fetch(client, teams))).$2;
   }
 
   static Future<List<SwlSponsor>> carouselPublications() async {
-    try {
-      return await _fetchPlacement(Supabase.instance.client, 'carousel', const []);
-    } catch (_) {
-      return const [];
-    }
+    return _fetchPlacement(Supabase.instance.client, 'carousel', const []);
   }
 
   static Future<List<SwlSponsor>> _fetch(SupabaseClient client, List<String> teams) =>
@@ -105,15 +101,24 @@ class SwlSponsor {
       }).timeout(const Duration(seconds: 6));
       return value is List ? _parse(value) : const [];
     } on PostgrestException catch (error) {
-      if (error.code != 'PGRST202' && error.code != '42883') return const [];
+      if (error.code != 'PGRST202' && error.code != '42883') {
+        if (placement == 'carousel') rethrow;
+        return const [];
+      }
       try {
         final value = await (placement == 'carousel'
             ? client.rpc('swl_pf_carousel')
             : client.rpc('swl_v59_sponsor_campaigns', params: {'p_teams': teams}))
             .timeout(const Duration(seconds: 6));
         return value is List ? _parse(value) : const [];
-      } catch (_) { return const []; }
-    } catch (_) { return const []; }
+      } catch (_) {
+        if (placement == 'carousel') rethrow;
+        return const [];
+      }
+    } catch (_) {
+      if (placement == 'carousel') rethrow;
+      return const [];
+    }
   }
 
   static List<SwlSponsor> _read(String raw) {
@@ -159,12 +164,12 @@ class SwlAdBanner extends StatelessWidget {
     if ((!swlSponsorBackofficeEnabled && !publicCampaigns) || sponsors != null) {
       return _banner(sponsors ?? SwlSponsor.configured);
     }
-    return FutureBuilder<List<SwlSponsor>>(
-      future: SwlSponsor.remoteCampaigns(scopes['team'] ?? const {}),
-      builder: (_, snapshot) => ValueListenableBuilder(
+    return _SwlCampaignRefresh(
+      teams: scopes['team'] ?? const {},
+      builder: (_, campaigns) => ValueListenableBuilder(
         valueListenable: SwlAdLocation.current,
         builder: (_, location, _) => _banner([
-          ...?snapshot.data, ...SwlSponsor.configured,
+          ...campaigns, ...SwlSponsor.configured,
         ], location),
       ),
     );
@@ -219,6 +224,53 @@ class SwlAdBanner extends StatelessWidget {
       );
     });
   }
+}
+
+class _SwlCampaignRefresh extends StatefulWidget {
+  const _SwlCampaignRefresh({required this.teams, required this.builder});
+
+  final Set<String> teams;
+  final Widget Function(BuildContext, List<SwlSponsor>) builder;
+
+  @override
+  State<_SwlCampaignRefresh> createState() => _SwlCampaignRefreshState();
+}
+
+class _SwlCampaignRefreshState extends State<_SwlCampaignRefresh> {
+  List<SwlSponsor> _campaigns = const [];
+  Timer? _refresh;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+    _refresh = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_load()));
+  }
+
+  @override
+  void didUpdateWidget(covariant _SwlCampaignRefresh oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!setEquals(oldWidget.teams, widget.teams)) {
+      _campaigns = const [];
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final request = ++_request;
+    final campaigns = await SwlSponsor.remoteCampaigns(widget.teams);
+    if (mounted && request == _request) setState(() => _campaigns = campaigns);
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _campaigns);
 }
 
 class _Promotion extends StatelessWidget {
@@ -365,7 +417,8 @@ class SwlSponsorCarousel extends StatefulWidget {
 }
 
 class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
-  var _campaigns = SwlSponsor.carouselPublications();
+  List<SwlSponsor> _campaigns = const [];
+  bool _refreshing = false;
   final _pages = PageController();
   late final Timer _timer;
   int _count = 0;
@@ -373,15 +426,28 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
   @override
   void initState() {
     super.initState();
+    unawaited(_refreshCampaigns());
     _timer = Timer.periodic(const Duration(milliseconds: 3500), (tick) {
-      setState(() {
-        if (tick.tick % 18 == 0) _campaigns = SwlSponsor.carouselPublications();
-      });
+      if (tick.tick % 9 == 0) unawaited(_refreshCampaigns());
+      setState(() {});
       if (_count > 1 && _pages.hasClients && !_pages.position.isScrollingNotifier.value) {
         unawaited(_pages.animateToPage(((_pages.page ?? 0).round() + 1) % _count,
           duration: const Duration(milliseconds: 600), curve: Curves.easeInOut));
       }
     });
+  }
+
+  Future<void> _refreshCampaigns() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      final campaigns = await SwlSponsor.carouselPublications();
+      if (mounted) setState(() => _campaigns = campaigns);
+    } catch (_) {
+      // Keep eligible campaigns while the feed is temporarily unavailable.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   @override
@@ -394,20 +460,18 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: SwlAdLocation.current,
-    builder: (_, location, _) => FutureBuilder<List<SwlSponsor>>(
-      future: _campaigns,
-      builder: (_, snapshot) {
+    builder: (_, location, _) {
         final campaigns = {
-          for (final sponsor in [...?snapshot.data])
+          for (final sponsor in [..._campaigns, ...SwlSponsor.configured])
             if (sponsor.isAvailable(DateTime.now(), const {}, location))
               sponsor.image: sponsor,
         }.values.toList();
         _count = campaigns.length;
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          if (campaigns.isNotEmpty)
-            LayoutBuilder(builder: (_, constraints) {
+          LayoutBuilder(builder: (_, constraints) {
               final size = swlCarouselSize(constraints.maxWidth);
-              return SizedBox(height: size.height, child: PageView.builder(
+              return SizedBox(height: size.height, child: campaigns.isEmpty
+                  ? const Center(child: _Promotion()) : PageView.builder(
                 controller: _pages, itemCount: campaigns.length,
                 itemBuilder: (_, index) {
                   final sponsor = campaigns[index];
@@ -422,7 +486,9 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
                         },
                         child: Semantics(label: sponsor.name, child: Image.network(
                           sponsor.image.toString(), fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const SizedBox.expand(),
+                          errorBuilder: (_, _, _) => const Center(child: _Promotion()),
+                          frameBuilder: (_, child, frame, synchronous) =>
+                              synchronous || frame != null ? child : const Center(child: _Promotion()),
                         )),
                       ),
                     ),
@@ -430,11 +496,10 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
                 },
               ));
             }),
-          if (snapshot.data?.any((item) => item.zones.isNotEmpty) == true)
+          if (_campaigns.any((item) => item.zones.isNotEmpty))
             const _AdLocationControl(),
         ]);
-      },
-    ),
+    },
   );
 }
 

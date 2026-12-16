@@ -282,8 +282,8 @@ class SwlAccumulatedStats {
     if (history.isEmpty || ambiguousParticipation) return '—';
     String value(int i) => switch (i) {
       3 when _collective && _teamHitsKnown => '$_officialTeamHits',
-      2 when _runsIncomplete => '—',
-      7 when _rbiIncomplete => '—',
+      2 when _runsIncomplete => SwlFieldingLine.minimumLabel(batting[i]),
+      7 when _rbiIncomplete => SwlFieldingLine.minimumLabel(batting[i]),
       _ when _battingConflict => '—',
       _ when _battingIncomplete => SwlFieldingLine.minimumLabel(batting[i]),
       _ => '${batting[i]}',

@@ -6,6 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_stats_performance.dart';
 import 'swl_accumulated_stats.dart';
+import 'swl_game_detail_page.dart';
+import 'swl_private_fielding.dart';
+import 'swl_fielding_capture.dart' show swlFieldingCaptureEnabled;
 import 'swl_game_box_data.dart';
 import 'swl_roster_repository.dart';
 import 'swl_team_lookup.dart';
@@ -66,8 +69,12 @@ class SwlStatsRepository {
       for (final row in (page['teams'] as List).cast<Map>()) {
         teams[row['id'] as String] = SwlRow.from(row);
       }
-      for (final row in (page['games'] as List).cast<Map>()) {
-        matches.add(SwlOfficialStatsGame.fromJson(SwlRow.from(row)));
+      final games = (page['games'] as List).cast<Map>();
+      for (var offset = 0; offset < games.length; offset += 4) {
+        matches.addAll(await Future.wait([
+          for (final row in games.skip(offset).take(4))
+            _officialGame(SwlRow.from(row), privateTeam: publicPlayerId == null),
+        ]));
       }
       final next = page['next'];
       if (next is! Map) {
@@ -95,6 +102,22 @@ class SwlStatsRepository {
       beforeDate = nextDate;
       beforeId = nextId;
     }
+  }
+
+  Future<SwlOfficialStatsGame> _officialGame(SwlRow row, {required bool privateTeam}) async {
+    final game = SwlOfficialStatsGame.fromJson(row);
+    if (!privateTeam || !swlFieldingCaptureEnabled || client.auth.currentUser == null ||
+        game.events.isEmpty || game.events.any((row) =>
+          row['event_data'] is Map && row['event_data']['fielding_credits'] is List)) return game;
+    final versions = game.events.map((row) => row['version']).whereType<int>();
+    final version = game.game['version'] is int ? game.game['version'] as int
+        : versions.fold<int>(0, (latest, current) => current > latest ? current : latest);
+    if (version <= 0) return game;
+    var unavailable = false;
+    final events = await swlReadPrivateFielding(client, game.id, version, game.events,
+      onUnavailable: () => unavailable = true);
+    if (unavailable) return game;
+    return SwlOfficialStatsGame.fromJson({...row, 'events': events});
   }
 
   Future<SwlStatsProfile> _existingTeamHistory(String id) async {
@@ -362,9 +385,26 @@ class _SwlAccumulatedPanelState extends State<SwlAccumulatedPanel> {
               if (profile.playerId != null) 'Representó a ${teamName(representedTeam)}',
               if (game.date case final DateTime date) swlVenueDate(date, withTime: false),
             ].join('\n')),
+            onTap: () => _openHistoryGame(context, game, profile, boxScore: false),
+            trailing: IconButton(
+              tooltip: 'Ver Box Score',
+              icon: const Icon(Icons.table_chart_outlined),
+              onPressed: () => _openHistoryGame(context, game, profile, boxScore: true),
+            ),
           ),
         ]),
     ]);
+  }
+
+  void _openHistoryGame(BuildContext context, SwlOfficialStatsGame game,
+      SwlStatsProfile profile, {required bool boxScore}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SwlGameDetailPage(
+      gameId: game.id,
+      boxScore: boxScore,
+      spectator: true,
+      teamName: (id) => profile.teams[id]?['name']?.toString() ?? 'Equipo',
+      teamLogo: (id) => swlTeamLogo(profile.teams[id]),
+    )));
   }
 
 }

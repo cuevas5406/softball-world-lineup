@@ -9,6 +9,7 @@ import 'swl_collapsible_section.dart';
 import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
+import 'swl_game_detail_page.dart' show SwlGameDetailPage;
 import 'swl_code_input.dart';
 import 'swl_role_screens.dart';
 import 'swl_push_notifications.dart';
@@ -498,7 +499,6 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
   final _jersey = TextEditingController();
   final _position = TextEditingController();
   final _secondaryPosition = TextEditingController();
-  bool _publishAdult = false;
   bool _publicationConsent = false;
   final _searchCode = TextEditingController();
   Map<String, dynamic>? _selectedPlayer;
@@ -586,7 +586,7 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
     final secondary = _secondaryPosition.text.trim().toUpperCase();
     final jersey = _jersey.text.trim();
     const photo = '';
-    final publish = !self && _publishAdult && _publicationConsent;
+    final publish = !self && _publicationConsent;
     final positionError = swlValidatePlayerPositions(primary, secondary);
     if (positionError != null) {
       setState(() => _notice = positionError);
@@ -837,20 +837,12 @@ class _SwlPlayersLabPanelState extends State<SwlPlayersLabPanel> {
             _positionSelector(_secondaryPosition, 'Posición secundaria (opcional)'),
             const Text('La fotografía se gestiona desde la ficha vinculada del Pelotero.'),
             CheckboxListTile(
-              title: const Text('Verifiqué que el pelotero es mayor de edad'),
-              value: _publishAdult,
-              onChanged: _busy ? null : (value) => setState(() {
-                _publishAdult = value ?? false;
-                if (!_publishAdult) _publicationConsent = false;
-              }),
+              title: const Text('Verifiqué la mayoría de edad y la autorización de publicación'),
+              subtitle: const Text('La ficha deportiva se publica automáticamente al registrar.'),
+              value: _publicationConsent,
+              onChanged: _busy ? null : (value) =>
+                  setState(() => _publicationConsent = value ?? false),
             ),
-            if (_publishAdult)
-              CheckboxListTile(
-                title: const Text('Tengo su autorización para publicar la ficha deportiva'),
-                value: _publicationConsent,
-                onChanged: _busy ? null : (value) =>
-                    setState(() => _publicationConsent = value ?? false),
-              ),
             FilledButton.icon(onPressed: _busy ? null : () => _register(),
                 icon: const Icon(Icons.person_add_alt_1), label: const Text('Registrar pelotero')),
             OutlinedButton(
@@ -2834,6 +2826,51 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
   }
 
   final _sections = PageStorageBucket();
+  String _resultSearch = '';
+  String _resultPeriod = 'Todos';
+  DateTimeRange? _resultDates;
+  int _resultLimit = 20;
+
+  DateTimeRange? _periodDates(DateTime now) {
+    final clock = swlVenueClock(now);
+    final day = DateTime(clock.year, clock.month, clock.day);
+    return switch (_resultPeriod) {
+      'Día' => DateTimeRange(start: day, end: day),
+      'Semana' => DateTimeRange(start: DateTime(day.year, day.month, day.day - day.weekday + 1),
+        end: DateTime(day.year, day.month, day.day - day.weekday + 7)),
+      'Mes' => DateTimeRange(start: DateTime(day.year, day.month), end: DateTime(day.year, day.month + 1, 0)),
+      'Año' => DateTimeRange(start: DateTime(day.year), end: DateTime(day.year, 12, 31)),
+      'Fecha específica' || 'Intervalo' => _resultDates,
+      _ => null,
+    };
+  }
+
+  Future<void> _chooseResultPeriod(String? value) async {
+    if (value == null) return;
+    DateTimeRange? selected;
+    final clock = swlVenueClock(DateTime.now());
+    final today = DateTime(clock.year, clock.month, clock.day);
+    if (value == 'Fecha específica') {
+      final day = await showDatePicker(context: context, firstDate: DateTime(1900),
+        lastDate: DateTime(2100), initialDate: _resultDates?.start ?? today);
+      if (day == null) return;
+      selected = DateTimeRange(start: day, end: day);
+    } else if (value == 'Intervalo') {
+      selected = await showDateRangePicker(context: context, firstDate: DateTime(1900),
+        lastDate: DateTime(2100), initialDateRange: _resultDates);
+      if (selected == null) return;
+    }
+    if (!mounted) return;
+    setState(() { _resultPeriod = value; _resultDates = selected; _resultLimit = 20; });
+  }
+
+  void _openResultBox(String gameId) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SwlGameDetailPage(
+      gameId: gameId, boxScore: true, spectator: true,
+      teamName: (id) => _agendaTeams[id]?['name']?.toString() ?? 'Equipo',
+      teamLogo: (id) => swlTeamLogo(_agendaTeams[id]),
+    )));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2886,6 +2923,28 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     cancelled.sort(swlCompareRecentGames);
     finished.sort(swlCompareRecentGames);
     final directActive = _directGames.where((game) => game['status'] == 'IN_PROGRESS');
+    final official = <String, Map<String, dynamic>>{
+      for (final game in _directGames)
+        if (game['status'] == 'OFFICIAL') '${game['id']}': game,
+      for (final game in results)
+        if (game['game_id'] != null) '${game['game_id']}': {...game, 'status': 'OFFICIAL'},
+    }.values.toList()..sort(swlCompareRecentGames);
+    final dates = _periodDates(now);
+    final from = dates == null ? null : swlVenueInstant(dates.start, hour: 0, minute: 0);
+    final until = dates == null ? null : swlVenueInstant(
+      DateTime(dates.end.year, dates.end.month, dates.end.day + 1), hour: 0, minute: 0);
+    final query = _resultSearch.trim().toLowerCase();
+    final visibleResults = official.where((game) {
+      final time = swlGameDate(game);
+      if (from != null && (time == null || time.isBefore(from) || !time.isBefore(until!))) return false;
+      final search = [
+        'SWL-${game['game_pin'] ?? ''}', game['game_pin'], game['external_team_name'],
+        _agendaTeams[game['home_team_id']]?['name'],
+        _agendaTeams[game['away_team_id']]?['name'],
+        swlGameDateLabel(game),
+      ].whereType<String>().join(' ').toLowerCase();
+      return query.split(RegExp(r'\s+')).every(search.contains);
+    }).toList();
     Widget directCard(Map<String, dynamic> game) {
       final pin = game['game_pin'];
       final status = switch (game['status']) {
@@ -2898,7 +2957,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       };
       return Card(child: ListTile(
         leading: SwlTeamBadge(url: swlTeamLogo(_agendaTeams[game['away_team_id']])),
-        title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
+        title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? game['external_team_name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
         subtitle: Text([
           status,
           swlGameDateLabel(game),
@@ -2906,6 +2965,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           if (game['home_runs'] is num && game['away_runs'] is num) '${game['away_runs']}–${game['home_runs']}',
         ].join(' · ')),
         onTap: pin is String ? () => widget.onOpenLinkedGame(pin) : null,
+        trailing: game['status'] == 'OFFICIAL' && (game['game_id'] ?? game['id']) is String
+            ? IconButton(tooltip: 'Ver Box Score', icon: const Icon(Icons.table_chart_outlined),
+                onPressed: () => _openResultBox((game['game_id'] ?? game['id']) as String))
+            : null,
       ));
     }
     return Scaffold(
@@ -2946,6 +3009,27 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             const ListTile(title: Text('En juego')),
           for (final item in active) _challengeCard(item, now),
           for (final game in directActive) directCard(game),
+          if (official.isNotEmpty)
+            SwlCollapsibleSection(title: 'Resultados oficiales', children: [
+              TextField(
+                decoration: const InputDecoration(labelText: 'Buscar por equipo, código o fecha'),
+                onChanged: (value) => setState(() { _resultSearch = value; _resultLimit = 20; }),
+              ),
+              DropdownButton<String>(
+                value: _resultPeriod,
+                onChanged: _chooseResultPeriod,
+                items: [for (final label in const ['Todos', 'Día', 'Semana', 'Mes', 'Año', 'Fecha específica', 'Intervalo'])
+                  DropdownMenuItem(value: label, child: Text(label))],
+              ),
+              if (_resultDates case final range?)
+                Text(range.start == range.end
+                    ? MaterialLocalizations.of(context).formatCompactDate(range.start)
+                    : '${MaterialLocalizations.of(context).formatCompactDate(range.start)} – ${MaterialLocalizations.of(context).formatCompactDate(range.end)}'),
+              if (visibleResults.isEmpty) const ListTile(title: Text('Sin resultados para este filtro.')),
+              for (final game in visibleResults.take(_resultLimit)) directCard(game),
+              if (visibleResults.length > _resultLimit)
+                TextButton(onPressed: () => setState(() => _resultLimit += 20), child: const Text('Ver más resultados')),
+            ]),
           for (final (title, rows) in [
             ('Próximos confirmados', upcoming),
             ('Pendientes', challenges),
@@ -2953,7 +3037,6 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             ('Encuentros externos con horario vencido', elapsedExternal),
             ('Encuentros externos sin horario confirmado', undatedExternal),
             ('Finalizados', finished),
-            ('Resultados', results),
             ('Cancelados o rechazados', cancelled),
           ])
             if (rows.isNotEmpty)
@@ -2968,7 +3051,6 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                 }),
               ]),
           for (final (title, states) in const [
-            ('Resultados sin reto vinculado', {'OFFICIAL'}),
             ('Finalizados sin reto vinculado', {'FINAL'}),
             ('Cancelados sin reto vinculado', {'CANCELLED', 'CANCELED'}),
             ('Otros partidos registrados', {'SCHEDULED'}),
@@ -3619,7 +3701,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => StatefulBuilder(builder: (context, setLocal) => Scaffold(
         appBar: AppBar(
-          title: const Text('Roster oficial'),
+          title: Text('Roster oficial · ${_selectedTeamName ?? widget.teamName}'),
           actions: [
             IconButton(onPressed: () => _exportOfficialRoster(teamId),
               tooltip: 'Exportar roster', icon: const Icon(Icons.ios_share)),
@@ -3680,7 +3762,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
                       return FutureBuilder<bool>(
                         future: _canRemovePlayer,
                         builder: (context, permission) => Dismissible(
-                        key: ValueKey('roster-${_selectedTeamId}-${p['roster_id']}'),
+                        key: ValueKey('roster-$teamId-${p['player_id']}'),
                         direction: permission.data == true && !_removalInProgress
                             ? DismissDirection.endToStart
                             : DismissDirection.none,
