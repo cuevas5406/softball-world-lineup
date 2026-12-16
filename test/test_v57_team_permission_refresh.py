@@ -12,7 +12,7 @@ class TeamPermissionRefreshTests(unittest.TestCase):
         block = self.source.split('Future<void> _reloadAuthorizedTeams() async {', 1)[1].split('Future<void> _autoSelectTeam()', 1)[0]
         self.assertIn('stillAuthorized', block)
         self.assertIn('_selectedTeamId = null', block)
-        self.assertIn('_roster = null', block)
+        self.assertIn('_rosterChanges?.value = null', block)
         self.assertIn('_canRemovePlayer = null', block)
 
     def test_async_permission_result_guarded(self):
