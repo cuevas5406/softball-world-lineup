@@ -3140,14 +3140,8 @@ class MasterTeamTab extends StatefulWidget {
 
 class _MasterTeamTabState extends State<MasterTeamTab> {
   late Future<List<Map<String, dynamic>>> _teams;
-  final _rosterChanges = ValueNotifier<Future<List<Map<String, dynamic>>>?>(null);
-  set _roster(Future<List<Map<String, dynamic>>>? value) => _rosterChanges.value;
+  ValueNotifier<Future<List<Map<String, dynamic>>>?>? _rosterChanges;
 
-  @override
-  void dispose() {
-    _rosterChanges.dispose();
-    super.dispose();
-  }
   String? _selectedTeamId;
   String? _selectedTeamName;
   String? _selectedProvince;
@@ -3184,7 +3178,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
           _selectedTeamId = null;
           _selectedTeamName = null;
           _selectedProvince = null;
-          _roster = null;
+          _rosterChanges?.value = null;
           _canRemovePlayer = null;
         }
       });
@@ -3209,7 +3203,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
           _selectedTeamId = null;
           _selectedTeamName = null;
           _selectedProvince = null;
-          _roster = null;
+          _rosterChanges?.value = null;
           _canRemovePlayer = null;
         });
       }
@@ -3242,7 +3236,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
       _selectedTeamId = id;
       _selectedTeamName = team['name']?.toString();
       _selectedProvince = team['province']?.toString();
-      _roster = _fetchRoster(id);
+      _rosterChanges?.value = null;
       _canRemovePlayer = Supabase.instance.client.rpc(
         'swl_can_manage_roster', params: {'p_team_id': id}
       ).then((value) => value == true).catchError((_) => false);
@@ -3251,7 +3245,10 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
 
   void _refreshRoster() {
     final id = _selectedTeamId;
-    if (id != null) setState(() => _roster = _fetchRoster(id));
+    final changes = _rosterChanges;
+    if (mounted && id != null && changes?.value != null) {
+      changes!.value = _fetchRoster(id);
+    }
   }
 
   // V4.5: retiro autorizado desde Supabase; nunca eliminar directamente en Flutter.
@@ -3697,13 +3694,17 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
 
   Future<void> _openOfficialRoster() async {
     final teamId = _selectedTeamId;
-    if (teamId == null) return;
-    _refreshRoster();
+    if (teamId == null || _rosterChanges != null) return;
+    final teamName = _selectedTeamName ?? widget.teamName;
+    final changes = ValueNotifier<Future<List<Map<String, dynamic>>>?>(
+      _fetchRoster(teamId),
+    );
+    _rosterChanges = changes;
     var term = '';
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    final route = MaterialPageRoute<void>(
       builder: (_) => StatefulBuilder(builder: (context, setLocal) => Scaffold(
         appBar: AppBar(
-          title: Text('Roster oficial · ${_selectedTeamName ?? widget.teamName}'),
+          title: Text('Roster oficial · $teamName'),
           actions: [
             IconButton(onPressed: () => _exportOfficialRoster(teamId),
               tooltip: 'Exportar roster', icon: const Icon(Icons.ios_share)),
@@ -3715,9 +3716,9 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: ValueListenableBuilder(
-              valueListenable: _rosterChanges,
+              valueListenable: changes,
               builder: (context, rosterFuture, _) {
-                if (_selectedTeamId != teamId) {
+                if (!mounted || _selectedTeamId != teamId || rosterFuture == null) {
                   return const Center(child: Text('El equipo activo cambió. Vuelve a abrir el roster.'));
                 }
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -3736,11 +3737,7 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
             ),
           ),
           const SizedBox(height: 8),
-          Expanded(child: rosterFuture == null
-            ? const Center(child: Text('Selecciona un equipo para consultar su roster.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54)))
-            : FutureBuilder<List<Map<String, dynamic>>>(
+          Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
                 future: rosterFuture,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) return const Center(child: Text('No se pudo consultar el roster.'));
@@ -3823,7 +3820,15 @@ class _MasterTeamTabState extends State<MasterTeamTab> {
           ),
         ),
       )),
-    ));
+    );
+    try {
+      await Navigator.of(context).push(route);
+    } finally {
+      _rosterChanges = null;
+      // The route can still be drawing its exit transition after pop.
+      await route.completed;
+      changes.dispose();
+    }
   }
 
   @override
