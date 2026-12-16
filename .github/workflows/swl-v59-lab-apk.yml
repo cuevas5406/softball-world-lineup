@@ -122,34 +122,19 @@ jobs:
             echo '::notice::Validación interna completada. La APK requiere firma persistente LAB.'
             echo 'ready=false' >> "$GITHUB_OUTPUT"
           fi
-      - name: Verificar APK LAB firmada de referencia (código 6)
+      - name: Verificar APK LAB firmada de referencia (código 7)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh run download 49632392849 --name SWL-V59-LAB-APK --dir previous-v59
+          apk=previous-v59/app-release.apk
+          printf '%s  %s\n' '160343b1d3107e0d34593b382f3cb13e25fdbb5e590c9c492fdce108e4f389a4' "$apk" | sha256sum --check
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          candidates=$(gh run list --workflow swl-v59-lab-apk.yml --branch pruebas-de-V5.9 \
-            --status success --limit 100 --json databaseId --jq '.[].databaseId')
-          candidate_dir=$(mktemp -d)
-          trap 'rm -rf "$candidate_dir"' EXIT
-          for run in $candidates; do
-            rm -f "$candidate_dir/app-release.apk"
-            if ! gh run download "$run" --name SWL-V59-LAB-APK --dir "$candidate_dir" 2>/dev/null; then
-              continue
-            fi
-            apk="$candidate_dir/app-release.apk"
-            [[ -f "$apk" ]] || continue
-            [[ "$("$analyzer" manifest version-code "$apk")" == 6 ]] || continue
-            [[ "$("$analyzer" manifest application-id "$apk")" == com.softballworld.lineup.softball_world_lineup ]] || continue
-            bash scripts/swl_verify_lab_signature.sh "$apk" \
-              266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04 "$apksigner" || continue
-            mkdir -p previous-v59
-            mv "$apk" previous-v59/app-release.apk
-            echo "APK LAB de referencia verificada en run $run."
-            exit 0
-          done
-          echo '::error::No se encontró una APK LAB de código 6 con el certificado permanente.'
-          exit 1
+          test "$("$analyzer" manifest version-code "$apk")" = 7
+          test "$("$analyzer" manifest application-id "$apk")" = 'com.softballworld.lineup.softball_world_lineup'
+          bash scripts/swl_verify_lab_signature.sh "$apk" \
+            266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04 "$apksigner"
       - name: Compilar APK LAB con anuncios de prueba
         if: steps.lab_signing.outputs.ready == 'true'
         env:
@@ -202,7 +187,7 @@ jobs:
           fi
           export SWL_LAB_SIGNING_CERT_SHA256="$expected"
           chmod +x android/gradlew
-          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=7 \
+          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=8 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
@@ -232,8 +217,8 @@ jobs:
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
           package=$("$analyzer" manifest application-id "$apk")
           test "$package" = 'com.softballworld.lineup.softball_world_lineup'
-          test "$("$analyzer" manifest version-code previous-v59/app-release.apk)" = 6
-          test "$("$analyzer" manifest version-code "$apk")" = 7
+          test "$("$analyzer" manifest version-code previous-v59/app-release.apk)" = 7
+          test "$("$analyzer" manifest version-code "$apk")" = 8
           printf '%s\n' "$package" > startup-evidence/package.txt
       - name: Arranque limpio y actualización en Android
         if: steps.lab_signing.outputs.ready == 'true'
