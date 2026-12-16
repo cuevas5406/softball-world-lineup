@@ -2957,7 +2957,9 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       };
       return Card(child: ListTile(
         leading: SwlTeamBadge(url: swlTeamLogo(_agendaTeams[game['away_team_id']])),
-        title: Text('${_agendaTeams[game['away_team_id']]?['name'] ?? game['external_team_name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
+        title: Text(game['game_id'] != null
+            ? '${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'} vs ${_agendaTeams[game['away_team_id']]?['name'] ?? game['external_team_name'] ?? 'Visitante'}'
+            : '${_agendaTeams[game['away_team_id']]?['name'] ?? 'Visitante'} vs ${_agendaTeams[game['home_team_id']]?['name'] ?? 'Local'}'),
         subtitle: Text([
           status,
           swlGameDateLabel(game),

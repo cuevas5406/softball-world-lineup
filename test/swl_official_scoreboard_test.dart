@@ -391,7 +391,7 @@ void main() {
       await tester.ensureVisible(upcoming);
       await tester.tap(upcoming.hitTestable());
       await tester.pumpAndSettle();
-      final results = find.text('Resultados');
+      final results = find.text('Resultados oficiales');
       await tester.ensureVisible(results);
       await tester.tap(results.hitTestable());
       await tester.pumpAndSettle();
