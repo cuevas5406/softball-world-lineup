@@ -68,6 +68,10 @@ class SwlRosterRepository {
     final rows = List<Map<String, dynamic>>.from(await client.rpc(
       'swl_get_team_roster', params: {'p_team_id': teamId},
     ).timeout(const Duration(seconds: 8)) as List);
+    if (rows.isEmpty && await client.rpc('swl_can_manage_roster',
+        params: {'p_team_id': teamId}).timeout(const Duration(seconds: 8)) == true) {
+      return _activeRosterRows(teamId);
+    }
     final positions = await verifiedPositions(teamId: teamId);
     final legacy = positions == null ? await secondaryPositions(
       rows.map((row) => (row['player_id'] ?? row['id_player'])?.toString()).whereType<String>(),
@@ -130,7 +134,12 @@ class SwlRosterRepository {
 
   /// Consulta separada para evitar depender de relaciones PostgREST inferidas.
   /// Solo rosters no retirados; conserva UUID para futuras alineaciones.
-  Future<List<SwlRosterPlayer>> activePlayers(String teamId) async {
+  Future<List<SwlRosterPlayer>> activePlayers(String teamId) async => [
+    for (final row in await _activeRosterRows(teamId))
+      SwlRosterPlayer.fromRows(row, {...row, 'id': row['player_id']}),
+  ];
+
+  Future<List<Map<String, dynamic>>> _activeRosterRows(String teamId) async {
     if (teamId.isEmpty) throw ArgumentError('TEAM_ID_REQUIRED');
     final rosterRows = List<Map<String, dynamic>>.from(
       await client
@@ -161,28 +170,18 @@ class SwlRosterRepository {
       players = await client.from('players').select(fields).inFilter('id', ids);
     }
     final positions = await verifiedPositions(teamId: teamId);
-    return _mergeRoster(rosterRows, [
-      for (final row in players) {...row, ...?positions?[row['id']]},
-    ]);
-  }
-
-  List<SwlRosterPlayer> _mergeRoster(
-    List<Map<String, dynamic>> rosterRows,
-    List<Map<String, dynamic>> players,
-  ) {
     final byId = {
-      for (final player in players) player['id'].toString(): player,
+      for (final row in players) row['id']?.toString(): row,
     };
-    final result = <SwlRosterPlayer>[];
     final seen = <String>{};
-    for (final roster in rosterRows) {
-      final id = roster['player_id']?.toString();
-      if (id == null || !seen.add(id)) continue;
-      final player = byId[id];
-      if (player == null) continue;
-      result.add(SwlRosterPlayer.fromRows(roster, player));
-    }
-    result.sort((a, b) => a.name.compareTo(b.name));
-    return result;
+    final result = [
+      for (final roster in rosterRows)
+        if (roster['player_id'] case final String id)
+          if (byId[id] case final player?)
+            if (seen.add(id))
+              {...player, ...?positions?[id], ...roster},
+    ];
+    return result..sort((a, b) => '${a['first_name']} ${a['last_name']}'
+        .compareTo('${b['first_name']} ${b['last_name']}'));
   }
 }

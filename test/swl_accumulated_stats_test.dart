@@ -41,6 +41,25 @@ SwlOfficialStatsGame fixture(String id, int hits, int outs, {
 const all = (from: null, until: null, teamId: null);
 
 void main() {
+  test('la cobertura parcial conserva CA y CE acreditadas sin duplicar el partido', () {
+    final base = fixture('partial-runs', 1, 0);
+    final game = SwlOfficialStatsGame.fromJson({
+      'game': {...base.game, 'home_runs': 2, 'home_hits': 2},
+      'lineups': base.lineups,
+      'events': [
+        ...base.events,
+        {'version': 22, 'inning': 1, 'event_type': 'HIT', 'batting_team_id': 'home',
+          'event_data': {'batter_id': 'p', 'batter_base': 1, 'runs': 1}},
+      ],
+    });
+    final player = SwlAccumulatedStats([game, game], playerId: 'p', filter: all);
+    final team = SwlAccumulatedStats([game, game], teamId: 'home', filter: all);
+    expect(player.battingLabel, contains('CA ≥1'));
+    expect(player.battingLabel, contains('CE ≥1'));
+    expect(team.battingLabel, contains('CA 2'));
+    expect(team.history, hasLength(1));
+  });
+
   test('Un relevista reemplazado cuenta en defensa sin atribuirle créditos', () {
     final original = fixture('relevo', 0, 0);
     final game = SwlOfficialStatsGame.fromJson({

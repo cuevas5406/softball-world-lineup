@@ -161,7 +161,8 @@ class SwlAccumulatedStats {
   final _minimumPitchColumns = <int>{};
   int _teamErrors = 0;
   bool _knownTeamErrors = true;
-  int _officialTeamHits = 0;
+  int _officialTeamHits = 0, _officialTeamRuns = 0;
+  bool _teamRunsKnown = true;
   bool _teamHitsKnown = true, _collective = false, _battingConflict = false;
   bool _battingIncomplete = false, _runsIncomplete = false, _rbiIncomplete = false;
   bool _whipIncomplete = false, _outsIncomplete = false, _decisionIncomplete = false;
@@ -179,6 +180,11 @@ class SwlAccumulatedStats {
         _officialTeamHits += hits;
       } else {
         _teamHitsKnown = false;
+      }
+      if (runs is int) {
+        _officialTeamRuns += runs;
+      } else {
+        _teamRunsKnown = false;
       }
       if (runs is int && allowed is int) {
         if (runs > allowed) { wins++; }
@@ -282,6 +288,7 @@ class SwlAccumulatedStats {
     if (history.isEmpty || ambiguousParticipation) return '—';
     String value(int i) => switch (i) {
       3 when _collective && _teamHitsKnown => '$_officialTeamHits',
+      2 when _collective && _teamRunsKnown => '$_officialTeamRuns',
       2 when _runsIncomplete => SwlFieldingLine.minimumLabel(batting[i]),
       7 when _rbiIncomplete => SwlFieldingLine.minimumLabel(batting[i]),
       _ when _battingConflict => '—',
