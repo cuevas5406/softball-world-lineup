@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:softball_world_lineup/main.dart' show MainAppMasterHub, MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel;
+import 'package:softball_world_lineup/main.dart' show MainAppMasterHub, MasterTeamTab, MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel;
 import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
 import 'package:softball_world_lineup/swl_game_detail_page.dart';
 import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
@@ -447,7 +447,9 @@ void main() {
     await tester.tap(find.text('Mi Equipo'));
     await tester.pumpAndSettle();
     final entry = find.text('Roster oficial');
-    await tester.scrollUntilVisible(entry, 150);
+    await tester.scrollUntilVisible(entry, 150, scrollable: find.descendant(
+      of: find.byType(MasterTeamTab), matching: find.byType(Scrollable),
+    ));
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
