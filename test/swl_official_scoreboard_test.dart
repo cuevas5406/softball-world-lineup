@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:softball_world_lineup/main.dart' show MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel;
+import 'package:softball_world_lineup/main.dart' show MainAppMasterHub, MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel;
 import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
 import 'package:softball_world_lineup/swl_game_detail_page.dart';
 import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
@@ -48,7 +48,7 @@ void main() {
       httpClient: MockClient((request) async {
         final rpc = request.url.path.split('/').last;
         if (rpc == 'swl_pf_ad_placement') {
-          expect(jsonDecode(request.body)['p_placement'], 'banner');
+          expect(jsonDecode(request.body)['p_placement'], anyOf('banner', 'carousel'));
         } else if (rpc != 'swl_v59_sponsor_campaigns') {
           methods.add(request.method);
         }
@@ -415,6 +415,62 @@ void main() {
       methods.clear();
     });
   }
+
+  testWidgets('Mi Equipo abre y renderiza el roster autorizado de Los Jodones', (tester) async {
+    const teamId = '10000000-0000-4000-8000-000000000001';
+    var reads = 0;
+    respond = (request) async {
+      switch (request.url.path.split('/').last) {
+        case 'swl_can_manage_roster':
+          return jsonResponse(true);
+        case 'swl_v59_official_roster':
+          expect(jsonDecode(request.body), {'p_team_id': teamId});
+          reads++;
+          return jsonResponse([
+            {'player_id': 'p1', 'first_name': 'Ana', 'last_name': 'Pérez',
+              'universal_id': 'SWL-0033', 'jersey_number': '23',
+              'primary_position': 'SS', 'secondary_position': '2B'},
+            if (reads > 1)
+              {'player_id': 'p2', 'first_name': 'Luis', 'last_name': 'Díaz',
+                'universal_id': 'SWL-0034', 'primary_position': 'P'},
+          ]);
+        default:
+          return jsonResponse([]);
+      }
+    };
+    await tester.pumpWidget(const SoftballWorldApp(home: MainAppMasterHub(
+      userRole: 'manager', userName: 'Mánager LAB', teamName: 'Los Jodones',
+      teamProvince: 'Santo Domingo',
+      authorizedTeams: [{'id': teamId, 'name': 'Los Jodones', 'team_code': 'SWL-100000'}],
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mi Equipo'));
+    await tester.pumpAndSettle();
+    final entry = find.text('Roster oficial');
+    await tester.scrollUntilVisible(entry, 150);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Roster oficial · Los Jodones'), findsOneWidget);
+    expect(find.text('Ana Pérez'), findsOneWidget);
+    expect(find.textContaining('SWL-0033'), findsOneWidget);
+    expect(reads, 1);
+
+    await tester.tap(find.byTooltip('Actualizar roster'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana Pérez'), findsOneWidget);
+    expect(find.text('Luis Díaz'), findsOneWidget);
+    expect(reads, 2);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Roster oficial'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana Pérez'), findsOneWidget);
+    expect(reads, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+    methods.clear();
+  });
 
   testWidgets('Registrar exige ambos nombres y cierra la ruta con los datos deportivos vacíos', (tester) async {
     await tester.binding.setSurfaceSize(const Size(412, 875));
