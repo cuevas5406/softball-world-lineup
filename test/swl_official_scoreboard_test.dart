@@ -471,6 +471,7 @@ void main() {
     expect(find.text('Ana Pérez'), findsOneWidget);
     expect(reads, 3);
     await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
     methods.clear();
   });
 
