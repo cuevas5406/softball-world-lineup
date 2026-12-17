@@ -797,10 +797,16 @@ class _PlayerIdentity extends StatelessWidget {
           ),
           child: CircleAvatar(
             radius: card ? 38 : 36, backgroundColor: swlPlayerSurface,
-            foregroundImage: photo == null ? null : NetworkImage(photo),
-            onForegroundImageError: photo == null ? null : (_, _) {},
-            child: Text(initials.isEmpty ? 'SWL' : initials,
-              style: const TextStyle(color: _yellow, fontSize: 21, fontWeight: FontWeight.w900)),
+            child: Stack(fit: StackFit.expand, alignment: Alignment.center, children: [
+              Center(child: Text(initials.isEmpty ? 'SWL' : initials,
+                style: const TextStyle(color: _yellow, fontSize: 21, fontWeight: FontWeight.w900))),
+              if (photo != null && photo.isNotEmpty)
+                ClipOval(child: Image.network(photo,
+                  key: ValueKey(profile['code'] ?? photo),
+                  fit: BoxFit.cover, gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                )),
+            ]),
           ),
         ),
         const SizedBox(width: 14),
@@ -840,10 +846,18 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   final _boundary = GlobalKey();
   bool _sharing = false;
   bool _useInitials = false;
-  late bool _pitching = widget.profile['position'] == 'P' ||
-      widget.profile['secondary_position'] == 'P';
+  late int _discipline = widget.profile['position'] == 'P' ||
+      widget.profile['secondary_position'] == 'P' ? 1 : 0;
+  bool get _pitching => _discipline == 1;
 
   Widget _specialtyMetrics() {
+    if (_discipline == 2) {
+      final credits = _metrics(widget.stats.fieldingCreditLabel);
+      return _metricGrid([
+        for (final label in const ['PO', 'A', 'E', 'DP']) (label, credits[label] ?? '—'),
+        ('PD', widget.stats.fieldingPercentageLabel),
+      ]);
+    }
     final metrics = _metrics(_pitching ? widget.stats.pitchingLabel : widget.stats.battingLabel);
     final labels = _pitching
         ? const ['ERA', 'WHIP', 'IP', 'K', 'H', 'BF']
@@ -911,13 +925,14 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   Widget build(BuildContext context) => Center(child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 482),
     child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
-      SegmentedButton<bool>(
+      SegmentedButton<int>(
         segments: const [
-          ButtonSegment(value: false, label: Text('Bateo')),
-          ButtonSegment(value: true, label: Text('Pitcheo')),
+          ButtonSegment(value: 0, label: Text('Bateo')),
+          ButtonSegment(value: 1, label: Text('Pitcheo')),
+          ButtonSegment(value: 2, label: Text('Defensa')),
         ],
-        selected: {_pitching},
-        onSelectionChanged: _sharing ? null : (value) => setState(() => _pitching = value.first),
+        selected: {_discipline},
+        onSelectionChanged: _sharing ? null : (value) => setState(() => _discipline = value.first),
       ),
       const SizedBox(height: 12),
       RepaintBoundary(
@@ -940,7 +955,7 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
               const SizedBox(height: 12),
               Text('Rendimiento oficial · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              Text(_pitching ? 'PITCHEO' : 'BATEO', style: const TextStyle(color: _yellow, fontWeight: FontWeight.w900)),
+              Text(const ['BATEO', 'PITCHEO', 'DEFENSA'][_discipline], style: const TextStyle(color: _yellow, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
               _specialtyMetrics(),
               if (_pitching && widget.stats.fiveStrikeoutGames > 0) ...[
@@ -961,7 +976,7 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
                     ]),
                   ),
               ],
-              if (!_pitching && (widget.stats.battingCycles > 0 ||
+              if (_discipline == 0 && (widget.stats.battingCycles > 0 ||
                   widget.stats.multiHomeRunGames > 0 || widget.stats.fourHitGames > 0)) ...[
                 const SizedBox(height: 12),
                 const Text('LOGROS CONFIRMADOS', style: TextStyle(

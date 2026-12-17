@@ -10,8 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'swl_ad_location.dart';
 
 ({double width, double height}) swlSponsorBannerSize(double available) => (
-  width: (available - 16).clamp(0.0, double.infinity).toDouble(),
-  height: ((available - 16) / 5).clamp(52.0, 180.0).toDouble(),
+  width: available.clamp(0.0, double.infinity).toDouble(),
+  height: (available / 5).clamp(52.0, 180.0).toDouble(),
 );
 
 ({double width, double height}) swlCarouselSize(double available) => (
@@ -421,14 +421,17 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
   bool _refreshing = false;
   final _pages = PageController();
   late final Timer _timer;
+  late final Timer _feedTimer;
   int _count = 0;
 
   @override
   void initState() {
     super.initState();
     unawaited(_refreshCampaigns());
-    _timer = Timer.periodic(const Duration(milliseconds: 3500), (tick) {
-      if (tick.tick % 9 == 0) unawaited(_refreshCampaigns());
+    const configuredMs = int.fromEnvironment('SWL_CAROUSEL_ROTATION_MS', defaultValue: 3500);
+    final rotation = Duration(milliseconds: configuredMs.clamp(2000, 15000).toInt());
+    _feedTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_refreshCampaigns()));
+    _timer = Timer.periodic(rotation, (_) {
       setState(() {});
       if (_count > 1 && _pages.hasClients && !_pages.position.isScrollingNotifier.value) {
         unawaited(_pages.animateToPage(((_pages.page ?? 0).round() + 1) % _count,
@@ -453,6 +456,7 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
   @override
   void dispose() {
     _timer.cancel();
+    _feedTimer.cancel();
     _pages.dispose();
     super.dispose();
   }

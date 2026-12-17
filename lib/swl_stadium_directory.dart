@@ -48,7 +48,9 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
     super.dispose();
   }
 
-  void _refresh() => setState(() => _result = _searchStadiums());
+  void _refresh() {
+    setState(() { _result = _searchStadiums(); });
+  }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -82,7 +84,10 @@ class _StadiumDirectoryState extends State<_StadiumDirectory> {
       FilledButton(onPressed: () async {
         final saved = await showDialog<bool>(context: context,
           builder: (_) => _StadiumForm(widget.client, widget.team));
-        if (mounted && saved == true) _refresh();
+        if (mounted && saved == true) {
+          _search.clear();
+          _refresh();
+        }
       }, child: const Text('Registrar')),
     ],
   );
