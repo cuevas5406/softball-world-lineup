@@ -512,12 +512,15 @@ void main() {
     expect(find.text('Sin coincidencias'), findsOneWidget);
     await tester.tap(find.text('Registrar'));
     await tester.pumpAndSettle();
-    final fields = find.byType(TextField);
-    for (final (index, value) in [
-      (0, 'Estadio de prueba'), (1, 'Distrito Nacional'), (2, 'Santo Domingo'),
-      (5, '18.48'), (6, '-69.93'),
+    for (final (label, value) in [
+      ('Nombre', 'Estadio de prueba'), ('Provincia', 'Distrito Nacional'),
+      ('Municipio', 'Santo Domingo'), ('Latitud', '18.48'), ('Longitud', '-69.93'),
     ]) {
-      await tester.enterText(fields.at(index), value);
+      final field = find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.decoration?.labelText == label,
+      );
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
     }
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
