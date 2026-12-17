@@ -403,3 +403,16 @@ Candidata de código `b845f103917b0dedb2aa9e70937eb38e69fc175f`, derivada de `6a
 **SQL.** No se abrió una propuesta nueva para esta candidata. Continúan suspendidas 66, 98 y 99 original. La revocación del token de gestión de PF-06 sigue como verificación operativa pendiente.
 
 **Pruebas físicas mínimas.** Un recorrido de SWL-879360 y un partido controlado con dos dispositivos para motor y latencia. Un recorrido autenticado de perfiles, roster y Agenda para medir tiempos y estabilidad visual, con exportación de ficha. Un recorrido editorial en Backoffice para campaña, estadio y fotos en móvil. Una comprobación de instalación y arranque de la APK consolidada en la tableta LAB.
+
+### Compilación consolidada SWL V5.9 LAB 5.9.0+9 · 17 de diciembre de 2026
+
+La [ejecución única](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49974919759) en `pruebas-de-V5.9` compiló el código de la candidata autorizada `b845f103917b0dedb2aa9e70937eb38e69fc175f`. El commit compilado fue `800737441de311911e91fe3743829c0321ba3beb`. Entre ambos solo cambiaron el Registro Maestro y el workflow. La referencia firmada código 8 se descargó de la ejecución `49693606472`.
+
+- Se verificaron la firma LAB permanente, el logo oficial, la instalación limpia, el arranque en Android API 35 y la actualización 8 → 9. Pasaron 349 pruebas Flutter y 90 contratos Python.
+- **SHA-256 del certificado LAB** `266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04`.
+- **SHA-256 de la APK** `5672dd25bc20dd2bf20147f8ef380aba4d5dd91865dba06caa30b266610d1de0`.
+- **Tamaño** 72 697 101 bytes. La versión código 8 pesó 72 631 509 bytes. Diferencia de +65 592 bytes, equivalente a +0,09 %.
+- [APK firmada](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49974919759/artifacts/17080911341) · [ZIP consolidado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49974919759/artifacts/17080790596) · [Evidencia Android](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49974919759/artifacts/17079294591).
+- **PF-06**. La revocación del token de gestión sigue sin confirmación. El panel de cuenta de Supabase exigió iniciar sesión para consultar sus tokens. La clave documental ya retirada de GitHub es una credencial distinta.
+
+**Validación física final.** Instalar y arrancar en la tableta LAB. Con sesión autorizada, conciliar SWL-879360 por equipo y pelotero para CA, CE, PO, A, E y DP. Completar un partido controlado entre dos dispositivos con una reversión y medir respuesta y sincronización. Medir carga y recarga de perfiles, roster y Agenda, verificar continuidad de fotos y exportación PNG. Revisar en el Backoffice de LAB una campaña hasta que aparezca en Android, la recarga del directorio tras guardar y las fotos en ancho móvil.
