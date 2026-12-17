@@ -2141,7 +2141,7 @@ class _MasterScoreboardTabState extends State<MasterScoreboardTab> {
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (groups[SwlScoreboardGameStatus.active] case final active?) ...[
-                  const ListTile(title: Text('En juego')),
+                  const ListTile(title: Text('Partidos en vivo')),
                   ...(active..sort(swlCompareRecentGames)).map(gameCard),
                 ],
                 for (final status in SwlScoreboardGameStatus.values.skip(1))
@@ -2954,7 +2954,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       final time = swlGameDate(game);
       if (from != null && (time == null || time.isBefore(from) || !time.isBefore(until!))) return false;
       final search = [
-        'SWL-${game['game_pin'] ?? ''}', game['game_pin'], game['external_team_name'],
+        'SWL-${game['game_pin'] ?? ''}', game['game_pin'], game['external_team_name'], game['stadium'],
         _agendaTeams[game['home_team_id']]?['name'],
         _agendaTeams[game['away_team_id']]?['name'],
         swlGameDateLabel(game),
@@ -3030,7 +3030,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
           if (official.isNotEmpty)
             SwlCollapsibleSection(title: 'Resultados oficiales', children: [
               TextField(
-                decoration: const InputDecoration(labelText: 'Buscar por equipo, código o fecha'),
+                decoration: const InputDecoration(labelText: 'Buscar por equipo, código, estadio o fecha'),
                 onChanged: (value) => setState(() { _resultSearch = value; _resultLimit = 20; }),
               ),
               DropdownButton<String>(
@@ -3048,38 +3048,27 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
               if (visibleResults.length > _resultLimit)
                 TextButton(onPressed: () => setState(() => _resultLimit += 20), child: const Text('Ver más resultados')),
             ]),
-          for (final (title, rows) in [
-            ('Próximos confirmados', upcoming),
-            ('Pendientes', challenges),
-            ('Encuentros externos pendientes de incorporación', external),
-            ('Encuentros externos con horario vencido', elapsedExternal),
-            ('Encuentros externos sin horario confirmado', undatedExternal),
-            ('Finalizados', finished),
-            ('Cancelados o rechazados', cancelled),
-          ])
-            if (rows.isNotEmpty)
-              SwlCollapsibleSection(title: title, children: [
-                LayoutBuilder(builder: (_, constraints) {
-                  final columns = constraints.maxWidth >= 700 ? 2 : 1;
-                  return Wrap(children: [
-                    for (final challenge in rows)
-                      SizedBox(width: constraints.maxWidth / columns,
-                        child: _challengeCard(challenge, now)),
-                  ]);
-                }),
-              ]),
-          for (final (title, states) in const [
-            ('Finalizados sin reto vinculado', {'FINAL'}),
-            ('Cancelados sin reto vinculado', {'CANCELLED', 'CANCELED'}),
-            ('Otros partidos registrados', {'SCHEDULED'}),
-          ])
-            if (_directGames.any((game) => states.contains(game['status'])))
-              SwlCollapsibleSection(title: title, children: [
-                for (final game in _directGames.where((game) => states.contains(game['status'])))
-                  directCard(game),
-              ]),
-          if (teamMatches.isNotEmpty)
-            SwlCollapsibleSection(title: 'Borradores', children: [
+          if (upcoming.isNotEmpty || external.isNotEmpty ||
+              _directGames.any((game) => game['status'] == 'SCHEDULED'))
+            SwlCollapsibleSection(title: 'Próximos partidos', children: [
+              LayoutBuilder(builder: (_, constraints) {
+                final columns = constraints.maxWidth >= 700 ? 2 : 1;
+                return Wrap(children: [
+                  for (final challenge in [...upcoming, ...external]..sort(swlCompareScheduled))
+                    SizedBox(width: constraints.maxWidth / columns, child: _challengeCard(challenge, now)),
+                ]);
+              }),
+              for (final game in _directGames.where((game) => game['status'] == 'SCHEDULED'))
+                directCard(game),
+            ]),
+          if (challenges.isNotEmpty || elapsedExternal.isNotEmpty || undatedExternal.isNotEmpty ||
+              finished.isNotEmpty || teamMatches.isNotEmpty ||
+              _directGames.any((game) => game['status'] == 'FINAL'))
+            SwlCollapsibleSection(title: 'Retos pendientes', children: [
+              for (final challenge in [...challenges, ...elapsedExternal, ...undatedExternal, ...finished])
+                _challengeCard(challenge, now),
+              for (final game in _directGames.where((game) => game['status'] == 'FINAL'))
+                directCard(game),
           for (final m in teamMatches)
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
@@ -3125,6 +3114,14 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                     ],
                   ),
                 ),
+            ]),
+          if (cancelled.isNotEmpty ||
+              _directGames.any((game) => const {'CANCELLED', 'CANCELED'}.contains(game['status'])))
+            SwlCollapsibleSection(title: 'Cancelados o rechazados', children: [
+              for (final challenge in cancelled) _challengeCard(challenge, now),
+              for (final game in _directGames.where(
+                  (game) => const {'CANCELLED', 'CANCELED'}.contains(game['status'])))
+                directCard(game),
             ]),
         ],
       )),

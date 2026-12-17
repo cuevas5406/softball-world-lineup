@@ -271,7 +271,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
         expect(ad, findsOneWidget);
-        await tester.tap(find.text('Próximos confirmados'));
+        await tester.tap(find.text('Próximos partidos'));
         await tester.pumpAndSettle();
         final order = find.byWidgetPredicate((widget) => widget is Text &&
           widget.data?.contains('Estadio ') == true).evaluate()
@@ -373,7 +373,7 @@ void main() {
       expect(find.text('Locales vs En cancha'), findsOneWidget);
       expect(find.textContaining('SWL-010101'), findsOneWidget);
       expect(find.text('Locales vs Cancelado'), findsNothing);
-      await tester.tap(find.text('Próximos confirmados'));
+      await tester.tap(find.text('Próximos partidos'));
       await tester.pumpAndSettle();
       void expectBefore(Finder earlier, Finder later) {
         final a = tester.getTopLeft(earlier);
@@ -390,7 +390,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(first, findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      final upcoming = find.text('Próximos confirmados');
+      final upcoming = find.text('Próximos partidos');
       await tester.ensureVisible(upcoming);
       await tester.tap(upcoming.hitTestable());
       await tester.pumpAndSettle();
