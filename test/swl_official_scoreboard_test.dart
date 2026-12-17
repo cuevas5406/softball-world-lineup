@@ -328,6 +328,8 @@ void main() {
           }
         });
       }
+      var gameReads = 0;
+      http.Response gamePage(int _, List<Map<String, Object?>> rows) => jsonResponse(rows);
       respond = (request) async => switch (request.url.path.split('/').last) {
         'swl_v56_challenges' => jsonResponse([
           for (final (id, scheduled, game) in [
@@ -342,7 +344,7 @@ void main() {
             {'id': id, 'scheduled_at': scheduled, 'game_id': game,
               'status': 'ACCEPTED', 'home_team_id': 'home', 'away_team_id': id},
         ]),
-        'swl_live_games' => jsonResponse([
+        'swl_live_games' => gamePage(gameReads++, [
           {'id': 'older-game', 'status': 'OFFICIAL', 'created_at': '2026-12-03T20:00:00Z'},
           {'id': 'newer-game', 'status': 'OFFICIAL', 'created_at': '2026-12-01T20:00:00Z'},
           {'id': 'playing-game', 'status': 'IN_PROGRESS', 'game_pin': '010101', 'home_runs': 2, 'away_runs': 1},
@@ -363,6 +365,7 @@ void main() {
           onActivateMatch: (_, _, _) {}, onOpenLinkedGame: (_) {}),
       )));
       await tester.pumpAndSettle();
+      expect(gameReads, 1, reason: 'Los partidos vinculados se reutilizan de la consulta del equipo.');
       final first = find.text('Locales vs Primeros');
       final near = find.text('Locales vs Cercanos');
       final far = find.text('Locales vs Lejanos');
