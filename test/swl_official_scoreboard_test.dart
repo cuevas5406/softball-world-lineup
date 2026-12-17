@@ -15,6 +15,7 @@ import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
 import 'package:softball_world_lineup/swl_game_detail_page.dart';
 import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
 import 'package:softball_world_lineup/swl_team_settings.dart';
+import 'package:softball_world_lineup/swl_stadium_directory.dart';
 import 'package:softball_world_lineup/swl_role_screens.dart';
 // The async preferences plugin exposes its in-memory test backend here.
 // ignore: depend_on_referenced_packages
@@ -475,6 +476,56 @@ void main() {
     expect(reads, 3);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 11));
+    methods.clear();
+  });
+
+  testWidgets('Guardar estadio actualiza el directorio abierto', (tester) async {
+    var reads = 0;
+    var saved = false;
+    final client = Supabase.instance.client;
+    respond = (request) async {
+      switch (request.url.path.split('/').last) {
+        case 'swl_pf_stadiums':
+          reads++;
+          return jsonResponse([if (saved) {'id': 'new', 'name': 'Estadio de prueba',
+            'municipality': 'Santo Domingo', 'province': 'Distrito Nacional'}]);
+        case 'swl_pf_stadium_submit':
+          final body = jsonDecode(request.body) as Map;
+          expect(body['p_team'], 'team-lab');
+          expect(body['p_name'], 'Estadio de prueba');
+          saved = true;
+          return jsonResponse(true);
+        default:
+          return jsonResponse([]);
+      }
+    };
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => swlChooseStadium(context, client, 'team-lab', selectForGame: false),
+        child: const Text('Abrir directorio'),
+      ),
+    ))));
+    await tester.tap(find.text('Abrir directorio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin coincidencias'), findsOneWidget);
+    await tester.tap(find.text('Registrar'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    for (final (index, value) in [
+      (0, 'Estadio de prueba'), (1, 'Distrito Nacional'), (2, 'Santo Domingo'),
+      (5, '18.48'), (6, '-69.93'),
+    ]) {
+      await tester.enterText(fields.at(index), value);
+    }
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Registrar estadio'), findsNothing);
+    expect(find.text('Estadio de prueba'), findsOneWidget);
+    expect(reads, 2);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
     methods.clear();
   });
 
