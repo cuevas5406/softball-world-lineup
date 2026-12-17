@@ -2239,43 +2239,59 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final request = ++_agendaRequest;
     setState(() { _loadingAgenda = true; _agendaError = null; });
     try {
-      final rows = <Map<String, dynamic>>[];
-      const pageSize = 60;
-      for (var offset = 0;; offset += pageSize) {
-        final page = await _client.from('swl_v56_challenges').select()
-            .or('home_team_id.eq.$team,away_team_id.eq.$team')
-            .order('scheduled_at', nullsFirst: false).order('id')
-            .range(offset, offset + pageSize - 1).timeout(const Duration(seconds: 12));
-        var archived = const <String>{};
-        if (page.isNotEmpty) {
-          try {
-            final hidden = await _client.rpc('swl_pf_archived_agenda_ids', params: {
-              'p_team': team,
-              'p_ids': [for (final row in page) row['id']],
-            }).timeout(const Duration(seconds: 5));
-            if (hidden is List) archived = hidden.whereType<String>().toSet();
-          } on PostgrestException catch (error) {
-            if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+      Future<List<Map<String, dynamic>>> readChallenges() async {
+        final rows = <Map<String, dynamic>>[];
+        const pageSize = 60;
+        for (var offset = 0;; offset += pageSize) {
+          final page = await _client.from('swl_v56_challenges').select()
+              .or('home_team_id.eq.$team,away_team_id.eq.$team')
+              .order('scheduled_at', nullsFirst: false).order('id')
+              .range(offset, offset + pageSize - 1).timeout(const Duration(seconds: 12));
+          var archived = const <String>{};
+          if (page.isNotEmpty) {
+            try {
+              final hidden = await _client.rpc('swl_pf_archived_agenda_ids', params: {
+                'p_team': team,
+                'p_ids': [for (final row in page) row['id']],
+              }).timeout(const Duration(seconds: 5));
+              if (hidden is List) archived = hidden.whereType<String>().toSet();
+            } on PostgrestException catch (error) {
+              if (error.code != 'PGRST202' && error.code != '42883') rethrow;
+            }
           }
+          rows.addAll(page.where((row) => !archived.contains(row['id'])));
+          if (page.length < pageSize) break;
         }
-        rows.addAll(page.where((row) => !archived.contains(row['id'])));
-        if (page.length < pageSize) break;
+        return rows;
       }
-      final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()}.toList();
-      final directGames = <Map<String, dynamic>>[];
-      for (var offset = 0;; offset += 60) {
-        final page = await _client.from('swl_live_games')
-            .select('id,game_pin,status,home_team_id,away_team_id,created_at,home_runs,away_runs')
-            .or('home_team_id.eq.$team,away_team_id.eq.$team')
-            .order('created_at', ascending: false).order('id')
-            .range(offset, offset + 59).timeout(const Duration(seconds: 12));
-        directGames.addAll(page.where((game) => !linkedIds.contains(game['id'])));
-        if (page.length < 60) break;
+
+      Future<List<Map<String, dynamic>>> readGames() async {
+        final games = <Map<String, dynamic>>[];
+        for (var offset = 0;; offset += 60) {
+          final page = await _client.from('swl_live_games')
+              .select('id,game_pin,status,home_team_id,away_team_id,created_at,home_runs,away_runs')
+              .or('home_team_id.eq.$team,away_team_id.eq.$team')
+              .order('created_at', ascending: false).order('id')
+              .range(offset, offset + 59).timeout(const Duration(seconds: 12));
+          games.addAll(page);
+          if (page.length < 60) break;
+        }
+        return games;
       }
-      final linkedGames = <String, Map<String, dynamic>>{};
-      for (var i = 0; i < linkedIds.length; i += 60) {
+
+      final snapshots = await Future.wait([readChallenges(), readGames()]);
+      final rows = snapshots.first;
+      final games = snapshots.last;
+      final linkedIds = {for (final row in rows) if (row['game_id'] != null) row['game_id'].toString()};
+      final directGames = games.where((game) => !linkedIds.contains(game['id'])).toList();
+      final linkedGames = {
+        for (final game in games)
+          if (linkedIds.contains(game['id'])) game['id'].toString(): game,
+      };
+      final missing = linkedIds.where((id) => !linkedGames.containsKey(id)).toList();
+      for (var i = 0; i < missing.length; i += 60) {
         final linked = await _client.from('swl_live_games').select('id,status,created_at,game_pin,home_runs,away_runs')
-            .inFilter('id', linkedIds.skip(i).take(60).toList())
+            .inFilter('id', missing.skip(i).take(60).toList())
             .timeout(const Duration(seconds: 12));
         for (final game in linked) {
           linkedGames[game['id'].toString()] = game;

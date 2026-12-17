@@ -30,8 +30,19 @@ class SwlStatsRepository {
   const SwlStatsRepository(this.client);
   final SupabaseClient client;
 
+  static final _pending = Expando<Map<Object, Future<SwlStatsProfile>>>();
+
   Future<SwlStatsProfile> load({String? teamId, String? publicPlayerId, SwlStatsFilter? filter,
-      bool requirePublicListing = false}) async {
+      bool requirePublicListing = false}) {
+    final key = (client.auth.currentSession?.accessToken, teamId, publicPlayerId, filter, requirePublicListing);
+    final pending = _pending[client] ??= {};
+    return pending.putIfAbsent(key, () => _load(teamId: teamId,
+      publicPlayerId: publicPlayerId, filter: filter, requirePublicListing: requirePublicListing,
+    ).whenComplete(() { pending.remove(key); }));
+  }
+
+  Future<SwlStatsProfile> _load({String? teamId, String? publicPlayerId, SwlStatsFilter? filter,
+      required bool requirePublicListing}) async {
     if (teamId != null && publicPlayerId != null) {
       throw ArgumentError('Selecciona equipo o pelotero, no ambos.');
     }

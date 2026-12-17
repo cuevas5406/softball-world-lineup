@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'swl_notification_center.dart';
 import 'swl_tab_pages.dart';
 import 'swl_ad_banner.dart';
@@ -76,6 +77,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
   }
 
   static const _bucket = 'swl-player-photos';
+  ({String account, String path, String url, DateTime expires})? _signedPhoto;
   late Future<Map<String, dynamic>?> _profile;
   bool _busy = false;
 
@@ -91,41 +93,65 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
         .timeout(const Duration(seconds: 12));
     if (row == null) return null;
     final profile = Map<String, dynamic>.from(row as Map);
-    try {
-      final positions = await SwlRosterRepository(_client).verifiedPositions();
-      if (positions != null && positions.length == 1) {
-        final own = positions.values.single;
-        profile['position'] = own['primary_position'];
-        profile['secondary_position'] = own['secondary_position'];
-      }
-    } catch (_) {
-      // El perfil anterior sigue siendo consultable si falla el servicio de posiciones.
-    }
-    try {
-      final saved = await _filterPrefs.getStringList(_filterKey);
-      if (saved != null && saved.length == 3) {
-        profile['stats_filter'] = (period: saved[0], team: saved[1].isEmpty ? null : saved[1],
-          date: DateTime.tryParse(saved[2]));
-      }
-    } catch (_) {
-      // El perfil usa el período predeterminado si no hay preferencia local.
-    }
-    try {
-      profile['public_visibility'] = await _client.rpc('swl_v59_fan_my_visibility')
-          .timeout(const Duration(seconds: 5));
-    } catch (_) {
-      // El perfil sigue disponible mientras se actualiza esta RPC.
-    }
-    if (profile['photo_path'] case final String path) {
-      try {
-        profile['photo'] = await _client.storage
-            .from(_bucket)
-            .createSignedUrl(path, 900)
-            .timeout(const Duration(seconds: 8));
-      } catch (_) {
-        // Se puede consultar el perfil si la foto está temporalmente inaccesible.
-      }
-    }
+    await Future.wait<void>([
+      () async {
+        try {
+          final positions = await SwlRosterRepository(_client).verifiedPositions();
+          if (positions != null && positions.length == 1) {
+            final own = positions.values.single;
+            profile['position'] = own['primary_position'];
+            profile['secondary_position'] = own['secondary_position'];
+          }
+        } catch (_) {
+          // El perfil anterior sigue siendo consultable si falla el servicio de posiciones.
+        }
+      }(),
+      () async {
+        try {
+          final saved = await _filterPrefs.getStringList(_filterKey);
+          if (saved != null && saved.length == 3) {
+            profile['stats_filter'] = (period: saved[0], team: saved[1].isEmpty ? null : saved[1],
+              date: DateTime.tryParse(saved[2]));
+          }
+        } catch (_) {
+          // El perfil usa el período predeterminado si no hay preferencia local.
+        }
+      }(),
+      () async {
+        try {
+          profile['public_visibility'] = await _client.rpc('swl_v59_fan_my_visibility')
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {
+          // El perfil sigue disponible mientras se actualiza esta RPC.
+        }
+      }(),
+      () async {
+        final path = profile['photo_path'];
+        final account = _client.auth.currentUser?.id;
+        if (path is String && account != null) {
+          try {
+            final now = DateTime.now();
+            final cached = _signedPhoto;
+            if (cached != null && cached.account == account && cached.path == path &&
+                now.isBefore(cached.expires)) {
+              profile['photo'] = cached.url;
+            } else {
+              final url = await _client.storage.from(_bucket).createSignedUrl(path, 900)
+                  .timeout(const Duration(seconds: 8));
+              if (_client.auth.currentUser?.id == account) {
+                _signedPhoto = (account: account, path: path, url: url,
+                  expires: now.add(const Duration(minutes: 5)));
+                profile['photo'] = url;
+              }
+            }
+          } catch (_) {
+            // Un problema con la foto no bloquea el perfil.
+          }
+        } else {
+          _signedPhoto = null;
+        }
+      }(),
+    ]);
     return profile;
   }
 
@@ -809,17 +835,23 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
         );
       }
       if (!mounted || revision != _revision) return;
-      setState(() {
-        final merged = {
+      final merged = {
           for (final row in [if (append) ...?_games, ...priority, ...page])
             row['id']: row,
         }.values;
         final compareDates = section == 'SCHEDULED'
             ? swlCompareScheduled : swlCompareRecentGames;
-        _games = [
-          ...(merged.where(_favored).toList()..sort(compareDates)),
-          ...(merged.where((row) => !_favored(row)).toList()..sort(compareDates)),
-        ];
+      final nextGames = [
+        ...(merged.where(_favored).toList()..sort(compareDates)),
+        ...(merged.where((row) => !_favored(row)).toList()..sort(compareDates)),
+      ];
+      final current = _games;
+      if (section != 'favorite' && !append && teams.isEmpty && !_error &&
+          !_confirmedUnavailable && _offset == page.length && _more == (page.length == 30) &&
+          current != null && current.length == nextGames.length &&
+          nextGames.indexed.every((entry) => mapEquals(entry.$2, current[entry.$1]))) return;
+      setState(() {
+        _games = nextGames;
         _teams.addEntries(
           teams.map((team) => MapEntry(team['id'].toString(), team)),
         );
