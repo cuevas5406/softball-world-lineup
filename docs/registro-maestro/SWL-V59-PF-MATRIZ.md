@@ -386,3 +386,20 @@ La revisión parte de `7ddd4d35cee473182928ae01dd6719559184f63e`. El código `6a
 **Comparación de transporte LAB.** Cinco pares con respuestas idénticas de dos lecturas REST públicas del mismo proyecto, nueve juegos oficiales y sus equipos. Orden alternado dentro de cada par, mismo cliente y red. Secuencial en ms: 6694, 4836, 5135, 5166, 5560. Paralelo en ms: 2510, 3527, 2538, 2336, 2702. Medianas de 5166 y 2538 ms, reducción del 50,9 %. La consulta anónima de retos devolvió HTTP 401. La muestra mide lecturas públicas, no certifica tiempos en pantalla.
 
 **Validación restante.** Comparar carga inicial y recarga con sesión real de Mánager y Pelotero, navegación y continuidad visual con la APK consolidada, y confirmación de jugadas entre dispositivos. Objetivos: navegación y respuesta visual inferiores a 300 ms, cargas preferiblemente inferiores a 2 s y sincronización inferior a 1 s. Registrar por separado las desapariciones temporales de fotos o datos.
+
+### Verificación previa a compilación de V5.9
+
+Candidata de código `b845f103917b0dedb2aa9e70937eb38e69fc175f`, derivada de `6af9509876f7b15f30181f6df328b6728e4f06d9`. [Regresión sin APK](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49972182228). Pasaron también las tres suites locales de Backoffice para acceso, vista previa y formulario de campañas.
+
+| Área | Programado y probado | Pendiente en LAB |
+|---|---|---|
+| SWL-879360 | La lectura pública del marcador confirma versión 67 oficial, local 5–4 visitante y E colectivo de 0–1. El detalle público devolvió HTTP 401. | Con una sesión autorizada, cotejar CA, CE, PO, A, E y DP de las jugadas oficiales frente al Box Score y a los acumulados individuales y colectivos. Mantener mínimos cuando la atribución histórica sea parcial. |
+| Motor deportivo | Los contratos y la regresión cubren los recorridos existentes de anotación, reversión, créditos y proyección. | La evidencia automatizada no permite certificar ausencia de defectos en el partido real ni la sincronización entre dispositivos. |
+| Publicidad y Backoffice | Ancho y filtro de anuncios en Flutter. Permisos, validación del formulario y vista previa en Backoffice. La RPC del banner público respondió HTTP 200 con cero campañas generales para ese alcance. | Verificar una campaña administrada con el Backoffice vigente, su aparición en la app, vigencia y respaldo. La periodicidad se configura en la compilación. |
+| Agenda, ficha y perfil | Regresión de las cinco agrupaciones, Defensa en tarjeta y ciclo de visibilidad de la ficha pública. La revocación detectada al exportar ahora oculta inmediatamente la ficha. | Validar PNG en el selector de Android y continuidad de fotos y perfiles en recarga. |
+| Estadios y fotos Backoffice | Prueba del diálogo confirma registro y recarga sin reabrir. CSS limita al ancho disponible las imágenes de resultados. | Validar portal servido en ancho de teléfono y directorio con datos reales. |
+| Rendimiento | Se conserva la medición pública previa con datos reales. La nueva lectura del marcador es un dato puntual de API. | Comparativo autenticado con misma cuenta, red y dispositivo. La sesión necesaria para las rutas privadas no estuvo disponible en esta verificación. |
+
+**SQL.** No se abrió una propuesta nueva para esta candidata. Continúan suspendidas 66, 98 y 99 original. La revocación del token de gestión de PF-06 sigue como verificación operativa pendiente.
+
+**Pruebas físicas mínimas.** Un recorrido de SWL-879360 y un partido controlado con dos dispositivos para motor y latencia. Un recorrido autenticado de perfiles, roster y Agenda para medir tiempos y estabilidad visual, con exportación de ficha. Un recorrido editorial en Backoffice para campaña, estadio y fotos en móvil. Una comprobación de instalación y arranque de la APK consolidada en la tableta LAB.
