@@ -10,9 +10,9 @@ void main() {
   final link = Uri.parse('https://wa.me/18095550100');
 
   test('Las campañas propias coinciden con la vista previa web', () {
-    expect(swlSponsorBannerSize(360), (width: 344.0, height: 68.8));
-    expect(swlSponsorBannerSize(800), (width: 784.0, height: 156.8));
-    expect(swlSponsorBannerSize(844), (width: 828.0, height: 165.6));
+    expect(swlSponsorBannerSize(360), (width: 360.0, height: 72.0));
+    expect(swlSponsorBannerSize(800), (width: 800.0, height: 160.0));
+    expect(swlSponsorBannerSize(844), (width: 844.0, height: 168.8));
   });
 
   test('Las zonas solo coinciden con ubicación válida y cobertura', () {

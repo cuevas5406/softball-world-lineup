@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'swl_favorite_button.dart';
 import 'swl_share_message.dart';
@@ -42,6 +46,8 @@ class _QuickPlayerCard extends StatefulWidget {
 }
 
 class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingObserver {
+  final _imageBoundary = GlobalKey();
+  bool _sharingImage = false;
   Future<SwlStatsProfile>? _history;
   int _discipline = 0;
   Future<Map<String, dynamic>?>? _identity;
@@ -112,6 +118,51 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingO
     WidgetsBinding.instance.removeObserver(this);
     _publicTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _shareImage(BuildContext context, String code) async {
+    if (_sharingImage) return;
+    final epoch = _publicEpoch;
+    final anchor = context.findRenderObject();
+    final origin = anchor is RenderBox && anchor.hasSize
+        ? anchor.localToGlobal(Offset.zero) & anchor.size : null;
+    setState(() => _sharingImage = true);
+    try {
+      if (widget.revalidatePublic) {
+        final current = await widget.loadIdentity?.call();
+        if (!mounted || !_publicAllowed || epoch != _publicEpoch ||
+            (current?['code'] ?? current?['universal_id'])?.toString() != code) return;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || epoch != _publicEpoch ||
+          (widget.revalidatePublic && !_publicAllowed)) return;
+      final boundary = _imageBoundary.currentContext?.findRenderObject();
+      if (boundary is! RenderRepaintBoundary) return;
+      final image = await boundary.toImage(pixelRatio: 2);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null || !mounted || epoch != _publicEpoch ||
+            (widget.revalidatePublic && !_publicAllowed)) return;
+        final safeCode = code.replaceAll(RegExp(r'[^a-zA-Z0-9-]'), '');
+        await SharePlus.instance.share(ShareParams(
+          title: 'Ficha deportiva SWL',
+          files: [XFile.fromData(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+            mimeType: 'image/png',
+          )],
+          fileNameOverrides: ['Ficha-$safeCode.png'],
+          sharePositionOrigin: origin,
+        ));
+      } finally {
+        image.dispose();
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(
+        const SnackBar(content: Text('No se pudo compartir la ficha como imagen.')),
+      );
+    } finally {
+      if (mounted) setState(() => _sharingImage = false);
+    }
   }
 
   Widget _achievements(SwlAccumulatedStats stats) {
@@ -192,6 +243,8 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingO
                     ? NetworkImage(uri.toString()) : null;
                 return Padding(padding: const EdgeInsets.only(bottom: 8),
                   child: Row(children: [
+                    Expanded(child: RepaintBoundary(key: _imageBoundary,
+                      child: Material(child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [
                     CircleAvatar(radius: 32, foregroundImage: image,
                       onForegroundImageError: image == null ? null : (_, _) {},
                       child: const Icon(Icons.person, size: 32)),
@@ -204,6 +257,11 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingO
                       if (row['primary_position'] case final String primary)
                         Text([primary, if (row['secondary_position'] case final String secondary) secondary].join(' / ')),
                     ])),
+                    ]))))),
+                    if (widget.revalidatePublic && code != null && code.isNotEmpty)
+                      IconButton(tooltip: 'Compartir ficha como imagen',
+                        icon: const Icon(Icons.image_outlined),
+                        onPressed: _sharingImage ? null : () => _shareImage(context, code)),
                     if (widget.isFavorite != null && widget.toggleFavorite != null)
                       SwlFavoriteButton(selected: widget.isFavorite!, toggle: widget.toggleFavorite!),
                     if (code != null && code.isNotEmpty)
