@@ -263,6 +263,10 @@ void main() {
     expect(find.text('Compartir por WhatsApp'), findsOneWidget);
     await verifyCardLogo();
     await capture('tarjeta');
+    await tester.tap(find.text('Defensa'));
+    await tester.pumpAndSettle();
+    expect(find.text('DEFENSA'), findsOneWidget);
+    expect(find.text('PO'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.binding.setSurfaceSize(const Size(850, 1000));

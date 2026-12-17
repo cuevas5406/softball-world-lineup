@@ -3027,27 +3027,6 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
             const ListTile(title: Text('En juego')),
           for (final item in active) _challengeCard(item, now),
           for (final game in directActive) directCard(game),
-          if (official.isNotEmpty)
-            SwlCollapsibleSection(title: 'Resultados oficiales', children: [
-              TextField(
-                decoration: const InputDecoration(labelText: 'Buscar por equipo, código, estadio o fecha'),
-                onChanged: (value) => setState(() { _resultSearch = value; _resultLimit = 20; }),
-              ),
-              DropdownButton<String>(
-                value: _resultPeriod,
-                onChanged: _chooseResultPeriod,
-                items: [for (final label in const ['Todos', 'Día', 'Semana', 'Mes', 'Año', 'Fecha específica', 'Intervalo'])
-                  DropdownMenuItem(value: label, child: Text(label))],
-              ),
-              if (_resultDates case final range?)
-                Text(range.start == range.end
-                    ? MaterialLocalizations.of(context).formatCompactDate(range.start)
-                    : '${MaterialLocalizations.of(context).formatCompactDate(range.start)} – ${MaterialLocalizations.of(context).formatCompactDate(range.end)}'),
-              if (visibleResults.isEmpty) const ListTile(title: Text('Sin resultados para este filtro.')),
-              for (final game in visibleResults.take(_resultLimit)) directCard(game),
-              if (visibleResults.length > _resultLimit)
-                TextButton(onPressed: () => setState(() => _resultLimit += 20), child: const Text('Ver más resultados')),
-            ]),
           if (upcoming.isNotEmpty || external.isNotEmpty ||
               _directGames.any((game) => game['status'] == 'SCHEDULED'))
             SwlCollapsibleSection(title: 'Próximos partidos', children: [
@@ -3114,6 +3093,27 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                     ],
                   ),
                 ),
+            ]),
+          if (official.isNotEmpty)
+            SwlCollapsibleSection(title: 'Resultados oficiales', children: [
+              TextField(
+                decoration: const InputDecoration(labelText: 'Buscar por equipo, código, estadio o fecha'),
+                onChanged: (value) => setState(() { _resultSearch = value; _resultLimit = 20; }),
+              ),
+              DropdownButton<String>(
+                value: _resultPeriod,
+                onChanged: _chooseResultPeriod,
+                items: [for (final label in const ['Todos', 'Día', 'Semana', 'Mes', 'Año', 'Fecha específica', 'Intervalo'])
+                  DropdownMenuItem(value: label, child: Text(label))],
+              ),
+              if (_resultDates case final range?)
+                Text(range.start == range.end
+                    ? MaterialLocalizations.of(context).formatCompactDate(range.start)
+                    : '${MaterialLocalizations.of(context).formatCompactDate(range.start)} – ${MaterialLocalizations.of(context).formatCompactDate(range.end)}'),
+              if (visibleResults.isEmpty) const ListTile(title: Text('Sin resultados para este filtro.')),
+              for (final game in visibleResults.take(_resultLimit)) directCard(game),
+              if (visibleResults.length > _resultLimit)
+                TextButton(onPressed: () => setState(() => _resultLimit += 20), child: const Text('Ver más resultados')),
             ]),
           if (cancelled.isNotEmpty ||
               _directGames.any((game) => const {'CANCELLED', 'CANCELED'}.contains(game['status'])))

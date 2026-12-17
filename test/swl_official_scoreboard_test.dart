@@ -271,7 +271,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 1);
         expect(ad, findsOneWidget);
-        await tester.tap(find.text('Próximos partidos'));
+        await tester.tap(find.text('Próximos confirmados'));
         await tester.pumpAndSettle();
         final order = find.byWidgetPredicate((widget) => widget is Text &&
           widget.data?.contains('Estadio ') == true).evaluate()
