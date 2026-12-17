@@ -367,3 +367,22 @@ El 15 de diciembre de 2026, la [ejecución manual única](https://github.com/cue
 - **SHA-256 de `app-release.apk`.** `160343b1d3107e0d34593b382f3cb13e25fdbb5e590c9c492fdce108e4f389a4`.
 - [APK firmada](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49632392849/artifacts/16924232647) · [ZIP consolidado de fuentes y evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49632392849/artifacts/16922957721) · [Evidencia de arranque y actualización](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49632392849/artifacts/16924257623).
 - La revocación del token temporal de gestión PF-06 en Supabase sigue pendiente de confirmación.
+
+### Continuidad de rendimiento y pruebas físicas V5.9 · 16 de diciembre de 2026
+
+La revisión parte de `7ddd4d35cee473182928ae01dd6719559184f63e`. El código `6af9509876f7b15f30181f6df328b6728e4f06d9` pasó 348 pruebas Flutter y 90 contratos Python. La ejecución omitió la APK. [Regresión](https://github.com/cuevas5406/softball-world-lineup/actions/runs/49967859384)
+
+| Observación física | Programación y evidencia disponible |
+|---|---|
+| Publicidad | Banner patrocinado a ancho disponible. Rotación del carrusel configurable en compilación mediante `SWL_CAROUSEL_ROTATION_MS` con valor predeterminado de 3500 ms. Validar presentación y continuidad en Android. |
+| Estadísticas individuales | Conserva CA y CE acreditadas y los mínimos defensivos de la candidata anterior. Falta conciliar el partido LAB SWL-879360 desde las rutas autenticadas. |
+| Agenda | Cinco grupos en Mánager con histórico unificado y borradores dentro de pendientes. Regresión de orden y navegación en anchos de teléfono y tablet simulados. |
+| Ficha pública de Fanático | Compartir como PNG el encabezado público de la ficha, con verificación de visibilidad antes de capturar. Falta comprobar el selector para compartir en Android. |
+| Perfil de Pelotero | Lecturas independientes en paralelo y conservación del fotograma de la misma identidad al cambiar la URL. Falta medir y observar recargas reales. |
+| Defensa en tarjeta deportiva | Selector Defensa y métricas acreditadas. Prueba de navegación a Defensa aprobada. |
+| Directorio de estadios | Tras guardar, limpia la búsqueda y recarga en el diálogo existente. La actualización de estado es síncrona y la lectura se realiza por separado. Falta confirmar el recorrido con LAB autenticado. |
+| Fotografías del Backoffice | Ancho máximo del contenido para evitar desbordamiento en móvil. Falta validar el portal servido en teléfono. |
+
+**Comparación de transporte LAB.** Cinco pares con respuestas idénticas de dos lecturas REST públicas del mismo proyecto, nueve juegos oficiales y sus equipos. Orden alternado dentro de cada par, mismo cliente y red. Secuencial en ms: 6694, 4836, 5135, 5166, 5560. Paralelo en ms: 2510, 3527, 2538, 2336, 2702. Medianas de 5166 y 2538 ms, reducción del 50,9 %. La consulta anónima de retos devolvió HTTP 401. La muestra mide lecturas públicas, no certifica tiempos en pantalla.
+
+**Validación restante.** Comparar carga inicial y recarga con sesión real de Mánager y Pelotero, navegación y continuidad visual con la APK consolidada, y confirmación de jugadas entre dispositivos. Objetivos: navegación y respuesta visual inferiores a 300 ms, cargas preferiblemente inferiores a 2 s y sincronización inferior a 1 s. Registrar por separado las desapariciones temporales de fotos o datos.
