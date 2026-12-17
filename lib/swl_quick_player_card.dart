@@ -130,8 +130,11 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingO
     try {
       if (widget.revalidatePublic) {
         final current = await widget.loadIdentity?.call();
-        if (!mounted || !_publicAllowed || epoch != _publicEpoch ||
-            (current?['code'] ?? current?['universal_id'])?.toString() != code) return;
+        if (!mounted || !_publicAllowed || epoch != _publicEpoch) return;
+        if ((current?['code'] ?? current?['universal_id'])?.toString() != code) {
+          setState(() { _publicAllowed = false; _identity = null; _history = null; });
+          return;
+        }
       }
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || epoch != _publicEpoch ||

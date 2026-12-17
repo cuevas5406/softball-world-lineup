@@ -61,6 +61,9 @@ void main() {
     expect(find.text('Identidad autorizada'), findsOneWidget);
     expect(historyReads, 1);
     allowed = false;
+    await tester.tap(find.byTooltip('Compartir ficha como imagen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ficha pública no disponible'), findsOneWidget);
     await tester.pump(const Duration(seconds: 30));
     await tester.pumpAndSettle();
     expect(find.text('Identidad autorizada'), findsNothing);
