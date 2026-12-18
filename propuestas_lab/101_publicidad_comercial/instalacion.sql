@@ -64,6 +64,43 @@ WHERE kind='impression';
 ALTER TABLE swl_private.pf101_ad_event ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE swl_private.pf101_ad_event FROM PUBLIC,anon,authenticated,service_role;
 
+CREATE INDEX pf101_event_retention ON swl_private.pf101_ad_event(recorded_at);
+
+CREATE TABLE swl_private.pf101_ad_monthly (
+  editorial_id uuid NOT NULL,
+  month_utc date NOT NULL,
+  impressions bigint NOT NULL DEFAULT 0,
+  clicks bigint NOT NULL DEFAULT 0,
+  PRIMARY KEY(editorial_id,month_utc)
+);
+CREATE INDEX pf101_monthly_retention ON swl_private.pf101_ad_monthly(month_utc);
+ALTER TABLE swl_private.pf101_ad_monthly ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE swl_private.pf101_ad_monthly FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION swl_private.pf101_count_event()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN
+  INSERT INTO swl_private.pf101_ad_monthly AS m(editorial_id,month_utc,impressions,clicks)
+  VALUES(NEW.editorial_id,date_trunc('month',NEW.recorded_at AT TIME ZONE 'UTC')::date,
+    (NEW.kind='impression')::int,(NEW.kind='click')::int)
+  ON CONFLICT(editorial_id,month_utc) DO UPDATE
+  SET impressions=m.impressions+excluded.impressions,clicks=m.clicks+excluded.clicks;
+  RETURN NEW;
+END $;
+CREATE TRIGGER pf101_count_event AFTER INSERT ON swl_private.pf101_ad_event
+FOR EACH ROW EXECUTE FUNCTION swl_private.pf101_count_event();
+
+CREATE FUNCTION swl_private.pf101_purge()
+RETURNS void LANGUAGE plpgsql SET search_path='' AS $
+BEGIN
+  DELETE FROM swl_private.pf101_ad_event WHERE recorded_at <= now()-interval '2160 hours';
+  DELETE FROM swl_private.pf101_ad_monthly
+    WHERE month_utc < (date_trunc('month',now() AT TIME ZONE 'UTC')-interval '23 months')::date;
+END $;
+REVOKE ALL ON FUNCTION swl_private.pf101_count_event(),swl_private.pf101_purge()
+FROM PUBLIC,anon,authenticated,service_role;
+SELECT cron.schedule('swl-pf101-retention','*/15 * * * *','SELECT swl_private.pf101_purge()');
+
 CREATE FUNCTION public.swl_pf_ad_commercial_event(p_id uuid,p_view uuid,p_kind text,p_placement text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE item record; session_key text; seconds int;
@@ -104,9 +141,10 @@ BEGIN
   WITH campaigns AS (
     SELECT e.id, coalesce(e.live->'commercial'->>'package_code','') AS package_code,
       (e.live->'commercial'->>'goal')::int AS goal,
-      count(v.kind) FILTER (WHERE v.kind='impression') AS impressions,
-      count(v.kind) FILTER (WHERE v.kind='click') AS clicks
-    FROM swl_private.pf93_editorial e LEFT JOIN swl_private.pf101_ad_event v ON v.editorial_id=e.id
+      coalesce(sum(v.impressions),0) AS impressions,
+      coalesce(sum(v.clicks),0) AS clicks
+    FROM swl_private.pf93_editorial e LEFT JOIN swl_private.pf101_ad_monthly v ON v.editorial_id=e.id
+      AND v.month_utc >= (date_trunc('month',now() AT TIME ZONE 'UTC')-interval '23 months')::date
     WHERE e.live->'commercial' IS NOT NULL GROUP BY e.id,e.live
   ), totals AS (
     SELECT *, CASE WHEN package_code='' THEN NULL ELSE sum(goal) OVER (PARTITION BY package_code) END AS package_goal,

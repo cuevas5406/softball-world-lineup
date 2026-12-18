@@ -438,10 +438,6 @@ class _SwlVisibleCreativeState extends State<_SwlVisibleCreative> with WidgetsBi
 
   void _interruptView() {
     _visibleTime..stop()..reset();
-    if (_impressionSent || _clickSent) {
-      _view = _newView();
-      _impressionSent = _clickSent = false;
-    }
   }
 
   @override

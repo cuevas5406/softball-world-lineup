@@ -425,3 +425,10 @@ La [ejecución única](https://github.com/cuevas5406/softball-world-lineup/actio
 - LAB respondió con capacidad de zonas y creatividades/destinos de CrediGo y Alex Mono. Los registros y activos de las tres campañas se preservaron. El banner de Cuevas Burger requiere verificación autenticada.
 - El portal de revisión publicado mostró «Portal sin configurar». Su CSS publicado contiene un alto máximo de 25 rem y `object-fit: contain` para fotos de estadios. La regla de ancho disponible de la rama y el nuevo editor comercial no se verificaron en un despliegue funcional. No se generó APK.
 - Tres suites JavaScript superadas localmente. [GitHub Actions 50287112044](https://github.com/cuevas5406/softball-world-lineup/actions/runs/50287112044) superó el análisis Flutter, las pruebas y contratos, y los controles de firma, logo y configuración LAB. Los pasos de compilación quedaron omitidos.
+
+### Propuesta 101 · Retención y reversión
+
+- Eventos de sesión con vencimiento a 90 días y purga cada 15 minutos. Totales por mes UTC sin identificadores, disponibles para el mes actual y los 23 anteriores. La contabilización mensual forma parte de la misma transacción que acepta el evento. La reversión restaura la salida 97, retira las RPC comerciales y conserva la retención de los datos privados.
+- La tarjeta conserva el identificador al salir y volver a la vista. El intervalo por campaña y sesión se aplica también al reconstruir la tarjeta. Cotejar navegación, recarga y concurrencia en el ensayo aislado.
+- El arranque del Backoffice diferencia la configuración faltante o inválida de un fallo de módulos. Publicar la raíz del paquete LAB `dist` completo requiere autorización independiente. Pendiente comprobar con sesión LAB el despliegue y las fotos de estadios en móvil y escritorio.
+- Nuevos hashes en el manifiesto de 101. Revisión de código y empaquetado, sin ejecutar SQL, desplegar Backoffice ni generar APK. Pendientes ensayo aislado, verificación de 93/97 y cron, prueba de retención y reversión, y cotejo de las campañas existentes bajo sesión autorizada.
