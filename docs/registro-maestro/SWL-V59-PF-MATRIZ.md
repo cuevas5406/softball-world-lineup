@@ -416,3 +416,12 @@ La [ejecución única](https://github.com/cuevas5406/softball-world-lineup/actio
 - **PF-06**. La revocación del token de gestión sigue sin confirmación. El panel de cuenta de Supabase exigió iniciar sesión para consultar sus tokens. La clave documental ya retirada de GitHub es una credencial distinta.
 
 **Validación física final.** Instalar y arrancar en la tableta LAB. Con sesión autorizada, conciliar SWL-879360 por equipo y pelotero para CA, CE, PO, A, E y DP. Completar un partido controlado entre dos dispositivos con una reversión y medir respuesta y sincronización. Medir carga y recarga de perfiles, roster y Agenda, verificar continuidad de fotos y exportación PNG. Revisar en el Backoffice de LAB una campaña hasta que aparezca en Android, la recarga del directorio tras guardar y las fotos en ancho móvil.
+
+### Publicidad comercial · 18 de diciembre de 2026
+
+- Candidata LAB `7de8d170754f950c60c89b3ed3099849a741c43f`. El Backoffice reutiliza el editor, la segmentación y las vistas previas. Añade vigencia, intervalo mínimo entre apariciones, exposición, prioridad y meta por emplazamiento. Carrusel y banner se publican por separado. Un código común agrupa los resultados de un paquete con ambos emplazamientos.
+- Flutter conserva la última entrega autorizada y ajusta el banner al ancho disponible manteniendo la proporción. La impresión comercial requiere imagen cargada, aplicación en primer plano y al menos el 50 % del anuncio visible durante un segundo continuo. Registra clics aparte. Las métricas son señales del cliente autenticado y pueden omitir eventos sin conexión. AdMob conserva `SWL_ADMOB_TEST_ENABLED`.
+- Propuesta 101 preparada para autorización independiente y ensayo de base de datos. SHA-256 `db0b24b232c8489c038696da2a636a33bac2862249b86d0cfa60a0903e37cf54`. Pendientes de activación y comprobación LAB el registro de eventos, deduplicación, segmentación y el informe de metas con AAL2. Sin ejecución SQL.
+- LAB respondió con capacidad de zonas y creatividades/destinos de CrediGo y Alex Mono. Los registros y activos de las tres campañas se preservaron. El banner de Cuevas Burger requiere verificación autenticada.
+- El portal de revisión publicado mostró «Portal sin configurar». Su CSS publicado contiene un alto máximo de 25 rem y `object-fit: contain` para fotos de estadios. La regla de ancho disponible de la rama y el nuevo editor comercial no se verificaron en un despliegue funcional. No se generó APK.
+- Tres suites JavaScript superadas localmente. La regresión Flutter de la candidata se registra en GitHub Actions.
