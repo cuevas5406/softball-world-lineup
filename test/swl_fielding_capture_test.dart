@@ -20,11 +20,13 @@ void main() {
     await tester.tap(find.text('Asistencia por error'));
     await tester.pumpAndSettle();
     expect(find.text('Registrar solo el error'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-first')));
     await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Registrar créditos')).onPressed, isNull);
     await tester.tap(find.byTooltip('Deshacer última selección'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-sf')));
     await tester.tap(find.byKey(const ValueKey('diamond-sf')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Registrar créditos'));
@@ -59,9 +61,11 @@ void main() {
       await tester.tap(find.text('Jugada'));
       await tester.pumpAndSettle();
       if (firstPosition.isNotEmpty) {
+        await tester.ensureVisible(find.byKey(const ValueKey('diamond-start')));
         await tester.tap(find.byKey(const ValueKey('diamond-start')));
         await tester.pumpAndSettle();
       }
+      await tester.ensureVisible(find.byKey(const ValueKey('diamond-finish')));
       await tester.tap(find.byKey(const ValueKey('diamond-finish')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Registrar créditos'));
@@ -74,13 +78,14 @@ void main() {
     });
   }
 
-  testWidgets('Doble play vía 6-4-3 conserva asistencia del pivote', (tester) async {
+  testWidgets('Doble play vía 6-4-3 solo tres toques y dos PO', (tester) async {
     List<Map<String, dynamic>>? result;
     List<String>? route;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
       builder: (context) => TextButton(
         onPressed: () async => result = await swlChooseFieldingCredits(
-          context, outs: 2, canChargeError: false, onRoute: (value) => route = value,
+          context, outs: 2, canChargeError: false, forceDoublePlayFromFirst: true,
+          onRoute: (value) => route = value,
           fielders: const [
             (id: 'ss', name: 'Campo corto', position: 'SS', jersey: '6'),
             (id: 'second', name: 'Segunda', position: '2B', jersey: '4'),
@@ -93,17 +98,16 @@ void main() {
     await tester.tap(find.text('Jugada'));
     await tester.pumpAndSettle();
     for (final id in ['ss', 'second']) {
+      await tester.ensureVisible(find.byKey(ValueKey('diamond-$id')));
       await tester.tap(find.byKey(ValueKey('diamond-$id')));
       await tester.pumpAndSettle();
     }
-    final mark = find.text('Marcar el primer out aquí');
-    await tester.ensureVisible(mark);
-    await tester.tap(mark);
-    await tester.pumpAndSettle();
     final first = find.byKey(const ValueKey('diamond-first'));
     await tester.ensureVisible(first);
     await tester.tap(first);
     await tester.pumpAndSettle();
+    expect(find.text('Outs acreditados: 2/2'), findsOneWidget);
+    expect(find.text('Marcar el primer out aquí'), findsNothing);
     await tester.tap(find.text('Registrar créditos'));
     await tester.pumpAndSettle();
     expect(route, ['SS', '2B', '1B']);
@@ -135,6 +139,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Out (PO)'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-second')));
     await tester.tap(find.byKey(const ValueKey('diamond-second')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar con créditos parciales'));
@@ -142,11 +147,13 @@ void main() {
     expect(result, isNull);
     await tester.tap(find.text('Completar créditos'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-first')));
     await tester.tap(find.byKey(const ValueKey('diamond-first')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Asistencia'));
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-sf')));
     await tester.tap(find.byKey(const ValueKey('diamond-sf')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Registrar créditos'));
@@ -173,6 +180,7 @@ void main() {
     ))));
     await tester.tap(find.text('Error defensivo'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-fielder')));
     await tester.tap(find.byKey(const ValueKey('diamond-fielder')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Registrar créditos'));
@@ -187,4 +195,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isEmpty);
   });
+
+  testWidgets('Una ruta ambigua de dos outs no inventa créditos', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => swlChooseFieldingCredits(
+          context, outs: 2, canChargeError: false, forceDoublePlayFromFirst: true,
+          fielders: const [
+            (id: 'lf', name: 'Izquierdo', position: 'LF', jersey: '7'),
+            (id: 'c', name: 'Receptor', position: 'C', jersey: '2'),
+            (id: 'first', name: 'Primera', position: '1B', jersey: '3'),
+          ],
+        ),
+        child: const Text('Jugada ambigua'),
+      ),
+    ))));
+    await tester.tap(find.text('Jugada ambigua'));
+    await tester.pumpAndSettle();
+    for (final id in ['lf', 'c', 'first']) {
+      final fielder = find.byKey(ValueKey('diamond-$id'));
+      await tester.ensureVisible(fielder);
+      await tester.tap(fielder);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Outs acreditados: 0/2'), findsOneWidget);
+    expect(find.text('Marcar el primer out aquí'), findsOneWidget);
+    expect(find.text('Continuar con créditos parciales'), findsOneWidget);
+  });
+
+  for (final size in [const Size(320, 640), const Size(412, 915), const Size(800, 1280)]) {
+    testWidgets('Diamante centrado sin recortes: $size', (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const positions = ['P', 'C', '1B', '2B', 'SS', '3B', 'LF', 'CF', 'RF', 'SF'];
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => swlChooseFieldingCredits(
+            context, outs: 2, canChargeError: false, forceDoublePlayFromFirst: true,
+            fielders: [
+              for (final position in positions)
+                (id: position, name: 'Jugador de $position', position: position, jersey: '99'),
+            ],
+          ),
+          child: const Text('Terreno'),
+        ),
+      ))));
+      await tester.tap(find.text('Terreno'));
+      await tester.pumpAndSettle();
+      final field = tester.getRect(find.byKey(const ValueKey('fielding-diamond')));
+      expect(field.center.dx, closeTo(size.width / 2, 1));
+      final cards = [
+        for (final position in positions)
+          tester.getRect(find.byKey(ValueKey('diamond-$position'))),
+      ];
+      for (final card in cards) {
+        expect(card.left, greaterThanOrEqualTo(field.left));
+        expect(card.right, lessThanOrEqualTo(field.right));
+        expect(card.top, greaterThanOrEqualTo(field.top));
+        expect(card.bottom, lessThanOrEqualTo(field.bottom));
+      }
+      for (var i = 0; i < cards.length; i++) {
+        for (var j = i + 1; j < cards.length; j++) {
+          expect(cards[i].overlaps(cards[j]), isFalse, reason: '${positions[i]} / ${positions[j]}');
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

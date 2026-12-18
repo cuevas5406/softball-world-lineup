@@ -2986,6 +2986,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     List<String>? route;
     final credits = await swlChooseFieldingCredits(context,
       fielders: fielders, outs: outs, canChargeError: false,
+      forceDoublePlayFromFirst: action == 'DOUBLE_PLAY' && payload['source'] == 1,
       onRoute: (positions) => route = positions);
     if (!mounted || credits == null) return null;
     final current = _currentLiveSnapshot;

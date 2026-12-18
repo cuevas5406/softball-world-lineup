@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 typedef SwlActiveFielder = ({String id, String name, String position, String jersey});
@@ -21,6 +23,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   required int outs,
   required bool canChargeError,
   String? errorFielderId,
+  bool forceDoublePlayFromFirst = false,
   ValueChanged<List<String>>? onRoute,
 }) => showDialog<List<Map<String, dynamic>>>(
   context: context,
@@ -29,6 +32,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
     outs: outs,
     canChargeError: canChargeError,
     errorFielderId: errorFielderId,
+    forceDoublePlayFromFirst: forceDoublePlayFromFirst,
     onRoute: onRoute,
   ),
 );
@@ -39,6 +43,7 @@ class _FieldingCapture extends StatefulWidget {
     required this.outs,
     required this.canChargeError,
     this.errorFielderId,
+    required this.forceDoublePlayFromFirst,
     this.onRoute,
   });
 
@@ -46,6 +51,7 @@ class _FieldingCapture extends StatefulWidget {
   final int outs;
   final bool canChargeError;
   final String? errorFielderId;
+  final bool forceDoublePlayFromFirst;
   final ValueChanged<List<String>>? onRoute;
 
   @override
@@ -59,8 +65,27 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   _Credit? _mode;
   bool get _routeMode => widget.outs > 0 && _mode == null;
 
+  // Only infer a conventional force double play from the explicitly
+  // selected runner at first and a distinct three-defender route.
+  // Other plays may involve tags, catches or separate outs.
+  bool get _automaticPivot {
+    if (!_routeMode || !widget.forceDoublePlayFromFirst || widget.outs != 2 ||
+        _selection.length != 3 ||
+        _selection.any((entry) => entry.$2 != _Credit.assist)) return false;
+    final positions = _selection.map((entry) => entry.$1.position).toList();
+    return positions.toSet().length == 3 && positions.last == '1B' &&
+        const {'P', '3B', 'SS', '2B'}.contains(positions.first) &&
+        const {'SS', '2B'}.contains(positions[1]);
+  }
+
   List<(SwlActiveFielder, _Credit)> get _creditsInOrder {
     if (!_routeMode || _selection.isEmpty) return _selection;
+    if (_automaticPivot) return [
+      (_selection[0].$1, _Credit.assist),
+      (_selection[1].$1, _Credit.putout),
+      (_selection[1].$1, _Credit.assist),
+      (_selection[2].$1, _Credit.putout),
+    ];
     final terminal = _selection.length - 1;
     final intermediateOuts =
         _selection.take(terminal).where((entry) => entry.$2 == _Credit.putout).length;
@@ -78,11 +103,11 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   }
 
   static const _positions = <String, Offset>{
-    'P': Offset(.50, .59), 'C': Offset(.50, .89),
-    '1B': Offset(.78, .64), '2B': Offset(.64, .47),
-    'SS': Offset(.36, .47), '3B': Offset(.22, .64),
-    'LF': Offset(.20, .27), 'CF': Offset(.50, .16),
-    'RF': Offset(.80, .27), 'SF': Offset(.50, .33),
+    'P': Offset(.50, .65), 'C': Offset(.50, .88),
+    '1B': Offset(.84, .65), '2B': Offset(.67, .47),
+    'SS': Offset(.33, .47), '3B': Offset(.16, .65),
+    'LF': Offset(.16, .25), 'CF': Offset(.50, .12),
+    'RF': Offset(.84, .25), 'SF': Offset(.50, .30),
   };
   static const _numbers = {
     'P': 1, 'C': 2, '1B': 3, '2B': 4, '3B': 5, 'SS': 6,
@@ -132,19 +157,20 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
       _Credit.error => 'Error',
     };
     final viewport = MediaQuery.sizeOf(context);
-    final fieldWidth = (viewport.width - 88).clamp(0.0, 510.0).toDouble();
-    final fieldHeight = (fieldWidth / 1.04)
-        .clamp(0.0, viewport.height * .48).toDouble();
+    final contentWidth = (viewport.width - 56).clamp(0.0, 510.0).toDouble();
+    final cardHeight = math.max(48.0, MediaQuery.textScalerOf(context).scale(10) * 3.5 + 8);
     return AlertDialog(
       title: const Text('Créditos de defensa'),
       scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+      contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       content: SizedBox(
-        width: fieldWidth,
+        width: contentWidth,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(widget.outs == 1
               ? 'Toca a los defensores en el orden de la pelota. El último registra el out.'
               : widget.outs > 1
-                  ? 'Toca a los defensores en el orden de la pelota. Marca el primer out y sigue el tiro hasta el último defensor. Para outs separados usa Out (PO).'
+                  ? 'Toca a los defensores en el orden de la pelota. En una doble matanza convencional se asignan los créditos automáticamente. Para jugadas especiales puedes indicar los outs.'
                   : 'Elige el crédito y toca al defensor en el terreno.'),
           if (widget.outs == 0 && (widget.errorFielderId != null || widget.canChargeError))
             const Text('Acredita una asistencia solo si la acción habría producido un out '
@@ -161,7 +187,12 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                     _mode = option;
                   })),
             ]),
-          SizedBox(
+          LayoutBuilder(builder: (context, constraints) {
+            final fieldHeight = math.max(cardHeight * 7,
+                math.min(constraints.maxWidth / 1.04, viewport.height * .48));
+            final fieldWidth = math.min(constraints.maxWidth, fieldHeight * 1.15);
+            return Center(child: SizedBox(
+            key: const ValueKey('fielding-diamond'),
             width: fieldWidth,
             height: fieldHeight,
             child: Stack(children: [
@@ -172,8 +203,9 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
               for (final player in fielders)
                 Positioned(
                   left: fieldWidth * (_positions[player.position]!.dx - .12),
-                  top: fieldHeight * _positions[player.position]!.dy - 22,
+                  top: fieldHeight * _positions[player.position]!.dy - cardHeight / 2,
                   width: fieldWidth * .24,
+                  height: cardHeight,
                   child: Builder(builder: (context) {
                     final picked = [
                       for (final (index, entry) in _selection.indexed)
@@ -187,7 +219,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                         borderRadius: BorderRadius.circular(18),
                         onTap: mode == null ? null : () => _select(player, mode),
                         child: Container(
-                          constraints: const BoxConstraints(minHeight: 44),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(18),
                             color: picked.isEmpty ? const Color(0xee142f25) : Colors.amber,
@@ -209,8 +241,9 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                   }),
                 ),
             ]),
-          ),
-          if (_routeMode && widget.outs > 1 && _selection.isNotEmpty &&
+          ));
+          }),
+          if (_routeMode && widget.outs > 1 && _selection.isNotEmpty && !_automaticPivot &&
               !_selection.any((entry) => entry.$2 == _Credit.putout))
             TextButton(
               onPressed: () => setState(() => _selection[_selection.length - 1] =
