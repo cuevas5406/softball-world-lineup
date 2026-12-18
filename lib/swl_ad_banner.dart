@@ -28,11 +28,11 @@ class SwlSponsor {
   const SwlSponsor({required this.name, required this.image, required this.destination,
     required this.starts, required this.ends, this.enabled = true, this.scope = 'general',
     this.target, this.zones = const [], this.editorialId, this.commercialExposure,
-    this.commercialPriority = 0});
+    this.commercialPriority = 0, this.commercialInterval});
 
   final String name, scope;
   final String? target, editorialId;
-  final int? commercialExposure;
+  final int? commercialExposure, commercialInterval;
   final int commercialPriority;
   final Uri image, destination;
   final DateTime starts, ends;
@@ -76,11 +76,28 @@ class SwlSponsor {
 
   static final _campaignCache = <String, (DateTime, Future<List<SwlSponsor>>)>{};
 
+  static final _viewed = <String, DateTime>{};
   static final _lastFeed = <String, List<SwlSponsor>>{};
 
   static void invalidateRemoteCampaigns() {
     _campaignCache.clear();
     _lastFeed.clear();
+    _viewed.clear();
+  }
+
+  String get _pacingKey => _feedKey('exposure', [editorialId ?? image.toString()]);
+
+  bool canAppear(DateTime now) {
+    final interval = commercialInterval;
+    if (interval == null) return true;
+    final last = _viewed[_pacingKey];
+    return last == null || now.difference(last) >= Duration(seconds: interval);
+  }
+
+  void noteVisible(DateTime now) {
+    if (commercialInterval == null) return;
+    _viewed.removeWhere((_, seen) => now.difference(seen) >= const Duration(days: 1));
+    _viewed[_pacingKey] = now;
   }
 
   static String _feedKey(String placement, Iterable<String> teams) {
@@ -155,6 +172,7 @@ class SwlSponsor {
                 enabled: row['enabled'] == true, scope: '${row['scope'] ?? 'general'}',
                 target: row['target']?.toString(),
                 editorialId: row['editorial_id']?.toString(),
+                commercialInterval: (row['commercial'] as Map?)?['interval_seconds'] as int?,
                 commercialExposure: (row['commercial'] as Map?)?['exposure_seconds'] as int?,
                 commercialPriority: (row['commercial'] as Map?)?['priority'] as int? ?? 0,
                 zones: row['zones'] is List ? (row['zones'] as List).whereType<Map>().toList() : const []),
@@ -180,6 +198,7 @@ class SwlAdBanner extends StatefulWidget {
 class _SwlAdBannerState extends State<SwlAdBanner> {
   Timer? _rotation;
   int _slot = 0;
+  SwlSponsor? _current;
 
   @override
   void dispose() {
@@ -212,20 +231,30 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
       final byPriority = b.$2.commercialPriority.compareTo(a.$2.commercialPriority);
       return byPriority == 0 ? a.$1.compareTo(b.$1) : byPriority;
     });
-    final available = ranked.isEmpty ? null : ranked[_slot % ranked.length].$2;
-    if (ranked.length > 1 && ranked.any((entry) => entry.$2.commercialExposure != null)) {
+    final current = _current;
+    final available = current != null && eligible.contains(current) ? current : [
+      for (var offset = 0; offset < ranked.length; offset++)
+        ranked[(_slot + offset) % ranked.length].$2,
+    ].where((ad) => ad.canAppear(date)).firstOrNull;
+    if (ranked.any((entry) => entry.$2.commercialExposure != null)) {
+      _current = available;
       _rotation ??= Timer(Duration(seconds: available?.commercialExposure ?? 4), () {
         if (!mounted) return;
         setState(() {
           _rotation = null;
           if (SwlSectionVisibility.of(context) && ModalRoute.of(context)?.isCurrent == true &&
-              WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) _slot++;
+              WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+            final index = ranked.indexWhere((entry) => entry.$2 == available);
+            _slot = index + 1;
+            _current = null;
+          }
         });
       });
     } else {
       _rotation?.cancel();
       _rotation = null;
       _slot = 0;
+      _current = null;
     }
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
@@ -395,7 +424,11 @@ class _SwlVisibleCreativeState extends State<_SwlVisibleCreative> with WidgetsBi
         _visibleTime.start();
       } else if (!_impressionSent && _visibleTime.elapsed >= const Duration(seconds: 1)) {
         _impressionSent = true;
-        unawaited(_record('impression'));
+        final now = DateTime.now();
+        if (widget.sponsor.canAppear(now)) {
+          widget.sponsor.noteVisible(now);
+          unawaited(_record('impression'));
+        }
       }
     }) : null;
   }
@@ -618,9 +651,15 @@ class _SwlSponsorCarouselState extends State<SwlSponsorCarousel> {
       final page = (_pages.page ?? 0).round().clamp(0, _displayed.length - 1).toInt();
       final exposure = _displayed[page].commercialExposure;
       if (_lastAdvance.elapsed < (exposure == null ? rotation : Duration(seconds: exposure))) return;
-      _lastAdvance.reset();
-      unawaited(_pages.animateToPage((page + 1) % _displayed.length,
-        duration: const Duration(milliseconds: 600), curve: Curves.easeInOut));
+      final now = DateTime.now();
+      for (var offset = 1; offset < _displayed.length; offset++) {
+        final next = (page + offset) % _displayed.length;
+        if (!_displayed[next].canAppear(now)) continue;
+        _lastAdvance.reset();
+        unawaited(_pages.animateToPage(next,
+          duration: const Duration(milliseconds: 600), curve: Curves.easeInOut));
+        break;
+      }
     });
   }
 
