@@ -1,5 +1,5 @@
 import {profiles,bannerGeometry,carouselGeometry,campaignDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
-import {campaignInput,venueInput} from './campaign-form.mjs';
+import {campaignInput,commercialTerms,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign,enrollmentSessionKey} from './access.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
@@ -137,12 +137,28 @@ if(client) {
   workspaces.delete(editorialKind);
   openCampaign(row,item);
  }
+ let commercialEnabled=false;
+ let commercialReports=new Map();
+ function commercialSummary(item){
+  const report=commercialReports.get(item?.id);
+  if(!report)return '';
+  const count=Number(report.impressions);
+  const goal=Number(report.goal);
+  const progress=goal>0?' · '+(100*count/goal).toFixed(1)+' %':'';
+  const packageText=report.package_code?' · Paquete '+report.package_code+
+    ' ('+report.package_impressions+'/'+report.package_goal+')':'';
+  return ' · Impresiones '+count+'/'+goal+' · Clics '+report.clicks+progress+packageText;
+ }
  function openCampaign(row=null,item=null){
   dirty=false;
   resetPreview();draftItem=item;editing=row;const form=el('campaign');form.reset();for(const button of form.querySelectorAll('button'))button.disabled=button.id==='publishCampaign';el('campaignTitle').textContent=row?'Editar campaña':'Nueva campaña';
   for(const key of ['name','image_url','whatsapp','phone','website','contact_url'])form.elements[key].value=row?.[key]??'';
   for(const key of ['starts_at','ends_at'])form.elements[key].value=venueInput(row?.[key]);
   form.elements.enabled.checked=row?.enabled===true;
+  el('commercialTerms').hidden=!commercialEnabled;
+  const terms=row?.commercial;
+  for(const [field,key] of Object.entries({package:'package_code',goal:'goal',interval:'interval_seconds',exposure:'exposure_seconds',priority:'priority'}))
+   form.elements['commercial_'+field].value=terms?.[key]??'';
   if(!row)form.elements.starts_at.value=venueInput(new Date().toISOString());
   form.elements.category.value=row?.category??'Promoción';form.elements.position.value=row?.position??0;
   el('coverageRows').replaceChildren();
@@ -258,6 +274,10 @@ if(client) {
    const rows=scope==='carousel'?[]:await access.read(scope==='photos'?'stadiums':scope);
    if(stamp!==version)return;
    const items=isEditorial?await access.editorial('list',editorialKind):[];
+   const commercial=isEditorial?await access.commercialReport():null;
+   if(stamp!==version)return;
+   commercialEnabled=commercial!==null;
+   commercialReports=new Map((commercial??[]).map(row=>[row.id,row]));
    if(stamp!==version)return;
    el('newCampaign').hidden=!isEditorial;
    el('newCampaign').textContent=scope==='carousel'?'Nueva publicación':'Nueva campaña';
@@ -268,7 +288,7 @@ if(client) {
      const edit=document.createElement('button');
      edit.textContent='Editar';
      edit.onclick=()=>editCampaign(item?.draft??item?.live??row,item??null);
-     li.append(' · ',campaignStatus(row),' ',edit);
+     li.append(' · ',campaignStatus(row),commercialSummary(item),' ',edit);
      if(item?.draft)appendDraft(li);
     }
     if(scope==='stadiums'||scope==='photos'){const review=document.createElement('button');review.textContent=scope==='photos'?'Revisar foto':'Editar estadio';review.onclick=()=>void reviewStadium(row,li,rows,scope);li.append(' · ',scope==='photos'?({private:'Privada',published:'Publicada'}[row.photo_status]??'Pendiente'):[row.municipality,row.province].filter(Boolean).join(', '),' ',review);}
@@ -276,7 +296,7 @@ if(client) {
    }
    for(const item of items.filter(i=>scope==='carousel'||!i.campaign_id)){
     const row=item.draft??item.live;if(!row)continue;
-    const li=document.createElement('li');li.textContent=row.name+(item.live?' · '+campaignStatus(item.live):'');if(item.draft)appendDraft(li);
+    const li=document.createElement('li');li.textContent=row.name+(item.live?' · '+campaignStatus(item.live):'');li.append(commercialSummary(item));if(item.draft)appendDraft(li);
     const edit=document.createElement('button');edit.textContent='Editar';edit.onclick=()=>editCampaign(row,item);
     li.append(' ',edit);el('results').append(li);
    }
@@ -382,7 +402,9 @@ if(client) {
   const validated=validateCampaign(raw);
   if(!validated.image_url)throw Error('Selecciona una imagen');
   const zones=coverage(coverageValues());
-  return {file,payload:{...(editorialKind==='carousel'?carouselContent(validated,fields):validated),zones}};
+  const commercial=commercialEnabled?commercialTerms(fields):editing?.commercial??null;
+  return {file,payload:{...(editorialKind==='carousel'?carouselContent(validated,fields):validated),zones,
+    ...(commercial?{commercial}:{})}};
  }
  function preview(){
   resetPreview();

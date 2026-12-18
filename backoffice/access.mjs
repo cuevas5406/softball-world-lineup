@@ -148,6 +148,18 @@ export function createAccess(client) {
     if(action!=='list'&&!result.data?.id)throw Error('Registro no confirmado');
     return result.data;
   }
+  async function commercialReport() {
+    const state=await inspect(),epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.sponsors)throw Error('Sin permiso');
+    const placement=await client.rpc('swl_pf_ad_placement',{p_placement:'capabilities'});
+    if(epoch!==generation)throw Error('Sesión modificada');
+    if(placement.error||placement.data?.commercial!==true)return null;
+    const result=await client.rpc('swl_pf_ad_commercial_report');
+    if(epoch!==generation)throw Error('Sesión modificada');
+    if(['PGRST202','42883'].includes(result.error?.code))return null;
+    if(result.error||!Array.isArray(result.data))throw Error('Informe comercial no disponible');
+    return result.data;
+  }
   async function uploadAdImage(file){
     const state=await inspect(),epoch=generation;
     const types={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
@@ -219,7 +231,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,uploadAdImage,saveCampaign,stadiumPicture,editStadium,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,commercialReport,uploadAdImage,saveCampaign,stadiumPicture,editStadium,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

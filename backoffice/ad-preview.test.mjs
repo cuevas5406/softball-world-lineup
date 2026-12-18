@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {bannerGeometry,carouselGeometry,profiles,campaignDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
-assert.deepEqual(bannerGeometry(profiles.Celular), {width:344,height:68.8});
-assert.deepEqual(bannerGeometry(profiles.Tablet), {width:784,height:156.8});
-assert.deepEqual(bannerGeometry(profiles.Horizontal), {width:828,height:165.6});
-assert.deepEqual(bannerGeometry(240), {width:224,height:52});
+assert.deepEqual(bannerGeometry(profiles.Celular), {width:360,height:72});
+assert.deepEqual(bannerGeometry(profiles.Tablet), {width:800,height:160});
+assert.deepEqual(bannerGeometry(profiles.Horizontal), {width:844,height:168.8});
+assert.deepEqual(bannerGeometry(240), {width:240,height:52});
 const whatsapp={whatsapp:'18294250699'};
 assert.equal(campaignDestination(whatsapp),'https://wa.me/18294250699');
 assert.equal(campaignDestination({...whatsapp,website:'https://example.invalid'}),'https://example.invalid');

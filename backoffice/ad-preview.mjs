@@ -1,6 +1,6 @@
 export const profiles={Celular:360,Tablet:800,Horizontal:844};
 export function bannerGeometry(width){
- return {width:Math.max(0,width-16),height:Math.max(52,Math.min(180,(width-16)/5))};
+ return {width:Math.max(0,width),height:Math.max(52,Math.min(180,width/5))};
 }
 export function carouselGeometry(width){
  return {width:Math.max(0,width-32),height:Math.max(80,Math.min(240,(width-32)/3))};
