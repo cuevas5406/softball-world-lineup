@@ -406,9 +406,12 @@ class _SwlVisibleCreativeState extends State<_SwlVisibleCreative> with WidgetsBi
     final ad = object.localToGlobal(Offset.zero) & object.size;
     var visible = ad.intersect(Offset.zero & MediaQuery.sizeOf(context));
     for (RenderObject? ancestor = object.parent as RenderObject?;
-        ancestor != null; ancestor = ancestor.parent as RenderObject?) {
-      if (ancestor is RenderAbstractViewport && ancestor is RenderBox && ancestor.hasSize) {
-        visible = visible.intersect(ancestor.localToGlobal(Offset.zero) & ancestor.size);
+        ancestor != null; ancestor = ancestor.parent) {
+      if (ancestor is RenderAbstractViewport && ancestor is RenderBox) {
+        final RenderBox viewport = ancestor as RenderBox;
+        if (viewport.hasSize) {
+          visible = visible.intersect(viewport.localToGlobal(Offset.zero) & viewport.size);
+        }
       }
       if (visible.isEmpty) return false;
     }
