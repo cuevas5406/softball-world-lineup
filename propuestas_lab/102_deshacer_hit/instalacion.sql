@@ -113,8 +113,8 @@ BEGIN
   IF prior.id IS DISTINCT FROM g.id OR prior.version IS DISTINCT FROM g.version-1
     OR prior.status IS DISTINCT FROM 'IN_PROGRESS' OR prior.inning IS DISTINCT FROM g.inning
     OR prior.is_top IS DISTINCT FROM g.is_top OR prior.outs IS DISTINCT FROM g.outs
-    OR g.home_hits IS DISTINCT FROM prior.home_hits+CASE WHEN g.is_top THEN 0 ELSE 1 END
-    OR g.away_hits IS DISTINCT FROM prior.away_hits+CASE WHEN g.is_top THEN 1 ELSE 0 END
+    OR g.home_hits IS DISTINCT FROM (prior.home_hits+ (CASE WHEN g.is_top THEN 0 ELSE 1 END))
+    OR g.away_hits IS DISTINCT FROM (prior.away_hits+ (CASE WHEN g.is_top THEN 1 ELSE 0 END))
     OR g.home_errors IS DISTINCT FROM prior.home_errors OR g.away_errors IS DISTINCT FROM prior.away_errors
     OR prior.swl_finish_requested_by IS NOT NULL OR prior.swl_cancel_requested_by IS NOT NULL
     OR prior.swl_knockout_pending IS NOT NULL
