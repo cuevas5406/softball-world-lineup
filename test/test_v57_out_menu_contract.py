@@ -15,7 +15,12 @@ class LiveOutMenuContract(unittest.TestCase):
         self.assertIn("await _chooseSacrifice(game);", SCOREBOARD)
 
     def test_third_out_stays_one_tap(self):
-        self.assertIn("if (game.outs >= 2 || !(game.firstOccupied", SCOREBOARD)
+        self.assertIn("if ((!swlCompoundPlayEnabled && game.outs >= 2) ||", SCOREBOARD)
+        self.assertIn("!(game.firstOccupied || game.secondOccupied || game.thirdOccupied)) {\n      await _submitLiveAction('OUT');\n      return;", SCOREBOARD)
+
+    def test_compound_menu_is_explicitly_opt_in(self):
+        self.assertIn("if (swlCompoundPlayEnabled)\n          ListTile", SCOREBOARD)
+        self.assertIn("await _sendSpecial('COMPOUND_OUT', payload);", SCOREBOARD)
 
 
 if __name__ == '__main__':
