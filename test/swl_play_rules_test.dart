@@ -351,4 +351,90 @@ void main() {
     expect(() => state(outs: 2, first: true, third: true)
       .hit(batterBase: 1, firstTo: -2, thirdTo: -4), throwsStateError);
   });
+
+  group('Candidato sin hit: selección y retiros múltiples', () {
+    const force1 = SwlBattedRetirement(1, 2, SwlBattedOutKind.force);
+    const force2 = SwlBattedRetirement(2, 3, SwlBattedOutKind.force);
+    const force3 = SwlBattedRetirement(3, 4, SwlBattedOutKind.force);
+    const batter = SwlBattedRetirement(0, 1, SwlBattedOutKind.batterBeforeFirst);
+    const catchBall = SwlBattedRetirement(0, 0, SwlBattedOutKind.catchBall);
+    const tag1 = SwlBattedRetirement(1, 2, SwlBattedOutKind.tag);
+
+    test('FC conserva bateador en primera, consume turno y suma un out', () {
+      final s = state(first: true).previewNoHitBattedBall(
+        safeDestinations: {0: 1}, retirements: [force1]);
+      expect([s.first, s.second, s.outs, s.balls, s.strikes, s.awayRuns],
+        [true, false, 1, 0, 0, 0]);
+    });
+    test('DP retira dos corredores y deja bateador a salvo', () {
+      final s = state(first: true, second: true).previewNoHitBattedBall(
+        safeDestinations: {0: 1}, retirements: [force2, force1]);
+      expect([s.first, s.second, s.third, s.outs], [true, false, false, 2]);
+    });
+    test('Triple play de tres corredores con bateador a salvo termina alta', () {
+      final s = state(first: true, second: true, third: true)
+        .previewNoHitBattedBall(safeDestinations: {0: 1},
+          retirements: [force3, force2, force1]);
+      expect([s.isTop, s.outs, s.first, s.second, s.third],
+        [false, 0, false, false, false]);
+    });
+    test('Triple play con bateador retirado también termina baja', () {
+      final s = state(top: false, first: true, second: true)
+        .previewNoHitBattedBall(safeDestinations: {},
+          retirements: [force2, force1, batter]);
+      expect([s.isTop, s.inning, s.outs], [true, 2, 0]);
+    });
+    test('Tercer out forzado anula carrera incluso si llegó a home', () {
+      final s = state(outs: 2, first: true, third: true)
+        .previewNoHitBattedBall(safeDestinations: {0: 1, 3: 4},
+          retirements: [force1]);
+      expect([s.awayRuns, s.outs, s.isTop], [0, 0, false]);
+    });
+    test('Tercer out por toque tras atrapada permite carrera confirmada', () {
+      final s = state(outs: 1, first: true, third: true)
+        .previewNoHitBattedBall(safeDestinations: {3: 4},
+          retirements: [catchBall, tag1], runsBeforeFinalOut: {3});
+      expect([s.awayRuns, s.outs, s.isTop], [1, 0, false]);
+    });
+    test('Tercer out del bateador antes de primera anula carrera', () {
+      final s = state(outs: 2, third: true).previewNoHitBattedBall(
+        safeDestinations: {3: 4}, retirements: [batter]);
+      expect(s.awayRuns, 0);
+    });
+    test('Rechaza fuerza eliminada por retiro de corredor posterior', () {
+      expect(() => state(first: true, second: true).previewNoHitBattedBall(
+        safeDestinations: {0: 1}, retirements: [force1, force2]), throwsStateError);
+    });
+    test('Rechaza fuerza después de fly atrapado', () {
+      expect(() => state(first: true).previewNoHitBattedBall(
+        safeDestinations: {}, retirements: [catchBall, force1]), throwsStateError);
+    });
+    test('Rechaza retiro duplicado o exceso de outs', () {
+      expect(() => state(first: true).previewNoHitBattedBall(
+        safeDestinations: {0: 1}, retirements: [force1, force1]), throwsStateError);
+      expect(() => state(outs: 2, first: true).previewNoHitBattedBall(
+        safeDestinations: {}, retirements: [force1, batter]), throwsStateError);
+    });
+    test('Rechaza destino ausente y colisión de bases', () {
+      expect(() => state(first: true, second: true).previewNoHitBattedBall(
+        safeDestinations: {0: 1}, retirements: [force2]), throwsStateError);
+      expect(() => state(first: true, second: true).previewNoHitBattedBall(
+        safeDestinations: {0: 1, 2: 1}, retirements: [force1]), throwsStateError);
+    });
+    test('Jugadas de tiempo exigen cronología confirmada', () {
+      expect(() => state(outs: 1, first: true, third: true)
+        .previewNoHitBattedBall(safeDestinations: {3: 4},
+          retirements: [catchBall, tag1]), throwsStateError);
+      final s = state(outs: 1, first: true, third: true)
+        .previewNoHitBattedBall(safeDestinations: {3: 4},
+          retirements: [catchBall, tag1], runsBeforeFinalOut: {});
+      expect(s.awayRuns, 0);
+    });
+    test('No admite que anote un corredor posterior al retirado final', () {
+      const tag3 = SwlBattedRetirement(3, 4, SwlBattedOutKind.tag);
+      expect(() => state(outs: 2, second: true, third: true)
+        .previewNoHitBattedBall(safeDestinations: {0: 1, 2: 4},
+          retirements: [tag3], runsBeforeFinalOut: {2}), throwsStateError);
+    });
+  });
 }
