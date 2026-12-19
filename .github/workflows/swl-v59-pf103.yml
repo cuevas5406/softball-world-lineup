@@ -1,0 +1,44 @@
+name: SWL V5.9 - PF103 jugadas compuestas aisladas
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-pf103.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d1e297572866f833a00c2f31d8c0abd133e5abfb
+      - name: Verificar corte autorizado y hashes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d1e297572866f833a00c2f31d8c0abd133e5abfb"
+          printf '%s  %s\n' \
+            b0392311518398c90766de48d951723a73e3641fb7460a118a3ac310679aa720 propuestas_lab/103_motor_jugadas_compuestas/instalacion.sql \
+            f2c0a78587c3e6960eb972eda1d0ebdbff54f1629598ea55bb84fe3c685b3e03 propuestas_lab/103_motor_jugadas_compuestas/reversion.sql | sha256sum -c -
+          python3 propuestas_lab/103_motor_jugadas_compuestas/verificar_archivos.py
+      - name: PostgreSQL sintetico 17.11 exclusivamente loopback
+        run: |
+          set -euo pipefail
+          mkdir -p evidencia-pf103
+          docker run --rm -d --name pf103-db --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop pf103-db >/dev/null' EXIT
+          for i in {1..30}; do
+            if docker exec pf103-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec pf103-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python3 -m venv "$RUNNER_TEMP/pf103"
+          "$RUNNER_TEMP/pf103/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/pf103/bin/python" propuestas_lab/103_motor_jugadas_compuestas/ensayo.py 5432 2>&1 | tee evidencia-pf103/resultado.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SWL-V59-PF103-aislado
+          path: evidencia-pf103/
+          if-no-files-found: ignore
