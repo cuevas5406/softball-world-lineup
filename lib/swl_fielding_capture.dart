@@ -24,6 +24,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   required bool canChargeError,
   String? errorFielderId,
   bool forceDoublePlayFromFirst = false,
+  bool allowFlyDoublePlay = false,
   ValueChanged<List<String>>? onRoute,
 }) => showDialog<List<Map<String, dynamic>>>(
   context: context,
@@ -33,6 +34,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
     canChargeError: canChargeError,
     errorFielderId: errorFielderId,
     forceDoublePlayFromFirst: forceDoublePlayFromFirst,
+    allowFlyDoublePlay: allowFlyDoublePlay,
     onRoute: onRoute,
   ),
 );
@@ -44,6 +46,7 @@ class _FieldingCapture extends StatefulWidget {
     required this.canChargeError,
     this.errorFielderId,
     required this.forceDoublePlayFromFirst,
+    required this.allowFlyDoublePlay,
     this.onRoute,
   });
 
@@ -52,6 +55,7 @@ class _FieldingCapture extends StatefulWidget {
   final bool canChargeError;
   final String? errorFielderId;
   final bool forceDoublePlayFromFirst;
+  final bool allowFlyDoublePlay;
   final ValueChanged<List<String>>? onRoute;
 
   @override
@@ -63,13 +67,14 @@ enum _Credit { putout, assist, error }
 class _FieldingCaptureState extends State<_FieldingCapture> {
   final _selection = <(SwlActiveFielder, _Credit)>[];
   _Credit? _mode;
+  bool _flyDoublePlay = false;
   bool get _routeMode => widget.outs > 0 && _mode == null;
 
   // Infer a force double play only when the scorer selected the runner
   // from first and the route has a conventional middle-infield pivot.
   // A fielder may receive the ball again (e.g. 3-4-3 or 3-6-3).
   bool get _automaticPivot {
-    if (!_routeMode || !widget.forceDoublePlayFromFirst || widget.outs != 2 ||
+    if (!_routeMode || _flyDoublePlay || !widget.forceDoublePlayFromFirst || widget.outs != 2 ||
         _selection.length != 3 ||
         _selection.any((entry) => entry.$2 != _Credit.assist)) return false;
     final positions = _selection.map((entry) => entry.$1.position).toList();
@@ -81,6 +86,19 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
 
   List<(SwlActiveFielder, _Credit)> get _creditsInOrder {
     if (!_routeMode || _selection.isEmpty) return _selection;
+    if (_flyDoublePlay && widget.allowFlyDoublePlay && widget.outs == 2 &&
+        _selection.every((entry) => entry.$2 == _Credit.assist)) {
+      // The caught ball is the first PO, then the throw or relay retires
+      // the runner. One touch alone cannot establish the second out.
+      return [
+        (_selection.first.$1, _Credit.putout),
+        if (_selection.length > 1) ...[
+          for (final entry in _selection.take(_selection.length - 1))
+            (entry.$1, _Credit.assist),
+          (_selection.last.$1, _Credit.putout),
+        ],
+      ];
+    }
     if (_automaticPivot) return [
       (_selection[0].$1, _Credit.assist),
       (_selection[1].$1, _Credit.putout),
@@ -163,7 +181,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
     final needsPartialConfirmation = missingOuts > 0;
     final markedOuts = _selection.where((entry) => entry.$2 == _Credit.putout).length;
     final canMarkIntermediateOut = _routeMode && widget.outs > 1 &&
-        _selection.isNotEmpty && !_automaticPivot &&
+        _selection.isNotEmpty && !_automaticPivot && !_flyDoublePlay &&
         _selection.last.$2 != _Credit.putout && markedOuts < widget.outs - 1;
     final routeTooLong = _routeMode && _selection.length > 10;
     String label(_Credit mode) => switch (mode) {
@@ -206,6 +224,13 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                     _mode = option;
                   })),
             ]),
+          if (widget.allowFlyDoublePlay && widget.outs == 2 && _routeMode)
+            ChoiceChip(
+              label: const Text('Fly atrapado + tiro'),
+              selected: _flyDoublePlay,
+              onSelected: markedOuts > 0 ? null : (value) =>
+                  setState(() => _flyDoublePlay = value),
+            ),
           SizedBox(
             width: contentWidth,
             height: fieldHeight,
