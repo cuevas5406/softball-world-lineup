@@ -32,6 +32,9 @@ void main() {
 
   test('la notación conserva el orden registrado y descarta vías inválidas', () {
     expect(swlHistoryFieldingRoute(['SS', '2B', '1B']), '6-4-3');
+    expect(swlHistoryFieldingRoute(['1B', '2B', '1B']), '3-4-3');
+    expect(swlHistoryFieldingRoute(['1B', 'SS', 'P']), '3-6-1');
+    expect(swlHistoryFieldingRoute(['1B', 'SS', '1B', 'SS', '1B']), '3-6-3-6-3');
     expect(swlHistoryFieldingRoute(['LF', 'C']), '7-2');
     expect(swlHistoryFieldingRoute(['SF']), '10');
     expect(swlHistoryFieldingRoute(['desconocido']), isNull);
