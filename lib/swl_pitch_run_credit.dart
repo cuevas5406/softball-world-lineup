@@ -159,6 +159,7 @@ class SwlPitchRunCredit {
     var unknownOuts = 0;
     var recorded = 0;
     var uncertainErrorAdvance = false;
+    var unresolvedMixedError = false;
     final uncertainRunners = <String>{};
     var unidentifiedAdvance = false;
     String? activePitcher;
@@ -219,6 +220,13 @@ class SwlPitchRunCredit {
       final completed = data['plate_appearance_completed'] == true;
       final error = type == 'ERROR';
       final compound = type == 'COMPOUND_OUT';
+      final mixed = compound && swlIsMixedBatted(data);
+      final mixedError = mixed && data['errors_added'] != 0;
+      if (mixedError) {
+        unresolvedMixedError = true;
+        uncertainErrorAdvance = true;
+        unknownOuts++;
+      }
       final reached =
           type == 'HIT' || (compound && swlCompoundBatterReached(data)) ||
           (error && (data['batter_base'] as num? ?? 0) > 0) ||
@@ -246,7 +254,7 @@ class SwlPitchRunCredit {
         // A compound play may replace an inherited runner. Do not assign a
         // run to the current pitcher until that responsibility is adjudicated.
         final retired = data['out_runner_ids'];
-        final ambiguousOwner = compound && (retired is! List ||
+        final ambiguousOwner = compound && swlMixedHitBases(data) == 0 && (retired is! List ||
             retired.whereType<String>().where((id) => id != batter)
               .any((id) => bases[id]?.pitcher != pitcher));
         if (compound && (missedOuts > 0 || unknownOuts > 0 || priorUnknownAdvance)) {
@@ -256,7 +264,8 @@ class SwlPitchRunCredit {
           pitcher: ambiguousOwner ? null : pitcher,
           stint: stint,
           reachedOnError: error && wouldBeOut,
-          uncertainReach: error && !wouldBeOut && batterFact == null,
+          uncertainReach: (error && !wouldBeOut && batterFact == null) ||
+              (mixedError && swlMixedHitBases(data) == 0),
           ghost: false,
         );
       }
@@ -379,8 +388,9 @@ class SwlPitchRunCredit {
         final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
         // The alternate errorless chronology of compound plays is not yet
         // certified. Preserve an unknown CL rather than inferring it.
-        if (compound && review == null && (missedOuts > 0 || unknownOuts > 0 ||
-            priorUnknownAdvance || priorUncertainty.contains(id)) && !runner.reachedOnError) {
+        if (review == null && (unresolvedMixedError || (compound &&
+            (missedOuts > 0 || unknownOuts > 0 || priorUnknownAdvance ||
+             priorUncertainty.contains(id)))) && !runner.reachedOnError) {
           (_unknownEarned[team] ??= {}).add(chargedPitcher);
           _unknownTeamEarned.add(team);
           continue;
