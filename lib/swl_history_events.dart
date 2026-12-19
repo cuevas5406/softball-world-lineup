@@ -1,3 +1,46 @@
+/// Compound outs use the same defensive double-play participation rule,
+/// but a triple play must not be mislabeled as a double.
+bool swlIsDoublePlayEvent(Object? type, Map data) =>
+    type == 'DOUBLE_PLAY' || (type == 'COMPOUND_OUT' &&
+      data['play_kind'] == 'DOUBLE_PLAY' && data['outs_added'] == 2);
+
+bool swlCompoundBatterReached(Map data) {
+  final safe = data['safe_destinations'];
+  if (safe is! Map) return false;
+  final destination = safe['0'];
+  return destination is int && destination >= 1 && destination <= 4;
+}
+
+bool swlCompoundAtBat(Map data) =>
+    data['plate_appearance_completed'] == true && data['ab'] == 1 && data['sf'] == 0;
+
+bool swlCompoundSacrifice(Map data) =>
+    data['plate_appearance_completed'] == true && data['ab'] == 0 && data['sf'] == 1;
+
+String swlCompoundRetirementDetail(Map data) {
+  final retirements = data['retirements'];
+  if (retirements is! List) return '';
+  final details = <String>[];
+  for (final retirement in retirements) {
+    if (retirement is! Map) return '';
+    final source = switch (retirement['source']) {
+      0 => 'bateador', 1 => 'corredor de 1B', 2 => 'corredor de 2B',
+      3 => 'corredor de 3B', _ => null,
+    };
+    final destination = switch (retirement['at_base']) {
+      0 => 'atrapada', 1 => 'primera', 2 => 'segunda',
+      3 => 'tercera', 4 => 'home', _ => null,
+    };
+    if (source == null || destination == null) return '';
+    details.add('$source: out en $destination');
+  }
+  final safe = data['safe_destinations'];
+  if (swlCompoundBatterReached(data) && safe is Map) {
+    details.add(safe['0'] == 4 ? 'bateador anota' : 'bateador a ${safe['0']}B');
+  }
+  return details.join(' · ');
+}
+
 /// A pitch is shown only if the stored event completed the plate appearance.
 /// All other event types, including actions by runners, keep their entries.
 bool swlIsHistoryPlay(Map<String, dynamic> event) {
@@ -32,6 +75,14 @@ String? _historyType(Object? value) => value?.toString().trim().toUpperCase();
   'RUNNER_OUT' => ('O', int.tryParse('${data['destination']}') == 0
       ? 'Out en Home' : 'Out del corredor'),
   'DOUBLE_PLAY' => ('DP', 'Doble play'),
+  'COMPOUND_OUT' => switch (data['play_kind']) {
+    'FIELDER_CHOICE' => ('FC', 'Selección del fildeador'),
+    'DOUBLE_PLAY' => ('DP', 'Doble play'),
+    'TRIPLE_PLAY' => ('TP', 'Triple play'),
+    'BATTED_OUT' when swlCompoundSacrifice(data) => ('SF', 'Fly de sacrificio'),
+    'BATTED_OUT' => ('O', 'Out'),
+    _ => ('O', 'Jugada compuesta'),
+  },
   'SACRIFICE_FLY' => ('SF', 'Fly de sacrificio'),
   'RUN' => ('CARRERA', 'Carrera registrada'),
   'ERROR' => ('E', 'Error registrado'),
@@ -51,6 +102,7 @@ String swlHistoryUndoLabel(
   if (type == 'BALL') return '$label anulada';
   if (type == 'SUBSTITUTION') return '$label anulada';
   if (type == 'RUN') return 'Carrera anulada';
+  if (type == 'COMPOUND_OUT' && notation == 'FC') return '$label anulada';
   return '$label anulado';
 }
 
@@ -59,6 +111,12 @@ bool swlIsCapturedHitUndo(Map<String, dynamic>? event) {
   final data = event?['event_data'];
   return _historyType(event?['event_type']) == 'HIT' &&
       data is Map && data['hit_undo_available'] == true;
+}
+
+bool swlIsCapturedCompoundUndo(Map<String, dynamic>? event) {
+  final data = event?['event_data'];
+  return _historyType(event?['event_type']) == 'COMPOUND_OUT' &&
+      data is Map && data['compound_undo_available'] == true;
 }
 
 /// Administrative cancellation decisions never identify the play to reverse.
@@ -82,7 +140,7 @@ Map<String, dynamic>? swlLastUndoEvent(
   if (last == null) return null;
   final type = _historyType(last['event_type']);
   final data = last['event_data'];
-  if ((swlIsCapturedHitUndo(last) && lastVersion == gameVersion) ||
+  if (((swlIsCapturedHitUndo(last) || swlIsCapturedCompoundUndo(last)) && lastVersion == gameVersion) ||
       type == 'DOUBLE_PLAY' ||
       (const {'HIT', 'ERROR', 'RUNNER_OUT', 'SACRIFICE_FLY', 'STRIKE'}.contains(type) &&
           data is Map && data['third_out_undo_available'] == true) ||
