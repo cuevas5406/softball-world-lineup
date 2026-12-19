@@ -1,3 +1,14 @@
+/// Tipo de retiro adjudicado por el anotador; no se deduce del recorrido.
+enum SwlBattedOutKind { force, batterBeforeFirst, tag, catchBall }
+
+/// Origen 0 = bateador; 1/2/3 = corredor que ocupaba esa base.
+class SwlBattedRetirement {
+  final int source;
+  final int atBase; // 1/2/3/4 (home); 0 solo para elevado atrapado.
+  final SwlBattedOutKind kind;
+  const SwlBattedRetirement(this.source, this.atBase, this.kind);
+}
+
 /// Motor puro para previsualizar jugadas antes de enviarlas a LAB.
 /// No modifica Supabase y NO reemplaza la validación transaccional del servidor.
 class SwlPlayState {
@@ -219,6 +230,115 @@ class SwlPlayState {
       first: base == 1 ? false : first,
       second: base == 2 ? false : second,
       third: base == 3 ? false : third);
+  }
+
+  /// Candidato de previsualización para batazos sin hit ni error:
+  /// selección del fildeador y retiros múltiples, con o sin bateador a salvo.
+  /// No es un RPC ni habilita estas acciones en la pizarra LAB.
+  /// [safeDestinations] usa origen 0= bateador, 1/2/3= base inicial;
+  /// destino 1/2/3= base final, 4=home. Los retirados no figuran allí.
+  /// [retirements] está ordenado cronológicamente. En una jugada de
+  /// tiempo terminal se exige identificar quién pisó home antes del out.
+  /// No cubre apelaciones, interferencias ni carreras anuladas posteriores.
+  SwlPlayState previewNoHitBattedBall({
+    required Map<int, int> safeDestinations,
+    required List<SwlBattedRetirement> retirements,
+    Set<int>? runsBeforeFinalOut,
+  }) {
+    _validateGameState();
+    final participants = <int>{0, if (first) 1, if (second) 2, if (third) 3};
+    if (retirements.isEmpty || outs + retirements.length > 3) {
+      throw StateError('Cantidad de outs inválida');
+    }
+    final retired = <int>{};
+    for (final out in retirements) {
+      if (!participants.contains(out.source) || retired.contains(out.source)) {
+        throw StateError('Retiro de participante inválido o duplicado');
+      }
+      switch (out.kind) {
+        case SwlBattedOutKind.catchBall:
+          if (out.source != 0 || out.atBase != 0 || retired.isNotEmpty) {
+            throw StateError('La atrapada debe retirar primero al bateador');
+          }
+          break;
+        case SwlBattedOutKind.batterBeforeFirst:
+          if (out.source != 0 || out.atBase != 1) {
+            throw StateError('Out del bateador antes de primera inválido');
+          }
+          break;
+        case SwlBattedOutKind.force:
+          if (out.source == 0 || out.atBase != out.source + 1) {
+            throw StateError('Base del out forzado inválida');
+          }
+          for (var trailing = 0; trailing < out.source; trailing++) {
+            if (!participants.contains(trailing) || retired.contains(trailing)) {
+              throw StateError('La fuerza no existe o fue eliminada');
+            }
+          }
+          break;
+        case SwlBattedOutKind.tag:
+          if (out.atBase < 1 || out.atBase > 4 ||
+              out.atBase < out.source) {
+            throw StateError('Out por toque inválido');
+          }
+          break;
+      }
+      retired.add(out.source);
+    }
+    final remaining = participants.difference(retired);
+    if (safeDestinations.length != remaining.length ||
+        !remaining.containsAll(safeDestinations.keys)) {
+      throw StateError('Indique el destino de cada participante no retirado');
+    }
+    final occupied = <int>{};
+    final scoring = <int>{};
+    var previous = 0;
+    for (var source = 0; source <= 3; source++) {
+      final dest = safeDestinations[source];
+      if (dest == null) continue;
+      if (dest < 1 || dest < source || dest > 4 || dest < previous ||
+          (dest != 4 && !occupied.add(dest))) {
+        throw StateError('Destino inválido, base duplicada o corredor rebasado');
+      }
+      previous = dest;
+      if (dest == 4) scoring.add(source);
+    }
+    final terminal = outs + retirements.length == 3;
+    var runs = scoring.length;
+    if (terminal) {
+      final last = retirements.last;
+      if (last.kind == SwlBattedOutKind.force ||
+          last.kind == SwlBattedOutKind.batterBeforeFirst ||
+          last.kind == SwlBattedOutKind.catchBall) {
+        if (runsBeforeFinalOut != null && runsBeforeFinalOut.isNotEmpty) {
+          throw StateError('El tercer out impide contabilizar carreras');
+        }
+        runs = 0;
+      } else {
+        if (runsBeforeFinalOut == null ||
+            !scoring.containsAll(runsBeforeFinalOut) ||
+            runsBeforeFinalOut.any((source) => source <= last.source)) {
+          throw StateError('Confirme las carreras válidas anteriores al tercer out');
+        }
+        if (runsBeforeFinalOut.any((source) => scoring.any((ahead) =>
+            ahead > source && !runsBeforeFinalOut.contains(ahead)))) {
+          throw StateError('Las carreras deben respetar el orden de corredores');
+        }
+        runs = runsBeforeFinalOut.length;
+      }
+    } else if (runsBeforeFinalOut != null) {
+      throw StateError('La confirmación de tiempo requiere tercer out');
+    }
+    return copy(
+      balls: 0, strikes: 0, outs: terminal ? 0 : outs + retirements.length,
+      inning: terminal && !isTop ? inning + 1 : inning,
+      isTop: terminal ? !isTop : isTop,
+      first: !terminal && occupied.contains(1),
+      second: !terminal && occupied.contains(2),
+      third: !terminal && occupied.contains(3),
+      homeRuns: homeRuns + (isTop ? 0 : runs),
+      awayRuns: awayRuns + (isTop ? runs : 0),
+    );
   }
 
   /// Doble play sencillo: bateador y UN corredor existente son retirados.
