@@ -25,6 +25,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   String? errorFielderId,
   bool forceDoublePlayFromFirst = false,
   bool allowFlyDoublePlay = false,
+  bool initialFlyDoublePlay = false,
   ValueChanged<List<String>>? onRoute,
 }) => showDialog<List<Map<String, dynamic>>>(
   context: context,
@@ -35,6 +36,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
     errorFielderId: errorFielderId,
     forceDoublePlayFromFirst: forceDoublePlayFromFirst,
     allowFlyDoublePlay: allowFlyDoublePlay,
+    initialFlyDoublePlay: initialFlyDoublePlay,
     onRoute: onRoute,
   ),
 );
@@ -47,6 +49,7 @@ class _FieldingCapture extends StatefulWidget {
     this.errorFielderId,
     required this.forceDoublePlayFromFirst,
     required this.allowFlyDoublePlay,
+    required this.initialFlyDoublePlay,
     this.onRoute,
   });
 
@@ -56,6 +59,7 @@ class _FieldingCapture extends StatefulWidget {
   final String? errorFielderId;
   final bool forceDoublePlayFromFirst;
   final bool allowFlyDoublePlay;
+  final bool initialFlyDoublePlay;
   final ValueChanged<List<String>>? onRoute;
 
   @override
@@ -67,7 +71,7 @@ enum _Credit { putout, assist, error }
 class _FieldingCaptureState extends State<_FieldingCapture> {
   final _selection = <(SwlActiveFielder, _Credit)>[];
   _Credit? _mode;
-  bool _flyDoublePlay = false;
+  late bool _flyDoublePlay = widget.initialFlyDoublePlay && widget.allowFlyDoublePlay;
   bool get _routeMode => widget.outs > 0 && _mode == null;
 
   // Infer a force double play only when the scorer selected the runner
@@ -224,7 +228,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                     _mode = option;
                   })),
             ]),
-          if (widget.allowFlyDoublePlay && widget.outs == 2 && _routeMode)
+          if (widget.allowFlyDoublePlay && !widget.initialFlyDoublePlay && widget.outs == 2 && _routeMode)
             ChoiceChip(
               label: const Text('Fly atrapado + tiro'),
               selected: _flyDoublePlay,
