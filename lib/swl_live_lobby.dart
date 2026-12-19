@@ -1,4 +1,5 @@
 import 'swl_advance_notice.dart';
+import 'swl_compound_play.dart';
 import 'swl_fielding_capture.dart' show swlFieldingPayloadKey;
 import 'swl_match_preparation.dart';
 import 'swl_game_detail_page.dart';
@@ -620,10 +621,17 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         SwlLiveScoreboardSnapshot.fromGame(_game!).version > expectedVersion) {
       throw StateError('El marcador cambió. Revisa la pizarra antes de confirmar la jugada.');
     }
+    final compound = action == 'COMPOUND_OUT';
+    if (compound) {
+      if (!swlCompoundPlayEnabled || hitParams == null) {
+        throw StateError('La anotación compuesta aún no está habilitada en esta compilación.');
+      }
+      swlPreviewCompoundPayload(snapshot.playState, hitParams);
+    }
     final isHit = action == 'HIT' && hitParams != null;
     final extendedBall = const {'HIT_WITH_OUT', 'ERROR'}.contains(action);
     final special = const {'GHOST_RUNNER','RUNNER_MOVE','RUNNER_OUT','RUNNER_REPLACE',
-      'DOUBLE_PLAY','SACRIFICE_FLY','HIT_WITH_OUT','ERROR'}.contains(action);
+      'DOUBLE_PLAY','SACRIFICE_FLY','HIT_WITH_OUT','ERROR','COMPOUND_OUT'}.contains(action);
     if (!isHit && !special && !{'BALL', 'STRIKE', 'OUT', 'FOUL'}.contains(action)) {
       throw StateError('Jugada no disponible.');
     }
@@ -731,7 +739,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         }
       }
       final needsBatter = isHit || !special ||
-          const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR'}.contains(action);
+          const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR', 'COMPOUND_OUT'}.contains(action);
       final inputs = await Future.wait<dynamic>([
         _client.rpc('swl_can_manage_roster',
           params: {'p_team_id': snapshot.battingTeamId}).timeout(const Duration(seconds: 12)),
@@ -800,7 +808,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       timing.instant('SWL envío RPC');
       final fielding = hitParams?[swlFieldingPayloadKey];
       try {
-        if (fielding is List && fielding.isNotEmpty) {
+        if (compound || (fielding is List && fielding.isNotEmpty)) {
           final data = <String, dynamic>{...?hitParams}..remove(swlFieldingPayloadKey);
           if (extendedBall) data['p_batter_id'] = plateBatterId;
           await _client.rpc('swl_v59_record_fielding_play', params: {
@@ -809,7 +817,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
             'p_action': action,
             'p_batter_id': plateBatterId,
             'p_data': data,
-            'p_credits': fielding,
+            'p_credits': fielding is List ? fielding : const [],
           }).timeout(const Duration(seconds: 12));
         } else {
           await _client.rpc(action == 'DOUBLE_PLAY'
@@ -825,7 +833,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
               .timeout(const Duration(seconds: 12));
         }
       } on PostgrestException catch (error) {
-        if (fielding is List && fielding.isNotEmpty) {
+        if (compound || (fielding is List && fielding.isNotEmpty)) {
           if (error.code == 'PGRST202' || error.code == '42883') {
             sent = false;
             throw StateError('La captura defensiva aún no está habilitada en LAB.');
