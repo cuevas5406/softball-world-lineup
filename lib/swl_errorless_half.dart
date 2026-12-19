@@ -61,6 +61,20 @@ class SwlErrorlessHalf {
       markUncertain();
       return;
     }
+    // The counterfactual must respect the original order of the runners.
+    // A trailing runner cannot be credited home while a surviving runner
+    // ahead of them remains on a base.
+    final ranks = <String,int>{..._runners, if (batter != null) batter:0};
+    var lastDestination = 0;
+    for (final id in expected.toList()..sort((a,b)=>ranks[a]!.compareTo(ranks[b]!))) {
+      final dest = destinations[id]!;
+      if (dest == 0) continue;
+      if (dest < lastDestination) {
+        markUncertain();
+        return;
+      }
+      lastDestination = dest;
+    }
     final outs = destinations.values.where((n) => n == 0).length;
     final crosses = destinations.values.contains(4);
     final endsHalf = _outs + outs >= 3;
@@ -68,6 +82,21 @@ class SwlErrorlessHalf {
         (forceThirdOut == null || (!forceThirdOut && order == null))) {
       markUncertain();
       return;
+    }
+    // In a terminal time play a runner behind the third-out runner
+    // cannot score. Treat contradictory independent evidence as unknown.
+    if (crosses && endsHalf && forceThirdOut == false && order != null) {
+      var runningOuts = _outs;
+      for (final (index, id) in order.indexed) {
+        if (destinations[id] == 0 && ++runningOuts == 3) {
+          if (order.take(index).any((scorer) => destinations[scorer] == 4 &&
+              ranks[scorer]! <= ranks[id]!)) {
+            markUncertain();
+            return;
+          }
+          break;
+        }
+      }
     }
     _runners.clear();
     for (final id in order ?? destinations.keys) {
