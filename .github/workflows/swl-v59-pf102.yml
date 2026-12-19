@@ -1,4 +1,4 @@
-name: SWL V5.9 - PF102 proyecciones archivadas
+name: SWL V5.9 - PF102 motor real reproducido
 on:
   push:
     branches: [pruebas-de-V5.9]
@@ -19,8 +19,8 @@ jobs:
           printf '%s  %s\n' \
             fadb99349accb12a4486eea88d56e0c281798f156d5a2ddef908e94fc05dea9e propuestas_lab/102_deshacer_hit/instalacion.sql \
             0f507e6daaa4d1bdb746327121e7123717ea0b2b034322166cb9370adf820586 propuestas_lab/102_deshacer_hit/reversion.sql | sha256sum -c -
-          sha256sum propuestas_lab/102_deshacer_hit/ensayo.py propuestas_lab/102_deshacer_hit/ensayo_proyecciones.py
-      - name: Proyecciones PostgreSQL 17.11 exclusivamente loopback
+          sha256sum propuestas_lab/102_deshacer_hit/ensayo.py propuestas_lab/102_deshacer_hit/ensayo_proyecciones.py propuestas_lab/102_deshacer_hit/ensayo_motor_real.py propuestas_lab/102_deshacer_hit/motor_lab_metadatos.json
+      - name: Motor capturado PostgreSQL 17.11 exclusivamente loopback
         run: |
           set -euo pipefail
           mkdir -p evidencia-pf102
@@ -33,10 +33,10 @@ jobs:
           docker exec pf102-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
           python3 -m venv "$RUNNER_TEMP/pf102"
           "$RUNNER_TEMP/pf102/bin/pip" install 'psycopg[binary]==3.2.13'
-          "$RUNNER_TEMP/pf102/bin/python" propuestas_lab/102_deshacer_hit/ensayo_proyecciones.py 5432 2>&1 | tee evidencia-pf102/resultado.txt
+          "$RUNNER_TEMP/pf102/bin/python" propuestas_lab/102_deshacer_hit/ensayo_motor_real.py 5432 2>&1 | tee evidencia-pf102/resultado.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SWL-V59-PF102-proyecciones-aisladas
+          name: SWL-V59-PF102-motor-real-aislado
           path: evidencia-pf102/
           if-no-files-found: ignore

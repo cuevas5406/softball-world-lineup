@@ -1,0 +1,315 @@
+{
+  "project": "wgeziptdoabyicufnrfk",
+  "postgres_version": "17.11",
+  "captured": "2026-12-19",
+  "scope": "Solo pg_catalog; sin datos deportivos ni identidades. Uso exclusivo de ensayo aislado.",
+  "functions": [
+    {
+      "schema_name": "public",
+      "function_name": "swl_v53_apply_hit",
+      "signature": "swl_v53_apply_hit(uuid,bigint,integer,integer,integer,integer)",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "71053d1f5e9422407ab714338c667dca",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v53_apply_hit(p_game_id uuid, p_expected_version bigint, p_batter_base integer, p_first_to integer DEFAULT NULL::integer, p_second_to integer DEFAULT NULL::integer, p_third_to integer DEFAULT NULL::integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n g public.swl_live_games%rowtype;\n v_uid uuid := (select auth.uid());\n a text := 'HIT';\n first_on boolean;second_on boolean;third_on boolean;destinations integer[];scored integer:=0;\n b int; s int; o int; inn int; top_half boolean;\n hr int; ar int; hh int; ah int; he int; ae int;\n bs jsonb;\n inning_result jsonb;\nbegin\n if v_uid is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;\n if p_batter_base is null or p_batter_base not between 1 and 4 then raise exception 'INVALID_BATTER_BASE'; end if;\n select * into g from public.swl_live_games where id=p_game_id for update;\n if not found then raise exception 'GAME_NOT_FOUND'; end if;\n if g.home_manager_id is null or g.away_manager_id is null then raise exception 'MANAGERS_NOT_CONNECTED'; end if;\n if v_uid is distinct from g.home_manager_id and v_uid is distinct from g.away_manager_id then raise exception 'NOT_GAME_MANAGER' using errcode='42501'; end if;\n if v_uid is distinct from (case when g.is_top then g.away_manager_id else g.home_manager_id end) then raise exception 'NOT_BATTING_TEAM_MANAGER' using errcode='42501'; end if;\n if not (\n   (v_uid=g.home_manager_id and (\n     exists(select 1 from public.team_admins where team_id=g.home_team_id and user_id=v_uid and status='active')\n     or exists(select 1 from public.team_managers where team_id=g.home_team_id and user_id=v_uid and status='active' and starts_at<=now() and (expires_at is null or expires_at>now()))\n   )) or\n   (v_uid=g.away_manager_id and (\n     exists(select 1 from public.team_admins where team_id=g.away_team_id and user_id=v_uid and status='active')\n     or exists(select 1 from public.team_managers where team_id=g.away_team_id and user_id=v_uid and status='active' and starts_at<=now() and (expires_at is null or expires_at>now()))\n   ))\n ) then raise exception 'TEAM_PERMISSION_REVOKED' using errcode='42501'; end if;\n if g.status in ('FINAL','OFFICIAL') then raise exception 'GAME_CLOSED'; end if;\n if g.version is distinct from p_expected_version then raise exception 'STALE_VERSION' using errcode='40001'; end if;\n b:=g.balls;s:=g.strikes;o:=g.outs;inn:=g.inning;top_half:=g.is_top;\n hr:=g.home_runs;ar:=g.away_runs;hh:=g.home_hits;ah:=g.away_hits;he:=g.home_errors;ae:=g.away_errors;bs:=g.bases_state;\n first_on:=coalesce((bs->>'first')::boolean,false);\n second_on:=coalesce((bs->>'second')::boolean,false);\n third_on:=coalesce((bs->>'third')::boolean,false);\n if (first_on is distinct from (p_first_to is not null)) or\n    (second_on is distinct from (p_second_to is not null)) or\n    (third_on is distinct from (p_third_to is not null)) then raise exception 'RUNNER_DESTINATIONS_REQUIRED'; end if;\n if (p_first_to is not null and p_first_to not in (0,2,3)) or\n    (p_second_to is not null and p_second_to not in (0,2,3)) or\n    (p_third_to is not null and p_third_to not in (0,3)) then raise exception 'INVALID_RUNNER_DESTINATION'; end if;\n if first_on and p_first_to=1 then raise exception 'FIRST_RUNNER_FORCED'; end if;\n if first_on and second_on and p_second_to=2 then raise exception 'SECOND_RUNNER_FORCED'; end if;\n if first_on and second_on and third_on and p_third_to=3 then raise exception 'THIRD_RUNNER_FORCED'; end if;\n if p_batter_base=4 and (coalesce(p_first_to,0)<>0 or coalesce(p_second_to,0)<>0 or coalesce(p_third_to,0)<>0) then raise exception 'HOME_RUN_MUST_CLEAR_BASES'; end if;\n destinations:=array[p_batter_base,p_first_to,p_second_to,p_third_to];\n if (select count(*)<>count(distinct x) from unnest(destinations) as x where x between 1 and 3) then raise exception 'DUPLICATE_OCCUPIED_BASE'; end if;\n scored:=(case when p_batter_base=4 then 1 else 0 end)\n +(case when p_first_to=0 then 1 else 0 end)\n +(case when p_second_to=0 then 1 else 0 end)\n +(case when p_third_to=0 then 1 else 0 end);\n bs:=jsonb_build_object('first',coalesce(1=any(destinations),false),'second',coalesce(2=any(destinations),false),'third',coalesce(3=any(destinations),false));\n b:=0;s:=0;\n if top_half then ar:=ar+scored;ah:=ah+1;else hr:=hr+scored;hh:=hh+1;end if;\n  if hr<>g.home_runs or ar<>g.away_runs then\n   inning_result:=public.swl_v53_inning_delta(g.home_innings,g.away_innings,g.inning,g.is_top,\n     g.home_runs,g.away_runs,hr,ar);\n else\n   inning_result:=jsonb_build_object('home_innings',g.home_innings,'away_innings',g.away_innings);\n end if;\n update public.swl_live_games set home_innings=inning_result->'home_innings',\n away_innings=inning_result->'away_innings',\n balls=b,strikes=s,outs=o,inning=inn,is_top=top_half,\n home_runs=hr,away_runs=ar,home_hits=hh,away_hits=ah,home_errors=he,away_errors=ae,\n bases_state=bs,status='IN_PROGRESS',version=g.version+1,updated_at=now() where id=g.id;\n insert into public.swl_game_events(game_id,actor_id,batting_team_id,inning,is_top,event_type,event_data,version)\n values(g.id,v_uid,case when g.is_top then g.away_team_id else g.home_team_id end,g.inning,g.is_top,a,\n jsonb_build_object('previous_version',g.version,'scope','hit_with_runners','batter_base',p_batter_base,'first_to',p_first_to,'second_to',p_second_to,'third_to',p_third_to,'runs',scored),g.version+1);\n return jsonb_build_object('id',g.id,'version',g.version+1,'action',a,'runs',scored,'bases',bs);\nend $function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v53_apply_hit_for_player",
+      "signature": "swl_v53_apply_hit_for_player(uuid,bigint,uuid,integer,integer,integer,integer)",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "body_md5": "efe447666cc729566f0b85a043224066",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v53_apply_hit_for_player(p_game_id uuid, p_expected_version bigint, p_batter_id uuid, p_batter_base integer, p_first_to integer DEFAULT NULL::integer, p_second_to integer DEFAULT NULL::integer, p_third_to integer DEFAULT NULL::integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n g public.swl_live_games%rowtype;\n batting_team uuid;\n result jsonb;\n lineup_json jsonb;\n lineup_length integer;\n next_idx integer;\n expected_id uuid;\nbegin\n if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;\n select * into g from public.swl_live_games where id=p_game_id for update;\n if not found then raise exception 'GAME_NOT_FOUND'; end if;\n batting_team:=case when g.is_top then g.away_team_id else g.home_team_id end;\n select lineup into lineup_json from public.swl_game_lineups\n where game_id=p_game_id and team_id=batting_team;\n lineup_length:=coalesce(jsonb_array_length(lineup_json),0);\n if lineup_length<9 or lineup_length>13 then raise exception 'LINEUP_REQUIRED'; end if;\n insert into public.swl_game_batting_turns(game_id,team_id,next_order)\n values(p_game_id,batting_team,1)\n on conflict(game_id,team_id) do nothing;\n select next_order into next_idx from public.swl_game_batting_turns\n where game_id=p_game_id and team_id=batting_team for update;\n if next_idx>lineup_length then raise exception 'LINEUP_CHANGED_REQUIRES_RECONCILIATION'; end if;\n expected_id:=(lineup_json->(next_idx-1)->>'player_id')::uuid;\n if p_batter_id is distinct from expected_id then raise exception 'WRONG_BATTER_TURN'; end if;\n result:=public.swl_v53_apply_hit(p_game_id,p_expected_version,p_batter_base,p_first_to,p_second_to,p_third_to);\n update public.swl_game_events\n set event_data=event_data||jsonb_build_object('batter_id',p_batter_id,'batting_order',next_idx)\n where game_id=p_game_id and version=p_expected_version+1 and event_type='HIT';\n if not found then raise exception 'HIT_EVENT_NOT_FOUND'; end if;\n update public.swl_game_batting_turns set next_order=case when next_idx=lineup_length then 1 else next_idx+1 end,updated_at=now()\n where game_id=p_game_id and team_id=batting_team;\n return result||jsonb_build_object('batter_id',p_batter_id,'batting_order',next_idx);\nend $function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v53_batting_stats",
+      "signature": "swl_v53_batting_stats(uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "body_md5": "4d350bb09bd4dd2bdb1ba52d6beb5c4e",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v53_batting_stats(p_game_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare uid uuid:=auth.uid(); g public.swl_live_games%rowtype; output jsonb;\nbegin\n if uid is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;\n select * into g from public.swl_live_games where id=p_game_id;\n if not found then raise exception 'GAME_NOT_FOUND'; end if;\n if uid is distinct from g.home_manager_id and uid is distinct from g.away_manager_id then\n raise exception 'NOT_GAME_MANAGER' using errcode='42501'; end if;\n with tagged as (\n select e.event_type,e.event_data, e.batting_team_id,\n (e.event_data->>'batter_id')::uuid as player_id,\n coalesce((e.event_data->>'plate_appearance_completed')::boolean,false) as completed,\n (e.event_data->>'batter_base')::int as hit_bases\n from public.swl_game_events e\n where e.game_id=p_game_id and e.event_data ? 'batter_id'\n   and e.version <= g.version\n   and not exists (\n     select 1 from public.swl_game_events correction\n     where correction.game_id=e.game_id\n       and correction.event_type='UNDO_OUT'\n       and correction.version<=g.version\n       and correction.event_data->>'reverts_version'=e.version::text\n   )\n ), grouped as (\n select player_id,batting_team_id,\n count(*) filter(where event_type='HIT' and hit_bases between 1 and 4)::int as hits,\n count(*) filter(where event_type='HIT' and hit_bases=1)::int as singles,\n count(*) filter(where event_type='HIT' and hit_bases=2)::int as doubles,\n count(*) filter(where event_type='HIT' and hit_bases=3)::int as triples,\n count(*) filter(where event_type='HIT' and hit_bases=4)::int as home_runs,\n count(*) filter(where event_type='BALL' and completed)::int as walks,\n count(*) filter(where event_type='STRIKE' and completed)::int as strikeouts,\n count(*) filter(where event_type='HIT' or (event_type in ('STRIKE','OUT') and completed))::int as at_bats,\n count(*) filter(where event_type='HIT' or completed)::int as plate_appearances\n from tagged group by player_id,batting_team_id\n )\n select coalesce(jsonb_agg(to_jsonb(grouped) order by batting_team_id,player_id),'[]'::jsonb)\n into output from grouped;\n return output;\nend $function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_apply_hit",
+      "signature": "swl_v56_apply_hit(uuid,bigint,uuid,integer,integer,integer,integer)",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "body_md5": "88fa9d2454cebc6fa9f5dcff4d86a90f",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_apply_hit(p_game_id uuid, p_expected_version bigint, p_batter_id uuid, p_batter_base integer, p_first_to integer, p_second_to integer, p_third_to integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  g public.swl_live_games%rowtype;\n  pitcher uuid;\n  result jsonb;\nbegin\n  g := public.swl_v56_lock_batting_turn(p_game_id, p_expected_version);\n  select pitcher_id into pitcher from public.swl_game_lineups where game_id = p_game_id\n    and team_id = (case when g.is_top then g.home_team_id else g.away_team_id end);\n  result := public.swl_v53_apply_hit_for_player(p_game_id => p_game_id, p_expected_version => p_expected_version,\n    p_batter_id => p_batter_id, p_batter_base => p_batter_base,\n    p_first_to => p_first_to, p_second_to => p_second_to, p_third_to => p_third_to);\n  perform public.swl_v56_track_base_players(g,'HIT',p_batter_id,p_batter_base,p_first_to,p_second_to,p_third_to);\n  perform public.swl_v57_attach_scoring_players(g, 'HIT', array(\n    select scorer from (values\n      (p_batter_id, p_batter_base = 4),\n      (g.swl_base_players[1], p_first_to = 0),\n      (g.swl_base_players[2], p_second_to = 0),\n      (g.swl_base_players[3], p_third_to = 0)\n    ) as candidates(scorer, scored) where scored\n  ));\n  perform public.swl_v56_accumulate_pitching(g, pitcher, 'HIT');\n  perform public.swl_v56_close_after_play(g);\n  return result;\nend;\n$function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_track_base_players",
+      "signature": "swl_v56_track_base_players(swl_live_games,text,uuid,integer,integer,integer,integer)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "05f430ac171f74cc58d0f7c917f86926",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_track_base_players(prior swl_live_games, action text, batter uuid, batter_base integer, first_to integer, second_to integer, third_to integer)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE g public.swl_live_games%rowtype; players uuid[]:=prior.swl_base_players; moved uuid[]:=ARRAY[NULL,NULL,NULL]::uuid[]; occupied boolean[]; resulting boolean[]; moves integer[]; target integer; previous_dest integer;\nBEGIN\n SELECT * INTO STRICT g FROM public.swl_live_games WHERE id=prior.id FOR UPDATE;\n IF g.version IS DISTINCT FROM prior.version+1 THEN RAISE EXCEPTION 'Versión de jugada inválida.'; END IF;\n occupied:=public.swl_v56_base_occupancy(prior.bases_state);\n PERFORM public.swl_v56_validate_base_players(occupied,players);\n resulting:=occupied;\n IF g.is_top IS DISTINCT FROM prior.is_top OR g.inning IS DISTINCT FROM prior.inning THEN\n  players:=moved; resulting:=ARRAY[false,false,false];\n ELSIF action='HIT' THEN\n  IF batter IS NULL OR batter=ANY(players) OR batter_base NOT BETWEEN 1 AND 4 THEN RAISE EXCEPTION 'Bateador o destino inválido.'; END IF;\n  resulting:=ARRAY[false,false,false]; moves:=ARRAY[first_to,second_to,third_to]; previous_dest:=batter_base;\n  FOR i IN 1..3 LOOP\n   IF occupied[i] IS DISTINCT FROM (moves[i] IS NOT NULL) OR (moves[i] IS NOT NULL AND moves[i] NOT BETWEEN 0 AND 3) THEN RAISE EXCEPTION 'Avance incompatible con ocupación.'; END IF;\n   IF occupied[i] THEN\n    target:=CASE WHEN moves[i]=0 THEN 4 ELSE moves[i] END;\n    IF target<previous_dest OR (target=previous_dest AND target<>4) OR (moves[i]>0 AND moves[i]<i) THEN RAISE EXCEPTION 'Corredores no pueden retroceder ni rebasarse.'; END IF;\n    previous_dest:=target;\n    IF moves[i] BETWEEN 1 AND 3 THEN\n     IF resulting[moves[i]] THEN RAISE EXCEPTION 'Dos corredores en una base.'; END IF;\n     resulting[moves[i]]:=true; moved[moves[i]]:=players[i];\n    END IF;\n   END IF;\n  END LOOP;\n  IF batter_base<=3 THEN\n   IF resulting[batter_base] THEN RAISE EXCEPTION 'Base del bateador ocupada.'; END IF;\n   resulting[batter_base]:=true; moved[batter_base]:=batter;\n  END IF;\n  players:=moved;\n ELSIF action='BALL' AND prior.balls=3 THEN\n  IF batter IS NULL OR batter=ANY(players) THEN RAISE EXCEPTION 'Bateador inválido para boleto.'; END IF;\n  IF occupied[1] THEN\n   IF occupied[2] THEN players[3]:=players[2]; resulting[3]:=true; END IF;\n   players[2]:=players[1]; resulting[2]:=true;\n  END IF;\n  players[1]:=batter; resulting[1]:=true;\n END IF;\n IF resulting IS DISTINCT FROM public.swl_v56_base_occupancy(g.bases_state) THEN RAISE EXCEPTION 'Avance no coincide con marcador.'; END IF;\n PERFORM public.swl_v56_validate_base_players(resulting,players);\n UPDATE public.swl_live_games SET swl_base_players=players, swl_ghost_player=CASE WHEN prior.swl_ghost_player=ANY(players) THEN prior.swl_ghost_player END WHERE id=prior.id;\nEND $function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v57_attach_scoring_players",
+      "signature": "swl_v57_attach_scoring_players(swl_live_games,text,uuid[])",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "907c2fcff54252fff688f7d28050685c",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v57_attach_scoring_players(prior swl_live_games, action text, scoring_players uuid[])\n RETURNS void\n LANGUAGE sql\n SET search_path TO ''\nAS $function$\n  update public.swl_game_events e\n    set event_data = coalesce(e.event_data, '{}'::jsonb) || jsonb_build_object(\n      'scoring_player_ids', to_jsonb(scoring_players),\n      'rbi', cardinality(scoring_players))\n  from public.swl_live_games g\n  where g.id = prior.id and g.version = prior.version + 1\n    and e.game_id = g.id and e.version = g.version and e.event_type::text = action\n    and e.batting_team_id = case when prior.is_top then prior.away_team_id else prior.home_team_id end\n    and array_position(scoring_players,null) is null\n    and cardinality(scoring_players) = case when prior.is_top\n      then g.away_runs - prior.away_runs else g.home_runs - prior.home_runs end;\n$function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v59_spectator_box_source",
+      "signature": "swl_v59_spectator_box_source(uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "body_md5": "a81d5d1c0be65b5b2f34d79658dafe3f",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v59_spectator_box_source(p_game_id uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  WITH lineups AS (\n    SELECT jsonb_build_object('team_id', l.team_id, 'pitcher_id', l.pitcher_id,\n      'defensive_positions', l.defensive_positions,\n      'designated_hitter_id', l.designated_hitter_id,\n      'lineup', (SELECT coalesce(jsonb_agg(jsonb_build_object(\n        'player_id',s.slot->'player_id','order',s.slot->'order',\n        'batting_order',s.slot->'batting_order','batting_role',s.slot->'batting_role')\n        ORDER BY s.ord),'[]'::jsonb)\n        FROM jsonb_array_elements(l.lineup) WITH ORDINALITY AS s(slot,ord))) AS data, l.team_id\n    FROM public.swl_game_lineups l WHERE l.game_id=p_game_id\n  ), events AS (\n    SELECT e.id, e.version, jsonb_build_object('version', e.version,\n             'inning', e.inning,\n             'is_top', e.is_top,\n             'batting_team_id', e.batting_team_id,\n             'event_type', e.event_type,\n       'event_data', (SELECT coalesce(jsonb_object_agg(f.key,f.value),'{}'::jsonb)\n         FROM jsonb_each(CASE WHEN jsonb_typeof(e.event_data)='object'\n              THEN e.event_data ELSE '{}'::jsonb END) f\n         WHERE f.key IN ('advance_cause', 'source', 'destination', 'advances', 'first_to', 'second_to', 'third_to', 'batter_base', 'batter_id', 'incoming_player_id', 'outgoing_player_id', 'out_runner_id', 'out_runner_ids', 'outs', 'outs_added', 'pitcher_id', 'plate_appearance_completed', 'player_id', 'rbi', 'reverts_version', 'swl_fielding_route', 'runner_id', 'runs', 'scope', 'scoring_player_ids')) || jsonb_build_object('fielding_credits',swl_private.v59_visible_fielding(e.id,e.game_id))) AS data\n    FROM public.swl_game_events e WHERE e.game_id=p_game_id\n  ), changes AS (\n    SELECT c.version, c.team_id, jsonb_build_object('version', c.version,\n             'team_id', c.team_id,\n             'old_pitcher_id', c.old_pitcher_id,\n             'new_pitcher_id', c.new_pitcher_id) AS data\n    FROM public.swl_v56_pitcher_changes c WHERE c.game_id=p_game_id\n  ), pitches AS (\n    SELECT p.version, p.pitcher_id, jsonb_build_object('version', p.version,\n             'pitcher_id', p.pitcher_id,\n             'outs', p.outs,\n             'hits', p.hits,\n             'walks', p.walks,\n             'strikes_out', p.strikes_out,\n             'pitch_count', to_jsonb(p)->'pitch_count',\n             'pitch_balls', to_jsonb(p)->'pitch_balls',\n             'pitch_strikes', to_jsonb(p)->'pitch_strikes',\n             'pitch_in_play', to_jsonb(p)->'pitch_in_play') AS data\n    FROM public.swl_v56_pitching_events p WHERE p.game_id=p_game_id\n  ), player_ids AS (\n    SELECT slot->>'player_id' AS id\n      FROM lineups l CROSS JOIN LATERAL jsonb_array_elements(l.data->'lineup') AS slot\n    UNION SELECT jsonb_object_keys(CASE\n      WHEN jsonb_typeof(data->'defensive_positions')='object'\n        THEN data->'defensive_positions' ELSE '{}'::jsonb END) FROM lineups\n    UNION SELECT data->>'designated_hitter_id' FROM lineups\n    UNION SELECT data->>'pitcher_id' FROM lineups\n    UNION SELECT data->>'old_pitcher_id' FROM changes\n    UNION SELECT data->>'new_pitcher_id' FROM changes\n    UNION SELECT pitcher_id::text FROM pitches\n    UNION SELECT data->'event_data'->>'batter_id' FROM events\n    UNION SELECT data->'event_data'->>'incoming_player_id' FROM events\n    UNION SELECT data->'event_data'->>'outgoing_player_id' FROM events\n    UNION SELECT credit->>'player_id' FROM events e CROSS JOIN LATERAL jsonb_array_elements(\n      CASE WHEN jsonb_typeof(e.data->'event_data'->'fielding_credits')='array'\n        THEN e.data->'event_data'->'fielding_credits' ELSE '[]'::jsonb END) AS credit\n    UNION SELECT scorer FROM events e CROSS JOIN LATERAL jsonb_array_elements_text(\n      CASE WHEN jsonb_typeof(e.data->'event_data'->'scoring_player_ids')='array'\n        THEN e.data->'event_data'->'scoring_player_ids' ELSE '[]'::jsonb END) AS scorer\n  )\n  SELECT jsonb_build_object(\n    'game', jsonb_build_object('id', g.id,\n             'game_pin', g.game_pin,\n             'status', g.status,\n             'created_at', g.created_at,\n             'version', g.version,\n             'inning', g.inning,\n             'is_top', g.is_top,\n             'swl_finish_reason', g.swl_finish_reason,\n             'swl_regulation_innings', g.swl_regulation_innings,\n             'swl_cl_capture_enabled', g.swl_cl_capture_enabled,\n             'home_team_id', g.home_team_id,\n             'away_team_id', g.away_team_id,\n             'home_runs', g.home_runs,\n             'away_runs', g.away_runs,\n             'home_hits', g.home_hits,\n             'away_hits', g.away_hits,\n             'home_errors', g.home_errors,\n             'away_errors', g.away_errors,\n             'home_innings', g.home_innings,\n             'away_innings', g.away_innings),\n    'lineups', (SELECT coalesce(jsonb_agg(l.data ORDER BY l.team_id),'[]'::jsonb) FROM lineups l),\n    'events', (SELECT coalesce(jsonb_agg(e.data ORDER BY e.version,e.id),'[]'::jsonb)\n               FROM events e WHERE e.version<=g.version),\n    'changes', (SELECT coalesce(jsonb_agg(c.data ORDER BY c.version,c.team_id),'[]'::jsonb)\n                FROM changes c WHERE c.version<=g.version),\n    'pitches', (SELECT coalesce(jsonb_agg(p.data ORDER BY p.version,p.pitcher_id),'[]'::jsonb)\n                FROM pitches p WHERE p.version<=g.version),\n    'players', (SELECT coalesce(jsonb_agg(jsonb_build_object('id',p.id,\n      'first_name',CASE WHEN swl_private.v59_fan_can_list(p.id) THEN p.first_name END,\n      'last_name',CASE WHEN swl_private.v59_fan_can_list(p.id) THEN p.last_name END,\n      'jersey_number',p.jersey_number) ORDER BY p.id),'[]'::jsonb)\n      FROM player_ids i JOIN public.players p ON p.id=CASE\n        WHEN i.id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN i.id::uuid END)\n  )\n  FROM public.swl_live_games g\n  WHERE g.id=p_game_id AND (SELECT auth.uid()) IS NOT NULL\n    AND g.status IN ('IN_PROGRESS','FINAL','OFFICIAL');\n$function$\n",
+      "postgres_version": "17.11"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v53_inning_delta",
+      "signature": "swl_v53_inning_delta(jsonb,jsonb,integer,boolean,integer,integer,integer,integer)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "2f032cd9736dae4db7fd85f2075d3df5",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v53_inning_delta(p_home jsonb, p_away jsonb, p_inning integer, p_is_top boolean, p_home_before integer, p_away_before integer, p_home_after integer, p_away_after integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\ndeclare h jsonb := coalesce(p_home,'[]'::jsonb);\n a jsonb := coalesce(p_away,'[]'::jsonb);\n hs integer := 0; as_ integer := 0;\n x jsonb; d integer; i integer;\nbegin\n if jsonb_typeof(h)<>'array' or jsonb_typeof(a)<>'array' then raise exception 'INVALID_INNINGS'; end if;\n if p_inning is null or p_inning < 1 or p_inning > 100 then raise exception 'INVALID_INNING'; end if;\n if jsonb_array_length(h)>p_inning or jsonb_array_length(a)>p_inning then raise exception 'FUTURE_INNING'; end if;\n for x in select value from jsonb_array_elements(h) loop\n  if jsonb_typeof(x)<>'number' or x::text !~ '^[0-9]+$' then raise exception 'INVALID_INNING_RUNS'; end if;\n  hs:=hs+(x::text)::integer;\n end loop;\n for x in select value from jsonb_array_elements(a) loop\n  if jsonb_typeof(x)<>'number' or x::text !~ '^[0-9]+$' then raise exception 'INVALID_INNING_RUNS'; end if;\n  as_:=as_+(x::text)::integer;\n end loop;\n if hs<>p_home_before or as_<>p_away_before then raise exception 'INNING_TOTAL_MISMATCH'; end if;\n if p_home_after<p_home_before or p_away_after<p_away_before then raise exception 'NEGATIVE_RUN_DELTA'; end if;\n if (p_is_top and p_home_after<>p_home_before) or\n    (not p_is_top and p_away_after<>p_away_before) then raise exception 'WRONG_BATTING_TEAM'; end if;\n while jsonb_array_length(h)<p_inning loop h:=h||'[0]'::jsonb; end loop;\n while jsonb_array_length(a)<p_inning loop a:=a||'[0]'::jsonb; end loop;\n if p_is_top then\n  d:=p_away_after-p_away_before;\n  a:=jsonb_set(a,array[(p_inning-1)::text],to_jsonb((a->>(p_inning-1))::integer+d));\n else\n  d:=p_home_after-p_home_before;\n  h:=jsonb_set(h,array[(p_inning-1)::text],to_jsonb((h->>(p_inning-1))::integer+d));\n end if;\n return jsonb_build_object('home_innings',h,'away_innings',a,'runs_added',d);\nend $function$\n"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_accumulate_pitching",
+      "signature": "swl_v56_accumulate_pitching(swl_live_games,uuid,text)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "59c419398b52e513cc9dafdf0d3795c6",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_accumulate_pitching(prior swl_live_games, p_pitcher_id uuid, p_action text)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE latest public.swl_live_games%rowtype; made integer;\nBEGIN\n SELECT * INTO STRICT latest FROM public.swl_live_games WHERE id=prior.id;\n IF latest.version IS DISTINCT FROM prior.version+1 THEN RAISE EXCEPTION 'La anotación no generó la versión esperada.'; END IF;\n IF p_pitcher_id IS NULL THEN RETURN; END IF;\n made := CASE WHEN latest.is_top IS DISTINCT FROM prior.is_top OR latest.inning IS DISTINCT FROM prior.inning THEN 3-prior.outs ELSE latest.outs-prior.outs END;\n IF made<0 OR made>3 THEN RAISE EXCEPTION 'Cantidad inválida de outs para el lanzador.'; END IF;\n INSERT INTO public.swl_v56_pitching_events(game_id,version,pitcher_id,outs,strikes_out,walks,hits)\n VALUES(prior.id,latest.version,p_pitcher_id,made,\n CASE WHEN p_action='STRIKE' AND prior.strikes=2 THEN 1 ELSE 0 END,\n CASE WHEN p_action='BALL' AND prior.balls=3 THEN 1 ELSE 0 END,\n CASE WHEN p_action='HIT' THEN 1 ELSE 0 END);\nEND $function$\n"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_base_occupancy",
+      "signature": "swl_v56_base_occupancy(jsonb)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "bd43a188ebc9b1623909789a1557a422",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_base_occupancy(state jsonb)\n RETURNS boolean[]\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nBEGIN\n IF jsonb_typeof(state) IS DISTINCT FROM 'object' OR EXISTS (\n  SELECT 1 FROM jsonb_each(state) e WHERE e.key IN ('first','second','third') AND jsonb_typeof(e.value)<>'boolean'\n ) THEN RAISE EXCEPTION 'Formato de ocupación no compatible.'; END IF;\n RETURN ARRAY[COALESCE(state->'first'='true'::jsonb,false),COALESCE(state->'second'='true'::jsonb,false),COALESCE(state->'third'='true'::jsonb,false)];\nEND $function$\n"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_close_after_play",
+      "signature": "swl_v56_close_after_play(swl_live_games)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "91d1325e0209a21f8bc53d55db2951ea",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_close_after_play(prior swl_live_games)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n latest public.swl_live_games%rowtype;\n half_ended boolean;\n lead integer;\n threshold integer;\n reason text;\nBEGIN\n SELECT * INTO STRICT latest FROM public.swl_live_games WHERE id=prior.id FOR UPDATE;\n IF latest.version IS DISTINCT FROM prior.version+1 THEN RAISE EXCEPTION 'La jugada no generó la versión esperada.'; END IF;\n IF latest.status::text IS DISTINCT FROM 'IN_PROGRESS' THEN RETURN; END IF;\n IF prior.is_top IS NULL OR latest.is_top IS NULL OR prior.inning IS NULL OR latest.inning IS NULL THEN RAISE EXCEPTION 'No se pudo identificar la media entrada.'; END IF;\n half_ended := latest.is_top <> prior.is_top;\n IF latest.inning <> prior.inning+(CASE WHEN half_ended AND NOT prior.is_top THEN 1 ELSE 0 END) THEN RAISE EXCEPTION 'Transición de media entrada incompatible con el marcador.'; END IF;\n lead := latest.home_runs-latest.away_runs;\n threshold := CASE WHEN prior.inning=3 THEN latest.swl_super_margin WHEN prior.inning>=4 THEN latest.swl_knockout_margin ELSE NULL END;\n IF coalesce(threshold,0)>0 AND\n latest.swl_knockout_mode <> 'DISABLED' AND prior.inning > latest.swl_knockout_waived_through AND\n (CASE WHEN prior.is_top THEN half_ended AND lead>=threshold\n ELSE lead>=threshold OR (half_ended AND lead<=-threshold) END) AND\n (latest.swl_knockout_waived_through=0 OR (half_ended AND NOT prior.is_top)) THEN\n  reason := CASE WHEN prior.inning=3 THEN 'Súper knockout' ELSE 'Knockout' END;\n ELSIF prior.inning>=latest.swl_regulation_innings THEN\n  IF (prior.is_top AND half_ended AND lead>0)\n  OR (NOT prior.is_top AND (lead>0 OR (half_ended AND lead<0))) THEN\n   reason := 'Final reglamentario';\n  END IF;\n END IF;\n IF reason IN ('Súper knockout','Knockout') AND latest.swl_knockout_mode='CONSULT' THEN\n  UPDATE public.swl_live_games SET swl_knockout_pending=jsonb_build_object(\n    'reason',reason,'inning',prior.inning,'top',prior.is_top,'half_ended',half_ended,\n    'difference',abs(lead),'home_continue',false,'away_continue',false),\n    swl_finish_requested_by=NULL WHERE id=prior.id;\n  IF latest.swl_finish_requested_by IS NOT NULL THEN\n    INSERT INTO public.swl_v56_match_decisions(game_id,version,action,actor_id)\n    VALUES(prior.id,latest.version,'INVALIDATED',auth.uid());\n  END IF;\n  INSERT INTO swl_private.v57_knockout_audit(game_id,version,actor_id,action)\n    VALUES(prior.id,latest.version,auth.uid(),'PENDING');\n  RETURN;\n END IF;\n IF reason IS NOT NULL THEN\n  UPDATE public.swl_live_games SET status='FINAL',inning=prior.inning,is_top=prior.is_top,\n   swl_finish_reason=reason,swl_final_half_completed=half_ended,swl_finish_requested_by=NULL WHERE id=prior.id;\n  INSERT INTO public.swl_v56_match_decisions(game_id,version,action,actor_id)\n   VALUES(prior.id,latest.version,'AUTO',auth.uid());\n ELSIF latest.swl_finish_requested_by IS NOT NULL THEN\n  UPDATE public.swl_live_games SET swl_finish_requested_by=NULL WHERE id=prior.id;\n  INSERT INTO public.swl_v56_match_decisions(game_id,version,action,actor_id)\n   VALUES(prior.id,latest.version,'INVALIDATED',auth.uid());\n END IF;\nEND $function$\n"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_lock_batting_turn",
+      "signature": "swl_v56_lock_batting_turn(uuid,bigint)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "c6a5b4bb6b71194fe235c479bf274144",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_lock_batting_turn(p_game_id uuid, p_expected_version bigint)\n RETURNS swl_live_games\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n g public.swl_live_games%rowtype;\n actor uuid := auth.uid();\n batting_team uuid;\nBEGIN\n SELECT * INTO g FROM public.swl_live_games WHERE id=p_game_id FOR UPDATE;\n IF NOT FOUND OR actor IS NULL OR g.is_top IS NULL OR g.home_manager_id IS NULL\n OR g.away_manager_id IS NULL OR g.home_manager_id=g.away_manager_id\n OR g.home_team_id IS NULL OR g.away_team_id IS NULL OR g.home_team_id=g.away_team_id\n OR (CASE WHEN g.is_top THEN g.away_manager_id ELSE g.home_manager_id END) IS DISTINCT FROM actor THEN\n  RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Solo anota el mánager del equipo al bate.';\n END IF;\n batting_team := CASE WHEN g.is_top THEN g.away_team_id ELSE g.home_team_id END;\n IF public.swl_can_manage_roster(batting_team) IS DISTINCT FROM true THEN\n  RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='La autorización del equipo ya no está vigente.';\n END IF;\n IF g.status::text IS DISTINCT FROM 'IN_PROGRESS' OR g.version IS DISTINCT FROM p_expected_version THEN\n  RAISE EXCEPTION 'El partido o la versión cambió antes de anotar.';\n END IF;\n RETURN g;\nEND; $function$\n"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_sync_runner_identity_version",
+      "signature": "swl_v56_sync_runner_identity_version()",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "c367c92c1b2b82c2d4986fb23bb8f891",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_sync_runner_identity_version()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n IF NEW.version IS DISTINCT FROM OLD.version THEN\n   IF NEW.bases_state IS DISTINCT FROM OLD.bases_state\n      OR NEW.is_top IS DISTINCT FROM OLD.is_top\n      OR NEW.inning IS DISTINCT FROM OLD.inning THEN\n      DELETE FROM public.swl_v56_runner_identity WHERE game_id=NEW.id;\n   ELSE\n      UPDATE public.swl_v56_runner_identity SET game_version=NEW.version WHERE game_id=NEW.id;\n   END IF;\n END IF;\n RETURN NEW;\nEND $function$\n"
+    },
+    {
+      "schema_name": "public",
+      "function_name": "swl_v56_validate_base_players",
+      "signature": "swl_v56_validate_base_players(boolean[],uuid[])",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "body_md5": "cd6ab52b2b585f4bda2a893966d5fe69",
+      "definition": "CREATE OR REPLACE FUNCTION public.swl_v56_validate_base_players(occupied boolean[], players uuid[])\n RETURNS void\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nBEGIN\n IF array_length(players,1) IS DISTINCT FROM 3 OR array_lower(players,1) IS DISTINCT FROM 1 OR array_ndims(players) IS DISTINCT FROM 1 THEN\n  RAISE EXCEPTION 'Mapa de identidades de bases inválido.';\n END IF;\n FOR i IN 1..3 LOOP\n  IF players[i] IS NOT NULL AND occupied[i] IS NOT TRUE THEN RAISE EXCEPTION 'Una identidad conocida exige una base ocupada.'; END IF;\n END LOOP;\n IF EXISTS(SELECT 1 FROM unnest(players) id WHERE id IS NOT NULL GROUP BY id HAVING count(*)>1) THEN\n  RAISE EXCEPTION 'Un corredor no puede ocupar dos bases.';\n END IF;\nEND $function$\n"
+    },
+    {
+      "schema_name": "swl_private",
+      "function_name": "v59_fan_can_list",
+      "signature": "swl_private.v59_fan_can_list(uuid)",
+      "owner": "postgres",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "body_md5": "73a4f2a0782efbbb91b25098de7132ba",
+      "definition": "CREATE OR REPLACE FUNCTION swl_private.v59_fan_can_list(p_player uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  SELECT (EXISTS (SELECT FROM swl_private.v59_fan_adult_authorization a\n    WHERE a.player_id=p_player AND a.revoked_at IS NULL)\n    OR (EXISTS (SELECT FROM swl_private.pf_lab_synthetic_player s\n      JOIN public.players p ON p.id=s.player_id AND p.universal_id=s.swl_code\n      WHERE s.player_id=p_player)\n      AND NOT EXISTS (SELECT FROM swl_private.v59_fan_adult_authorization a\n        WHERE a.player_id=p_player AND a.revoked_at IS NOT NULL)))\n    AND NOT EXISTS (SELECT FROM swl_private.v59_public_player v\n      WHERE v.player_id=p_player AND NOT v.listed)\n$function$\n"
+    },
+    {
+      "schema_name": "swl_private",
+      "function_name": "v59_visible_fielding",
+      "signature": "swl_private.v59_visible_fielding(bigint,uuid)",
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=\"\""
+      ],
+      "acl": "{postgres=X/postgres}",
+      "body_md5": "8f92ecf3597e2592d140a368d50ee577",
+      "definition": "CREATE OR REPLACE FUNCTION swl_private.v59_visible_fielding(p_event_id bigint, p_game_id uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT coalesce(jsonb_agg(c.value || CASE\n      WHEN c.value->'reviewed' = 'true'::jsonb AND g.status='OFFICIAL'\n       AND g.inning>=1 AND g.outs BETWEEN 0 AND 2 AND g.is_top IS NOT NULL THEN\n        jsonb_build_object('reviewed_credit_count',jsonb_array_length(f.credits),\n          'official_team_outs',3*(g.inning-1) + CASE\n            WHEN e.is_top = g.is_top THEN g.outs WHEN e.is_top THEN 3 ELSE 0 END)\n      ELSE '{}'::jsonb END ORDER BY c.ordinality), '[]'::jsonb)\n  FROM swl_private.v59_fielding_event f\n  JOIN public.swl_game_events e ON e.id=f.event_id AND e.game_id=p_game_id\n  JOIN public.swl_live_games g ON g.id=e.game_id\n  CROSS JOIN LATERAL jsonb_array_elements(f.credits) WITH ORDINALITY c(value,ordinality)\n  WHERE f.event_id=p_event_id AND auth.uid() IS NOT NULL\n    AND g.status IN ('IN_PROGRESS','FINAL','OFFICIAL')\n    AND NOT EXISTS (\n      SELECT FROM public.swl_game_events undo\n      WHERE undo.game_id=e.game_id AND undo.version>e.version AND undo.version<=g.version\n        AND undo.event_type='UNDO_OUT' AND undo.event_data->>'reverts_version'=e.version::text\n    )\n    AND (auth.uid() IN (g.home_manager_id,g.away_manager_id)\n      OR EXISTS (SELECT FROM swl_private.player_identity i\n        WHERE i.account_id=auth.uid() AND i.player_id::text=c.value->>'player_id')\n      OR EXISTS (SELECT FROM swl_private.v59_public_player p\n        WHERE p.listed AND p.player_id::text=c.value->>'player_id'))\n$function$\n"
+    }
+  ],
+  "triggers": [
+    {
+      "schema_name": "public",
+      "table_name": "swl_game_events",
+      "trigger_name": "swl_pf89_mark",
+      "enabled": "O",
+      "function_signature": "swl_private.pf89_mark()",
+      "trigger_definition": "CREATE TRIGGER swl_pf89_mark BEFORE INSERT ON public.swl_game_events FOR EACH ROW WHEN ((new.event_type = ANY (ARRAY['ERROR'::text, 'HIT'::text, 'RUNNER_OUT'::text, 'SACRIFICE_FLY'::text, 'STRIKE'::text]))) EXECUTE FUNCTION swl_private.pf89_mark()",
+      "body_md5": "2232582ea4c0d722c3568f6a1a80d658"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_game_events",
+      "trigger_name": "swl_v59_credit_catcher_on_strikeout",
+      "enabled": "O",
+      "function_signature": "swl_private.v59_credit_catcher_on_strikeout()",
+      "trigger_definition": "CREATE TRIGGER swl_v59_credit_catcher_on_strikeout AFTER INSERT ON public.swl_game_events FOR EACH ROW WHEN (((new.event_type = 'STRIKE'::text) AND (new.is_top IS NOT NULL) AND ((new.event_data -> 'plate_appearance_completed'::text) = 'true'::jsonb))) EXECUTE FUNCTION swl_private.v59_credit_catcher_on_strikeout()",
+      "body_md5": "efc7dc1ed292df40056981c5f5871b82"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v56_sync_runner_identity_trigger",
+      "enabled": "O",
+      "function_signature": "swl_v56_sync_runner_identity_version()",
+      "trigger_definition": "CREATE TRIGGER swl_v56_sync_runner_identity_trigger AFTER UPDATE OF version ON public.swl_live_games FOR EACH ROW EXECUTE FUNCTION swl_v56_sync_runner_identity_version()",
+      "body_md5": "c367c92c1b2b82c2d4986fb23bb8f891"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v57_guard_participation_start",
+      "enabled": "O",
+      "function_signature": "swl_private.v57_guard_start()",
+      "trigger_definition": "CREATE TRIGGER swl_v57_guard_participation_start BEFORE UPDATE OF status ON public.swl_live_games FOR EACH ROW WHEN (((new.status = 'IN_PROGRESS'::text) AND (old.status IS DISTINCT FROM new.status))) EXECUTE FUNCTION swl_private.v57_guard_start()",
+      "body_md5": "836c4f72d4ec916082c76c1d36e1b884"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v57_wait_knockout",
+      "enabled": "O",
+      "function_signature": "swl_private.v57_guard_knockout_pending()",
+      "trigger_definition": "CREATE TRIGGER swl_v57_wait_knockout BEFORE UPDATE ON public.swl_live_games FOR EACH ROW EXECUTE FUNCTION swl_private.v57_guard_knockout_pending()",
+      "body_md5": "7e702b9f8a687c6f179d6de32d5aed18"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v58_guard_game_manager",
+      "enabled": "O",
+      "function_signature": "swl_private.v58_guard_game_manager()",
+      "trigger_definition": "CREATE TRIGGER swl_v58_guard_game_manager BEFORE UPDATE ON public.swl_live_games FOR EACH ROW EXECUTE FUNCTION swl_private.v58_guard_game_manager()",
+      "body_md5": "2c0eb3c83556057c7e81b2dd1f3c2e13"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v59_fan_game_changed",
+      "enabled": "O",
+      "function_signature": "swl_private.v59_fan_game_changed()",
+      "trigger_definition": "CREATE TRIGGER swl_v59_fan_game_changed AFTER UPDATE OF status, version ON public.swl_live_games FOR EACH ROW EXECUTE FUNCTION swl_private.v59_fan_game_changed()",
+      "body_md5": "97c39787cf57e6356067db273ecb26b0"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v59_notice_game",
+      "enabled": "O",
+      "function_signature": "swl_private.v59_notice_game()",
+      "trigger_definition": "CREATE TRIGGER swl_v59_notice_game AFTER UPDATE OF status ON public.swl_live_games FOR EACH ROW EXECUTE FUNCTION swl_private.v59_notice_game()",
+      "body_md5": "180aff7e4c2732100caaee8ccf1eefe1"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v59_notice_invalidate_cancelled",
+      "enabled": "O",
+      "function_signature": "swl_private.v59_notice_invalidate_cancelled()",
+      "trigger_definition": "CREATE TRIGGER swl_v59_notice_invalidate_cancelled AFTER UPDATE OF status ON public.swl_live_games FOR EACH ROW WHEN (((new.status = 'CANCELLED'::text) AND (old.status IS DISTINCT FROM new.status))) EXECUTE FUNCTION swl_private.v59_notice_invalidate_cancelled()",
+      "body_md5": "c247540b0e932b51b6060d7d43b5bcdc"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "swl_live_games",
+      "trigger_name": "swl_v59_notice_start_guard",
+      "enabled": "O",
+      "function_signature": "swl_private.v59_notice_start_guard()",
+      "trigger_definition": "CREATE TRIGGER swl_v59_notice_start_guard BEFORE UPDATE OF status ON public.swl_live_games FOR EACH ROW EXECUTE FUNCTION swl_private.v59_notice_start_guard()",
+      "body_md5": "fdc47761959fc3ce6ecaeb1152a9c565"
+    }
+  ]
+}
