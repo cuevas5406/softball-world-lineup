@@ -482,3 +482,5 @@ La [ejecución única](https://github.com/cuevas5406/softball-world-lineup/actio
 
 - CI 50423517086: 341 pruebas aprobadas y 12 fallidas por desbordamiento vertical de 1 px de las etiquetas del terreno. Se fijó la altura de línea y truncado del indicador de selección. Pendiente nueva CI; no se da por cerrada la corrección física.
 - Publicidad PF101: conservación en memoria de los cinco campos comerciales junto al borrador al cambiar de sección; mensaje SWL precargado en WhatsApp de banner/carrusel sin envío automático, conservando textos previos, parámetros y otros destinos; rotación del banner con identidad estable y tiempos comerciales, incluyendo campañas sin condiciones comerciales (4 s de respaldo). No constituye garantía de impresiones diarias ni se modifica ningún contrato/campaña existente. Pendiente CI y comprobación en APK consolidada. Sin SQL, despliegue ni APK.
+
+- CI 50424105208 detectó duplicación accidental al insertar el ayudante de WhatsApp en Dart; se corrigió la inserción y se comprobó que las declaraciones no se duplican. Backoffice 50424105278 aprobado. Nueva CI pendiente.
