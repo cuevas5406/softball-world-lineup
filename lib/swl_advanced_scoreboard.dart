@@ -16,6 +16,7 @@ import 'swl_double_play.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_official_box_score.dart' show swlRows;
 import 'swl_history_events.dart';
+import 'swl_compound_play.dart';
 import 'swl_roster_repository.dart';
 import 'swl_special_play.dart';
 import 'swl_game_finish.dart';
@@ -323,7 +324,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         final action = event['event_type']?.toString().toUpperCase();
         // Las impulsadas solo pertenecen a resultados de turno confirmados.
         // Nunca contar RBI de RUNNER_MOVE, RUN, UNDO_OUT o eventos auxiliares.
-        const completedActions = {'HIT', 'OUT', 'DOUBLE_PLAY', 'ERROR', 'SACRIFICE_FLY'};
+        const completedActions = {'HIT', 'OUT', 'DOUBLE_PLAY', 'ERROR', 'SACRIFICE_FLY', 'COMPOUND_OUT'};
         final completedPlateAppearance = completedActions.contains(action) ||
             ((action == 'BALL' || action == 'STRIKE') &&
                 data['plate_appearance_completed'] == true);
@@ -337,9 +338,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         if (action == 'HIT') {
           totals['ab'] = totals['ab']! + 1;
           totals['hits'] = totals['hits']! + 1;
-        } else if (action == 'SACRIFICE_FLY') {
+        } else if (action == 'SACRIFICE_FLY' || (action == 'COMPOUND_OUT' && swlCompoundSacrifice(data))) {
           totals['sf'] = totals['sf']! + 1;
         } else if (action == 'OUT' || action == 'DOUBLE_PLAY' || action == 'ERROR' ||
+            (action == 'COMPOUND_OUT' && swlCompoundAtBat(data)) ||
             (action == 'STRIKE' && data['plate_appearance_completed'] == true)) {
           totals['ab'] = totals['ab']! + 1;
         } else if (action == 'BALL' &&
@@ -661,7 +663,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               ...retired.whereType<String>(),
             for (final (id, _) in swlFieldingCredits(
               data['fielding_credits'],
-              doublePlay: event['event_type'] == 'DOUBLE_PLAY',
+              doublePlay: swlIsDoublePlayEvent(event['event_type'], data),
             ).keys) id,
             for (final key in ['outgoing_player_id', 'incoming_player_id', 'pitcher_id'])
               if (data[key] case final Object id) id.toString(),
@@ -811,12 +813,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             ? ' · tercer out · cambio de media entrada'
             : '';
         final creditedRuns = int.tryParse('${data['runs']}') ?? 0;
-        final runsDetail = action == 'HIT' && outsAdded > 0 && creditedRuns > 0
+        final compoundDetail = action == 'COMPOUND_OUT' ? swlCompoundRetirementDetail(data) : '';
+        final runsDetail = (action == 'HIT' || action == 'COMPOUND_OUT') && outsAdded > 0 && creditedRuns > 0
             ? ' · $creditedRuns ${creditedRuns == 1 ? 'carrera' : 'carreras'}'
             : '';
         final defense = [
           for (final entry in swlFieldingCredits(
-            data['fielding_credits'], doublePlay: action == 'DOUBLE_PLAY',
+            data['fielding_credits'], doublePlay: swlIsDoublePlayEvent(action, data),
           ).entries)
             () {
               final (id, position) = entry.key;
@@ -841,16 +844,19 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           isTopInning: event['is_top'] == true,
           description: outsAdded > 0 && (action == 'HIT' || action == 'ERROR')
               ? '$description · $outsAdded out(s)$outDetail$thirdOutDetail$runsDetail$fieldingDetail$cancellation'
+              : action == 'COMPOUND_OUT'
+              ? '$description · $outsAdded out(s)${compoundDetail.isEmpty ? '' : ' · $compoundDetail'}$runsDetail$fieldingDetail$cancellation'
               : '$description$errorDetail$fieldingDetail$cancellation',
           notation: notation,
           batterName: name.isEmpty ? publicNames[playerId?.toString()] ?? 'Partido' : name,
           batterId: data['batter_id']?.toString(),
           completedPlateAppearance: data['plate_appearance_completed'] == true ||
-              const {'HIT', 'OUT', 'DOUBLE_PLAY', 'SACRIFICE_FLY', 'ERROR'}.contains(action),
+              const {'HIT', 'OUT', 'DOUBLE_PLAY', 'SACRIFICE_FLY', 'ERROR', 'COMPOUND_OUT'}.contains(action),
           playerIds: {
             for (final key in ['batter_id', 'runner_id', 'last_out_player_id',
               'out_runner_id', 'incoming_player_id', 'outgoing_player_id'])
               if (data[key] case final Object id) id.toString(),
+            if (data['out_runner_ids'] case final List ids) ...ids.whereType<String>(),
           },
         );
       }).toList();
@@ -2975,6 +2981,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     ].length;
     final outs = switch (action) {
       'DOUBLE_PLAY' => 2,
+      'COMPOUND_OUT' => (payload['retirements'] as List).length,
       'OUT' || 'RUNNER_OUT' || 'SACRIFICE_FLY' => 1,
       'HIT_WITH_OUT' || 'ERROR' => runnerOuts,
       _ => 0,
@@ -3010,7 +3017,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     if (game == null || !game.canScore(user) || widget.onLiveAction == null || _liveActionInFlight) return;
     setState(() { _liveActionInFlight = true; _liveActionError = null; });
     try {
-      swlPreviewSpecial(game.playState, action, source: data['source'] as int?,
+      if (action == 'COMPOUND_OUT') {
+        if (!swlCompoundPlayEnabled) throw StateError('La jugada compuesta aún no está habilitada.');
+        swlPreviewCompoundPayload(game.playState, data);
+      } else swlPreviewSpecial(game.playState, action, source: data['source'] as int?,
         destination: data['destination'] as int?, firstTo: data['first_to'] as int?,
         secondTo: data['second_to'] as int?, thirdTo: data['third_to'] as int?,
         regulationInnings: game.regulationInnings);
@@ -3479,6 +3489,13 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           event['inning'] == game.inning && event['is_top'] == game.isTop &&
           swlHistoryVersion(event['version']) == game.version ? event : null;
     }
+    if (swlIsCapturedCompoundUndo(event)) {
+      final manager = event['is_top'] == true ? game.awayManagerId : game.homeManagerId;
+      return uid == manager && (game.status == 'IN_PROGRESS' || game.status == 'FINAL') &&
+          !game.homeSigned && !game.awaySigned && game.finishRequestedBy == null &&
+          game.cancelRequestedBy == null && game.knockoutPending == null &&
+          swlHistoryVersion(event['version']) == game.version ? event : null;
+    }
     if (event['event_type'] != 'DOUBLE_PLAY') {
       final data = event['event_data'];
       final isCapturedThirdOut = data is Map && data['third_out_undo_available'] == true &&
@@ -3512,23 +3529,24 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final event = _undoEventFor(snapshot, uid);
     if (event == null || !_canReverseEvent(snapshot, event)) return;
     final undoDp = event['event_type'] == 'DOUBLE_PLAY';
+    final undoCompound = swlIsCapturedCompoundUndo(event);
     final undoHit = swlIsCapturedHitUndo(event);
     final restoresHalf = event['inning'] != snapshot.inning || event['is_top'] != snapshot.isTop;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(undoHit ? 'Deshacer último hit' : undoDp ? 'Deshacer doble play' : 'Deshacer último out'),
+        title: Text(undoHit ? 'Deshacer último hit' : undoDp ? 'Deshacer doble play' : undoCompound ? 'Deshacer jugada' : 'Deshacer último out'),
         content: Text(undoHit
             ? 'Se restaurarán los corredores, las carreras, el hit, el turno y las estadísticas anteriores. La corrección quedará registrada.'
-            : undoDp || restoresHalf
+            : undoDp || undoCompound || restoresHalf
             ? 'Se restaurarán los corredores, el marcador, los outs y el turno anteriores. La corrección quedará registrada.'
             : 'Se restaurarán el turno al bate y las estadísticas del lanzador del último OUT sencillo. La corrección quedará registrada.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false),
               child: const Text('CANCELAR')),
           FilledButton(onPressed: () => Navigator.pop(dialog, true),
-              child: Text(undoHit ? 'DESHACER HIT' : undoDp ? 'DESHACER DOBLE PLAY' : 'DESHACER OUT')),
+              child: Text(undoHit ? 'DESHACER HIT' : undoDp ? 'DESHACER DOBLE PLAY' : undoCompound ? 'DESHACER JUGADA' : 'DESHACER OUT')),
         ],
       ),
     );
@@ -3554,7 +3572,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         await _refreshLiveHistory();
         if (mounted && _currentLiveSnapshot?.gameId == snapshot.gameId) {
           setState(() => _liveActionError =
-              'No se pudo confirmar que se deshizo ${undoHit ? 'el último hit' : undoDp ? 'el doble play' : 'el último out'}. Revisa el historial. ($error)');
+              'No se pudo confirmar que se deshizo ${undoHit ? 'el último hit' : undoDp ? 'el doble play' : undoCompound ? 'la jugada' : 'el último out'}. Revisa el historial. ($error)');
         }
       }
     } finally {
@@ -3732,6 +3750,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final undoEvent = snapshot == null ? null : _undoEventFor(snapshot, userId);
     final undoDp = undoEvent?['event_type'] == 'DOUBLE_PLAY';
     final undoHit = swlIsCapturedHitUndo(undoEvent);
+    final undoCompound = swlIsCapturedCompoundUndo(undoEvent);
     final canUndo = undoEvent != null && _canReverseEvent(snapshot!, undoEvent);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -3762,7 +3781,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               _secondaryAction('Error defensivo (E)', () => _submitLiveAction('ERROR')),
             if (undoEvent != null)
               _secondaryAction(undoHit ? 'Deshacer último hit' : undoDp
-                  ? 'Deshacer doble play' : 'Deshacer último OUT',
+                  ? 'Deshacer doble play' : undoCompound ? 'Deshacer jugada' : 'Deshacer último OUT',
                   canUndo && !_liveActionInFlight ? _undoLastLiveOut : null),
             if (snapshot != null && snapshot.canVoteKnockout(userId) &&
                 widget.onMatchDecision != null)
