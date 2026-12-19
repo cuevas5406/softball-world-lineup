@@ -23,6 +23,8 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   required int outs,
   required bool canChargeError,
   String? errorFielderId,
+  bool requireSelectedError = false,
+  bool allowAssistWithoutOut = true,
   bool forceDoublePlayFromFirst = false,
   bool allowFlyDoublePlay = false,
   bool initialFlyDoublePlay = false,
@@ -34,6 +36,8 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
     outs: outs,
     canChargeError: canChargeError,
     errorFielderId: errorFielderId,
+    requireSelectedError: requireSelectedError,
+    allowAssistWithoutOut: allowAssistWithoutOut,
     forceDoublePlayFromFirst: forceDoublePlayFromFirst,
     allowFlyDoublePlay: allowFlyDoublePlay,
     initialFlyDoublePlay: initialFlyDoublePlay,
@@ -47,6 +51,8 @@ class _FieldingCapture extends StatefulWidget {
     required this.outs,
     required this.canChargeError,
     this.errorFielderId,
+    required this.requireSelectedError,
+    required this.allowAssistWithoutOut,
     required this.forceDoublePlayFromFirst,
     required this.allowFlyDoublePlay,
     required this.initialFlyDoublePlay,
@@ -57,6 +63,7 @@ class _FieldingCapture extends StatefulWidget {
   final int outs;
   final bool canChargeError;
   final String? errorFielderId;
+  final bool requireSelectedError, allowAssistWithoutOut;
   final bool forceDoublePlayFromFirst;
   final bool allowFlyDoublePlay;
   final bool initialFlyDoublePlay;
@@ -159,8 +166,8 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   Widget build(BuildContext context) {
     final modes = [
       if (widget.outs > 0) _Credit.putout,
-      if (widget.outs > 0 || widget.errorFielderId != null ||
-          (widget.canChargeError && _selection.any((entry) => entry.$2 == _Credit.error))) _Credit.assist,
+      if (widget.outs > 0 || (widget.allowAssistWithoutOut && (widget.errorFielderId != null ||
+          (widget.canChargeError && _selection.any((entry) => entry.$2 == _Credit.error))))) _Credit.assist,
       if (widget.canChargeError) _Credit.error,
     ];
     final mode = _mode ?? (widget.outs > 0 ? _Credit.assist :
@@ -181,6 +188,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
     final conflict = credits.any((row) =>
         (row['player_id'] == widget.errorFielderId || row['errors'] == 1) &&
         row['assist'] == true && row['putouts'] == 0);
+    final missingError = widget.requireSelectedError && !credits.any((row) => row['errors'] == 1);
     final missingOuts = widget.outs - _outs;
     final needsPartialConfirmation = missingOuts > 0;
     final markedOuts = _selection.where((entry) => entry.$2 == _Credit.putout).length;
@@ -213,7 +221,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
               : widget.outs > 1
                   ? 'Toca a los defensores en el orden de la pelota. En una doble matanza convencional se asignan los créditos automáticamente. Para jugadas especiales puedes indicar los outs.'
                   : 'Elige el crédito y toca al defensor en el terreno.'),
-          if (widget.outs == 0 && (widget.errorFielderId != null || widget.canChargeError))
+          if (widget.outs == 0 && widget.allowAssistWithoutOut && (widget.errorFielderId != null || widget.canChargeError))
             const Text('Acredita una asistencia solo si la acción habría producido un out '
               'sin el error de un compañero.'),
           if (modes.length > 1)
@@ -309,6 +317,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
             Text('Outs acreditados: $_outs/${widget.outs}'),
             const Text('Al registrar créditos confirmas que incluiste todas las asistencias observadas.'),
           ],
+          if (missingError) const Text('Selecciona el defensor responsable del error.'),
           if (conflict)
             const Text('El responsable del error requiere un PO para acreditar también una asistencia.'),
         ]),
@@ -321,7 +330,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
           icon: const Icon(Icons.undo),
         ),
         FilledButton(
-          onPressed: conflict ? null : () async {
+          onPressed: conflict || missingError ? null : () async {
             if (needsPartialConfirmation) {
               final accepted = await showDialog<bool>(
                 context: context,
