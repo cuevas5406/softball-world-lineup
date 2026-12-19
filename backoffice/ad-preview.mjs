@@ -9,6 +9,19 @@ export function campaignDestination(row){
  return row.contact_url||row.website||(row.whatsapp?'https://wa.me/'+row.whatsapp:
   row.phone?'tel:+'+row.phone:'');
 }
+export function campaignClickDestination(row){
+ const destination=campaignDestination(row);
+ try{
+  const url=new URL(destination);
+  if(url.protocol!=='https:'||url.username||url.password)return destination;
+  if(!((url.hostname==='wa.me'&&/^\/[1-9]\d{7,14}\/?$/.test(url.pathname))||
+      (url.hostname==='api.whatsapp.com'&&url.pathname==='/send'&&/^\+?[1-9]\d{7,14}$/.test(url.searchParams.get('phone')??''))))return destination;
+  const previous=url.searchParams.get('text')??'';
+  if(!previous.includes('Softball World Lineup (SWL)'))
+   url.searchParams.set('text',previous.trim()?previous+'\nVi su publicidad en Softball World Lineup (SWL).':'¡Hola! Vi su publicidad en Softball World Lineup (SWL) y me gustaría conocer más sobre su oferta.');
+  return url.toString();
+ }catch{return destination;}
+}
 export function carouselContent(row,fields){
  const destination=campaignDestination(row);
  const position=Number(fields.position);

@@ -39,6 +39,20 @@ void main() {
     expect(SwlSponsor.contactDestination({'website': 'http://example.invalid', 'phone': '911'}), isNull);
   });
 
+  test('WhatsApp precarga procedencia sin modificar los demás destinos', () {
+    expect(swlSponsorClickDestination(link).queryParameters['text'],
+      '¡Hola! Vi su publicidad en Softball World Lineup (SWL) y me gustaría conocer más sobre su oferta.');
+    final custom = Uri.parse('https://api.whatsapp.com/send?phone=18095550100&text=Pedido&other=1');
+    final prepared = swlSponsorClickDestination(custom);
+    expect(prepared.queryParameters['text'], 'Pedido\nVi su publicidad en Softball World Lineup (SWL).');
+    expect(prepared.queryParameters['other'], '1');
+    expect(swlSponsorClickDestination(prepared), prepared);
+    for (final value in ['https://example.invalid', 'tel:+18095550100']) {
+      final uri = Uri.parse(value);
+      expect(swlSponsorClickDestination(uri), uri);
+    }
+  });
+
   test('Filtra vigencia, activación, HTTPS y equipo representado', () {
     final scoped = SwlSponsor(name: 'Equipo', image: image, destination: link,
       starts: start, ends: end, scope: 'team', target: 'away');
@@ -77,5 +91,22 @@ void main() {
     await tester.pumpWidget(banner(true, 320));
     expect(find.text('AdMob simulado'), findsOneWidget);
     expect(find.text('Softball World Lineup'), findsNothing);
+  });
+  testWidgets('Rota dos campañas elegibles sin términos y conserva el tiempo al recargar', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    SwlSponsor sponsor(String id) => SwlSponsor(name:id,
+      image: Uri.parse('https://example.invalid/$id.png'), destination:link,
+      starts:start, ends:end, editorialId:id);
+    Widget banner() => MaterialApp(home: Scaffold(body: SwlAdBanner(
+      readOnly:true, now:start, sponsors:[sponsor('uno'),sponsor('dos')])));
+    String displayed()=> (tester.widget<Image>(find.byType(Image)).image as NetworkImage).url;
+    await tester.pumpWidget(banner());
+    expect(displayed(),endsWith('/uno.png'));
+    await tester.pump(const Duration(seconds:2));
+    await tester.pumpWidget(banner());
+    expect(displayed(),endsWith('/uno.png'));
+    await tester.pump(const Duration(seconds:2));
+    expect(displayed(),endsWith('/dos.png'));
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

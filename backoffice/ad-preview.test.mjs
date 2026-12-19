@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bannerGeometry,carouselGeometry,profiles,campaignDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
+import {bannerGeometry,carouselGeometry,profiles,campaignDestination,campaignClickDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
 assert.deepEqual(bannerGeometry(profiles.Celular), {width:360,height:72});
 assert.deepEqual(bannerGeometry(profiles.Tablet), {width:800,height:160});
 assert.deepEqual(bannerGeometry(profiles.Horizontal), {width:844,height:168.8});
@@ -25,3 +25,12 @@ assert.deepEqual(coverage([{level:'sector',province:' Santo Domingo ',municipali
  {level:'radius',latitude:18.5,longitude:-69.9,km:5}]);
 assert.throws(()=>coverage([{level:'radius',latitude:'',longitude:'0',km:'5'}]));
 assert.throws(()=>coverage([{level:'municipality',province:'Duarte'}]));
+
+assert.equal(new URL(campaignClickDestination(whatsapp)).searchParams.get('text'),"¡Hola! Vi su publicidad en Softball World Lineup (SWL) y me gustaría conocer más sobre su oferta.");
+const custom='https://api.whatsapp.com/send?phone=18294250699&text=Pedido&other=1';
+const prepared=new URL(campaignClickDestination({contact_url:custom}));
+assert.equal(prepared.searchParams.get('text'),'Pedido\nVi su publicidad en Softball World Lineup (SWL).');
+assert.equal(prepared.searchParams.get('other'),'1');
+assert.equal(campaignClickDestination({contact_url:prepared.toString()}),prepared.toString());
+assert.equal(campaignClickDestination({website:'https://example.invalid'}),'https://example.invalid');
+assert.equal(campaignClickDestination({phone:'18294250699'}),'tel:+18294250699');

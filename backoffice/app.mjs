@@ -1,4 +1,4 @@
-import {profiles,bannerGeometry,carouselGeometry,campaignDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
+import {profiles,bannerGeometry,carouselGeometry,campaignClickDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
 import {campaignInput,commercialTerms,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign,enrollmentSessionKey} from './access.mjs';
 const el=id=>document.getElementById(id);
@@ -7,7 +7,7 @@ if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
  const workspaces=new Map(), scrollPositions=new Map();
  let view=null, dirty=false, busy=false, sessionKey=null, suspended=null;
- const fieldsToRetain=['name','image_url','whatsapp','phone','website','contact_url','starts_at','ends_at','category','position'];
+ const fieldsToRetain=['name','image_url','whatsapp','phone','website','contact_url','starts_at','ends_at','category','position','commercial_package','commercial_goal','commercial_interval','commercial_exposure','commercial_priority'];
 
  function coverageValues(){
   return [...el('coverageRows').children].map(row=>
@@ -419,7 +419,7 @@ if(client) {
    box.style.aspectRatio=geo.width+'/'+geo.height;
    box.className=carousel?'carousel-preview':'banner-preview';
    const img=new Image();img.alt=payload.name;box.append(img);
-   const destination=campaignDestination(payload);
+   const destination=campaignClickDestination(payload);
    const link=el('adDestination');link.href=destination;
    el('adPreviewStatus').textContent='Cargando imagen…';el('adPreview').hidden=false;
    img.onload=()=>{

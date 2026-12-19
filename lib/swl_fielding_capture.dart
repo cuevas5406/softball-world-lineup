@@ -234,11 +234,12 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             Text('${player.position} · #${player.jersey}',
                               maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10, color: picked.isEmpty ? Colors.white : Colors.black)),
+                              style: TextStyle(fontSize: 10, height: 1.1, color: picked.isEmpty ? Colors.white : Colors.black)),
                             Text(player.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10, color: picked.isEmpty ? Colors.white : Colors.black)),
+                              style: TextStyle(fontSize: 10, height: 1.1, color: picked.isEmpty ? Colors.white : Colors.black)),
                             if (picked.isNotEmpty)
-                              Text(picked.join('·'), style: const TextStyle(fontSize: 9, color: Colors.black)),
+                              Text(picked.join('·'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 9, height: 1.1, color: Colors.black)),
                           ]),
                         ),
                       ),
