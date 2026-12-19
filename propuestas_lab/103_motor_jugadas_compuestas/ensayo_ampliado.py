@@ -113,6 +113,9 @@ def main():
         assert base.scalar(db,"SHOW server_version_num")=="170011"
         assert base.scalar(db,"SELECT to_regclass('public.swl_live_games') IS NULL")
         pf.load(db)
+        pitching=pf.functions["game_pitching"]
+        db.execute(pitching["definition"])
+        assert base.scalar(db,"SELECT md5(prosrc) FROM pg_proc WHERE oid=%s::regprocedure",(pitching["signature"],))==pitching["body_md5"]
         install(db)
         fielding_case(db)
         official_runs(db)
