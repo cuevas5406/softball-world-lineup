@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s  %s\n' \
-            fadb99349accb12a4486eea88d56e0c281798f156d5a2ddef908e94fc05dea9e propuestas_lab/102_deshacer_hit/instalacion.sql \
+            0f3418197bfb8e088feb6f55ddd83f04e8a12689253bbd73a7565db5a8f4b543 propuestas_lab/102_deshacer_hit/instalacion.sql \
             0f507e6daaa4d1bdb746327121e7123717ea0b2b034322166cb9370adf820586 propuestas_lab/102_deshacer_hit/reversion.sql | sha256sum -c -
           sha256sum propuestas_lab/102_deshacer_hit/ensayo.py propuestas_lab/102_deshacer_hit/ensayo_proyecciones.py propuestas_lab/102_deshacer_hit/ensayo_motor_real.py propuestas_lab/102_deshacer_hit/motor_lab_metadatos.json
       - name: Motor capturado PostgreSQL 17.11 exclusivamente loopback

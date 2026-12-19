@@ -68,17 +68,33 @@ def main():
                         assert projection.batting(db)=={}
                         assert projection.source(db)["pitches"]==[]
         print("PF102_MOTOR_REAL_36_OK")
-        # New edge case discovered in real v53: an absent cursor is lazily initialized.
-        # Existing PF102 intentionally does not advertise recovery without a cursor.
+        # Cursor absent: restore absence, not a fabricated turn; next hit initializes again.
         with db.transaction(force_rollback=True):
-            fixture.seed(db,0,0)
+            before=fixture.seed(db,0,0)
             db.execute("DELETE FROM public.swl_game_batting_turns WHERE game_id=%s AND team_id=%s",(game,fixture.away))
             result=base.scalar(db,fixture.apply,(game,fixture.batter,1,None,None,None))
             assert result["version"]==1
             assert base.scalar(db,"SELECT next_order FROM public.swl_game_batting_turns WHERE game_id=%s AND team_id=%s",(game,fixture.away))==2
-            assert base.scalar(db,"SELECT event_data->'hit_undo_available' FROM public.swl_game_events WHERE game_id=%s AND version=1",(game,)) is None
-            base.reject(db,"HIT_UNDO_EVENT_UNAVAILABLE",fixture.undo,(game,1))
-        print("PF102_CURSOR_INICIAL_NO_CUBIERTO")
+            assert base.scalar(db,"SELECT event_data->'hit_undo_available' FROM public.swl_game_events WHERE game_id=%s AND version=1",(game,)) is True
+            assert base.scalar(db,fixture.undo,(game,1))["version"]==2
+            assert base.board(db)==before
+            assert not base.scalar(db,"SELECT EXISTS(SELECT FROM public.swl_game_batting_turns WHERE game_id=%s AND team_id=%s)",(game,fixture.away))
+            assert projection.batting(db)=={}
+            assert projection.source(db)["pitches"]==[]
+            assert base.scalar(db,"SELECT public.swl_v56_apply_hit(%s,2,%s,1,NULL,NULL,NULL)",(game,fixture.batter))["version"]==3
+            assert base.scalar(db,fixture.undo,(game,3))["version"]==4
+            assert base.board(db)==before
+            assert not base.scalar(db,"SELECT EXISTS(SELECT FROM public.swl_game_batting_turns WHERE game_id=%s AND team_id=%s)",(game,fixture.away))
+        print("PF102_CURSOR_INICIAL_RESTITUIDO")
+        # Existing last batting order wraps to first, then undo restores last.
+        with db.transaction(force_rollback=True):
+            before=fixture.seed(db,0,0,cursor=9)
+            last=base.scalar(db,"SELECT lineup->8->>'player_id' FROM public.swl_game_lineups WHERE game_id=%s AND team_id=%s",(game,fixture.away))
+            assert base.scalar(db,fixture.apply,(game,last,1,None,None,None))["version"]==1
+            assert base.scalar(db,"SELECT next_order FROM public.swl_game_batting_turns WHERE game_id=%s AND team_id=%s",(game,fixture.away))==1
+            assert base.scalar(db,fixture.undo,(game,1))["version"]==2
+            fixture.verify_restore(db,before,None,9)
+        print("PF102_CURSOR_VUELTA_OK")
         # Test two real hits; undo must preserve historical production and RBI.
         fixture.seed(db,0,3)
         fixture.hit(db,4,3)
@@ -100,7 +116,7 @@ def main():
         assert base.scalar(db,"SELECT pg_get_functiondef(%s::regprocedure)",(fixture.signature,))==original
         assert base.board(db)==before
         assert projection.batting(db)==batting_before
-        print("PF102_MOTOR_REAL_PROYECCIONES_OK; esquema sintético, cursor inicial pendiente")
+        print("PF102_MOTOR_REAL_PROYECCIONES_OK; esquema sintético, cursor inicial restaurado")
 
 if __name__=="__main__":
     main()

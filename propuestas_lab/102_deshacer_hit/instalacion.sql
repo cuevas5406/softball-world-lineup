@@ -8,7 +8,7 @@ CREATE TABLE swl_private.pf102_hit_before (
   version bigint NOT NULL,
   prior jsonb NOT NULL,
   runners jsonb,
-  cursor_before integer NOT NULL,
+  cursor_before integer, -- NULL means the v53 cursor did not exist yet.
   pitcher_id uuid NOT NULL,
   PRIMARY KEY(game_id,version)
 );
@@ -22,11 +22,11 @@ RETURNS void LANGUAGE sql SET search_path='' AS $capture$
     (SELECT to_jsonb(r) FROM public.swl_v56_runner_identity r
       WHERE r.game_id=g.id AND r.game_version=g.version),
     t.next_order,l.pitcher_id
-  FROM public.swl_game_batting_turns t
-  JOIN public.swl_game_lineups l ON l.game_id=t.game_id AND l.team_id=
-      CASE WHEN g.is_top THEN g.home_team_id ELSE g.away_team_id END
-  WHERE t.game_id=g.id AND t.team_id=CASE WHEN g.is_top THEN g.away_team_id ELSE g.home_team_id END
-    AND t.next_order IS NOT NULL AND l.pitcher_id IS NOT NULL
+  FROM public.swl_game_lineups l
+  LEFT JOIN public.swl_game_batting_turns t ON t.game_id=l.game_id
+    AND t.team_id=CASE WHEN g.is_top THEN g.away_team_id ELSE g.home_team_id END
+  WHERE l.game_id=g.id AND l.team_id=CASE WHEN g.is_top THEN g.home_team_id ELSE g.away_team_id END
+    AND (t.game_id IS NULL OR t.next_order IS NOT NULL) AND l.pitcher_id IS NOT NULL
     AND g.status='IN_PROGRESS' AND g.swl_finish_requested_by IS NULL
     AND g.swl_cancel_requested_by IS NULL AND g.swl_knockout_pending IS NULL
     AND NOT coalesce(g.swl_home_signed,false) AND NOT coalesce(g.swl_away_signed,false);
@@ -121,7 +121,7 @@ BEGIN
   THEN RAISE EXCEPTION 'HIT_UNDO_SNAPSHOT_INVALID'; END IF;
   SELECT next_order INTO cursor_now FROM public.swl_game_batting_turns
      WHERE game_id=g.id AND team_id=team FOR UPDATE;
-  SELECT CASE WHEN saved.cursor_before=jsonb_array_length(l.lineup) THEN 1 ELSE saved.cursor_before+1 END
+  SELECT CASE WHEN coalesce(saved.cursor_before,1)=jsonb_array_length(l.lineup) THEN 1 ELSE coalesce(saved.cursor_before,1)+1 END
     INTO cursor_expected FROM public.swl_game_lineups l WHERE l.game_id=g.id AND l.team_id=team;
   IF cursor_expected IS NULL OR cursor_now IS DISTINCT FROM cursor_expected
   THEN RAISE EXCEPTION 'HIT_UNDO_CURSOR_CHANGED'; END IF;
@@ -142,8 +142,12 @@ BEGIN
     SELECT * FROM jsonb_populate_record(NULL::public.swl_v56_runner_identity,
       saved.runners || jsonb_build_object('game_version',g.version+1));
   END IF;
-  UPDATE public.swl_game_batting_turns SET next_order=saved.cursor_before,updated_at=now()
-    WHERE game_id=g.id AND team_id=team;
+  IF saved.cursor_before IS NULL THEN
+    DELETE FROM public.swl_game_batting_turns WHERE game_id=g.id AND team_id=team;
+  ELSE
+    UPDATE public.swl_game_batting_turns SET next_order=saved.cursor_before,updated_at=now()
+      WHERE game_id=g.id AND team_id=team;
+  END IF;
   DELETE FROM public.swl_v56_pitching_events WHERE game_id=g.id AND version=g.version;
   -- Existing batting, fielding, history and spectator readers already consume UNDO_OUT/reverts_version.
   -- Keep the original HIT event and record the reversal as a new version.
