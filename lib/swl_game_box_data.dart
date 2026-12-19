@@ -1,4 +1,5 @@
 import 'swl_fielding_stats.dart';
+import 'swl_history_events.dart';
 import 'swl_lineup_identity.dart';
 import 'swl_pitch_run_credit.dart';
 
@@ -228,6 +229,7 @@ class SwlGameBoxData {
     'OUT',
     'SACRIFICE_FLY',
     'DOUBLE_PLAY',
+    'COMPOUND_OUT',
     'ERROR',
   };
 
@@ -274,7 +276,7 @@ class SwlGameBoxData {
       if (d is! Map) continue;
       if (event['version'] case final int version when creditedVersions.add(version)) {
         final credits = swlFieldingCredits(
-          d['fielding_credits'], doublePlay: type == 'DOUBLE_PLAY',
+          d['fielding_credits'], doublePlay: swlIsDoublePlayEvent(type, d),
         );
         final earned = credits.values.fold<int>(0, (sum, line) => sum + line.putouts);
         if (_recordedDefensiveOuts(type, d) case final int recorded) {
@@ -313,9 +315,11 @@ class SwlGameBoxData {
       final hit = type == 'HIT';
       final walk = type == 'BALL' && complete;
       final k = type == 'STRIKE' && complete;
-      final sf = type == 'SACRIFICE_FLY';
+      final compound = type == 'COMPOUND_OUT';
+      final sf = type == 'SACRIFICE_FLY' || (compound && swlCompoundSacrifice(d));
       final vb =
-          hit || k || const {'OUT', 'DOUBLE_PLAY', 'ERROR'}.contains(type);
+          hit || k || const {'OUT', 'DOUBLE_PLAY', 'ERROR'}.contains(type) ||
+          (compound && swlCompoundAtBat(d));
       final scorers = d['scoring_player_ids'];
       final identifiedRuns = scorers is List
           ? scorers.whereType<String>().length
@@ -336,7 +340,7 @@ class SwlGameBoxData {
       if (runs != identifiedRuns) {
         incompleteRuns.add(team);
       }
-      if (runs > 0 && (hit || walk || sf) && d['rbi'] is! num) {
+      if (runs > 0 && (hit || walk || sf || compound) && d['rbi'] is! num) {
         incompleteRbi.add(team);
       }
       if (d['batter_id'] case final String id when vb || walk || sf) {
