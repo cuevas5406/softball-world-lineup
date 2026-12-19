@@ -16,7 +16,7 @@ jobs:
           ref: d1e297572866f833a00c2f31d8c0abd133e5abfb
       - uses: actions/checkout@v4
         with:
-          ref: e9fa128d68267a93910fd52fd29dcc1845096cf7
+          ref: 0bf040c883c4b652efcd56f5e41077b033293b69
           path: arnes
           sparse-checkout: propuestas_lab/103_motor_jugadas_compuestas/ensayo_ampliado.py
           sparse-checkout-cone-mode: false
