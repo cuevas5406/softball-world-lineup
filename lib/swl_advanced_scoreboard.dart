@@ -17,6 +17,7 @@ import 'swl_game_detail_page.dart';
 import 'swl_official_box_score.dart' show swlRows;
 import 'swl_history_events.dart';
 import 'swl_compound_play.dart';
+import 'swl_mixed_batted_play.dart';
 import 'swl_compound_form.dart';
 import 'swl_roster_repository.dart';
 import 'swl_special_play.dart';
@@ -336,7 +337,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         if (completedPlateAppearance && rbi is int && rbi >= 0 && rbi <= 4) {
           totals['rbi'] = totals['rbi']! + rbi;
         }
-        if (action == 'HIT') {
+        if (action == 'HIT' || (action == 'COMPOUND_OUT' && swlMixedHitBases(data) > 0)) {
           totals['ab'] = totals['ab']! + 1;
           totals['hits'] = totals['hits']! + 1;
         } else if (action == 'SACRIFICE_FLY' || (action == 'COMPOUND_OUT' && swlCompoundSacrifice(data))) {
@@ -815,7 +816,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             : '';
         final creditedRuns = int.tryParse('${data['runs']}') ?? 0;
         final compoundDetail = action == 'COMPOUND_OUT' ? swlCompoundRetirementDetail(data) : '';
-        final runsDetail = (action == 'HIT' || action == 'COMPOUND_OUT') && outsAdded > 0 && creditedRuns > 0
+        final runsDetail = (action == 'HIT' || action == 'COMPOUND_OUT') && (outsAdded > 0 || swlIsMixedBatted(data)) && creditedRuns > 0
             ? ' · $creditedRuns ${creditedRuns == 1 ? 'carrera' : 'carreras'}'
             : '';
         final defense = [
@@ -846,7 +847,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           description: outsAdded > 0 && (action == 'HIT' || action == 'ERROR')
               ? '$description · $outsAdded out(s)$outDetail$thirdOutDetail$runsDetail$fieldingDetail$cancellation'
               : action == 'COMPOUND_OUT'
-              ? '$description · $outsAdded out(s)${compoundDetail.isEmpty ? '' : ' · $compoundDetail'}$runsDetail$fieldingDetail$cancellation'
+              ? '$description${outsAdded > 0 ? ' · $outsAdded out(s)' : ''}${compoundDetail.isEmpty ? '' : ' · $compoundDetail'}$runsDetail$fieldingDetail$cancellation'
               : '$description$errorDetail$fieldingDetail$cancellation',
           notation: notation,
           batterName: name.isEmpty ? publicNames[playerId?.toString()] ?? 'Partido' : name,
@@ -2975,6 +2976,29 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     SwlLiveScoreboardSnapshot game, String action, Map<String, dynamic>? data,
   ) async {
     final payload = data ?? <String, dynamic>{};
+    if (action == 'MIXED_BATTED') {
+      if (!swlMixedBattedEnabled || !swlFieldingCaptureEnabled) {
+        throw StateError('La jugada mixta aún no está habilitada.');
+      }
+      final cleaned = Map<String, dynamic>.from(payload);
+      final expected = cleaned.remove(swlExpectedMixedErrorKey);
+      if (expected is! bool) throw StateError('Confirma si hubo error.');
+      final outs = (cleaned['retirements'] as List).length;
+      final account = Supabase.instance.client.auth.currentUser?.id;
+      final fielders = await _confirmedFielders(game);
+      if (!mounted) return null;
+      final credits = await swlChooseFieldingCredits(context,
+        fielders: fielders, outs: outs, canChargeError: expected);
+      if (!mounted || credits == null) return null;
+      final current = _currentLiveSnapshot;
+      if (current?.gameId != game.gameId || current?.version != game.version ||
+          Supabase.instance.client.auth.currentUser?.id != account) {
+        throw StateError('Cambió el partido o la sesión. Revisa la jugada.');
+      }
+      swlPreviewMixedPayload(game.playState, cleaned, expectedError: expected, credits: credits);
+      return {...cleaned, swlFieldingPayloadKey: credits,
+        if (swlFieldingReviewed(credits, outs, requiresError: expected)) 'swl_fielding_reviewed': true};
+    }
     if (!swlFieldingCaptureEnabled) return payload;
     final runnerOuts = [
       for (final key in ['p_first_to', 'p_second_to', 'p_third_to'])
@@ -3028,7 +3052,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       if (action == 'COMPOUND_OUT') {
         if (!swlCompoundPlayEnabled) throw StateError('La jugada compuesta aún no está habilitada.');
         swlPreviewCompoundPayload(game.playState, data);
-      } else swlPreviewSpecial(game.playState, action, source: data['source'] as int?,
+      } else if (action != 'MIXED_BATTED') swlPreviewSpecial(game.playState, action, source: data['source'] as int?,
         destination: data['destination'] as int?, firstTo: data['first_to'] as int?,
         secondTo: data['second_to'] as int?, thirdTo: data['third_to'] as int?,
         regulationInnings: game.regulationInnings);
@@ -3198,6 +3222,16 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     } catch (_) {
       if (mounted) setState(() => _liveActionError = 'No se pudo consultar el roster para el corredor fantasma.');
     }
+  }
+
+  Future<void> _chooseMixedBatted() async {
+    final game = _currentLiveSnapshot;
+    if (game == null || _liveActionInFlight || !swlMixedBattedEnabled ||
+        !swlFieldingCaptureEnabled) return;
+    final payload = await showSwlCompoundPlayForm(context, game.playState, mixed: true);
+    if (!mounted || payload == null || _currentLiveSnapshot?.gameId != game.gameId ||
+        _currentLiveSnapshot?.version != game.version) return;
+    await _sendSpecial('MIXED_BATTED', payload);
   }
 
   Future<void> _liveOutMenu() async {
@@ -3796,6 +3830,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           children: [
             if (allowed)
               _secondaryAction('Error defensivo (E)', () => _submitLiveAction('ERROR')),
+            if (allowed && swlMixedBattedEnabled && swlFieldingCaptureEnabled)
+              _secondaryAction('Batazo mixto', _chooseMixedBatted),
             if (undoEvent != null)
               _secondaryAction(undoHit ? 'Deshacer último hit' : undoDp
                   ? 'Deshacer doble play' : undoCompound ? 'Deshacer jugada' : 'Deshacer último OUT',
