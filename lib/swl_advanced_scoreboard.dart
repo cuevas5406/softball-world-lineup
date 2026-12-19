@@ -17,6 +17,7 @@ import 'swl_game_detail_page.dart';
 import 'swl_official_box_score.dart' show swlRows;
 import 'swl_history_events.dart';
 import 'swl_compound_play.dart';
+import 'swl_compound_form.dart';
 import 'swl_roster_repository.dart';
 import 'swl_special_play.dart';
 import 'swl_game_finish.dart';
@@ -2991,11 +2992,18 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final fielders = await _confirmedFielders(game);
     if (!mounted) return null;
     List<String>? route;
+    final compoundOuts = action == 'COMPOUND_OUT' ? payload['retirements'] as List : const [];
+    final compoundFly = outs == 2 && compoundOuts.length == 2 &&
+        compoundOuts.first['kind'] == 'CATCH';
+    final compoundGroundPivot = compoundOuts.length == 2 &&
+        compoundOuts.first['source'] == 1 && compoundOuts.first['kind'] == 'FORCE' &&
+        compoundOuts.last['source'] == 0 && compoundOuts.last['kind'] == 'BEFORE_FIRST';
     final credits = await swlChooseFieldingCredits(context,
       fielders: fielders, outs: outs, canChargeError: false,
-      forceDoublePlayFromFirst: action == 'DOUBLE_PLAY' && payload['source'] == 1 &&
-          payload['third_out'] != 'TIME',
-      allowFlyDoublePlay: action == 'DOUBLE_PLAY',
+      forceDoublePlayFromFirst: (action == 'DOUBLE_PLAY' && payload['source'] == 1 &&
+          payload['third_out'] != 'TIME') || compoundGroundPivot,
+      allowFlyDoublePlay: action == 'DOUBLE_PLAY' || compoundFly,
+      initialFlyDoublePlay: compoundFly,
       onRoute: (positions) => route = positions);
     if (!mounted || credits == null) return null;
     final current = _currentLiveSnapshot;
@@ -3195,7 +3203,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   Future<void> _liveOutMenu() async {
     final game = _currentLiveSnapshot;
     if (game == null || _liveActionInFlight) return;
-    if (game.outs >= 2 || !(game.firstOccupied || game.secondOccupied || game.thirdOccupied)) {
+    if ((!swlCompoundPlayEnabled && game.outs >= 2) ||
+        !(game.firstOccupied || game.secondOccupied || game.thirdOccupied)) {
       await _submitLiveAction('OUT');
       return;
     }
@@ -3206,9 +3215,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final result = await showModalBottomSheet<int>(context: context, builder: (sheet) =>
       SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(title: const Text('Out normal'), onTap: () => Navigator.pop(sheet, 0)),
-        if (game.thirdOccupied)
+        if (game.thirdOccupied && game.outs < 2)
           ListTile(title: const Text('Fly de sacrificio · anota tercera'),
             onTap: () => Navigator.pop(sheet, 4)),
+        if (swlCompoundPlayEnabled)
+          ListTile(title: const Text('Selección del fildeador / jugada compuesta'),
+            onTap: () => Navigator.pop(sheet, 5)),
         if (swlCanDoublePlay(occupied, game.outs))
           for (final base in occupied)
             ListTile(title: Text('Doble play · bateador y corredor de ${base}B'),
@@ -3219,6 +3231,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       await _submitLiveAction('OUT');
     } else if (result == 4) {
       await _chooseSacrifice(game);
+    } else if (result == 5) {
+      final payload = await showSwlCompoundPlayForm(context, game.playState);
+      if (!mounted || payload == null || _currentLiveSnapshot?.gameId != game.gameId ||
+          _currentLiveSnapshot?.version != game.version) return;
+      await _sendSpecial('COMPOUND_OUT', payload);
     } else {
       if (occupied.length > 1) {
         await _chooseDoublePlayAdvances(game, occupied, result);
