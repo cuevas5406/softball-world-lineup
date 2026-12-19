@@ -159,6 +159,10 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
     final viewport = MediaQuery.sizeOf(context);
     final contentWidth = (viewport.width - 56).clamp(0.0, 510.0).toDouble();
     final cardHeight = math.max(48.0, MediaQuery.textScalerOf(context).scale(10) * 3.5 + 8);
+    // AlertDialog measures intrinsic dimensions. Give LayoutBuilder a tight
+    // box in both axes before its actual layout to avoid intrinsic queries.
+    final fieldHeight = math.max(cardHeight * 6,
+        math.min(contentWidth / 1.04, viewport.height * .48));
     return AlertDialog(
       title: const Text('Créditos de defensa'),
       scrollable: true,
@@ -187,10 +191,11 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                     _mode = option;
                   })),
             ]),
-          LayoutBuilder(builder: (context, constraints) {
-            final fieldHeight = math.max(cardHeight * 7,
-                math.min(constraints.maxWidth / 1.04, viewport.height * .48));
-            final fieldWidth = math.min(constraints.maxWidth, fieldHeight * 1.15);
+          SizedBox(
+            width: contentWidth,
+            height: fieldHeight,
+            child: LayoutBuilder(builder: (context, constraints) {
+            final fieldWidth = math.min(constraints.maxWidth, constraints.maxHeight * 1.15);
             return Center(child: SizedBox(
             key: const ValueKey('fielding-diamond'),
             width: fieldWidth,
@@ -242,7 +247,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
                 ),
             ]),
           ));
-          }),
+          })),
           if (_routeMode && widget.outs > 1 && _selection.isNotEmpty && !_automaticPivot &&
               !_selection.any((entry) => entry.$2 == _Credit.putout))
             TextButton(
