@@ -3,6 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_fielding_capture.dart';
 
 void main() {
+  testWidgets('104 exige error individual y no admite asistencia sin out', (tester) async {
+    List<Map<String, dynamic>>? result;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async => result = await swlChooseFieldingCredits(
+          context, outs: 0, canChargeError: true, requireSelectedError: true,
+          allowAssistWithoutOut: false,
+          fielders: const [(id: 'rf', name: 'Derecho', position: 'RF', jersey: '9')],
+        ),
+        child: const Text('Mixta'),
+      ),
+    ))));
+    await tester.tap(find.text('Mixta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asistencia'), findsNothing);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Solo jugada')).onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('diamond-rf')));
+    await tester.tap(find.byKey(const ValueKey('diamond-rf')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar créditos'));
+    await tester.pumpAndSettle();
+    expect(result, [{'player_id':'rf','position':'RF','putouts':0,'assist':false,'errors':1}]);
+  });
+
   testWidgets('La asistencia por error sin out corresponde a otro defensor', (tester) async {
     List<Map<String, dynamic>>? result;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
