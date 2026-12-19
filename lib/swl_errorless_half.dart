@@ -329,6 +329,37 @@ Map<Object?, Map<String, int>> swlRealBasesBefore(
       final bases = next.knownBases;
       if (bases == null) break;
       runners = Map.of(bases);
+    } else if (type == 'COMPOUND_OUT') {
+      // This is the real history, not the hypothetical errorless state.
+      final safe = data['safe_destinations'];
+      final retirements = data['retirements'];
+      final retiredIds = data['out_runner_ids'];
+      if (batter is! String || safe is! Map || retirements is! List ||
+          retiredIds is! List || retirements.length != retiredIds.length ||
+          runners.containsKey(batter)) break;
+      final participants = {0: batter, for (final entry in runners.entries) entry.value: entry.key};
+      final seen = <int>{};
+      final next = <String, int>{};
+      var valid = true;
+      for (final (index, out) in retirements.indexed) {
+        if (out is! Map || out['source'] is! int) { valid = false; break; }
+        final source = out['source'] as int;
+        if (!participants.containsKey(source) || participants[source] != retiredIds[index] || !seen.add(source)) {
+          valid = false; break;
+        }
+      }
+      for (final entry in safe.entries) {
+        final source = int.tryParse('${entry.key}');
+        final destination = entry.value;
+        if (source == null || participants[source] == null || !seen.add(source) ||
+            destination is! int || destination < 1 || destination > 4 ||
+            (destination < 4 && next.containsValue(destination))) {
+          valid = false; break;
+        }
+        if (destination < 4) next[participants[source]!] = destination;
+      }
+      if (!valid || seen.length != participants.length) break;
+      runners = next;
     } else if (type == 'RUNNER_OUT' || type == 'DOUBLE_PLAY') {
       final runner = data['runner_id'];
       if (runner is! String || runners.remove(runner) == null) break;
