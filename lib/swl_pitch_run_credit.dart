@@ -1,4 +1,5 @@
 import 'swl_errorless_half.dart';
+import 'swl_history_events.dart';
 
 typedef _Runner = ({
   String? pitcher,
@@ -217,8 +218,9 @@ class SwlPitchRunCredit {
       final homer = type == 'HIT' && data['batter_base'] == 4;
       final completed = data['plate_appearance_completed'] == true;
       final error = type == 'ERROR';
+      final compound = type == 'COMPOUND_OUT';
       final reached =
-          type == 'HIT' ||
+          type == 'HIT' || (compound && swlCompoundBatterReached(data)) ||
           (error && (data['batter_base'] as num? ?? 0) > 0) ||
           (type == 'BALL' && completed);
       final evidence = data['cl_evidence'];
@@ -241,8 +243,17 @@ class SwlPitchRunCredit {
           const {'FIRST', 'SECOND', 'THIRD'}.contains(batterFact);
       if (reached && batter is String) {
         uncertainRunners.remove(batter);
+        // A compound play may replace an inherited runner. Do not assign a
+        // run to the current pitcher until that responsibility is adjudicated.
+        final retired = data['out_runner_ids'];
+        final ambiguousOwner = compound && (retired is! List ||
+            retired.whereType<String>().where((id) => id != batter)
+              .any((id) => bases[id]?.pitcher != pitcher));
+        if (compound && (missedOuts > 0 || unknownOuts > 0 || priorUnknownAdvance)) {
+          uncertainRunners.add(batter);
+        }
         bases[batter] = (
-          pitcher: pitcher,
+          pitcher: ambiguousOwner ? null : pitcher,
           stint: stint,
           reachedOnError: error && wouldBeOut,
           uncertainReach: error && !wouldBeOut && batterFact == null,
@@ -289,6 +300,8 @@ class SwlPitchRunCredit {
           unidentifiedAdvance = true;
         }
       }
+      if (compound && (missedOuts > 0 || unknownOuts > 0 || priorUnknownAdvance ||
+          priorUncertainty.isNotEmpty)) uncertainErrorAdvance = true;
       final scorers = data['scoring_player_ids'];
       final ids = scorers is List
           ? scorers.whereType<String>().toSet()
@@ -364,6 +377,14 @@ class SwlPitchRunCredit {
         }
 
         final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
+        // The alternate errorless chronology of compound plays is not yet
+        // certified. Preserve an unknown CL rather than inferring it.
+        if (compound && review == null && (missedOuts > 0 || unknownOuts > 0 ||
+            priorUnknownAdvance || priorUncertainty.contains(id)) && !runner.reachedOnError) {
+          (_unknownEarned[team] ??= {}).add(chargedPitcher);
+          _unknownTeamEarned.add(team);
+          continue;
+        }
         _EarnedStatus? replayResult;
         // Only seed a trajectory when the official pre-play state is
         // errorless and the sole runner is identified by the saved evidence.
