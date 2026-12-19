@@ -289,7 +289,7 @@ class SwlGameBoxData {
         }
 
         final recorded = _recordedDefensiveOuts(type, d);
-        if ((recorded ?? 0) > 0 || type == 'ERROR' || credits.isNotEmpty) {
+        if ((recorded ?? 0) > 0 || type == 'ERROR' || (type == 'COMPOUND_OUT' && swlIsMixedBatted(d) && d['errors_added'] != 0) || credits.isNotEmpty) {
           final raw = d['fielding_credits'];
           if (raw is List && raw.isNotEmpty && raw.length == credits.length &&
               raw.every((row) => row is Map &&
@@ -312,7 +312,7 @@ class SwlGameBoxData {
         }
       }
       final complete = d['plate_appearance_completed'] == true;
-      final hit = type == 'HIT';
+      final hit = type == 'HIT' || (type == 'COMPOUND_OUT' && swlMixedHitBases(d) > 0);
       final walk = type == 'BALL' && complete;
       final k = type == 'STRIKE' && complete;
       final compound = type == 'COMPOUND_OUT';
