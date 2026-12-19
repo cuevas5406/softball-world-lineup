@@ -2987,8 +2987,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final account = Supabase.instance.client.auth.currentUser?.id;
       final fielders = await _confirmedFielders(game);
       if (!mounted) return null;
+      List<String>? route;
       final credits = await swlChooseFieldingCredits(context,
-        fielders: fielders, outs: outs, canChargeError: expected);
+        fielders: fielders, outs: outs, canChargeError: expected,
+        requireSelectedError: expected, allowAssistWithoutOut: false,
+        onRoute: (positions) => route = positions);
       if (!mounted || credits == null) return null;
       final current = _currentLiveSnapshot;
       if (current?.gameId != game.gameId || current?.version != game.version ||
@@ -2997,6 +3000,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       }
       swlPreviewMixedPayload(game.playState, cleaned, expectedError: expected, credits: credits);
       return {...cleaned, swlFieldingPayloadKey: credits,
+        if (route != null) swlFieldingRouteKey: route,
         if (swlFieldingReviewed(credits, outs, requiresError: expected)) 'swl_fielding_reviewed': true};
     }
     if (!swlFieldingCaptureEnabled) return payload;
