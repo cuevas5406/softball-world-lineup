@@ -65,16 +65,17 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
   _Credit? _mode;
   bool get _routeMode => widget.outs > 0 && _mode == null;
 
-  // Only infer a conventional force double play from the explicitly
-  // selected runner at first and a distinct three-defender route.
-  // Other plays may involve tags, catches or separate outs.
+  // Infer a force double play only when the scorer selected the runner
+  // from first and the route has a conventional middle-infield pivot.
+  // A fielder may receive the ball again (e.g. 3-4-3 or 3-6-3).
   bool get _automaticPivot {
     if (!_routeMode || !widget.forceDoublePlayFromFirst || widget.outs != 2 ||
         _selection.length != 3 ||
         _selection.any((entry) => entry.$2 != _Credit.assist)) return false;
     final positions = _selection.map((entry) => entry.$1.position).toList();
-    return positions.toSet().length == 3 && positions.last == '1B' &&
-        const {'P', '3B', 'SS', '2B'}.contains(positions.first) &&
+    return positions[0] != positions[1] && positions[1] != positions[2] &&
+        const {'1B', 'P'}.contains(positions.last) &&
+        const {'P', 'C', '1B', '3B', 'SS', '2B'}.contains(positions.first) &&
         const {'SS', '2B'}.contains(positions[1]);
   }
 
@@ -118,7 +119,16 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
 
   void _select(SwlActiveFielder player, _Credit mode) {
     if (mode == _Credit.putout && _outs == widget.outs) return;
-    if (mode == _Credit.assist && _selection.contains((player, mode))) return;
+    if (mode == _Credit.assist) {
+      // In route mode the sequence is chronological, not a set of players.
+      // Avoid duplicate consecutive taps, but keep return throws; canonical
+      // credits already aggregate assists once per player.
+      if (_routeMode) {
+        if (_selection.isNotEmpty && _selection.last.$1.id == player.id) return;
+      } else if (_selection.contains((player, mode))) {
+        return;
+      }
+    }
     if (mode == _Credit.error && _selection.any((e) => e.$2 == mode)) return;
     setState(() => _selection.add((player, mode)));
   }
@@ -151,6 +161,11 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
         row['assist'] == true && row['putouts'] == 0);
     final missingOuts = widget.outs - _outs;
     final needsPartialConfirmation = missingOuts > 0;
+    final markedOuts = _selection.where((entry) => entry.$2 == _Credit.putout).length;
+    final canMarkIntermediateOut = _routeMode && widget.outs > 1 &&
+        _selection.isNotEmpty && !_automaticPivot &&
+        _selection.last.$2 != _Credit.putout && markedOuts < widget.outs - 1;
+    final routeTooLong = _routeMode && _selection.length > 10;
     String label(_Credit mode) => switch (mode) {
       _Credit.putout => 'Out (PO)',
       _Credit.assist => 'Asistencia',
@@ -249,13 +264,15 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
             ]),
           ));
           })),
-          if (_routeMode && widget.outs > 1 && _selection.isNotEmpty && !_automaticPivot &&
-              !_selection.any((entry) => entry.$2 == _Credit.putout))
+          if (canMarkIntermediateOut)
             TextButton(
               onPressed: () => setState(() => _selection[_selection.length - 1] =
                   (_selection.last.$1, _Credit.putout)),
-              child: const Text('Marcar el primer out aquí'),
+              child: Text(markedOuts == 0 ? 'Marcar el primer out aquí' :
+                  'Marcar el siguiente out aquí'),
             ),
+          if (routeTooLong)
+            const Text('Se guardarán los créditos; el recorrido supera el límite de 10 toques del servidor.'),
           if (_selection.isNotEmpty)
             Text(observed.map((entry) =>
               '${_numbers[entry.$1.position]} ${label(entry.$2)}').join(' → ')),
@@ -293,7 +310,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
               );
               if (!context.mounted || accepted != true) return;
             }
-            if (_routeMode && !needsPartialConfirmation && _selection.isNotEmpty) {
+            if (_routeMode && !needsPartialConfirmation && _selection.isNotEmpty && !routeTooLong) {
               widget.onRoute?.call(_selection.map((entry) => entry.$1.position).toList());
             }
             Navigator.pop(context, credits);
