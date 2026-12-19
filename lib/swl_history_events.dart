@@ -1,3 +1,25 @@
+/// A mixed batted ball stores the credited hit separately from final bases.
+bool swlIsMixedBatted(Map data) => data['play_kind'] == 'MIXED_BATTED';
+
+int swlMixedHitBases(Map data) {
+  final bases = data['batter_base'];
+  return swlIsMixedBatted(data) && bases is int && bases >= 1 && bases <= 3
+      ? bases : 0;
+}
+
+(String, String) swlMixedHistoryLabel(Map data) {
+  final bases = swlMixedHitBases(data);
+  final error = data['errors_added'] == 1;
+  final (notation, name) = switch (bases) {
+    1 => ('H1', 'Sencillo'),
+    2 => ('H2', 'Doble'),
+    3 => ('H3', 'Triple'),
+    _ => ('E', 'Error defensivo'),
+  };
+  return (error && bases > 0 ? '$notation+E' : notation,
+      error && bases > 0 ? '$name + error defensivo' : name);
+}
+
 /// Compound outs use the same defensive double-play participation rule,
 /// but a triple play must not be mislabeled as a double.
 bool swlIsDoublePlayEvent(Object? type, Map data) =>
@@ -76,6 +98,7 @@ String? _historyType(Object? value) => value?.toString().trim().toUpperCase();
       ? 'Out en Home' : 'Out del corredor'),
   'DOUBLE_PLAY' => ('DP', 'Doble play'),
   'COMPOUND_OUT' => switch (data['play_kind']) {
+    'MIXED_BATTED' => swlMixedHistoryLabel(data),
     'FIELDER_CHOICE' => ('FC', 'Selección del fildeador'),
     'DOUBLE_PLAY' => ('DP', 'Doble play'),
     'TRIPLE_PLAY' => ('TP', 'Triple play'),
@@ -102,6 +125,7 @@ String swlHistoryUndoLabel(
   if (type == 'BALL') return '$label anulada';
   if (type == 'SUBSTITUTION') return '$label anulada';
   if (type == 'RUN') return 'Carrera anulada';
+  if (type == 'COMPOUND_OUT' && originalData is Map && swlIsMixedBatted(originalData)) return 'Jugada mixta anulada';
   if (type == 'COMPOUND_OUT' && notation == 'FC') return '$label anulada';
   return '$label anulado';
 }
