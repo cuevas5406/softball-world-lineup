@@ -3471,6 +3471,12 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     if (event == null || uid == null || widget.onLiveAction == null ||
         game.gameId != _undoHistoryGame || game.version != _undoHistoryVersion ||
         widget.hasPendingScoring?.call() == true) return null;
+    if (swlIsCapturedHitUndo(event)) {
+      return game.canScore(uid) && game.status == 'IN_PROGRESS' &&
+          !game.homeSigned && !game.awaySigned && game.finishRequestedBy == null &&
+          event['inning'] == game.inning && event['is_top'] == game.isTop &&
+          swlHistoryVersion(event['version']) == game.version ? event : null;
+    }
     if (event['event_type'] != 'DOUBLE_PLAY') {
       final data = event['event_data'];
       final isCapturedThirdOut = data is Map && data['third_out_undo_available'] == true &&
@@ -3504,20 +3510,23 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final event = _undoEventFor(snapshot, uid);
     if (event == null || !_canReverseEvent(snapshot, event)) return;
     final undoDp = event['event_type'] == 'DOUBLE_PLAY';
+    final undoHit = swlIsCapturedHitUndo(event);
     final restoresHalf = event['inning'] != snapshot.inning || event['is_top'] != snapshot.isTop;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(undoDp ? 'Deshacer doble play' : 'Deshacer último out'),
-        content: Text(undoDp || restoresHalf
+        title: Text(undoHit ? 'Deshacer último hit' : undoDp ? 'Deshacer doble play' : 'Deshacer último out'),
+        content: Text(undoHit
+            ? 'Se restaurarán los corredores, las carreras, el hit, el turno y las estadísticas anteriores. La corrección quedará registrada.'
+            : undoDp || restoresHalf
             ? 'Se restaurarán los corredores, el marcador, los outs y el turno anteriores. La corrección quedará registrada.'
             : 'Se restaurarán el turno al bate y las estadísticas del lanzador del último OUT sencillo. La corrección quedará registrada.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false),
               child: const Text('CANCELAR')),
           FilledButton(onPressed: () => Navigator.pop(dialog, true),
-              child: Text(undoDp ? 'DESHACER DOBLE PLAY' : 'DESHACER OUT')),
+              child: Text(undoHit ? 'DESHACER HIT' : undoDp ? 'DESHACER DOBLE PLAY' : 'DESHACER OUT')),
         ],
       ),
     );
@@ -3531,7 +3540,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }
     setState(() { _liveActionInFlight = true; _liveActionError = null; });
     try {
-      await Supabase.instance.client.rpc('swl_v57_undo_last_out', params: {
+      await Supabase.instance.client.rpc(undoHit ? 'swl_v59_undo_last_hit' : 'swl_v57_undo_last_out', params: {
         'p_game_id': snapshot.gameId,
         'p_expected_version': snapshot.version,
       });
@@ -3543,7 +3552,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         await _refreshLiveHistory();
         if (mounted && _currentLiveSnapshot?.gameId == snapshot.gameId) {
           setState(() => _liveActionError =
-              'No se pudo confirmar que se deshizo ${undoDp ? 'el doble play' : 'el último out'}. Revisa el historial. ($error)');
+              'No se pudo confirmar que se deshizo ${undoHit ? 'el último hit' : undoDp ? 'el doble play' : 'el último out'}. Revisa el historial. ($error)');
         }
       }
     } finally {
@@ -3720,6 +3729,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     );
     final undoEvent = snapshot == null ? null : _undoEventFor(snapshot, userId);
     final undoDp = undoEvent?['event_type'] == 'DOUBLE_PLAY';
+    final undoHit = swlIsCapturedHitUndo(undoEvent);
     final canUndo = undoEvent != null && _canReverseEvent(snapshot!, undoEvent);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -3749,7 +3759,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             if (allowed)
               _secondaryAction('Error defensivo (E)', () => _submitLiveAction('ERROR')),
             if (undoEvent != null)
-              _secondaryAction(undoDp
+              _secondaryAction(undoHit ? 'Deshacer último hit' : undoDp
                   ? 'Deshacer doble play' : 'Deshacer último OUT',
                   canUndo && !_liveActionInFlight ? _undoLastLiveOut : null),
             if (snapshot != null && snapshot.canVoteKnockout(userId) &&

@@ -54,6 +54,13 @@ String swlHistoryUndoLabel(
   return '$label anulado';
 }
 
+/// Ordinary hit reversal is advertised only when the server captured the prior state.
+bool swlIsCapturedHitUndo(Map<String, dynamic>? event) {
+  final data = event?['event_data'];
+  return _historyType(event?['event_type']) == 'HIT' &&
+      data is Map && data['hit_undo_available'] == true;
+}
+
 /// Administrative cancellation decisions never identify the play to reverse.
 /// The server validates any intervening versions before reversing a double play.
 Map<String, dynamic>? swlLastUndoEvent(
@@ -75,7 +82,8 @@ Map<String, dynamic>? swlLastUndoEvent(
   if (last == null) return null;
   final type = _historyType(last['event_type']);
   final data = last['event_data'];
-  if (type == 'DOUBLE_PLAY' ||
+  if ((swlIsCapturedHitUndo(last) && lastVersion == gameVersion) ||
+      type == 'DOUBLE_PLAY' ||
       (const {'HIT', 'ERROR', 'RUNNER_OUT', 'SACRIFICE_FLY', 'STRIKE'}.contains(type) &&
           data is Map && data['third_out_undo_available'] == true) ||
       (type == 'OUT' && data is Map && data['scope'] == 'basic_counters')) {

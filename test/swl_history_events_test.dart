@@ -12,6 +12,24 @@ void main() {
     expect(swlLastUndoEvent([{'version': 2, 'event_type': 'DOUBLE_PLAY'}], 2), isNotNull);
   });
 
+  test('hit ordinario solo admite deshacer con marca booleana y versión vigente', () {
+    for (final base in [1, 2, 3, 4]) {
+      final hit = <String, dynamic>{'version': 3, 'event_type': 'HIT',
+        'event_data': {'batter_base': base, 'hit_undo_available': true}};
+      expect(swlIsCapturedHitUndo(hit), isTrue);
+      expect(swlLastUndoEvent([hit], 3), hit);
+      expect(swlLastUndoEvent([hit], 4), isNull);
+      expect(swlLastUndoEvent([hit, {'version': 4, 'event_type': 'BALL'}], 4), isNull);
+      expect(swlVisibleHistory([hit, {'version': 4, 'event_type': 'UNDO_OUT',
+        'event_data': {'reverts_version': 3, 'reverts_type': 'HIT'}}], 4), isEmpty);
+      hit['event_data'] = {'hit_undo_available': 'true'};
+      expect(swlIsCapturedHitUndo(hit), isFalse);
+      expect(swlLastUndoEvent([hit], 3), isNull);
+    }
+    expect(swlIsCapturedHitUndo({'event_type': 'OUT',
+      'event_data': {'hit_undo_available': true}}), isFalse);
+  });
+
   test('la notación conserva el orden registrado y descarta vías inválidas', () {
     expect(swlHistoryFieldingRoute(['SS', '2B', '1B']), '6-4-3');
     expect(swlHistoryFieldingRoute(['LF', 'C']), '7-2');
