@@ -1,6 +1,7 @@
 import 'swl_advance_notice.dart';
 import 'swl_compound_play.dart';
 import 'swl_mixed_batted_play.dart';
+import 'swl_dropped_strike_play.dart';
 import 'swl_fielding_capture.dart' show swlFieldingPayloadKey;
 import 'swl_match_preparation.dart';
 import 'swl_game_detail_page.dart';
@@ -624,6 +625,15 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     }
     final compound = action == 'COMPOUND_OUT';
     final mixed = action == 'MIXED_BATTED';
+    final dropped = action == 'DROPPED_THIRD_STRIKE';
+    if (dropped) {
+      if (!swlDroppedStrikeEnabled || hitParams == null) {
+        throw StateError('El tercer strike no retenido aún no está habilitado.');
+      }
+      final credits = hitParams[swlFieldingPayloadKey] ?? const [];
+      if (credits is! List) throw StateError('Créditos defensivos inválidos.');
+      swlPreviewDroppedStrikePayload(snapshot.playState, hitParams, credits: credits);
+    }
     if (mixed) {
       if (!swlMixedBattedEnabled || hitParams == null) {
         throw StateError('El batazo mixto aún no está habilitado.');
@@ -642,7 +652,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     final isHit = action == 'HIT' && hitParams != null;
     final extendedBall = const {'HIT_WITH_OUT', 'ERROR'}.contains(action);
     final special = const {'GHOST_RUNNER','RUNNER_MOVE','RUNNER_OUT','RUNNER_REPLACE',
-      'DOUBLE_PLAY','SACRIFICE_FLY','HIT_WITH_OUT','ERROR','COMPOUND_OUT','MIXED_BATTED'}.contains(action);
+      'DOUBLE_PLAY','SACRIFICE_FLY','HIT_WITH_OUT','ERROR','COMPOUND_OUT','MIXED_BATTED','DROPPED_THIRD_STRIKE'}.contains(action);
     if (!isHit && !special && !{'BALL', 'STRIKE', 'OUT', 'FOUL'}.contains(action)) {
       throw StateError('Jugada no disponible.');
     }
@@ -750,7 +760,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         }
       }
       final needsBatter = isHit || !special ||
-          const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR', 'COMPOUND_OUT', 'MIXED_BATTED'}.contains(action);
+          const {'SACRIFICE_FLY', 'DOUBLE_PLAY', 'HIT_WITH_OUT', 'ERROR', 'COMPOUND_OUT', 'MIXED_BATTED', 'DROPPED_THIRD_STRIKE'}.contains(action);
       final inputs = await Future.wait<dynamic>([
         _client.rpc('swl_can_manage_roster',
           params: {'p_team_id': snapshot.battingTeamId}).timeout(const Duration(seconds: 12)),
@@ -819,7 +829,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       timing.instant('SWL envío RPC');
       final fielding = hitParams?[swlFieldingPayloadKey];
       try {
-        if (compound || mixed || (fielding is List && fielding.isNotEmpty)) {
+        if (compound || mixed || dropped || (fielding is List && fielding.isNotEmpty)) {
           final data = <String, dynamic>{...?hitParams}..remove(swlFieldingPayloadKey);
           if (extendedBall) data['p_batter_id'] = plateBatterId;
           await _client.rpc('swl_v59_record_fielding_play', params: {
@@ -844,7 +854,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
               .timeout(const Duration(seconds: 12));
         }
       } on PostgrestException catch (error) {
-        if (compound || mixed || (fielding is List && fielding.isNotEmpty)) {
+        if (compound || mixed || dropped || (fielding is List && fielding.isNotEmpty)) {
           if (error.code == 'PGRST202' || error.code == '42883') {
             sent = false;
             throw StateError('La captura defensiva aún no está habilitada en LAB.');
