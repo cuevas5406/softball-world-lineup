@@ -11,9 +11,13 @@ El planificador NO escribe la corrección: la futura operación deberá bloquear
 ## Ensayo exclusivamente aislado (requiere autorización)
 Instalar dependencias 103–105 verificadas y luego instalacion.sql. El arnés ensayo.py verifica nueve SHA-256, instala dependencias en PostgreSQL 17.11 loopback vacío, compara catálogo y diez tablas seleccionadas/secuencias, ejecuta pruebas.sql y crea tres jugadas del motor archivado PF103/PF104: atrapada y tiro, batazo mixto, y CE original ambigua. Comprueba identidad, marcador, versión, snapshot, denegación a roles ordinarios, ausencia de escrituras del planificador, Deshacer del evento original, regresión de casos PF105 y reversión de los dos helpers. Las secuencias de jugadas sintéticas avanzan aun con ROLLBACK y se comparan inmediatamente antes/después de DDL. No cubre concurrencia de una futura operación escribiente ni proyecciones de la corrección (no existen todavía). Sintaxis Python y nueve SHA-256 verificados offline. No se afirma que haya pasado PostgreSQL.
 
-Arnés: commit 80c3977a141cb7b4b88df87cbf5db16a740a0dcb, SHA-256 `4cd1bce6a793d95b5b23af345285cfa69a430ecc6414f5223bdcfad1ae9db1da`. Uso offline: `python ensayo.py --verify-only`; ensayo autorizado: `python ensayo.py PUERTO` exclusivamente contra contenedor vacío `swl_v59_isolated`. No hay workflow automático de ensayo para PF106-A.
+Arnés: commit 3deaf7c6eff2c5e11116695eb518fb94c77075f2, SHA-256 `ee1e6fafd8425b16b805b49a4e70e8a4cee9a602f7f86d9b32a6f2c7796b5980`. Uso offline: `python ensayo.py --verify-only`; ensayo autorizado: `python ensayo.py PUERTO` exclusivamente contra contenedor vacío `swl_v59_isolated`. La primera ejecución autorizada quedó fijada en el corte original, no en r2.
 
 SHA-256 (archivos redactados, antes de ejecución):
-- instalacion.sql: 03b4b91d2fb29af4202d3d301193530327e36d1cc3e4dc155d1fcca9c124e5d6
+- instalacion.sql: a492fb266a4da40ff2bbcb0d91942e2e8bda0314ceb15168c0c841f2b96ab6e4
 - reversion.sql: da7bac1ec84d83ecc6d069d550d863b85e4a8b0589c48ee3ba9a9450883d9d2e
 - pruebas.sql: 3057b83d7953644aa6caa6d110c89bec555b972d881bae21108f8db8a5825e38
+
+## Resultado del primer ensayo y r2
+
+Ejecución [50567922175](https://github.com/cuevas5406/softball-world-lineup/actions/runs/50567922175), job 156032898232, artefacto 17342062449. Commit SQL original 07142ac3550f6283199784e48714421cd7b7078b y arnés original 80c3977a141cb7b4b88df87cbf5db16a740a0dcb, ambas huellas verificadas. PostgreSQL 17.11 loopback iniciado, dependencias preparadas, fallo de sintaxis durante instalación de PF106-A (comparación IS DISTINCT FROM con CASE en PL/pgSQL). No se alcanzó el COMMIT de 106-A, ni sus pruebas de comportamiento ni reversión. Contenedor desechable, trap de parada; sin LAB ni producción. r2 es el mismo planificador privado con paréntesis de las dos expresiones CASE del marcador y actualización de su hash en el arnés. Corte inmutable SQL y arnés r2 `3deaf7c6eff2c5e11116695eb518fb94c77075f2`. Sintaxis Python verificada, contenido remoto cotejado, no ejecutado. **Requiere nueva autorización específica; no se modifica ni se reutiliza la autorización del corte original.**
