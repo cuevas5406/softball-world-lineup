@@ -1,3 +1,169 @@
+
+bool swlIsAppealMarker(Object? type) =>
+    type == 'BASE_APPEAL' || type == 'UNDO_APPEAL';
+
+/// Resolve the restricted PF106-B append-only scoring overlay. Manager rows
+/// carry score_overlay; spectator rows already carry the effective payload.
+/// Neither appeal marker is a PA, pitch, run, or defensive out.
+({List<Map<String, dynamic>> events, Set<String> unresolvedTeams})
+swlEffectiveAppealEvents(
+  Iterable<Map<String, dynamic>> input, int throughVersion,
+) {
+  final rows = input.where((row) {
+    final version = swlHistoryVersion(row['version']);
+    return version == null || version <= throughVersion;
+  }).toList();
+  final ordinary = rows.where((e) => !swlIsAppealMarker(e['event_type'])).toList();
+  final byVersion = <int, Map<String, dynamic>>{};
+  final duplicates = <int>{};
+  for (final row in rows) {
+    if (swlHistoryVersion(row['version']) case final int version) {
+      if (byVersion.containsKey(version)) duplicates.add(version);
+      byVersion[version] = row;
+    }
+  }
+  final changes = <int, Map<String, dynamic>>{};
+  final unresolved = <String>{};
+  final badVersions = <int>{};
+  void bad(Map<String, dynamic> marker, int? original) {
+    if (marker['batting_team_id'] case final String team) unresolved.add(team);
+    if (original != null) {
+      badVersions.add(original);
+      if (byVersion[original]?['batting_team_id'] case final String team) {
+        unresolved.add(team);
+      }
+    }
+  }
+  final markers = rows.where((e) => swlIsAppealMarker(e['event_type'])).toList()
+    ..sort((a,b) => (swlHistoryVersion(a['version']) ?? -1)
+        .compareTo(swlHistoryVersion(b['version']) ?? -1));
+  for (final marker in markers) {
+    final data = marker['event_data'];
+    final version = swlHistoryVersion(marker['version']);
+    final original = data is Map ? swlHistoryVersion(data['appeal_original_version']) : null;
+    final play = byVersion[original];
+    if (data is! Map || original == null || version == null ||
+        original < 1 || original >= version || duplicates.contains(version) ||
+        duplicates.contains(original) || play == null ||
+        play['event_type'] != 'COMPOUND_OUT' ||
+        play['batting_team_id'] != marker['batting_team_id'] ||
+        play['inning'] != marker['inning'] || play['is_top'] != marker['is_top'] ||
+        (play['game_id'] != null && marker['game_id'] != null &&
+          play['game_id'] != marker['game_id']) ||
+        const {'EARLY_RETOUCH','MISSED_BASE'}.contains(data['appeal_kind']) == false ||
+        data['appeal_removed_runs'] is! int ||
+        (data['appeal_removed_runs'] as int) < 1 ||
+        (data['appeal_removed_runs'] as int) > 4) {
+      bad(marker, original);
+      continue;
+    }
+    final prior = changes[original];
+    if (marker['event_type'] == 'BASE_APPEAL') {
+      if (prior != null || version != original + 1) {
+        bad(marker,original);
+      } else {
+        changes[original] = marker;
+      }
+    } else {
+      final applied = prior == null ? null : swlHistoryVersion(prior['version']);
+      final priorData = prior?['event_data'];
+      if (applied == null || prior?['event_type'] != 'BASE_APPEAL' ||
+          version != applied + 1 ||
+          swlHistoryVersion(data['appeal_applied_version']) != applied ||
+          priorData is! Map || priorData['appeal_removed_runs'] != data['appeal_removed_runs'] ||
+          priorData['appeal_kind'] != data['appeal_kind']) {
+        bad(marker,original);
+      } else {
+        changes[original] = marker;
+      }
+    }
+  }
+  bool scoresValid(Map d) {
+    final runs = d['runs'], rbi = d['rbi'], scorers = d['scoring_player_ids'];
+    return runs is int && runs >= 0 && runs <= 4 && rbi is int &&
+      rbi >= 0 && rbi <= runs && scorers is List &&
+      scorers.length == runs && scorers.every((v) => v is String && v.isNotEmpty) &&
+      scorers.toSet().length == runs;
+  }
+  final effective = <Map<String, dynamic>>[];
+  for (final play in ordinary) {
+    final version = swlHistoryVersion(play['version']);
+    final data = play['event_data'];
+    final marker = changes[version];
+    if (badVersions.contains(version) || data is! Map) {
+      effective.add(play);
+      continue;
+    }
+    if (marker == null) {
+      if (data.containsKey('appeal_applied_version')) bad(play,version);
+      effective.add(play);
+      continue;
+    }
+    if (marker['event_type'] == 'UNDO_APPEAL') {
+      // A projected stream after Undo must contain the restored original.
+      if (data.containsKey('appeal_applied_version')) bad(play,version);
+      effective.add({
+        ...play, 'event_data': {...data,'compound_undo_available':false},
+      });
+      continue;
+    }
+    final m = marker['event_data'] as Map;
+    final applied = swlHistoryVersion(marker['version']);
+    final overlay = m['score_overlay'];
+    if (data.containsKey('appeal_applied_version')) {
+      // Already projected by the database; never subtract the second time.
+      if (overlay != null || swlHistoryVersion(data['appeal_applied_version']) != applied ||
+          !scoresValid(data)) bad(play,version);
+      effective.add(play);
+      continue;
+    }
+    const fields = {'runs','rbi','scoring_player_ids','runs_before_final_out',
+      'rbi_sources','error_only_run_sources'};
+    if (overlay is! Map || !scoresValid(data) || !scoresValid(overlay) ||
+        overlay.keys.any((key) => !fields.contains(key)) ||
+        (data['runs'] as int) - (overlay['runs'] as int) != m['appeal_removed_runs'] ||
+        (overlay['rbi'] as int) > (data['rbi'] as int) ||
+        (overlay['scoring_player_ids'] as List).any((v) =>
+          !(data['scoring_player_ids'] as List).contains(v)) ||
+        (data['sf'] == 1 && (overlay['runs'] == 0 || overlay['rbi'] == 0))) {
+      bad(play,version);
+      effective.add(play);
+      continue;
+    }
+    var validSources = true;
+    for (final name in ['runs_before_final_out','rbi_sources','error_only_run_sources']) {
+      final original = data[name], revised = overlay[name];
+      if (original == null && revised == null) continue;
+      if (original is! List || revised is! List ||
+          revised.any((v) => v is! int || v < 0 || v > 3 || !original.contains(v)) ||
+          revised.toSet().length != revised.length ||
+          (name == 'runs_before_final_out' && revised.length != overlay['runs']) ||
+          (name == 'rbi_sources' && revised.length != overlay['rbi'])) {
+        validSources = false;
+      }
+    }
+    if (!validSources) {
+      bad(play,version);
+      effective.add(play);
+      continue;
+    }
+    effective.add({
+      ...play, 'event_data': {...data,...overlay,
+        'appeal_applied_version':applied,'compound_undo_available':false},
+    });
+  }
+  return (events: effective, unresolvedTeams: unresolved);
+}
+
+String _appealRuns(Map data, {required bool undo}) {
+  final runs = data['appeal_removed_runs'];
+  if (runs is! int || runs < 1 || runs > 4) {
+    return undo ? 'Apelación deshecha' : 'Apelación defensiva';
+  }
+  return undo ? 'Apelación deshecha · $runs ${runs == 1 ? 'carrera restituida' : 'carreras restituidas'}'
+      : 'Apelación defensiva · $runs ${runs == 1 ? 'carrera anulada' : 'carreras anuladas'}';
+}
+
 /// The server stores an uncaught third strike as a compound event:
 /// one K, with zero or one actual out.
 bool swlIsDroppedStrike(Object? type, Map data) =>
@@ -132,6 +298,8 @@ String? _historyType(Object? value) => value?.toString().trim().toUpperCase();
     _ => ('O', 'Jugada compuesta'),
   },
   'SACRIFICE_FLY' => ('SF', 'Fly de sacrificio'),
+  'BASE_APPEAL' => ('AP', _appealRuns(data, undo:false)),
+  'UNDO_APPEAL' => ('AP↶', _appealRuns(data, undo:true)),
   'RUN' => ('CARRERA', 'Carrera registrada'),
   'ERROR' => ('E', 'Error registrado'),
   _ => ('JUGADA', 'Evento del partido'),
@@ -218,12 +386,19 @@ List<Map<String, dynamic>> swlVisibleHistory(
           if (swlHistoryVersion(data['reverts_version']) case final int version)
             version,
   };
+  final effective = swlEffectiveAppealEvents(rows, officialVersion);
+  final corrected = {
+    for (final row in effective.events)
+      if (row['event_type'] == 'COMPOUND_OUT' && swlHistoryVersion(row['version']) != null)
+        swlHistoryVersion(row['version']):row,
+  };
   return [
     for (final event in rows)
       if (_historyType(event['event_type']) != 'UNDO_OUT' &&
           !reverted.contains(swlHistoryVersion(event['version'])) &&
           swlIsHistoryPlay(event))
-        event,
+        event['event_type'] == 'COMPOUND_OUT' ?
+            corrected[swlHistoryVersion(event['version'])] ?? event : event,
   ];
 }
 
