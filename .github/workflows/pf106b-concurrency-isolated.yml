@@ -1,0 +1,57 @@
+name: PF106-B - isolated concurrency
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/pf106b-concurrency-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout original immutable candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: cb7ee53df54afd4ccb6f68a949a525a5bc9bc8f2
+          persist-credentials: false
+      - name: Checkout exact supplemental harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 21bc391737015fe05777270a9fd2df1c4f5d561e
+          path: harness
+          sparse-checkout: propuestas_lab/106b_apelacion_revision/ensayo_concurrencia.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify both commits, two harnesses, checksums
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "cb7ee53df54afd4ccb6f68a949a525a5bc9bc8f2"
+          test "$(git -C harness rev-parse HEAD)" = "21bc391737015fe05777270a9fd2df1c4f5d561e"
+          printf '%s\n' \
+            '9b0e27e01a6a5e9f90f2f4cb947864241109978d92997eed3152fac9ad9f1ae7 propuestas_lab/106b_apelacion_revision/ensayo.py' \
+            '097c236d00d47be21b1ce49524aae71371be8e56b550aff643fb31eddef7c3ea harness/propuestas_lab/106b_apelacion_revision/ensayo_concurrencia.py' | sha256sum -c -
+          cp harness/propuestas_lab/106b_apelacion_revision/ensayo_concurrencia.py propuestas_lab/106b_apelacion_revision/
+          python3 propuestas_lab/106b_apelacion_revision/ensayo.py --verify-only
+      - name: Run isolated PostgreSQL concurrency only
+        run: |
+          set -euo pipefail
+          mkdir -p evidence-pf106b-concurrency
+          docker run --rm -d --name pf106b-race-db --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop pf106b-race-db >/dev/null' EXIT
+          for i in $(seq 1 30); do
+            if docker exec pf106b-race-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec pf106b-race-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python3 -m venv "$RUNNER_TEMP/pf106b-race"
+          "$RUNNER_TEMP/pf106b-race/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/pf106b-race/bin/python" propuestas_lab/106b_apelacion_revision/ensayo_concurrencia.py 5432 2>&1 | tee evidence-pf106b-concurrency/resultado.txt
+      - name: Save evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pf106b-isolated-concurrency-evidence
+          path: evidence-pf106b-concurrency/
+          if-no-files-found: ignore
