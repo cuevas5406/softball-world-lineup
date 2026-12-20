@@ -314,7 +314,7 @@ class SwlGameBoxData {
       final complete = d['plate_appearance_completed'] == true;
       final hit = type == 'HIT' || (type == 'COMPOUND_OUT' && swlMixedHitBases(d) > 0);
       final walk = type == 'BALL' && complete;
-      final k = type == 'STRIKE' && complete;
+      final k = (type == 'STRIKE' || swlIsDroppedStrike(type, d)) && complete;
       final compound = type == 'COMPOUND_OUT';
       final sf = type == 'SACRIFICE_FLY' || (compound && swlCompoundSacrifice(d));
       final vb =
@@ -380,7 +380,12 @@ class SwlGameBoxData {
       final type = e?['event_type'];
       final d = e?['event_data'];
       if (type == 'HIT' && d is Map && d['batter_base'] == 4) row[6]++;
-      if (p['pitch_count'] is num &&
+      if (d is Map && swlIsDroppedStrike(type, d)) {
+        // A 105 event is exactly one pitched strike, not batted contact.
+        // Count it once even on legacy rows without per-pitch columns.
+        row[8]++;
+        row[9]++;
+      } else if (p['pitch_count'] is num &&
           p['pitch_balls'] is num &&
           p['pitch_strikes'] is num &&
           p['pitch_in_play'] is num &&
