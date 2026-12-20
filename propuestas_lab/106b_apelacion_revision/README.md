@@ -1,0 +1,14 @@
+# PF106-B — aplicación y reversión de apelación (candidata no ensayada)
+
+Dependencia exacta PF106-A r2 y 103–105. No instalar en LAB ni producción. SQL aún no ejecutado. La operación privada toma el bloqueo de fila del partido, comprueba versión y mánager anotador original, ventana arbitral y confirmación de que la clasificación deportiva no cambia. Reutiliza el planificador validado, exige CE determinables, reconstruye marcador y entradas desde la instantánea anterior a la jugada. Agrega BASE_APPEAL y UNDO_APPEAL en versiones distintas, sin actualizar/eliminar el evento original, sin nuevo turno ni crédito de pitcheo. Deshacer exclusivamente la última apelación restaura el marcador original. No hay RPC pública: los cuatro helpers nuevos revocan EXECUTE a PUBLIC, anon, authenticated y service_role.
+
+Primer subconjunto deliberadamente restringido: cuarto out por apelación de corredor, no fuerza, no final de partido, no clasificación modificada H/VB/SF/E/PO/A, ni CL activa. Si SF pierde todas las carreras o todas sus impulsadas, si CE no conciliables o si punto de anotación requiere reclasificación, rechaza. El operador debe confirmar adjudicación y conservación de créditos, no se deduce del recorrido. No agrega un PO/A automático por el cuarto out. El evento original sigue accesible con toda su auditoría. Deshacer original después de Deshacer apelación no se habilita todavía: la versión más reciente es UNDO_APPEAL, no el evento original.
+
+Tres proyecciones existentes modificadas con huellas de entrada y salida y metadatos intactos: game_batting (carreras e impulsadas oficiales), swl_v59_spectator_box_source y swl_v57_spectator_box_source (evento efectivo y marcadores visibles). No cambia PA/H/IP de las jugadas aceptadas. No se ha auditado todavía lectura cruda de eventos en Flutter, cierre definitivo, cobertura defensiva revisada, CL, exposición de historial, múltiples apelaciones, concurrente de la nueva transacción y modalidades restantes. No conceder EXECUTE ni instalar LAB antes de completar esas integraciones. Reglamento WBSC FP 2026–2029 1.2.5/1.2.6.
+
+Ensayo: PostgreSQL 17.11 loopback desechable, fixture sintético del motor archivado; aplica/revierte sobre fly y batazo mixto, compara marcador, turno, PA/IP, identidad y original inmutable; rechazo de versión/ventana/actor/revisión/CL/CE ambigua/reclasificación; verifica permisos y regresión PF105. Reversión de instalación bloqueada con cualquier historial de apelación, aunque esté deshecho. El arnés está redactado, no ejecutado. Faltan ensayos adicionales (incluido simultaneidad y final) y auditoría de proyecciones de cliente.
+
+SHA-256:
+- instalacion.sql: f89eeb8d06d5e9b3545f5f99ab0b8507b330f6a5c517efdcca957843ea880987
+- reversion.sql: c03b57f52296a7986115806fdc4d2e4ae65e9097b8861fab1a7b6bbb74852e5d
+- ensayo.py: 9b0e27e01a6a5e9f90f2f4cb947864241109978d92997eed3152fac9ad9f1ae7
