@@ -16,7 +16,7 @@ hashes = {
     "104_motor_batazos_mixtos/reversion.sql": "b078be38d5ea58b9e019742ab0ea9a582bee699abf6c9aa49bbb63528bdfbb6e",
     "105_tercer_strike_no_retenido/instalacion.sql": "474e5c8e42c1b5728a9680400fc2ef0a4917b9372cc55b072ecc2f3291529a4c",
     "105_tercer_strike_no_retenido/reversion.sql": "85814c5f4e724cff8fc87d076b9efd6275ebe0e06fa3f5b9fb76fac10c7098c3",
-    "106_apelacion_planificador/instalacion.sql": "03b4b91d2fb29af4202d3d301193530327e36d1cc3e4dc155d1fcca9c124e5d6",
+    "106_apelacion_planificador/instalacion.sql": "a492fb266a4da40ff2bbcb0d91942e2e8bda0314ceb15168c0c841f2b96ab6e4",
     "106_apelacion_planificador/reversion.sql": "da7bac1ec84d83ecc6d069d550d863b85e4a8b0589c48ee3ba9a9450883d9d2e",
     "106_apelacion_planificador/pruebas.sql": "3057b83d7953644aa6caa6d110c89bec555b972d881bae21108f8db8a5825e38",
 }
