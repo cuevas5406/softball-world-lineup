@@ -12,3 +12,7 @@ SHA-256:
 - instalacion.sql: f89eeb8d06d5e9b3545f5f99ab0b8507b330f6a5c517efdcca957843ea880987
 - reversion.sql: c03b57f52296a7986115806fdc4d2e4ae65e9097b8861fab1a7b6bbb74852e5d
 - ensayo.py: 9b0e27e01a6a5e9f90f2f4cb947864241109978d92997eed3152fac9ad9f1ae7
+
+## Ensayo aislado autorizado aprobado (20/12/2026)
+
+[Corte de CI 50583179853](https://github.com/cuevas5406/softball-world-lineup/actions/runs/50583179853), job 156080634973, evidencia 17348662067, workflow a623cfe0db16a26b4e694e80c89652680571f058, candidato inmutable cb7ee53df54afd4ccb6f68a949a525a5bc9bc8f2. Verificado SHA del arnés, SQL 106-B y dependencia 106-A r2, nueve archivos SQL previos. PostgreSQL 17.11 loopback, instalación y metadatos/ACL, fly+tiro y batazo mixto efectivos: marcador/entradas, evento original inalterado, Box Score 57/59, bateo oficial, CE e identidades, PA/turno/pitcheo sin duplicar, defensa conservada, Deshacer de apelación con auditoría. Rechazos de actor/versión/ventana/revisión/clasificación/CL activa/CE ambigua, seis casos regresión PF105 y reversión exacta con datos/secuencias preservados y bloqueo con histórico deshecho. Sin LAB ni producción. No habilitar: concurrencia, interfaz Flutter/lecturas crudas, Deshacer de jugada original después de UNDO_APPEAL, reclasificaciones, CL y modalidades restantes pendientes.
