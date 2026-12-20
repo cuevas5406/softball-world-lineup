@@ -18,6 +18,7 @@ import 'swl_official_box_score.dart' show swlRows;
 import 'swl_history_events.dart';
 import 'swl_compound_play.dart';
 import 'swl_mixed_batted_play.dart';
+import 'swl_dropped_strike_play.dart';
 import 'swl_compound_form.dart';
 import 'swl_roster_repository.dart';
 import 'swl_special_play.dart';
@@ -286,15 +287,18 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final client = Supabase.instance.client;
       final source = _fanSource;
       final pitchingRead = source == null
-          ? swlLoadPitching(client, live.gameId, live.version)
+          ? swlLoadPitching(client, live.gameId, live.version,
+              droppedStrikeVersions: _readLiveEvents(live).then(swlDroppedStrikeVersions))
               .then<Map<String, SwlPitchingTotals>?>((value) => value,
                 onError: (Object _) => null)
           : Future<Map<String, SwlPitchingTotals>?>.value({
               for (final id in swlRows(source['pitches']).map((row) => row['pitcher_id']).whereType<String>().toSet())
                 id: SwlPitchingTotals(),
             }).then((totals) {
+              final dropped = swlDroppedStrikeVersions(swlRows(source['events']));
               for (final row in swlRows(source['pitches'])) {
-                totals![row['pitcher_id']]?.add(row);
+                totals![row['pitcher_id']]?.add(row,
+                  droppedStrike: dropped.contains(swlHistoryVersion(row['version'])));
               }
               return totals;
             });
@@ -816,7 +820,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             : '';
         final creditedRuns = int.tryParse('${data['runs']}') ?? 0;
         final compoundDetail = action == 'COMPOUND_OUT' ? swlCompoundRetirementDetail(data) : '';
-        final runsDetail = (action == 'HIT' || action == 'COMPOUND_OUT') && (outsAdded > 0 || swlIsMixedBatted(data)) && creditedRuns > 0
+        final runsDetail = (action == 'HIT' || action == 'COMPOUND_OUT') && (outsAdded > 0 || swlIsMixedBatted(data) || swlIsDroppedStrike(action, data)) && creditedRuns > 0
             ? ' · $creditedRuns ${creditedRuns == 1 ? 'carrera' : 'carreras'}'
             : '';
         final defense = [
@@ -3010,7 +3014,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     ].length;
     final outs = switch (action) {
       'DOUBLE_PLAY' => 2,
-      'COMPOUND_OUT' => (payload['retirements'] as List).length,
+      'COMPOUND_OUT' || 'DROPPED_THIRD_STRIKE' => (payload['retirements'] as List).length,
       'OUT' || 'RUNNER_OUT' || 'SACRIFICE_FLY' => 1,
       'HIT_WITH_OUT' || 'ERROR' => runnerOuts,
       _ => 0,
@@ -3056,6 +3060,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       if (action == 'COMPOUND_OUT') {
         if (!swlCompoundPlayEnabled) throw StateError('La jugada compuesta aún no está habilitada.');
         swlPreviewCompoundPayload(game.playState, data);
+      } else if (action == 'DROPPED_THIRD_STRIKE') {
+        if (!swlDroppedStrikeEnabled || !swlFieldingCaptureEnabled) {
+          throw StateError('El tercer strike no retenido aún no está habilitado.');
+        }
+        swlPreviewDroppedStrikePayload(game.playState, data);
       } else if (action != 'MIXED_BATTED') swlPreviewSpecial(game.playState, action, source: data['source'] as int?,
         destination: data['destination'] as int?, firstTo: data['first_to'] as int?,
         secondTo: data['second_to'] as int?, thirdTo: data['third_to'] as int?,
@@ -3226,6 +3235,18 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     } catch (_) {
       if (mounted) setState(() => _liveActionError = 'No se pudo consultar el roster para el corredor fantasma.');
     }
+  }
+
+  Future<void> _chooseDroppedStrike() async {
+    final game = _currentLiveSnapshot;
+    if (game == null || _liveActionInFlight || !swlDroppedStrikeEnabled ||
+        !swlFieldingCaptureEnabled || !swlCanDroppedStrike(game.playState)) return;
+    final account = Supabase.instance.client.auth.currentUser?.id;
+    final payload = await showSwlCompoundPlayForm(context, game.playState, droppedStrike: true);
+    if (!mounted || payload == null || _currentLiveSnapshot?.gameId != game.gameId ||
+        _currentLiveSnapshot?.version != game.version ||
+        Supabase.instance.client.auth.currentUser?.id != account) return;
+    await _sendSpecial('DROPPED_THIRD_STRIKE', payload);
   }
 
   Future<void> _chooseMixedBatted() async {
@@ -3836,6 +3857,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
               _secondaryAction('Error defensivo (E)', () => _submitLiveAction('ERROR')),
             if (allowed && swlMixedBattedEnabled && swlFieldingCaptureEnabled)
               _secondaryAction('Batazo mixto', _chooseMixedBatted),
+            if (allowed && snapshot != null && swlDroppedStrikeEnabled && swlFieldingCaptureEnabled &&
+                swlCanDroppedStrike(snapshot.playState))
+              _secondaryAction('Tercer strike no retenido', _chooseDroppedStrike),
             if (undoEvent != null)
               _secondaryAction(undoHit ? 'Deshacer último hit' : undoDp
                   ? 'Deshacer doble play' : undoCompound ? 'Deshacer jugada' : 'Deshacer último OUT',
