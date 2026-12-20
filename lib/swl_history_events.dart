@@ -1,3 +1,23 @@
+/// The server stores an uncaught third strike as a compound event:
+/// one K, with zero or one actual out.
+bool swlIsDroppedStrike(Object? type, Map data) =>
+    type == 'COMPOUND_OUT' && data['play_kind'] == 'DROPPED_THIRD_STRIKE';
+
+/// Versions of visible PF105 events used to reconcile per-pitch totals.
+Set<int> swlDroppedStrikeVersions(Iterable<Map<String, dynamic>> events) {
+  final reverted = <int>{
+    for (final event in events)
+      if (event['event_type'] == 'UNDO_OUT' && event['event_data'] is Map)
+        if (swlHistoryVersion(event['event_data']['reverts_version']) case final int v) v,
+  };
+  return {
+    for (final event in events)
+      if (event['event_data'] case final Map data)
+        if (swlIsDroppedStrike(event['event_type'], data))
+          if (swlHistoryVersion(event['version']) case final int v when !reverted.contains(v)) v,
+  };
+}
+
 /// A mixed batted ball stores the credited hit separately from final bases.
 bool swlIsMixedBatted(Map data) => data['play_kind'] == 'MIXED_BATTED';
 
@@ -99,6 +119,11 @@ String? _historyType(Object? value) => value?.toString().trim().toUpperCase();
   'DOUBLE_PLAY' => ('DP', 'Doble play'),
   'COMPOUND_OUT' => switch (data['play_kind']) {
     'MIXED_BATTED' => swlMixedHistoryLabel(data),
+    'DROPPED_THIRD_STRIKE' => switch (data['advance_cause']) {
+      'WILD_PITCH' => ('K+WP', 'Tercer strike no retenido · WP'),
+      'PASSED_BALL' => ('K+PB', 'Tercer strike no retenido · PB'),
+      _ => ('K', 'Tercer strike no retenido'),
+    },
     'FIELDER_CHOICE' => ('FC', 'Selección del fildeador'),
     'DOUBLE_PLAY' => ('DP', 'Doble play'),
     'TRIPLE_PLAY' => ('TP', 'Triple play'),
@@ -125,6 +150,7 @@ String swlHistoryUndoLabel(
   if (type == 'BALL') return '$label anulada';
   if (type == 'SUBSTITUTION') return '$label anulada';
   if (type == 'RUN') return 'Carrera anulada';
+  if (originalData is Map && swlIsDroppedStrike(type, originalData)) return 'Ponche no retenido anulado';
   if (type == 'COMPOUND_OUT' && originalData is Map && swlIsMixedBatted(originalData)) return 'Jugada mixta anulada';
   if (type == 'COMPOUND_OUT' && notation == 'FC') return '$label anulada';
   return '$label anulado';
