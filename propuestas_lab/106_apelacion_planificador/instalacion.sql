@@ -146,8 +146,8 @@ BEGIN
    OR e.event_data->>'pitcher_id' IS DISTINCT FROM b.pitcher_id::text
  THEN RAISE EXCEPTION 'PF106_SNAPSHOT_MISMATCH'; END IF;
  result:=swl_private.pf106_fourth_out_delta(e.event_data,b.prior,p_source,p_base,p_kind,p_force,p_window_confirmed);
- IF g.home_runs IS DISTINCT FROM prior.home_runs+CASE WHEN prior.is_top THEN 0 ELSE (e.event_data->>'runs')::int END
-   OR g.away_runs IS DISTINCT FROM prior.away_runs+CASE WHEN prior.is_top THEN (e.event_data->>'runs')::int ELSE 0 END
+ IF g.home_runs IS DISTINCT FROM (prior.home_runs + CASE WHEN prior.is_top THEN 0 ELSE (e.event_data->>'runs')::int END)
+   OR g.away_runs IS DISTINCT FROM (prior.away_runs + CASE WHEN prior.is_top THEN (e.event_data->>'runs')::int ELSE 0 END)
  THEN RAISE EXCEPTION 'PF106_SCORE_MISMATCH'; END IF;
  RETURN result||jsonb_build_object('game_id',g.id,'original_version',e.version,
    'original_inning',e.inning,'original_is_top',e.is_top,'original_batter_id',e.event_data->'batter_id',
