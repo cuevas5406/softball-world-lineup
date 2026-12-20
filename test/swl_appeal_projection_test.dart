@@ -55,6 +55,8 @@ void main(){
     expect(box.pitchingLine('home',pitcher:'p',runsAllowed:1)[0],'0.2');
     expect(box.pitchingLine('home',pitcher:'p',runsAllowed:1).last,'3');
     expect(box.runCredit.runs('home','p'),1);
+    expect(box.runCredit.cleanRuns('home','p'),isNull);
+    expect(box.runCredit.cleanTotal('home'),isNull);
     expect(box.fielding['home']!.values.fold<int>(0,(n,v)=>n+v.putouts),2);
     expect((rows[2]['event_data'] as Map)['runs'],2);
   });
@@ -103,6 +105,9 @@ void main(){
       expect(box.incompleteRbi,contains('away'));
       expect(box.runCredit.runs('home','p'),isNull);
       expect(box.runCredit.cleanTotal('home'),isNull);
+      final history=swlVisibleHistory(rows,4);
+      expect(swlHistoryLabel('BASE_APPEAL',history.last['event_data']).$2,
+        'Apelación pendiente de conciliación');
     }
   });
   test('106-B: missing marker or incorrect Undo reference remains uncertain',(){
