@@ -13,6 +13,7 @@ class SwlLiveScoreboardSnapshot {
   final int regulationInnings;
   final bool finalHalfCompleted;
   final bool rosterGhostAllowed;
+  final bool? clCaptureEnabled;
   final Map? knockoutPending;
   final String? finishReason;
   final String? finishRequestedBy;
@@ -50,6 +51,7 @@ class SwlLiveScoreboardSnapshot {
     this.regulationInnings = 6,
     this.finalHalfCompleted = false,
     this.rosterGhostAllowed = false,
+    this.clCaptureEnabled,
     this.knockoutPending,
     this.finishReason,
     this.finishRequestedBy,
@@ -98,6 +100,7 @@ class SwlLiveScoreboardSnapshot {
       regulationInnings: (game['swl_regulation_innings'] as num?)?.toInt() ?? 6,
       finalHalfCompleted: game['swl_final_half_completed'] == true,
       rosterGhostAllowed: game['swl_allow_roster_ghost'] == true,
+      clCaptureEnabled: game['swl_cl_capture_enabled'] is bool ? game['swl_cl_capture_enabled'] as bool : null,
       knockoutPending: game['swl_knockout_pending'] is Map ? game['swl_knockout_pending'] as Map : null,
       finishReason: game['swl_finish_reason']?.toString(),
       finishRequestedBy: game['swl_finish_requested_by']?.toString(),
