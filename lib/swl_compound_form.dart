@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'swl_compound_play.dart';
 import 'swl_mixed_batted_play.dart';
+import 'swl_dropped_strike_play.dart';
 import 'swl_play_rules.dart';
 
 /// Exceptional plays require the scorer to confirm who was retired and who
 /// reached a base. Ordinary OUT and conventional DP retain their quick menus.
 Future<Map<String, dynamic>?> showSwlCompoundPlayForm(
-  BuildContext context, SwlPlayState state, {bool mixed = false}
+  BuildContext context, SwlPlayState state, {bool mixed = false, bool droppedStrike = false}
 ) => showModalBottomSheet<Map<String, dynamic>>(
   context: context, isScrollControlled: true,
-  builder: (_) => _CompoundForm(state: state, mixed: mixed),
+  builder: (_) => _CompoundForm(state: state, mixed: mixed, droppedStrike: droppedStrike),
 );
 
 class _CompoundForm extends StatefulWidget {
-  const _CompoundForm({required this.state, required this.mixed});
+  const _CompoundForm({required this.state, required this.mixed, required this.droppedStrike});
+  final bool droppedStrike;
   final bool mixed;
   final SwlPlayState state;
   @override
@@ -26,6 +28,7 @@ class _CompoundFormState extends State<_CompoundForm> {
   final before = <int>{};
   var rbi = 0;
   var sacrifice = false;
+  var advanceCause = 'UNCATCHED';
   var hitBases = 1;
   var hasError = true;
   var wouldForce = false;
@@ -69,8 +72,11 @@ class _CompoundFormState extends State<_CompoundForm> {
     if(timing) 'runs_before_final_out': [
       for(final source in sources) if(before.contains(source)&&outcomes[source]==4) source,
     ],
-    'rbi': widget.mixed ? rbiSources.length : rbi,
-    'sacrifice_fly': sacrifice,
+    if (widget.droppedStrike) 'advance_cause': advanceCause,
+    if (!widget.droppedStrike) ...{
+      'rbi': widget.mixed ? rbiSources.length : rbi,
+      'sacrifice_fly': sacrifice,
+    },
     if (widget.mixed) ...{
       'hit_bases': hitBases,
       'rbi_sources': rbiSources.toList(),
@@ -96,7 +102,7 @@ class _CompoundFormState extends State<_CompoundForm> {
   List<DropdownMenuItem<int>> options(int source) => [
     for(var dest=source==0?1:source;dest<=4;dest++)
       DropdownMenuItem(value:dest,child:Text(dest==4?'Anota':'A ${baseName(dest)}')),
-    if(source==0 && !widget.mixed) const DropdownMenuItem(value:10,child:Text('Out · atrapada')),
+    if(source==0 && !widget.mixed && !widget.droppedStrike) const DropdownMenuItem(value:10,child:Text('Out · atrapada')),
     if(source==0) const DropdownMenuItem(value:11,child:Text('Out · antes de 1B')),
     if(source>0 && List.generate(source,(i)=>i).every(sources.contains))
       DropdownMenuItem(value:20+source+1,child:Text('Out forzado en ${baseName(source+1)}')),
@@ -107,7 +113,10 @@ class _CompoundFormState extends State<_CompoundForm> {
   void submit() {
     final data=payload();
     try {
-      if (widget.mixed) {
+      if (widget.droppedStrike) {
+        swlPreviewDroppedStrikePayload(prior,data);
+        Navigator.pop(context,data);
+      } else if (widget.mixed) {
         // Placeholder validates the intended error before opening defense;
         // only the actual selected fielder is sent to the server.
         swlPreviewMixedPayload(prior, data, expectedError: hasError, credits: [
@@ -133,9 +142,17 @@ class _CompoundFormState extends State<_CompoundForm> {
       child: SingleChildScrollView(child: Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,
         mainAxisSize:MainAxisSize.min,children:[
-          Text(widget.mixed ? 'Batazo mixto' : 'Jugada compuesta',style:Theme.of(context).textTheme.titleLarge),
-          Text(widget.mixed ? 'Hit con avance por error o out; o batazo sin hit con error.'
+          Text(widget.droppedStrike ? 'Tercer strike no retenido' : widget.mixed ? 'Batazo mixto' : 'Jugada compuesta',style:Theme.of(context).textTheme.titleLarge),
+          Text(widget.droppedStrike ? 'Un ponche. Confirma los destinos reales y hasta un retiro.' : widget.mixed ? 'Hit con avance por error o out; o batazo sin hit con error.'
               : 'Sin hit ni error · ${3-prior.outs} out(s) disponibles'),
+          if (widget.droppedStrike) ...[
+            DropdownButton<String>(isExpanded:true,value:advanceCause,
+              items:const [
+                DropdownMenuItem(value:'UNCATCHED',child:Text('Sin clasificar WP/PB')),
+                DropdownMenuItem(value:'WILD_PITCH',child:Text('Lanzamiento descontrolado (WP)')),
+                DropdownMenuItem(value:'PASSED_BALL',child:Text('Bola pasada (PB)')),
+              ],onChanged:(v)=>setState(()=>advanceCause=v??'UNCATCHED')),
+          ],
           if (widget.mixed) ...[
             const Text('Hit acreditado (no destino final)'),
             DropdownButton<int>(isExpanded:true,value:hitBases,
@@ -199,7 +216,7 @@ class _CompoundFormState extends State<_CompoundForm> {
                   if(v==true){errorSources.add(source);rbiSources.remove(source);}else{errorSources.remove(source);}
                 })),
             ],
-          if(!widget.mixed && runs>0)
+          if(!widget.mixed && !widget.droppedStrike && runs>0)
             Row(children:[
               const Expanded(child:Text('Carreras impulsadas')),
               DropdownButton<int>(value:rbi.clamp(0,runs).toInt(),
@@ -208,7 +225,7 @@ class _CompoundFormState extends State<_CompoundForm> {
             ]),
           if(error!=null) Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
           const SizedBox(height:8),
-          FilledButton(onPressed:(!widget.mixed && order.isEmpty)?null:submit,child:const Text('CONTINUAR A DEFENSA')),
+          FilledButton(onPressed:(!widget.mixed && !widget.droppedStrike && order.isEmpty)?null:submit,child:Text(widget.droppedStrike && order.isEmpty ? 'REGISTRAR PONCHE' : 'CONTINUAR A DEFENSA')),
           TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),
         ]),
       ),
