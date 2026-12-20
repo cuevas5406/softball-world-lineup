@@ -1,4 +1,4 @@
-name: PF106-A - PostgreSQL isolated
+name: PF106-A r2 - PostgreSQL isolated
 on:
   push:
     branches: [pruebas-de-V5.9]
@@ -14,12 +14,12 @@ jobs:
       - name: Checkout immutable authorized SQL
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 07142ac3550f6283199784e48714421cd7b7078b
+          ref: 3deaf7c6eff2c5e11116695eb518fb94c77075f2
           persist-credentials: false
       - name: Checkout exact authorized harness
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 80c3977a141cb7b4b88df87cbf5db16a740a0dcb
+          ref: 3deaf7c6eff2c5e11116695eb518fb94c77075f2
           path: harness
           sparse-checkout: propuestas_lab/106_apelacion_planificador/ensayo.py
           sparse-checkout-cone-mode: false
@@ -27,9 +27,9 @@ jobs:
       - name: Verify exact commits and nine SQL checksums
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "07142ac3550f6283199784e48714421cd7b7078b"
-          test "$(git -C harness rev-parse HEAD)" = "80c3977a141cb7b4b88df87cbf5db16a740a0dcb"
-          printf '%s\n' '4cd1bce6a793d95b5b23af345285cfa69a430ecc6414f5223bdcfad1ae9db1da harness/propuestas_lab/106_apelacion_planificador/ensayo.py' | sha256sum -c -
+          test "$(git rev-parse HEAD)" = "3deaf7c6eff2c5e11116695eb518fb94c77075f2"
+          test "$(git -C harness rev-parse HEAD)" = "3deaf7c6eff2c5e11116695eb518fb94c77075f2"
+          printf '%s\n' 'ee1e6fafd8425b16b805b49a4e70e8a4cee9a602f7f86d9b32a6f2c7796b5980 harness/propuestas_lab/106_apelacion_planificador/ensayo.py' | sha256sum -c -
           cp harness/propuestas_lab/106_apelacion_planificador/ensayo.py propuestas_lab/106_apelacion_planificador/
           python3 propuestas_lab/106_apelacion_planificador/ensayo.py --verify-only
       - name: Run isolated PostgreSQL only
