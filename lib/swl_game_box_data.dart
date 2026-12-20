@@ -240,6 +240,11 @@ class SwlGameBoxData {
     List<SwlRow> changes = const [],
     List<SwlRow> lineups = const [],
   }) {
+    final appeals = swlEffectiveAppealEvents(events,
+      swlHistoryVersion(game['version']) ?? (1 << 62));
+    events = appeals.events;
+    incompleteRuns.addAll(appeals.unresolvedTeams);
+    incompleteRbi.addAll(appeals.unresolvedTeams);
     pitches = _creditDefensiveErrors(game, events, pitches, changes, lineups);
     final home = game['home_team_id'];
     final away = game['away_team_id'];
@@ -249,7 +254,8 @@ class SwlGameBoxData {
         if (e['event_type'] == 'UNDO_OUT' && e['event_data'] is Map)
           int.tryParse('${e['event_data']['reverts_version']}'),
     };
-    runCredit = SwlPitchRunCredit(game, events, pitches, undone);
+    runCredit = SwlPitchRunCredit(game, events, pitches, undone,
+      unresolvedOffense: appeals.unresolvedTeams);
     final credits = <Object?, List<SwlRow>>{};
     for (final pitch in pitches) {
       (credits[pitch['version']] ??= []).add(pitch);
