@@ -84,9 +84,39 @@ class BattedBallContract(unittest.TestCase):
 
     def test_history_refresh_after_committed_play(self):
         ui = (ROOT / 'lib/swl_advanced_scoreboard.dart').read_text()
-        self.assertEqual(ui.count('await _refreshLiveScore();\n      await _refreshLiveHistory();'), 2)
+        # Verify the individual committed paths instead of counting identical
+        # text across the entire scoreboard: a new mutation must not break
+        # this contract merely because it also refreshes score then history.
+        ordered = r'await _refreshLiveScore\(\);\s+await _refreshLiveHistory\(\);'
+        def method(name):
+            start = ui.index(f'Future<void> {name}(')
+            return ui[start:ui.index('\n  }', start)]
+        complete = method('_completeLiveAction')
+        fallback = complete[complete.index('if (readOfficial == null)'):complete.index('final latest =')]
+        self.assertRegex(fallback, ordered + r'\s+return;')
+        undo = method('_undoLastLiveOut')
+        committed, uncertain = undo.split('} catch (error)', 1)
+        self.assertIn('await Supabase.instance.client.rpc(', committed)
+        self.assertRegex(committed, r'await Supabase\.instance\.client\.rpc\([\s\S]*?\);\s+' + ordered)
+        self.assertRegex(uncertain, ordered)
         self.assertNotIn('unawaited(_refreshLiveHistory());\n      await _refreshLiveScore();', ui)
         self.assertIn('_historyQueued = true;', ui)
+
+    def test_appeal_refresh_after_commit_and_uncertain_response(self):
+        ui = (ROOT / 'lib/swl_advanced_scoreboard.dart').read_text()
+        start = ui.index('Future<void> _submitAppeal(')
+        appeal = ui[start:ui.index('\n  }', start)]
+        committed, uncertain = appeal.split('}catch(_)', 1)
+        ordered = r'await _refreshLiveScore\(\);\s+await _refreshLiveHistory\(\);'
+        self.assertIn("'swl_v59_undo_fourth_out_appeal':'swl_v59_apply_fourth_out_appeal'", committed)
+        self.assertRegex(committed, r'await client\.rpc\([\s\S]*?\.timeout\([\s\S]*?\);\s+' + ordered)
+        self.assertRegex(committed, ordered + r'\s+await widget\.onLiveRefresh\?\.call\(\);')
+        self.assertRegex(uncertain, ordered)
+        # A timeout may have committed. Do not send a second mutation.
+        self.assertEqual(appeal.count('client.rpc('), 1)
+        self.assertNotIn('rpc(', uncertain)
+        self.assertIn('Revisa el historial antes de volver a intentarlo.', uncertain)
+        self.assertIn('_liveActionInFlight=false', uncertain)
 
     def test_history_queued_refresh_is_awaited(self):
         ui = (ROOT / 'lib/swl_advanced_scoreboard.dart').read_text()
