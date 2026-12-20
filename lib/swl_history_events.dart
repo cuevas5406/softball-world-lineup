@@ -156,6 +156,7 @@ swlEffectiveAppealEvents(
 }
 
 String _appealRuns(Map data, {required bool undo}) {
+  if (data['appeal_unreconciled'] == true) return 'Apelación pendiente de conciliación';
   final runs = data['appeal_removed_runs'];
   if (runs is! int || runs < 1 || runs > 4) {
     return undo ? 'Apelación deshecha' : 'Apelación defensiva';
@@ -397,7 +398,12 @@ List<Map<String, dynamic>> swlVisibleHistory(
       if (_historyType(event['event_type']) != 'UNDO_OUT' &&
           !reverted.contains(swlHistoryVersion(event['version'])) &&
           swlIsHistoryPlay(event))
-        event['event_type'] == 'COMPOUND_OUT' ?
+        swlIsAppealMarker(event['event_type']) &&
+            effective.unresolvedTeams.contains(event['batting_team_id']) ?
+          {...event,'event_data':{
+            if(event['event_data'] case final Map data) ...data,
+            'appeal_unreconciled':true,
+          }} : event['event_type'] == 'COMPOUND_OUT' ?
             corrected[swlHistoryVersion(event['version'])] ?? event : event,
   ];
 }
