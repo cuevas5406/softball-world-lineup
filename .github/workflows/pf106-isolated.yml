@@ -1,0 +1,55 @@
+name: PF106-A - PostgreSQL isolated
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/pf106-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout immutable authorized SQL
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 07142ac3550f6283199784e48714421cd7b7078b
+          persist-credentials: false
+      - name: Checkout exact authorized harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 80c3977a141cb7b4b88df87cbf5db16a740a0dcb
+          path: harness
+          sparse-checkout: propuestas_lab/106_apelacion_planificador/ensayo.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify exact commits and nine SQL checksums
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "07142ac3550f6283199784e48714421cd7b7078b"
+          test "$(git -C harness rev-parse HEAD)" = "80c3977a141cb7b4b88df87cbf5db16a740a0dcb"
+          printf '%s\n' '4cd1bce6a793d95b5b23af345285cfa69a430ecc6414f5223bdcfad1ae9db1da harness/propuestas_lab/106_apelacion_planificador/ensayo.py' | sha256sum -c -
+          cp harness/propuestas_lab/106_apelacion_planificador/ensayo.py propuestas_lab/106_apelacion_planificador/
+          python3 propuestas_lab/106_apelacion_planificador/ensayo.py --verify-only
+      - name: Run isolated PostgreSQL only
+        run: |
+          set -euo pipefail
+          mkdir -p evidence-pf106
+          docker run --rm -d --name pf106-db --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop pf106-db >/dev/null' EXIT
+          for i in $(seq 1 30); do
+            if docker exec pf106-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec pf106-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python3 -m venv "$RUNNER_TEMP/pf106"
+          "$RUNNER_TEMP/pf106/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/pf106/bin/python" propuestas_lab/106_apelacion_planificador/ensayo.py 5432 2>&1 | tee evidence-pf106/resultado.txt
+      - name: Save evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pf106-isolated-evidence
+          path: evidence-pf106/
+          if-no-files-found: ignore
