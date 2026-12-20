@@ -255,7 +255,12 @@ class SwlGameBoxData {
           int.tryParse('${e['event_data']['reverts_version']}'),
     };
     runCredit = SwlPitchRunCredit(game, events, pitches, undone,
-      unresolvedOffense: appeals.unresolvedTeams);
+      unresolvedOffense: appeals.unresolvedTeams,
+      appealedOffense: {
+        for (final e in events)
+          if (e['event_data'] is Map && e['event_data']['appeal_applied_version'] != null)
+            if (e['batting_team_id'] case final String team) team,
+      });
     final credits = <Object?, List<SwlRow>>{};
     for (final pitch in pitches) {
       (credits[pitch['version']] ??= []).add(pitch);
