@@ -18,11 +18,17 @@ class SwlPitchingTotals {
 
   String get innings => '${outs ~/ 3}.${outs % 3}';
 
-  void add(Map<String, dynamic> event) {
+  void add(Map<String, dynamic> event, {bool droppedStrike = false}) {
     outs += (event['outs'] as num?)?.toInt() ?? 0;
     strikeouts += (event['strikes_out'] as num?)?.toInt() ?? 0;
     walks += (event['walks'] as num?)?.toInt() ?? 0;
     hits += (event['hits'] as num?)?.toInt() ?? 0;
+    if (droppedStrike) {
+      _hasPitchData = true;
+      pitches++;
+      strikes++;
+      return;
+    }
     final count = event['pitch_count'];
     final ballCount = event['pitch_balls'];
     final strikeCount = event['pitch_strikes'];
@@ -46,11 +52,13 @@ class SwlPitchingTotals {
 Future<Map<String, SwlPitchingTotals>?> swlLoadPitching(
   SupabaseClient client,
   String gameId,
-  int throughVersion,
-) async {
+  int throughVersion, {
+  Future<Set<int>>? droppedStrikeVersions,
+}) async {
   final totals = <String, SwlPitchingTotals>{};
   const size = 250;
   try {
+    final dropped = await droppedStrikeVersions ?? const <int>{};
     for (var offset = 0; ; offset += size) {
       final page = await client
           .from('swl_v56_pitching_events')
@@ -62,7 +70,8 @@ Future<Map<String, SwlPitchingTotals>?> swlLoadPitching(
           .timeout(const Duration(seconds: 12));
       for (final row in page) {
         final id = row['pitcher_id']?.toString();
-        if (id != null) totals.putIfAbsent(id, SwlPitchingTotals.new).add(row);
+        if (id != null) totals.putIfAbsent(id, SwlPitchingTotals.new).add(row,
+          droppedStrike: dropped.contains(int.tryParse('${row['version']}')));
       }
       if (page.length < size) return totals;
     }
