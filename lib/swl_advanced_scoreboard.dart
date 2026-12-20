@@ -16,6 +16,7 @@ import 'swl_double_play.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_official_box_score.dart' show swlRows;
 import 'swl_history_events.dart';
+import 'swl_appeal_form.dart';
 import 'swl_compound_play.dart';
 import 'swl_mixed_batted_play.dart';
 import 'swl_dropped_strike_play.dart';
@@ -532,6 +533,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   String? _undoHistoryGame;
   int? _undoHistoryVersion;
   Map<String, dynamic>? _lastUndoEvent;
+  Map<String, dynamic>? _latestAppealEvent;
   bool _historyLoading = false;
   bool _historyQueued = false;
   Completer<void>? _historyIdleCompleter;
@@ -549,7 +551,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         const size = 250;
         for (var offset = 0; ; offset += size) {
           final page = await Supabase.instance.client.from('swl_game_events')
-              .select('id,event_type,event_data,inning,is_top,version,batting_team_id')
+              .select('id,event_type,event_data,inning,is_top,version,batting_team_id,actor_id')
               .eq('game_id', live.gameId).lte('version', live.version)
               .order('version', ascending: true).order('id', ascending: true).range(offset, offset + size - 1)
               .timeout(const Duration(seconds: 8));
@@ -880,6 +882,8 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         _undoHistoryGame = live.gameId;
         _undoHistoryVersion = live.version;
         _lastUndoEvent = swlLastUndoEvent(publicEvents, live.version);
+        final latest = publicEvents.where((e) => swlHistoryVersion(e['version']) == live.version).toList();
+        _latestAppealEvent = latest.length == 1 ? latest.single : null;
         if (source != null) _historyPlayers.clear();
         _historyPlayers.addAll(players);
         playsLog
@@ -3598,6 +3602,63 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
   Widget _secondaryAction(String label, VoidCallback? action) =>
       SwlSecondaryAction(label: label, onPressed: action);
 
+  bool _appealAvailable(SwlLiveScoreboardSnapshot game,String? uid,{required bool undo}) =>
+      swlAppealEnabled && widget.spectator == null && widget.onLiveAction != null &&
+      !_liveActionInFlight && widget.hasPendingScoring?.call() != true &&
+      _undoHistoryGame == game.gameId && _undoHistoryVersion == game.version &&
+      swlCanReviewAppeal(game,uid,_latestAppealEvent,undo:undo);
+
+  Future<void> _submitAppeal({required bool undo}) async {
+    final game=_currentLiveSnapshot;
+    final client=Supabase.instance.client;
+    final uid=client.auth.currentUser?.id;
+    if(game==null || !_appealAvailable(game,uid,undo:undo)) return;
+    Map<String,dynamic> params={'p_game_id':game.gameId,'p_expected_version':game.version};
+    if(undo){
+      final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+        title:const Text('Deshacer apelación'),
+        content:const Text('Se restaurarán las carreras anuladas sin cambiar el turno al bate ni los outs.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancelar')),
+          FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Deshacer')),
+        ]));
+      if(confirmed!=true || !mounted) return;
+    }else{
+      final data=_latestAppealEvent?['event_data'];
+      if(data is! Map) return;
+      final choice=await showSwlAppealForm(context,swlAppealChoices(data));
+      if(choice==null || !mounted) return;
+      params=choice.rpcParams(game.gameId,game.version);
+    }
+    // A half may advance, roster/account may change or another request may
+    // be queued while the dialog is open. Never send against changed context.
+    final latest=_currentLiveSnapshot;
+    if(latest?.gameId!=game.gameId || latest?.version!=game.version ||
+        client.auth.currentUser?.id!=uid || !_appealAvailable(latest!,uid,undo:undo)){
+      setState(()=>_liveActionError='El partido cambió. Actualiza antes de registrar la apelación.');
+      return;
+    }
+    setState((){_liveActionInFlight=true;_liveActionError=null;});
+    try{
+      await client.rpc(undo?'swl_v59_undo_fourth_out_appeal':'swl_v59_apply_fourth_out_appeal',
+        params:params).timeout(const Duration(seconds:12));
+      await _refreshLiveScore();
+      await _refreshLiveHistory();
+      await widget.onLiveRefresh?.call();
+    }catch(_){
+      // An uncertain response may have committed. Refresh, never retry automatically.
+      if(mounted && _currentLiveSnapshot?.gameId==game.gameId){
+        await _refreshLiveScore();
+        await _refreshLiveHistory();
+        if(mounted && _currentLiveSnapshot?.gameId==game.gameId){
+          setState(()=>_liveActionError='No se pudo confirmar la apelación. Revisa el historial antes de volver a intentarlo.');
+        }
+      }
+    }finally{
+      if(mounted) setState(()=>_liveActionInFlight=false);
+    }
+  }
+
   Future<void> _undoLastLiveOut() async {
     final snapshot = _currentLiveSnapshot;
     final uid = Supabase.instance.client.auth.currentUser?.id;
@@ -3860,6 +3921,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
             if (allowed && snapshot != null && swlDroppedStrikeEnabled && swlFieldingCaptureEnabled &&
                 swlCanDroppedStrike(snapshot.playState))
               _secondaryAction('Tercer strike no retenido', _chooseDroppedStrike),
+            if (snapshot != null && _appealAvailable(snapshot,userId,undo:false))
+              _secondaryAction('Apelar jugada', () => _submitAppeal(undo:false)),
+            if (snapshot != null && _appealAvailable(snapshot,userId,undo:true))
+              _secondaryAction('Deshacer apelación', () => _submitAppeal(undo:true)),
             if (undoEvent != null)
               _secondaryAction(undoHit ? 'Deshacer último hit' : undoDp
                   ? 'Deshacer doble play' : undoCompound ? 'Deshacer jugada' : 'Deshacer último OUT',
