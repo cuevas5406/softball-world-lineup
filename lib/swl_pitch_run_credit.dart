@@ -45,13 +45,14 @@ class SwlPitchRunCredit {
   final _unknownGhostCharge = <String>{};
   final _unknownEarned = <String, Set<String>>{};
   final _unknownTeamEarned = <String>{};
+  final _appealCleanUnknown = <String>{};
 
   int? runs(String team, String id) =>
       _unknownCharge.contains(team) || _unknownGhostCharge.contains(team)
       ? null : charged[team]?[id] ?? 0;
 
   int? cleanRuns(String team, String id) =>
-      _unknownCharge.contains(team) ||
+      _unknownCharge.contains(team) || _appealCleanUnknown.contains(team) ||
           (_unknownEarned[team]?.contains(id) ?? false)
       ? null
       : earned[team]?[id] ?? 0;
@@ -77,11 +78,16 @@ class SwlPitchRunCredit {
     List<_Play> pitches,
     Set<int?> undone, {
     Set<String> unresolvedOffense = const {},
+    Set<String> appealedOffense = const {},
   }) {
     final home = game['home_team_id'];
     final away = game['away_team_id'];
     // A malformed/partial appeal projection cannot certify charged or clean runs.
     for (final (offense, defense) in [(home,away),(away,home)]) {
+      if (offense is String && defense is String && appealedOffense.contains(offense)) {
+        _appealCleanUnknown.add(defense);
+        _unknownTeamEarned.add(defense);
+      }
       if (offense is String && defense is String && unresolvedOffense.contains(offense)) {
         _unknownCharge.add(defense);
         _unknownTeamEarned.add(defense);
