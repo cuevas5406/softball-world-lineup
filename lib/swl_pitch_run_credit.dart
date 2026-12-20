@@ -75,10 +75,18 @@ class SwlPitchRunCredit {
     _Play game,
     List<_Play> events,
     List<_Play> pitches,
-    Set<int?> undone,
-  ) {
+    Set<int?> undone, {
+    Set<String> unresolvedOffense = const {},
+  }) {
     final home = game['home_team_id'];
     final away = game['away_team_id'];
+    // A malformed/partial appeal projection cannot certify charged or clean runs.
+    for (final (offense, defense) in [(home,away),(away,home)]) {
+      if (offense is String && defense is String && unresolvedOffense.contains(offense)) {
+        _unknownCharge.add(defense);
+        _unknownTeamEarned.add(defense);
+      }
+    }
     for (final row in pitches) {
       if (row['pitcher_id'] case final String id) {
         if (row['version'] case final int version when !undone.contains(version)) {
