@@ -160,6 +160,7 @@ class SwlPitchRunCredit {
     var recorded = 0;
     var uncertainErrorAdvance = false;
     var unresolvedMixedError = false;
+    var unresolvedDroppedStrike = false;
     final uncertainRunners = <String>{};
     var unidentifiedAdvance = false;
     String? activePitcher;
@@ -222,6 +223,14 @@ class SwlPitchRunCredit {
       final compound = type == 'COMPOUND_OUT';
       final mixed = compound && swlIsMixedBatted(data);
       final mixedError = mixed && data['errors_added'] != 0;
+      final droppedUncertain = swlIsDroppedStrike(type, data) &&
+          data['advance_cause'] != 'WILD_PITCH';
+      if (droppedUncertain) {
+        // PB or unclassified uncaught K needs an errorless reconstruction.
+        // It is not a fielding error and does not change actual outs.
+        unresolvedDroppedStrike = true;
+        uncertainErrorAdvance = true;
+      }
       if (mixedError) {
         unresolvedMixedError = true;
         uncertainErrorAdvance = true;
@@ -388,7 +397,7 @@ class SwlPitchRunCredit {
         final review = _reviewForRun(data['cl_reconstruction'], id, chargedPitcher);
         // The alternate errorless chronology of compound plays is not yet
         // certified. Preserve an unknown CL rather than inferring it.
-        if (review == null && (unresolvedMixedError || (compound &&
+        if (review == null && (unresolvedMixedError || unresolvedDroppedStrike || (compound &&
             (missedOuts > 0 || unknownOuts > 0 || priorUnknownAdvance ||
              priorUncertainty.contains(id)))) && !runner.reachedOnError) {
           (_unknownEarned[team] ??= {}).add(chargedPitcher);
