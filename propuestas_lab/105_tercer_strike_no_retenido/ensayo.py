@@ -3,6 +3,8 @@ Reuses the PF104 synthetic loopback fixture. Never connect to LAB.
 """
 from pathlib import Path
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
+import time
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -43,6 +45,9 @@ def test_cases(db):
             db.execute("SET LOCAL ROLE authenticated")
             assert call(db,d,c)["version"]==1
             db.execute("RESET ROLE")
+            state=base.board(db)
+            assert state[3]==(outs+n)%3,(label,state)
+            assert (state[13],state[14],state[9])==(0,0,runs),(label,state)
             event=base.scalar(db,"SELECT event_data FROM public.swl_game_events WHERE game_id=%s AND version=1",(game,))
             assert event["play_kind"]=="DROPPED_THIRD_STRIKE"
             assert (event["outs_added"],event["runs"],event["rbi"],event["ab"])==(n,runs,0,1)
@@ -60,6 +65,7 @@ def test_cases(db):
             assert base.scalar(db,prior.undo,(game,1))["version"]==2
             db.execute("RESET ROLE")
             assert base.board(db)==board and fixture.state(db)==identity
+            assert base.scalar(db,"SELECT next_order FROM public.swl_game_batting_turns WHERE game_id=%s AND team_id=%s",(game,fixture.away))==1
             assert projection.batting(db)=={} and projection.source(db)["pitches"]==[]
             print("PF105_CASE_OK",label)
 def invalid(db):
@@ -85,6 +91,38 @@ def invalid(db):
         reject(db,"Solo anota el mánager del equipo al bate.",d)
         assert base.board(db)==board
     print("PF105_INVALID_ATOMIC_OK")
+def concurrency_and_guard(db):
+    board=seed(db,0,0)
+    d=payload({"0":1})
+    def rival():
+        with base.connect("pf105_rival") as other:
+            base.actor(other,manager)
+            reject(other,"El partido o la versión cambió antes de anotar.",d)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with db.transaction():
+            assert call(db,d)["version"]==1
+            future=pool.submit(rival)
+            for _ in range(100):
+                db.execute("SELECT pg_stat_clear_snapshot()")
+                if base.scalar(db,"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='pf105_rival' AND wait_event_type='Lock')"):
+                    break
+                time.sleep(.04)
+            else: raise AssertionError("No row lock")
+        future.result(timeout=10)
+    assert base.scalar(db,"SELECT count(*) FROM public.swl_game_events WHERE game_id=%s AND event_type='COMPOUND_OUT'",(game,))==1
+    assert base.scalar(db,"SELECT count(*) FROM public.swl_v56_pitching_events WHERE game_id=%s AND strikes_out=1",(game,))==1
+    print("PF105_CONCURRENCY_ONE_EVENT_ONE_K_OK")
+    for undone in (False,True):
+        if undone:
+            assert base.scalar(db,prior.undo,(game,1))["version"]==2
+            assert base.board(db)==board
+        try:
+            apply(db,"reversion.sql")
+        except psycopg.Error as ex:
+            db.execute("ROLLBACK")
+            assert ex.diag.message_primary=="PF105_HISTORICAL_EVENTS_REVERSION_BLOCKED"
+        else: raise AssertionError("Unsafe historical reversal")
+    print("PF105_HISTORICAL_GUARD_ACTIVE_AND_UNDONE_OK")
 def main():
     with base.connect("pf105_isolated") as db:
         assert base.scalar(db,"SELECT current_database()")=="swl_v59_isolated"
@@ -100,23 +138,16 @@ def main():
         installed=prior.defs(db)
         assert all({k:v for k,v in a.items() if k!="prosrc"}=={k:v for k,v in installed[s].items() if k!="prosrc"} for s,a in original.items())
         assert base.scalar(db,"SELECT NOT has_function_privilege('anon','public.swl_v59_record_fielding_play(uuid,bigint,text,uuid,jsonb,jsonb)','EXECUTE') AND NOT has_function_privilege('authenticated','swl_private.pf103_record(uuid,bigint,uuid,jsonb)','EXECUTE')")
+        print('PF105_INSTALL_METADATA_ROWS_SEQUENCES_OK')
         test_cases(db)
         invalid(db)
         prior.test_cases(db)
         rows=prior.snapshot(db)
         apply(db,"reversion.sql")
         assert prior.defs(db)==original and prior.snapshot(db)==rows
+        print("PF105_REVERSION_EXACT_OK")
         apply(db,"instalacion.sql")
-        seed(db,0,0)
-        assert call(db,payload({"0":1}))["version"]==1
-        for undone in (False,True):
-            if undone: assert base.scalar(db,prior.undo,(game,1))["version"]==2
-            try:
-                apply(db,"reversion.sql")
-            except psycopg.Error as ex:
-                db.execute("ROLLBACK")
-                assert ex.diag.message_primary=="PF105_HISTORICAL_EVENTS_REVERSION_BLOCKED"
-            else: raise AssertionError("Unsafe historical reversal")
+        concurrency_and_guard(db)
         print("PF105_ISOLATED_OK")
 if __name__=="__main__":
     main()
