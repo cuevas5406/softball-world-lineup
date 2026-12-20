@@ -158,3 +158,50 @@ SwlDroppedStrikePreview swlPreviewDroppedThirdStrike(
     awayRuns:prior.awayRuns+(prior.isTop?runs:0),
     homeRuns:prior.homeRuns+(prior.isTop?0:runs)));
 }
+
+
+/// Identified run/RBI correction for an already adjudicated same-play
+/// appeal. This is a signed delta against the ORIGINAL credited play,
+/// not a new plate appearance. A fourth-out appeal never adds IP.
+/// It does not decide a revised hit classification, fielder credits or CL.
+class SwlAppealStatDelta {
+  final int outsAdded;
+  final Set<String> removedScorerIds;
+  final Set<String>? removedRbiScorerIds;
+  SwlAppealStatDelta._(this.outsAdded, Set<String> scorers, Set<String>? rbi)
+    : removedScorerIds = Set.unmodifiable(scorers),
+      removedRbiScorerIds = rbi == null ? null : Set.unmodifiable(rbi);
+  int get runsDelta => -removedScorerIds.length;
+  int? get rbiDelta => removedRbiScorerIds == null ? null : -removedRbiScorerIds!.length;
+  int get plateAppearancesDelta => 0;
+}
+
+SwlAppealStatDelta swlPreviewAppealStatDelta({
+  required int outsInHalf,
+  required Map<int, int> survivingDestinations,
+  required Set<int> creditedRuns,
+  required Map<int, String> participantIds,
+  required Set<int>? creditedRbiSources,
+  required List<SwlBaseAppeal> appeals,
+  required bool caughtFly,
+  required bool appealWindowOpen,
+}) {
+  // A missing source mapping or duplicate player identity must not be used
+  // to remove another runner's statistics.
+  if (participantIds.keys.any((s) => s < 0 || s > 3) ||
+      participantIds.values.any((id) => id.trim().isEmpty) ||
+      participantIds.values.toSet().length != participantIds.length ||
+      !participantIds.keys.toSet().containsAll(survivingDestinations.keys) ||
+      (creditedRbiSources != null && !creditedRuns.containsAll(creditedRbiSources))) {
+    throw StateError('Identidades o impulsadas originales no conciliadas.');
+  }
+  final ruling = swlPreviewBaseAppeals(outsInHalf: outsInHalf,
+    survivingDestinations: survivingDestinations, creditedRuns: creditedRuns,
+    appeals: appeals, caughtFly: caughtFly, appealWindowOpen: appealWindowOpen);
+  return SwlAppealStatDelta._(ruling.outsInHalf - outsInHalf,
+    {for (final source in ruling.removedRuns) participantIds[source]!},
+    creditedRbiSources == null ? null : {
+      for (final source in ruling.removedRuns.intersection(creditedRbiSources))
+        participantIds[source]!,
+    });
+}
