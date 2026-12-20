@@ -60,6 +60,42 @@ void main() {
       expect(()=>run([call],outs:3),throwsStateError);
     });
   });
+  group('conciliación estadística de apelaciones', () {
+    SwlAppealStatDelta delta({int outs=3, Set<int>? rbi=const {2},
+      Map<int,String> ids=const {2:'r2',3:'r3'},
+      int source=3}) => swlPreviewAppealStatDelta(
+        outsInHalf:outs,survivingDestinations:{2:4,3:4},creditedRuns:{2,3},
+        participantIds:ids,creditedRbiSources:rbi,
+        appeals:[SwlBaseAppeal(source,4,SwlBaseAppealKind.missedBase)],
+        caughtFly:false,appealWindowOpen:true);
+    test('cuarto out anula carreras y CE sin IP ni nueva PA', () {
+      final result=delta();
+      expect(result.removedScorerIds,{'r2','r3'});
+      expect(result.removedRbiScorerIds,{'r2'});
+      expect([result.runsDelta,result.rbiDelta,result.outsAdded,result.plateAppearancesDelta],[-2,-1,0,0]);
+    });
+    test('out no terminal quita solo carrera del apelado', () {
+      final result=delta(outs:1);
+      expect(result.removedScorerIds,{'r3'});
+      expect([result.runsDelta,result.rbiDelta,result.outsAdded],[-1,0,1]);
+    });
+    test('sin orígenes de CE publicados no inventa corrección', () {
+      final result=delta(rbi:null);
+      expect(result.runsDelta,-2);
+      expect(result.rbiDelta,isNull);
+      expect(result.removedRbiScorerIds,isNull);
+    });
+    test('rechaza identidad incompleta, repetida y CE de un no anotador', () {
+      expect(()=>delta(ids:{2:'r2'}),throwsStateError);
+      expect(()=>delta(ids:{2:'r2',3:'r2'}),throwsStateError);
+      expect(()=>delta(rbi:{1}),throwsStateError);
+    });
+    test('tercer out por apelación del corredor detrás conserva al precedente', () {
+      final result=delta(outs:2,source:2,rbi:{2,3});
+      expect(result.removedScorerIds,{'r2'});
+      expect([result.runsDelta,result.rbiDelta,result.outsAdded],[-1,-1,1]);
+    });
+  });
   group('tercer strike no retenido WBSC', () {
     test('bateador llega a primera: PA VB K, sin H ni out', () {
       final p=swlPreviewDroppedThirdStrike(base,safeDestinations:{0:1},retirements:[]);
