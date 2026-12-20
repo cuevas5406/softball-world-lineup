@@ -1,0 +1,61 @@
+name: PF105 - PostgreSQL isolated
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/pf105-isolated.yml'
+      - 'propuestas_lab/105_tercer_strike_no_retenido/ensayo.py'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout immutable authorized candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 9e992c9f498f231225fd362c496eed2e4549a200
+          persist-credentials: false
+      - name: Checkout isolated harness only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          sparse-checkout: propuestas_lab/105_tercer_strike_no_retenido/ensayo.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify candidate and dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9e992c9f498f231225fd362c496eed2e4549a200"
+          printf '%s\n' \
+            '474e5c8e42c1b5728a9680400fc2ef0a4917b9372cc55b072ecc2f3291529a4c propuestas_lab/105_tercer_strike_no_retenido/instalacion.sql' \
+            '85814c5f4e724cff8fc87d076b9efd6275ebe0e06fa3f5b9fb76fac10c7098c3 propuestas_lab/105_tercer_strike_no_retenido/reversion.sql' \
+            '313b401339808efbdcf63f6b96a2655c6794043535ae002620dda7b76237b1c7 propuestas_lab/104_motor_batazos_mixtos/instalacion.sql' \
+            'b078be38d5ea58b9e019742ab0ea9a582bee699abf6c9aa49bbb63528bdfbb6e propuestas_lab/104_motor_batazos_mixtos/reversion.sql' \
+            'b0392311518398c90766de48d951723a73e3641fb7460a118a3ac310679aa720 propuestas_lab/103_motor_jugadas_compuestas/instalacion.sql' \
+            'f2c0a78587c3e6960eb972eda1d0ebdbff54f1629598ea55bb84fe3c685b3e03 propuestas_lab/103_motor_jugadas_compuestas/reversion.sql' | sha256sum -c -
+          python3 propuestas_lab/105_tercer_strike_no_retenido/verificar_estatico.py
+          cp harness/propuestas_lab/105_tercer_strike_no_retenido/ensayo.py propuestas_lab/105_tercer_strike_no_retenido/
+      - name: Run isolated PostgreSQL only
+        run: |
+          set -euo pipefail
+          mkdir -p evidence-pf105
+          docker run --rm -d --name pf105-db --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop pf105-db >/dev/null' EXIT
+          for i in $(seq 1 30); do
+            if docker exec pf105-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec pf105-db pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python3 -m venv "$RUNNER_TEMP/pf105"
+          "$RUNNER_TEMP/pf105/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/pf105/bin/python" propuestas_lab/105_tercer_strike_no_retenido/ensayo.py 5432 2>&1 | tee evidence-pf105/resultado.txt
+      - name: Save evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pf105-isolated-evidence
+          path: evidence-pf105/
+          if-no-files-found: ignore
