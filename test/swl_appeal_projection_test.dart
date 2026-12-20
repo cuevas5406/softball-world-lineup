@@ -1,0 +1,126 @@
+import 'package:flutter_test/flutter_test.dart';
+import '../lib/swl_game_box_data.dart';
+import '../lib/swl_history_events.dart';
+
+SwlRow event(int v,String type,Map<String,dynamic> data) => {
+  'version':v,'event_type':type,'batting_team_id':'away',
+  'inning':1,'is_top':true,'event_data':data,
+};
+SwlRow hit(int v,String id) => event(v,'HIT',{
+  'batter_id':id,'pitcher_id':'p','batter_base':1,'runs':0,
+  'rbi':0,'scoring_player_ids':[],'plate_appearance_completed':true,
+});
+SwlRow original()=>event(3,'COMPOUND_OUT',{
+  'batter_id':'b','pitcher_id':'p','play_kind':'DOUBLE_PLAY','outs_added':2,
+  'ab':0,'sf':1,'plate_appearance_completed':true,'runs':2,'rbi':2,
+  'scoring_player_ids':['r2','r3'],'runs_before_final_out':[2,3],
+  'safe_destinations':{'2':4,'3':4},'compound_undo_available':true,
+  'fielding_credits':[
+    {'player_id':'f','position':'CF','putouts':1,'assist':false,'errors':0},
+    {'player_id':'g','position':'1B','putouts':1,'assist':false,'errors':0},
+  ],
+});
+Map<String,dynamic> overlay()=>{'runs':1,'rbi':1,'scoring_player_ids':['r3'],
+  'runs_before_final_out':[3]};
+SwlRow marker({bool projected=false,Map<String,dynamic>? revised})=>event(4,'BASE_APPEAL',{
+  'appeal_original_version':3,'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':1,
+  if(!projected) 'score_overlay':revised??overlay(),
+});
+SwlRow undo()=>event(5,'UNDO_APPEAL',{
+  'appeal_original_version':3,'appeal_applied_version':4,
+  'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':1,
+});
+SwlRow game(int runs,int version)=> {
+  'version':version,'home_team_id':'home','away_team_id':'away',
+  'home_runs':0,'away_runs':runs,'home_hits':0,'away_hits':2,'home_errors':0,'away_errors':0,
+  'inning':1,'is_top':false,'status':'IN_PROGRESS','swl_cl_capture_enabled':false,
+};
+List<SwlRow> pitches()=>[
+  for(final v in [1,2,3]) {'version':v,'pitcher_id':'p','outs':v==3?2:0,
+    'hits':v==3?0:1,'walks':0,'strikes_out':0,'pitch_count':1,
+    'pitch_balls':0,'pitch_strikes':0,'pitch_in_play':1},
+];
+List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
+
+void main(){
+  test('106-B: raw event overlay retains one PA, two IP outs and original defense',(){
+    final rows=stream();
+    final box=SwlGameBoxData(game(1,4),rows,pitches());
+    expect(box.batting['away']!['b'],[1,0,0,0,0,0,0,1,0,0,1]);
+    expect(box.batting['away']!['r2']![2],0);
+    expect(box.batting['away']!['r3']![2],1);
+    expect(box.innings['away'],[1]);
+    expect(box.incompleteRuns,isEmpty);
+    expect(box.incompleteRbi,isEmpty);
+    expect(box.pitchingLine('home',pitcher:'p',runsAllowed:1)[0],'0.2');
+    expect(box.pitchingLine('home',pitcher:'p',runsAllowed:1).last,'3');
+    expect(box.runCredit.runs('home','p'),1);
+    expect(box.fielding['home']!.values.fold<int>(0,(n,v)=>n+v.putouts),2);
+    expect((rows[2]['event_data'] as Map)['runs'],2);
+  });
+  test('106-B: spectator payload is not subtracted twice',(){
+    final raw=stream();
+    final projected=[...raw.take(2),{
+      ...original(),'event_data':{...original()['event_data'] as Map,...overlay(),
+        'appeal_applied_version':4,'compound_undo_available':false},
+    },marker(projected:true)];
+    final box=SwlGameBoxData(game(1,4),projected,pitches());
+    expect(box.batting['away']!['b']![7],1);
+    expect(box.batting['away']!['r3']![2],1);
+    expect(box.incompleteRuns,isEmpty);
+    expect(box.incompleteRbi,isEmpty);
+    expect(box.runCredit.runs('home','p'),1);
+    expect(swlEffectiveAppealEvents(projected,4).unresolvedTeams,isEmpty);
+  });
+  test('106-B: Undo restores original CA and CE, no extra PA or pitch',(){
+    for(final projected in [false,true]){
+      final rows=[hit(1,'r2'),hit(2,'r3'),original(),marker(projected:projected),undo()];
+      final box=SwlGameBoxData(game(2,5),rows,pitches());
+      expect(box.batting['away']!['b']![0],1);
+      expect(box.batting['away']!['b']![7],2);
+      expect(box.innings['away'],[2]);
+      expect(box.runCredit.runs('home','p'),2);
+      expect(box.pitchingLine('home',pitcher:'p',runsAllowed:2)[0],'0.2');
+      expect(swlLastUndoEvent(rows,5),isNull);
+      expect(swlVisibleHistory(rows,5).length,5);
+    }
+  });
+  test('106-B: future marker excluded and no false undo',(){
+    final rows=stream();
+    expect(swlEffectiveAppealEvents(rows,3).events.length,3);
+    final box=SwlGameBoxData(game(2,3),rows,pitches());
+    expect(box.batting['away']!['b']![7],2);
+    expect(swlLastUndoEvent(rows,4),isNull);
+  });
+  test('106-B: malformed identity or extra batting field does not certify runs',(){
+    for(final bad in [
+      {...overlay(),'scoring_player_ids':['unknown']},
+      {...overlay(),'batter_id':'other'},
+    ]){
+      final rows=[...stream().take(3),marker(revised:bad)];
+      final box=SwlGameBoxData(game(1,4),rows,pitches());
+      expect(box.incompleteRuns,contains('away'));
+      expect(box.incompleteRbi,contains('away'));
+      expect(box.runCredit.runs('home','p'),isNull);
+      expect(box.runCredit.cleanTotal('home'),isNull);
+    }
+  });
+  test('106-B: missing marker or incorrect Undo reference remains uncertain',(){
+    final projected={...original(),'event_data':{...original()['event_data'] as Map,
+      ...overlay(),'appeal_applied_version':4}};
+    expect(swlEffectiveAppealEvents([projected],4).unresolvedTeams,{'away'});
+    final wrong=event(5,'UNDO_APPEAL',{
+      ...undo()['event_data'] as Map,'appeal_applied_version':9,
+    });
+    expect(swlEffectiveAppealEvents([...stream(),wrong],5).unresolvedTeams,{'away'});
+  });
+  test('106-B: history displays correction and undo separate from PA',(){
+    expect(swlHistoryLabel('BASE_APPEAL',marker()['event_data']),
+      ('AP','Apelación defensiva · 1 carrera anulada'));
+    expect(swlHistoryLabel('UNDO_APPEAL',undo()['event_data']),
+      ('AP↶','Apelación deshecha · 1 carrera restituida'));
+    final history=swlVisibleHistory(stream(),4);
+    expect((history[2]['event_data'] as Map)['runs'],1);
+    expect(history.last['event_type'],'BASE_APPEAL');
+  });
+}
