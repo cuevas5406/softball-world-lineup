@@ -2,7 +2,7 @@
 bool swlIsAppealMarker(Object? type) =>
     type == 'BASE_APPEAL' || type == 'UNDO_APPEAL';
 
-/// Resolve the restricted PF106-B append-only scoring overlay. Manager rows
+/// Resolve the restricted PF106-B/D append-only scoring overlay. Manager rows
 /// carry score_overlay; spectator rows already carry the effective payload.
 /// Neither appeal marker is a PA, pitch, run, or defensive out.
 ({List<Map<String, dynamic>> events, Set<String> unresolvedTeams})
@@ -112,20 +112,39 @@ swlEffectiveAppealEvents(
     final overlay = m['score_overlay'];
     if (data.containsKey('appeal_applied_version')) {
       // Already projected by the database; never subtract the second time.
+      final classification = m['appeal_classification'];
       if (overlay != null || swlHistoryVersion(data['appeal_applied_version']) != applied ||
-          !scoresValid(data)) bad(play,version);
+          !scoresValid(data) ||
+          (data['sf'] == 1 && (data['runs'] == 0 || data['rbi'] == 0)) ||
+          (classification != null && (classification != 'SF_TO_AB' ||
+            data['ab'] != 1 || data['sf'] != 0 || data['runs'] != 0 || data['rbi'] != 0))) {
+        bad(play,version);
+      }
       effective.add(play);
       continue;
     }
+    final reclass = m['appeal_classification'];
+    final isSfToAb = reclass == 'SF_TO_AB';
+    final retired = data['retirements'];
+    final confirmedSf = isSfToAb && overlay is Map &&
+        m['appeal_review_other_unchanged'] == true &&
+        data['sf'] == 1 && data['ab'] == 0 &&
+        data['plate_appearance_completed'] == true &&
+        retired is List && retired.isNotEmpty && retired.first is Map &&
+        retired.first['source'] == 0 && retired.first['kind'] == 'CATCH' &&
+        overlay['sf'] == 0 && overlay['ab'] == 1 &&
+        overlay['runs'] == 0 && overlay['rbi'] == 0;
     const fields = {'runs','rbi','scoring_player_ids','runs_before_final_out',
       'rbi_sources','error_only_run_sources'};
     if (overlay is! Map || !scoresValid(data) || !scoresValid(overlay) ||
-        overlay.keys.any((key) => !fields.contains(key)) ||
+        (reclass != null && !confirmedSf) ||
+        overlay.keys.any((key) => !fields.contains(key) &&
+          !(confirmedSf && (key == 'ab' || key == 'sf'))) ||
         (data['runs'] as int) - (overlay['runs'] as int) != m['appeal_removed_runs'] ||
         (overlay['rbi'] as int) > (data['rbi'] as int) ||
         (overlay['scoring_player_ids'] as List).any((v) =>
           !(data['scoring_player_ids'] as List).contains(v)) ||
-        (data['sf'] == 1 && (overlay['runs'] == 0 || overlay['rbi'] == 0))) {
+        (data['sf'] == 1 && (overlay['runs'] == 0 || overlay['rbi'] == 0) && !confirmedSf)) {
       bad(play,version);
       effective.add(play);
       continue;
