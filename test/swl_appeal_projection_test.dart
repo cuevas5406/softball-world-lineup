@@ -76,7 +76,7 @@ void main(){
   test('106-D: projected fan stream already has corrected AB and SF',(){
     final play=original();
     final d=play['event_data'] as Map;
-    d.addAll({'runs':0,'rbi':0,'scoring_player_ids':[],'runs_before_final_out':[],
+    d.addAll(<String,dynamic>{'runs':0,'rbi':0,'scoring_player_ids':[],'runs_before_final_out':[],
       'ab':1,'sf':0,'appeal_applied_version':4,'compound_undo_available':false});
     final correction=event(4,'BASE_APPEAL',{
       'appeal_original_version':3,'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':2,
