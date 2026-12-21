@@ -10,4 +10,8 @@ Candidato NO ejecutado. Requiere autorización específica para ensayo PostgreSQ
 SHA-256:
 - instalacion.sql: `d2648493d65c991719b541a22fdd55445982e1b0c3eb419db026d2955ea887c4`
 - reversion.sql: `063a6eee39743f68861f6818048023ed8822eeb1a47915230bd6e52d73001b99`
-- ensayo.py: `768f491d9ebbaa9320c99da49bdb44499e737b910de16509d3ec98b2b7743d2c`
+- ensayo.py: `55f5d961c3523975dc1948a08e68e1d80be09f989e39f9f5f222967914628cdf`
+
+## Revisión del arnés
+
+Primer ensayo autorizado, run 50849120160: regresiones previas aprobadas, instalación K y comprobación de ACL/metadatos sin excepción, ejecución funcional interrumpida por AttributeError del fixture (`p105.fixture.home`). Reversión K no alcanzada. Corregida referencia `p104.p.home` ya definida en PF103 ampliado; SQL de instalación/reversión sin cambios. Requiere nuevo ensayo autorizado.
