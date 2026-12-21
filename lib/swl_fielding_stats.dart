@@ -57,3 +57,51 @@ Map<(String, String), SwlFieldingLine> swlFieldingCredits(
   if (outs > 3 || (doublePlay && outs > 2)) return const {};
   return result;
 }
+
+/// The reviewed replacement is constrained to defenders already recorded on
+/// the original play. This avoids guessing historical active positions.
+/// Team outs and errors do not change; a separate scoring review is needed
+/// for any change to the number of errors or retirements.
+List<Map<String,dynamic>>? swlReviewFieldingCredits({
+  required Object? original,
+  required Object? replacement,
+  required int outs,
+  required int errors,
+}) {
+  if(original is! List || replacement is! List ||
+      original.isEmpty || original.length>10 ||
+      replacement.isEmpty || replacement.length>10 ||
+      outs<1 || outs>3 || errors<0 || errors>1) return null;
+  final eligible=<String,String>{};
+  var originalOuts=0,originalErrors=0;
+  for(final row in original){
+    if(row is! Map || row['player_id'] is! String ||
+        (row['player_id'] as String).trim().isEmpty ||
+        row['position'] is! String ||
+        !swlDefensivePositions.contains(row['position']) ||
+        eligible.containsKey(row['player_id']) ||
+        row['putouts'] is! int || row['putouts']<0 || row['putouts']>3 ||
+        row['assist'] is! bool || row['errors'] is! int || row['errors']<0 || row['errors']>1) return null;
+    originalOuts+=row['putouts'] as int;
+    originalErrors+=row['errors'] as int;
+    eligible[row['player_id'] as String]=row['position'] as String;
+  }
+  if(originalOuts>outs || originalErrors!=errors) return null;
+  final canonical=<Map<String,dynamic>>[];
+  final seen=<String>{};
+  var totalOuts=0, totalErrors=0;
+  for(final row in replacement){
+    if(row is! Map) return null;
+    final id=row['player_id'], position=row['position'],
+      po=row['putouts'], assist=row['assist'], e=row['errors'];
+    if(id is! String || !eligible.containsKey(id) || eligible[id]!=position ||
+        !seen.add(id) || po is! int || po<0 || po>3 || assist is! bool ||
+        e is! int || e<0 || e>1 || (po==0 && e>0 && assist) ||
+        (po==0 && e==0 && !assist)) return null;
+    totalOuts+=po;
+    totalErrors+=e;
+    canonical.add({'player_id':id,'position':position,'putouts':po,'assist':assist,'errors':e,
+      'reviewed':true});
+  }
+  return totalOuts==outs && totalErrors==errors ? canonical : null;
+}
