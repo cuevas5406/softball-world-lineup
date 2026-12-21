@@ -3633,6 +3633,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       if(choice.reclassifySf){
         if(!swlAppealSfEnabled) return;
         rpc='swl_v59_apply_sf_to_ab_appeal';
+      }else if(choice.forced){
+        if(!swlAppealForceEnabled) return;
+        rpc='swl_v59_apply_force_fc_appeal';
       }
     }
     // A half may advance, roster/account may change or another request may
