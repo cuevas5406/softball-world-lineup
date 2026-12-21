@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'swl_history_events.dart';
+import 'swl_fielding_stats.dart';
 import 'swl_live_scoreboard_snapshot.dart';
 
 /// Off until the separate authenticated RPC/SQL installation is authorized.
@@ -17,12 +18,17 @@ const swlAppealHitEnabled = bool.fromEnvironment('SWL_APPEAL_HIT_ENABLED', defau
 /// Requires PF106-J, restricted to zero-run corrected halves.
 const swlAppealClEnabled = bool.fromEnvironment('SWL_APPEAL_CL_ENABLED', defaultValue:false);
 
+/// Requires PF106-K and capture of private defensive credits.
+const swlAppealDefenseEnabled = bool.fromEnvironment('SWL_APPEAL_DEFENSE_ENABLED', defaultValue:false);
+
 class SwlAppealChoice {
   final int source, base, removedRuns, removedRbi;
   final String kind;
-  final bool reclassifySf, forced, reclassifyHit;
+  final bool reclassifySf, forced, reclassifyHit, reviewDefense;
   const SwlAppealChoice(this.source,this.base,this.kind,this.removedRuns,this.removedRbi,
-      {this.reclassifySf=false,this.forced=false,this.reclassifyHit=false});
+      {this.reclassifySf=false,this.forced=false,this.reclassifyHit=false,this.reviewDefense=false});
+  SwlAppealChoice withDefenseReview() => SwlAppealChoice(source,base,kind,removedRuns,removedRbi,
+    reclassifySf:reclassifySf,forced:forced,reclassifyHit:reclassifyHit,reviewDefense:true);
   String get description => forced ? 'Omitió ${base == 4 ? 'home' : '${base}B'} (forzada) · corredor de ${source}B' : kind == 'EARLY_RETOUCH'
       ? 'Salió antes del fly · corredor de ${source}B'
       : 'Omitió ${base == 4 ? 'home' : '${base}B'} (no forzada) · corredor de ${source}B';
@@ -36,6 +42,83 @@ class SwlAppealChoice {
     if (reclassifyHit) 'p_review_hit_to_fc':true,
     if (reclassifySf || forced) 'p_review_other_unchanged':true,
   };
+}
+
+/// The RPC accepts only the five original credit fields; reviewed is server-owned.
+Map<String,dynamic>? swlReviewedDefenseAppealParams(
+    SwlAppealChoice choice,String gameId,int version,Map data,Object? replacement) {
+  final outs=data['outs_added'];
+  final errors=data['play_kind']=='MIXED_BATTED'?data['errors_added']:0;
+  if(!choice.reviewDefense || outs is! int || errors is! int) return null;
+  final credits=swlReviewFieldingCredits(original:data['fielding_credits'],
+      replacement:replacement,outs:outs,errors:errors);
+  if(credits==null) return null;
+  return {'p_game_id':gameId,'p_expected_version':version,
+    'p_mode':choice.reclassifyHit?'HIT_TO_FC':choice.reclassifySf?'SF_TO_AB':choice.forced?'FORCE_FC':'ORDINARY',
+    'p_source':choice.source,'p_base':choice.base,'p_kind':choice.kind,
+    'p_window_confirmed':true,'p_force_confirmed':choice.forced,
+    'p_classification_confirmed':choice.reclassifySf||choice.reclassifyHit,
+    'p_review_confirmed':true,'p_credits':[
+      for(final credit in credits) {for(final entry in credit.entries) if(entry.key!='reviewed') entry.key:entry.value},
+    ]};
+}
+
+bool swlCanEditAppealDefense(Map data) {
+  final old=data['fielding_credits'];
+  final outs=data['outs_added'];
+  final errors=data['play_kind']=='MIXED_BATTED'?data['errors_added']:0;
+  if(old is! List || outs is! int || errors is! int || old.length<2) return false;
+  // Require a valid complete original credit set in the UI. SQL also supports
+  // certain partial originals, but the editor deliberately doesn't guess.
+  return swlReviewFieldingCredits(original:old,replacement:old,outs:outs,errors:errors)!=null;
+}
+
+Future<List<Map<String,dynamic>>?> showSwlAppealDefenseEditor(
+    BuildContext context,Map data,{Map<String,String> names=const {}}) {
+  if(!swlCanEditAppealDefense(data)) return Future.value(null);
+  final old=data['fielding_credits'] as List;
+  final outs=data['outs_added'] as int;
+  final errors=data['play_kind']=='MIXED_BATTED'?data['errors_added'] as int:0;
+  final draft=old.map((r)=>Map<String,dynamic>.from(r as Map)).toList();
+  var confirmed=false;
+  return showModalBottomSheet<List<Map<String,dynamic>>>(context:context,
+    isScrollControlled:true,useSafeArea:true,builder:(context)=>
+      StatefulBuilder(builder:(context,change){
+        final selected=draft.where((r)=>r['putouts']!=0||r['assist']==true||r['errors']!=0).toList();
+        final valid=swlReviewFieldingCredits(original:old,replacement:selected,outs:outs,errors:errors);
+        final po=draft.fold<int>(0,(total,r)=>total+(r['putouts'] as int));
+        final er=draft.fold<int>(0,(total,r)=>total+(r['errors'] as int));
+        return Padding(padding:const EdgeInsets.all(16),child:SingleChildScrollView(
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('Revisar créditos defensivos',style:Theme.of(context).textTheme.titleLarge),
+            Text('Outs acreditados: $po/$outs · Errores: $er/$errors'),
+            const Text('Solo defensores registrados en la jugada original.'),
+            for(final r in draft) ...[
+              const Divider(),
+              Text('${r['position']} · ${names[r['player_id']]??r['player_id']}'),
+              Row(children:[
+                const Text('Out (PO)'),
+                IconButton(tooltip:'Restar out',onPressed:r['putouts']==0?null:()=>change((){
+                  r['putouts']=(r['putouts'] as int)-1;confirmed=false;
+                }),icon:const Icon(Icons.remove)),
+                Text('${r['putouts']}'),
+                IconButton(tooltip:'Añadir out',onPressed:r['putouts']==outs?null:()=>change((){
+                  r['putouts']=(r['putouts'] as int)+1;confirmed=false;
+                }),icon:const Icon(Icons.add)),
+              ]),
+              CheckboxListTile(value:r['assist']==true,contentPadding:EdgeInsets.zero,
+                onChanged:(v)=>change((){r['assist']=v==true;confirmed=false;}),title:const Text('Asistencia')),
+              if(errors>0) CheckboxListTile(value:r['errors']==1,contentPadding:EdgeInsets.zero,
+                onChanged:(v)=>change((){r['errors']=v==true?1:0;confirmed=false;}),title:const Text('Error')),
+            ],
+            CheckboxListTile(value:confirmed,contentPadding:EdgeInsets.zero,
+              onChanged:valid==null?null:(v)=>change(()=>confirmed=v==true),
+              title:const Text('Confirmo todos los créditos defensivos revisados.')),
+            FilledButton(onPressed:valid==null||!confirmed?null:()=>Navigator.pop(context,valid),
+              child:const Text('REGISTRAR APELACIÓN Y CRÉDITOS')),
+            TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),
+          ])));
+      }));
 }
 
 /// Local options for tested non-force and original FC force subsets.
@@ -157,7 +240,7 @@ bool swlCanReviewAppeal(SwlLiveScoreboardSnapshot game,String? uid,
 
 /// One option selection, explicit confirmation(s), one register action. No
 /// automatically awarded defensive credit or guessed umpire decision.
-Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealChoice> choices) {
+Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealChoice> choices,{bool allowDefenseReview=false}) {
   if(choices.isEmpty) return Future.value(null);
   return showModalBottomSheet<SwlAppealChoice>(context:context,
     isScrollControlled:true,useSafeArea:true,
@@ -166,6 +249,7 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
       var confirmed=false;
       var classificationConfirmed=false;
       var hitConfirmed=false;
+      var reviewDefense=false;
       return StatefulBuilder(builder:(context,change)=>Padding(
         padding:const EdgeInsets.all(16),
         child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,
@@ -178,7 +262,7 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
             Padding(padding:const EdgeInsets.only(bottom:6),child:OutlinedButton(
               style:OutlinedButton.styleFrom(backgroundColor:selected==choice
                 ? Theme.of(context).colorScheme.primaryContainer:null),
-              onPressed:()=>change((){selected=choice;confirmed=false;classificationConfirmed=false;hitConfirmed=false;}),
+              onPressed:()=>change((){selected=choice;confirmed=false;classificationConfirmed=false;hitConfirmed=false;reviewDefense=false;}),
               child:Padding(padding:const EdgeInsets.symmetric(vertical:8),
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   Text(choice.description),
@@ -187,9 +271,12 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
                   if(choice.reclassifyHit) const Text('H −1 · elección defensiva · se anulan todas las carreras'),
                   if(choice.forced && !choice.reclassifyHit) const Text('Se anulan todas las carreras · elección defensiva sin hit'),
                 ])))),
+          if(allowDefenseReview) CheckboxListTile(contentPadding:EdgeInsets.zero,value:reviewDefense,
+            onChanged:selected==null?null:(v)=>change((){reviewDefense=v==true;confirmed=false;hitConfirmed=false;}),
+            title:const Text('Revisar créditos de defensa (PO, A, E)')),
           CheckboxListTile(contentPadding:EdgeInsets.zero,value:confirmed,
             onChanged:selected==null?null:(value)=>change(()=>confirmed=value==true),
-            title:const Text('El árbitro confirmó la apelación a tiempo y no cambian las demás estadísticas.')),
+            title:Text(reviewDefense?'El árbitro confirmó la apelación a tiempo y no cambian las estadísticas ajenas a la revisión.':'El árbitro confirmó la apelación a tiempo y no cambian las demás estadísticas.')),
           if(selected?.reclassifySf==true || selected?.forced==true)
             CheckboxListTile(contentPadding:EdgeInsets.zero,value:classificationConfirmed,
               onChanged:(value)=>change(()=>classificationConfirmed=value==true),
@@ -199,10 +286,10 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
           if(selected?.reclassifyHit==true)
             CheckboxListTile(contentPadding:EdgeInsets.zero,value:hitConfirmed,
               onChanged:(value)=>change(()=>hitConfirmed=value==true),
-              title:const Text('Confirmo que el hit se corrige a elección defensiva, sin cambiar los créditos de defensa.')),
+              title:Text(reviewDefense?'Confirmo que el hit se corrige a elección defensiva y revisaré los créditos de defensa.':'Confirmo que el hit se corrige a elección defensiva, sin cambiar los créditos de defensa.')),
           const SizedBox(height:8),
-          FilledButton(onPressed:selected!=null&&confirmed&&(!(selected!.reclassifySf||selected!.forced)||classificationConfirmed)&&(!selected!.reclassifyHit||hitConfirmed)?()=>Navigator.pop(context,selected):null,
-            child:const Text('REGISTRAR APELACIÓN')),
+          FilledButton(onPressed:selected!=null&&confirmed&&(!(selected!.reclassifySf||selected!.forced)||classificationConfirmed)&&(!selected!.reclassifyHit||hitConfirmed)?()=>Navigator.pop(context,reviewDefense?selected!.withDefenseReview():selected):null,
+            child:Text(reviewDefense?'REVISAR DEFENSA':'REGISTRAR APELACIÓN')),
           TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),
         ])),
       ));
