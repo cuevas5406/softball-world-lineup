@@ -134,10 +134,21 @@ swlEffectiveAppealEvents(
         retired.first['source'] == 0 && retired.first['kind'] == 'CATCH' &&
         overlay['sf'] == 0 && overlay['ab'] == 1 &&
         overlay['runs'] == 0 && overlay['rbi'] == 0;
+    final forceScope = m['appeal_force_scope'];
+    final confirmedForce = forceScope == 'FC_UNCHANGED' && overlay is Map &&
+        m['appeal_force_confirmed'] == true &&
+        m['appeal_review_other_unchanged'] == true &&
+        m['appeal_kind'] == 'MISSED_BASE' &&
+        data['play_kind'] == 'FIELDER_CHOICE' &&
+        data['ab'] == 1 && data['sf'] == 0 &&
+        (data['batter_base'] == null || data['batter_base'] == 0) &&
+        (data['errors_added'] == null || data['errors_added'] == 0) &&
+        overlay['runs'] == 0 && overlay['rbi'] == 0;
     const fields = {'runs','rbi','scoring_player_ids','runs_before_final_out',
       'rbi_sources','error_only_run_sources'};
     if (overlay is! Map || !scoresValid(data) || !scoresValid(overlay) ||
         (reclass != null && !confirmedSf) ||
+        ((forceScope != null || m['appeal_force_confirmed'] != null) && !confirmedForce) ||
         overlay.keys.any((key) => !fields.contains(key) &&
           !(confirmedSf && (key == 'ab' || key == 'sf'))) ||
         (data['runs'] as int) - (overlay['runs'] as int) != m['appeal_removed_runs'] ||
