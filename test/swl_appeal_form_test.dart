@@ -22,6 +22,58 @@ SwlLiveScoreboardSnapshot snapshot([Map<String,dynamic> overrides=const {}]) =>
     });
 
 void main(){
+  test('106-H: hit correction requires own flag and clean third tag',(){
+    for(final hit in [1,2,3]){
+      final data=<String,dynamic>{
+        'play_kind':'MIXED_BATTED','batter_base':hit,'ab':1,'sf':0,'errors_added':0,
+        'outs_added':1,'plate_appearance_completed':true,
+        'safe_destinations':{'0':hit,'1':hit+1,'3':4},
+        'retirements':[{'source':2,'kind':'TAG'}],
+        'runs_before_final_out':[3],'scoring_player_ids':['r3'],'runs':1,'rbi':1,
+      };
+      expect(swlAppealHitEnabled,false);
+      expect(swlAppealChoices(data,includeForce:true).where((c)=>c.reclassifyHit),isEmpty);
+      final choice=swlAppealChoices(data,includeHitReclassification:true).where((c)=>c.reclassifyHit).single;
+      expect(choice.rpcParams('game',4),{
+        'p_game_id':'game','p_expected_version':4,'p_source':1,'p_base':2,
+        'p_window_confirmed':true,'p_base_force_confirmed':true,
+        'p_review_hit_to_fc':true,'p_review_other_unchanged':true,
+      });
+      for(final bad in [
+        {...data,'errors_added':1},
+        {...data,'retirements':[{'source':2,'kind':'FORCE'}]},
+        {...data,'safe_destinations':{'1':hit+1,'3':4}},
+      ]){
+        expect(swlAppealChoices(bad,includeHitReclassification:true).where((c)=>c.reclassifyHit),isEmpty);
+      }
+    }
+  });
+  testWidgets('106-H: third confirmation required for hit classification',(tester) async{
+    SwlAppealChoice? selected;
+    const choice=SwlAppealChoice(1,2,'MISSED_BASE',1,1,forced:true,reclassifyHit:true);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
+      TextButton(onPressed:() async {
+        selected=await showSwlAppealForm(context,[choice]);
+      },child:const Text('Abrir'))))));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Omitió 2B (forzada) · corredor de 1B'));
+    await tester.pumpAndSettle();
+    final submit=find.widgetWithText(FilledButton,'REGISTRAR APELACIÓN');
+    final checks=find.byType(CheckboxListTile);
+    expect(checks,findsNWidgets(3));
+    for(final index in [0,1,2]){
+      await tester.ensureVisible(checks.at(index));
+      await tester.tap(checks.at(index));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(submit).onPressed,index==2?isNotNull:isNull);
+    }
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(selected?.reclassifyHit,true);
+  });
+
   test('106-F: force from 1B removes preceding runner score only when enabled and qualified',(){
     final data=<String,dynamic>{
       'play_kind':'FIELDER_CHOICE','ab':1,'sf':0,'plate_appearance_completed':true,
