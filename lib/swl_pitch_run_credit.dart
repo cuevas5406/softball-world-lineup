@@ -45,14 +45,13 @@ class SwlPitchRunCredit {
   final _unknownGhostCharge = <String>{};
   final _unknownEarned = <String, Set<String>>{};
   final _unknownTeamEarned = <String>{};
-  final _appealCleanUnknown = <String>{};
 
   int? runs(String team, String id) =>
       _unknownCharge.contains(team) || _unknownGhostCharge.contains(team)
       ? null : charged[team]?[id] ?? 0;
 
   int? cleanRuns(String team, String id) =>
-      _unknownCharge.contains(team) || _appealCleanUnknown.contains(team) ||
+      _unknownCharge.contains(team) ||
           (_unknownEarned[team]?.contains(id) ?? false)
       ? null
       : earned[team]?[id] ?? 0;
@@ -84,10 +83,6 @@ class SwlPitchRunCredit {
     final away = game['away_team_id'];
     // A malformed/partial appeal projection cannot certify charged or clean runs.
     for (final (offense, defense) in [(home,away),(away,home)]) {
-      if (offense is String && defense is String && appealedOffense.contains(offense)) {
-        _appealCleanUnknown.add(defense);
-        _unknownTeamEarned.add(defense);
-      }
       if (offense is String && defense is String && unresolvedOffense.contains(offense)) {
         _unknownCharge.add(defense);
         _unknownTeamEarned.add(defense);
@@ -124,9 +119,16 @@ class SwlPitchRunCredit {
     final recorded = <String, int>{};
     for (final entry in half.entries) {
       final team = (entry.key.$2 == home ? away : home) as String;
+      // A corrected half with no remaining runs has zero CL, even if the
+      // original scoring contained an error or an uncertain reconstruction.
+      // If any run remains, never count an unreviewed CL as a known minimum.
+      final reviewAppeal = appealedOffense.contains(entry.key.$2) &&
+          entry.value.any((play) => play['event_data'] is Map &&
+              play['event_data']['appeal_applied_version'] != null);
       final runs = _replayHalf(
         team, entry.value, owners, creditedOuts,
         captureEnabled: game['swl_cl_capture_enabled'] == true,
+        reviewAppeal: reviewAppeal,
       );
       recorded.update(team, (total) => total + runs, ifAbsent: () => runs);
     }
@@ -147,6 +149,7 @@ class SwlPitchRunCredit {
     Map<Object?, String> owners,
     Map<Object?, int> creditedOuts, {
     required bool captureEnabled,
+    required bool reviewAppeal,
   }) {
     plays.sort((a, b) => (a['version'] as num).compareTo(b['version'] as num));
     final hasEvidence = plays.any((play) =>
@@ -366,6 +369,13 @@ class SwlPitchRunCredit {
         // The tiebreaker runner is an unearned run charged to the pitcher
         // credited at placement, even if a reliever inherits the runner.
         if (runner!.ghost) continue;
+        // Retained runs in an appealed half need a fresh errorless review;
+        // credit the responsible pitcher but do not reuse stale CL evidence.
+        if (reviewAppeal) {
+          (_unknownEarned[team] ??= {}).add(chargedPitcher);
+          _unknownTeamEarned.add(team);
+          continue;
+        }
         final ambiguousTeamOuts =
             ambiguousErrorOuts.values.fold<int>(0, (a, b) => a + b);
         final ambiguousPitcherOuts = ambiguousErrorOuts.entries
