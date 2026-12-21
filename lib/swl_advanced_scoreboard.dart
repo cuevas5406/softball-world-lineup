@@ -3633,9 +3633,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         ]));
       if(confirmed!=true || !mounted) return;
     }else{
-      final data=_latestAppealEvent?['event_data'];
-      if(data is! Map) return;
-      final choice=await showSwlAppealForm(context,swlAppealChoices(data));
+      final original=_latestAppealEvent;
+      if(original==null) return;
+      final choice=await showSwlAppealForm(context,swlAppealChoicesForGame(game,original));
       if(choice==null || !mounted) return;
       params=choice.rpcParams(game.gameId,game.version);
       if(choice.reclassifySf){
