@@ -585,10 +585,11 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // Consent can change without a new game version. Only cache public rows.
       var fieldingUnavailable = false;
-      final events = swlVisibleHistory(source == null ? await swlReadPrivateFielding(
+      final enrichedEvents = source == null ? await swlReadPrivateFielding(
         client, live.gameId, live.version, publicEvents,
         onUnavailable: () => fieldingUnavailable = true,
-      ) : publicEvents, live.version);
+      ) : publicEvents;
+      final events = swlVisibleHistory(enrichedEvents, live.version);
       const size = 250;
       if (!mounted || _currentLiveSnapshot?.gameId != live.gameId) return;
       // La RPC de pitcheo registra su bitácora aparte del historial de bateo.
@@ -882,7 +883,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         _undoHistoryGame = live.gameId;
         _undoHistoryVersion = live.version;
         _lastUndoEvent = swlLastUndoEvent(publicEvents, live.version);
-        final latest = publicEvents.where((e) => swlHistoryVersion(e['version']) == live.version).toList();
+        final latest = enrichedEvents.where((e) => swlHistoryVersion(e['version']) == live.version).toList();
         _latestAppealEvent = latest.length == 1 ? latest.single : null;
         if (source != null) _historyPlayers.clear();
         _historyPlayers.addAll(players);
@@ -3622,11 +3623,14 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         if(!swlAppealHitEnabled) return;
         rpc='swl_v59_undo_hit_to_fc_appeal';
       }
+      final defenseCorrection=_latestAppealEvent?['event_data'] is Map &&
+          _latestAppealEvent!['event_data']['appeal_defense_review'] is Map;
       final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
         title:const Text('Deshacer apelación'),
-        content:Text(hitCorrection
+        content:Text((hitCorrection
           ? 'Se restaurarán las carreras y el hit original del bateador, lanzador y equipo, sin cambiar el turno ni los outs.'
-          : 'Se restaurarán las carreras anuladas sin cambiar el turno al bate ni los outs.'),
+          : 'Se restaurarán las carreras anuladas sin cambiar el turno al bate ni los outs.')+
+          (defenseCorrection?' También se restaurarán los créditos defensivos originales.':'')),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancelar')),
           FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Deshacer')),
@@ -3635,7 +3639,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }else{
       final original=_latestAppealEvent;
       if(original==null) return;
-      final choice=await showSwlAppealForm(context,swlAppealChoicesForGame(game,original));
+      final data=original['event_data'];
+      if(data is! Map) return;
+      final choice=await showSwlAppealForm(context,swlAppealChoicesForGame(game,original),
+        allowDefenseReview:swlAppealDefenseEnabled && swlCanEditAppealDefense(data));
       if(choice==null || !mounted) return;
       params=choice.rpcParams(game.gameId,game.version);
       if(choice.reclassifySf){
@@ -3647,6 +3654,18 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       }else if(choice.forced){
         if(!swlAppealForceEnabled) return;
         rpc='swl_v59_apply_force_fc_appeal';
+      }
+      if(choice.reviewDefense){
+        if(!swlAppealDefenseEnabled || !swlCanEditAppealDefense(data)) return;
+        final credits=await showSwlAppealDefenseEditor(context,data,names:{
+          for(final row in _historyPlayers.entries)
+            row.key:'${row.value['first_name']??''} ${row.value['last_name']??''}'.trim(),
+        });
+        if(credits==null || !mounted) return;
+        final reviewed=swlReviewedDefenseAppealParams(choice,game.gameId,game.version,data,credits);
+        if(reviewed==null) return;
+        params=reviewed;
+        rpc='swl_v59_apply_reviewed_defense_appeal';
       }
     }
     // A half may advance, roster/account may change or another request may
