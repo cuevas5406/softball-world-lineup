@@ -11,12 +11,15 @@ const swlAppealSfEnabled = bool.fromEnvironment('SWL_APPEAL_SF_ENABLED', default
 /// Requires PF106-G; separate build gate for confirmed force appeals.
 const swlAppealForceEnabled = bool.fromEnvironment('SWL_APPEAL_FORCE_ENABLED', defaultValue:false);
 
+/// Requires PF106-I; hit correction and exclusive undo stay disabled by default.
+const swlAppealHitEnabled = bool.fromEnvironment('SWL_APPEAL_HIT_ENABLED', defaultValue:false);
+
 class SwlAppealChoice {
   final int source, base, removedRuns, removedRbi;
   final String kind;
-  final bool reclassifySf, forced;
+  final bool reclassifySf, forced, reclassifyHit;
   const SwlAppealChoice(this.source,this.base,this.kind,this.removedRuns,this.removedRbi,
-      {this.reclassifySf=false,this.forced=false});
+      {this.reclassifySf=false,this.forced=false,this.reclassifyHit=false});
   String get description => forced ? 'Omitió ${base == 4 ? 'home' : '${base}B'} (forzada) · corredor de ${source}B' : kind == 'EARLY_RETOUCH'
       ? 'Salió antes del fly · corredor de ${source}B'
       : 'Omitió ${base == 4 ? 'home' : '${base}B'} (no forzada) · corredor de ${source}B';
@@ -27,15 +30,17 @@ class SwlAppealChoice {
     if (forced) 'p_base_force_confirmed':true,
     if (!reclassifySf && !forced) 'p_review_unchanged':true,
     if (reclassifySf) 'p_review_sf_to_ab':true,
+    if (reclassifyHit) 'p_review_hit_to_fc':true,
     if (reclassifySf || forced) 'p_review_other_unchanged':true,
   };
 }
 
 /// Local options for tested non-force and original FC force subsets.
-/// No new hit/fielding classification is inferred.
+/// Hit correction requires explicit separate review, never inferred automatically.
 List<SwlAppealChoice> swlAppealChoices(Map data,
     {bool includeSfReclassification=swlAppealSfEnabled,
-    bool includeForce=swlAppealForceEnabled}) {
+    bool includeForce=swlAppealForceEnabled,
+    bool includeHitReclassification=swlAppealHitEnabled}) {
   final safe=data['safe_destinations'], retired=data['retirements'],
     scoring=data['runs_before_final_out'], ids=data['scoring_player_ids'],
     runs=data['runs'], rbi=data['rbi'];
@@ -77,6 +82,14 @@ List<SwlAppealChoice> swlAppealChoices(Map data,
         data['plate_appearance_completed']==true) {
       result.add(SwlAppealChoice(source,source+1,'MISSED_BASE',runs,rbi,forced:true));
     }
+    if(includeHitReclassification && !caught && forceChain && dest>=source+1 &&
+        data['play_kind']=='MIXED_BATTED' && data['ab']==1 && data['sf']==0 &&
+        const [1,2,3].contains(data['batter_base']) && data['errors_added']==0 &&
+        data['outs_added']==1 && data['plate_appearance_completed']==true &&
+        retired.length==1 && retired.first is Map && retired.first['kind']=='TAG') {
+      result.add(SwlAppealChoice(source,source+1,'MISSED_BASE',runs,rbi,
+        forced:true,reclassifyHit:true));
+    }
     if(removed.isEmpty) continue;
     final needsSfReview=data['sf']==1 && (runs==removed.length || rbi==lostRbi);
     final reclassifySf=needsSfReview && includeSfReclassification &&
@@ -108,7 +121,9 @@ bool swlCanReviewAppeal(SwlLiveScoreboardSnapshot game,String? uid,
   final top=latest['is_top'] as bool;
   if(uid!=(top?game.awayManagerId:game.homeManagerId) ||
       latest['batting_team_id']!=(top?game.awayTeamId:game.homeTeamId)) return false;
-  if(undo) return latest['event_type']=='BASE_APPEAL';
+  if(undo) return latest['event_type']=='BASE_APPEAL' &&
+      latest['event_data'] is Map &&
+      (latest['event_data']['appeal_classification']!='HIT_TO_FC' || swlAppealHitEnabled);
   if(game.clCaptureEnabled!=false || game.outs!=0 || game.balls!=0 || game.strikes!=0 ||
       game.isTop==top || game.inning!=(swlHistoryVersion(latest['inning'])??-1)+(top?0:1) ||
       latest['event_type']!='COMPOUND_OUT' || latest['event_data'] is! Map) return false;
@@ -125,6 +140,7 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
       SwlAppealChoice? selected;
       var confirmed=false;
       var classificationConfirmed=false;
+      var hitConfirmed=false;
       return StatefulBuilder(builder:(context,change)=>Padding(
         padding:const EdgeInsets.all(16),
         child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,
@@ -137,13 +153,14 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
             Padding(padding:const EdgeInsets.only(bottom:6),child:OutlinedButton(
               style:OutlinedButton.styleFrom(backgroundColor:selected==choice
                 ? Theme.of(context).colorScheme.primaryContainer:null),
-              onPressed:()=>change((){selected=choice;confirmed=false;classificationConfirmed=false;}),
+              onPressed:()=>change((){selected=choice;confirmed=false;classificationConfirmed=false;hitConfirmed=false;}),
               child:Padding(padding:const EdgeInsets.symmetric(vertical:8),
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   Text(choice.description),
                   Text('${choice.result} · CE −${choice.removedRbi}'),
                   if(choice.reclassifySf) const Text('SF −1 · VB +1'),
-                  if(choice.forced) const Text('Se anulan todas las carreras · elección defensiva sin hit'),
+                  if(choice.reclassifyHit) const Text('H −1 · elección defensiva · se anulan todas las carreras'),
+                  if(choice.forced && !choice.reclassifyHit) const Text('Se anulan todas las carreras · elección defensiva sin hit'),
                 ])))),
           CheckboxListTile(contentPadding:EdgeInsets.zero,value:confirmed,
             onChanged:selected==null?null:(value)=>change(()=>confirmed=value==true),
@@ -154,8 +171,12 @@ Future<SwlAppealChoice?> showSwlAppealForm(BuildContext context,List<SwlAppealCh
               title:Text(selected?.forced==true
                 ? 'Confirmo que el árbitro declaró la omisión de una base forzada.'
                 : 'Confirmo que se elimina el fly de sacrificio y se registra una vez al bate.')),
+          if(selected?.reclassifyHit==true)
+            CheckboxListTile(contentPadding:EdgeInsets.zero,value:hitConfirmed,
+              onChanged:(value)=>change(()=>hitConfirmed=value==true),
+              title:const Text('Confirmo que el hit se corrige a elección defensiva, sin cambiar los créditos de defensa.')),
           const SizedBox(height:8),
-          FilledButton(onPressed:selected!=null&&confirmed&&(!(selected!.reclassifySf||selected!.forced)||classificationConfirmed)?()=>Navigator.pop(context,selected):null,
+          FilledButton(onPressed:selected!=null&&confirmed&&(!(selected!.reclassifySf||selected!.forced)||classificationConfirmed)&&(!selected!.reclassifyHit||hitConfirmed)?()=>Navigator.pop(context,selected):null,
             child:const Text('REGISTRAR APELACIÓN')),
           TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),
         ])),
