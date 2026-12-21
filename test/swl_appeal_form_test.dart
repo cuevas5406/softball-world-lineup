@@ -22,6 +22,65 @@ SwlLiveScoreboardSnapshot snapshot([Map<String,dynamic> overrides=const {}]) =>
     });
 
 void main(){
+  test('106-K: exact reviewed RPC payload, invalid totals and unknown participants',(){
+    final old=[
+      {'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0},
+      {'player_id':'s','position':'2B','putouts':0,'assist':true,'errors':0},
+    ];
+    final data={'outs_added':1,'play_kind':'FIELDER_CHOICE','fielding_credits':old};
+    final revised=[{...old[0],'putouts':0,'assist':true},{...old[1],'putouts':1,'assist':false}];
+    expect(swlAppealDefenseEnabled,false);
+    expect(swlCanEditAppealDefense(data),true);
+    expect(swlCanEditAppealDefense({...data,'fielding_credits':[]}),false);
+    for(final (choice,mode) in [
+      (const SwlAppealChoice(2,2,'EARLY_RETOUCH',1,1),'ORDINARY'),
+      (const SwlAppealChoice(3,3,'EARLY_RETOUCH',1,1,reclassifySf:true),'SF_TO_AB'),
+      (const SwlAppealChoice(1,2,'MISSED_BASE',1,1,forced:true),'FORCE_FC'),
+      (const SwlAppealChoice(1,2,'MISSED_BASE',1,1,forced:true,reclassifyHit:true),'HIT_TO_FC'),
+    ]){
+      expect(swlReviewedDefenseAppealParams(choice,'game',4,data,revised),isNull);
+      final review=choice.withDefenseReview();
+      final params=swlReviewedDefenseAppealParams(review,'game',4,data,revised)!;
+      expect(params,{'p_game_id':'game','p_expected_version':4,'p_mode':mode,
+        'p_source':choice.source,'p_base':choice.base,'p_kind':choice.kind,
+        'p_window_confirmed':true,'p_force_confirmed':choice.forced,
+        'p_classification_confirmed':choice.reclassifySf||choice.reclassifyHit,
+        'p_review_confirmed':true,'p_credits':revised});
+      expect(swlReviewedDefenseAppealParams(review,'game',4,data,[...revised.take(1),{...revised[1],'player_id':'unknown'}]),isNull);
+      expect(swlReviewedDefenseAppealParams(review,'game',4,data,[...revised.take(1),{...revised[1],'putouts':2}]),isNull);
+    }
+  });
+  testWidgets('106-K: defender editor requires reconciled totals and explicit confirmation',(tester) async{
+    final data={'outs_added':1,'play_kind':'FIELDER_CHOICE','fielding_credits':[
+      {'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0},
+      {'player_id':'s','position':'2B','putouts':0,'assist':true,'errors':0},
+    ]};
+    List<Map<String,dynamic>>? result;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
+      TextButton(onPressed:() async {result=await showSwlAppealDefenseEditor(context,data);},
+        child:const Text('Abrir'))))));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    final submit=find.widgetWithText(FilledButton,'REGISTRAR APELACIÓN Y CRÉDITOS');
+    expect(tester.widget<FilledButton>(submit).onPressed,isNull);
+    await tester.tap(find.byTooltip('Restar out').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Outs acreditados: 0/1 · Errores: 0/0'),findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Añadir out').last);
+    await tester.tap(find.byTooltip('Añadir out').last);
+    await tester.pumpAndSettle();
+    final confirm=find.widgetWithText(CheckboxListTile,'Confirmo todos los créditos defensivos revisados.');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(result!.single['player_id'],'s');
+    expect(result!.single['putouts'],1);
+  });
+
+
   test('106-J: CL gate permits only fully annulled reconciled half',(){
     final row={...latest(),'event_data':{...scoring(),'sf':0}};
     final active=snapshot({'swl_cl_capture_enabled':true,'away_runs':2,'away_innings':[2]});
