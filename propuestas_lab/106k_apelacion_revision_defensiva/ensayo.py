@@ -62,7 +62,7 @@ def main():
                 p104.seed(db,1 if mode=="SF_TO_AB" else 2,3)
                 db.execute("UPDATE public.swl_live_games SET swl_cl_capture_enabled=false WHERE id=%s",(game,))
                 db.execute("INSERT INTO public.players(id,first_name,last_name) VALUES(%s,'Defensa','2B') ON CONFLICT(id) DO NOTHING",(s,))
-                db.execute("UPDATE public.swl_game_lineups SET defensive_positions=defensive_positions||jsonb_build_object(%s::text,'2B') WHERE game_id=%s AND team_id=%s",(s,game,p105.fixture.home))
+                db.execute("UPDATE public.swl_game_lineups SET defensive_positions=defensive_positions||jsonb_build_object(%s::text,'2B') WHERE game_id=%s AND team_id=%s",(s,game,p104.p.home))
                 safe={"0":1,"1":2,"3":4}; tag=pf.retirement(2,4,"TAG")
                 if mode=="SF_TO_AB":
                     old=[credit(f,"1B",1),credit(s,"2B",1)]
