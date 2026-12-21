@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/swl_game_box_data.dart';
 import '../lib/swl_history_events.dart';
+import '../lib/swl_pitch_run_credit.dart';
 
 SwlRow event(int v,String type,Map<String,dynamic> data) => {
   'version':v,'event_type':type,'batting_team_id':'away',
@@ -43,6 +44,27 @@ List<SwlRow> pitches()=>[
 List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
 
 void main(){
+  test('106-L plan: retained earned runs require a complete error-free half',(){
+    final a=event(1,'OUT',{'batter_id':'a','pitcher_id':'p','plate_appearance_completed':true,
+      'runs':0,'scoring_player_ids':[]});
+    final b=hit(2,'r2'), c=hit(3,'r3');
+    final corrected=event(4,'COMPOUND_OUT',{...original()['event_data'] as Map,
+      ...overlay(),'appeal_applied_version':5});
+    final half=[a,b,c,corrected];
+    final ps=[for(final v in [1,2,3,4]) {'version':v,'pitcher_id':'p','outs':v==1?1:v==4?2:0}];
+    Map<String,dynamic>? plan(List<SwlRow> rows,List<SwlRow> pitches,{int errors=0,bool complete=true,int runs=1})=>
+      swlPlanRetainedCleanAppeal(half:rows,pitches:pitches,officialRuns:runs,officialErrors:errors,completeHalf:complete);
+    expect(plan(half,ps),{'schema':1,'runs':{'r3':{'pitcher_id':'p','pitcher':'EARNED','team':'EARNED'}}});
+    expect(plan(half,ps,errors:1),isNull);
+    expect(plan(half,ps,complete:false),isNull);
+    expect(plan(half,ps,runs:2),isNull);
+    expect(plan(half,[...ps.take(3),{...ps.last,'pitcher_id':'reliever'}]),isNull);
+    expect(plan(half,[...ps.take(3),{...ps.last,'outs':1}]),isNull);
+    expect(plan([...half.take(3),{...corrected,'event_data':{...corrected['event_data'] as Map,
+      'scoring_player_ids':['other']}}],ps),isNull);
+    expect(plan([a,{...b,'event_type':'ERROR'},c,corrected],ps),isNull);
+  });
+
   test('106-K: review replaces credited defender without increasing outs or stale route',(){
     final before=[
       {'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0},
