@@ -22,6 +22,21 @@ SwlLiveScoreboardSnapshot snapshot([Map<String,dynamic> overrides=const {}]) =>
     });
 
 void main(){
+  test('106-J: CL gate permits only fully annulled reconciled half',(){
+    final row={...latest(),'event_data':{...scoring(),'sf':0}};
+    final active=snapshot({'swl_cl_capture_enabled':true,'away_runs':2,'away_innings':[2]});
+    expect(swlAppealClEnabled,false);
+    expect(swlAppealChoicesForGame(active,row),isEmpty);
+    final options=swlAppealChoicesForGame(active,row,includeCl:true);
+    expect(options,isNotEmpty);
+    expect(options.every((c)=>c.removedRuns==2),true);
+    final priorRun=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[3]});
+    expect(swlAppealChoicesForGame(priorRun,row,includeCl:true),isEmpty);
+    final mismatch=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[2]});
+    expect(swlAppealChoicesForGame(mismatch,row,includeCl:true),isEmpty);
+    expect(swlCanReviewAppeal(active,'away-manager',row,undo:false),false);
+  });
+
   test('106-H: hit correction requires own flag and clean third tag',(){
     for(final hit in [1,2,3]){
       final data=<String,dynamic>{
