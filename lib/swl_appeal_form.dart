@@ -14,6 +14,9 @@ const swlAppealForceEnabled = bool.fromEnvironment('SWL_APPEAL_FORCE_ENABLED', d
 /// Requires PF106-I; hit correction and exclusive undo stay disabled by default.
 const swlAppealHitEnabled = bool.fromEnvironment('SWL_APPEAL_HIT_ENABLED', defaultValue:false);
 
+/// Requires PF106-J, restricted to zero-run corrected halves.
+const swlAppealClEnabled = bool.fromEnvironment('SWL_APPEAL_CL_ENABLED', defaultValue:false);
+
 class SwlAppealChoice {
   final int source, base, removedRuns, removedRbi;
   final String kind;
@@ -106,6 +109,28 @@ List<SwlAppealChoice> swlAppealChoices(Map data,
   return result;
 }
 
+/// Do not expose an active-CL appeal unless the official inning score proves
+/// that the entire half becomes scoreless. Server rechecks the saved snapshot.
+List<SwlAppealChoice> swlAppealChoicesForGame(
+    SwlLiveScoreboardSnapshot game, Map<String,dynamic> event,
+    {bool includeCl=swlAppealClEnabled}) {
+  final data=event['event_data'];
+  if(data is! Map) return const [];
+  final choices=swlAppealChoices(data);
+  if(game.clCaptureEnabled==false) return choices;
+  if(game.clCaptureEnabled!=true || !includeCl || event['is_top'] is! bool ||
+      data['runs'] is! int) return const [];
+  final inning=swlHistoryVersion(event['inning']);
+  final top=event['is_top']==true;
+  final innings=top?game.awayInnings:game.homeInnings;
+  final total=top?game.awayRuns:game.homeRuns;
+  if(inning==null || inning<1 || inning>innings.length ||
+      innings.any((v)=>v==null || v<0) ||
+      innings.fold<int>(0,(sum,v)=>sum+(v??0))!=total ||
+      innings[inning-1]!=data['runs']) return const [];
+  return choices.where((c)=>c.removedRuns==data['runs']).toList();
+}
+
 /// The original scorer may act after the half changes, even though the
 /// opponent now bats. Server independently verifies roster, actor and version.
 bool swlCanReviewAppeal(SwlLiveScoreboardSnapshot game,String? uid,
@@ -124,10 +149,10 @@ bool swlCanReviewAppeal(SwlLiveScoreboardSnapshot game,String? uid,
   if(undo) return latest['event_type']=='BASE_APPEAL' &&
       latest['event_data'] is Map &&
       (latest['event_data']['appeal_classification']!='HIT_TO_FC' || swlAppealHitEnabled);
-  if(game.clCaptureEnabled!=false || game.outs!=0 || game.balls!=0 || game.strikes!=0 ||
+  if(game.outs!=0 || game.balls!=0 || game.strikes!=0 ||
       game.isTop==top || game.inning!=(swlHistoryVersion(latest['inning'])??-1)+(top?0:1) ||
       latest['event_type']!='COMPOUND_OUT' || latest['event_data'] is! Map) return false;
-  return swlAppealChoices(latest['event_data'] as Map).isNotEmpty;
+  return swlAppealChoicesForGame(game,latest).isNotEmpty;
 }
 
 /// One option selection, explicit confirmation(s), one register action. No
