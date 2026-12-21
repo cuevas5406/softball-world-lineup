@@ -54,7 +54,11 @@ def main():
                 p104.seed(db,2,3)
                 db.execute("UPDATE public.swl_live_games SET swl_cl_capture_enabled=false WHERE id=%s",(game,))
                 safe={"0":hit,"1":hit+1,"3":4}
-                scored=[3,1] if hit==3 else [3]
+                # A runner starting behind the tagged runner cannot score before that third out.
+                scored=[3]
+                if hit==3:
+                    invalid=p104.payload(hit,safe,[tag],rbi=[3,1],before=[3,1])
+                    p104.reject(db,"PF103_TIME_SOURCE",invalid,p104.credit(po=1))
                 assert p104.call(db,p104.payload(hit,safe,[tag],rbi=scored,before=scored),p104.credit(po=1))["version"]==1
                 original=raw();board=base.board(db);pitches=pitch();turn=turns()
                 assert board[9]==len(scored) and board[13]==1 and pitches["hits"]==1
@@ -89,6 +93,7 @@ def main():
                 assert official()==((1,1,len(scored),0,0),[1,1,0,0])
                 guard=(folder/"reversion.sql").read_text().split("DO $guard$",1)[1].split("END $guard$;",1)[0]
                 base.reject(db,"PF106H_HISTORICAL_REVERSION_BLOCKED","DO $guard$"+guard+"END $guard$;",None)
+                print(f"PF106H_HIT_{hit}_TO_FC_UNDO_OK")
         print("PF106H_HIT_TO_FC_UNDO_REJECTIONS_OK")
         current=p104.snapshot(db)
         db.execute((folder/"reversion.sql").read_text(),prepare=False)
