@@ -43,6 +43,48 @@ List<SwlRow> pitches()=>[
 List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
 
 void main(){
+  test('CL: complete annulment certifies zero, other halves retain their own CL',(){
+    final play=original();
+    final d=play['event_data'] as Map;
+    d['retirements']=[{'source':0,'kind':'CATCH'},{'source':1,'kind':'TAG'}];
+    final correction=event(4,'BASE_APPEAL',{
+      'appeal_original_version':3,'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':2,
+      'appeal_classification':'SF_TO_AB','appeal_review_other_unchanged':true,
+      'score_overlay':{'runs':0,'rbi':0,'scoring_player_ids':[],'runs_before_final_out':[],
+        'ab':1,'sf':0},
+    });
+    final rows=[hit(1,'r2'),hit(2,'r3'),play,correction];
+    final zero=SwlGameBoxData({...game(0,4),'swl_cl_capture_enabled':true},rows,pitches());
+    expect(zero.runCredit.runs('home','p'),0);
+    expect(zero.runCredit.cleanRuns('home','p'),0);
+    expect(zero.runCredit.cleanTotal('home'),0);
+    final homer={...event(5,'HIT',{
+      'batter_id':'h','pitcher_id':'q','batter_base':4,'runs':1,'rbi':1,
+      'scoring_player_ids':['h'],'plate_appearance_completed':true,
+    }),'inning':2};
+    final ps=[...pitches(),{...pitches().last,'version':5,'pitcher_id':'q','outs':0,'hits':1}];
+    final next=SwlGameBoxData({...game(1,5),'inning':2,'away_hits':3,
+      'swl_cl_capture_enabled':true},[...rows,homer],ps);
+    expect(next.runCredit.cleanRuns('home','p'),0);
+    expect(next.runCredit.cleanRuns('home','q'),1);
+    expect(next.runCredit.cleanTotal('home'),1);
+  });
+  test('CL: partial appeal does not certify a stale earned-run minimum',(){
+    final homer={...event(5,'HIT',{
+      'batter_id':'h','pitcher_id':'q','batter_base':4,'runs':1,'rbi':1,
+      'scoring_player_ids':['h'],'plate_appearance_completed':true,
+    }),'inning':2};
+    final ps=[...pitches(),{...pitches().last,'version':5,'pitcher_id':'q','outs':0,'hits':1}];
+    final data=SwlGameBoxData({...game(2,5),'inning':2,'away_hits':3,
+      'swl_cl_capture_enabled':true},[...stream(),homer],ps);
+    expect(data.runCredit.runs('home','p'),1);
+    expect(data.runCredit.cleanRuns('home','p'),isNull);
+    expect(data.runCredit.cleanLabel('home','p'),'—');
+    expect(data.runCredit.cleanRuns('home','q'),1);
+    expect(data.runCredit.cleanTotal('home'),isNull);
+    expect(data.runCredit.cleanTotalLabel('home'),'≥1');
+  });
+
   test('106-H: clean hit to FC projection and undo preserve PA, IP and defense',(){
     for(final bases in [1,2,3]){
       final play=event(3,'COMPOUND_OUT',{
