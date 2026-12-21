@@ -43,6 +43,53 @@ List<SwlRow> pitches()=>[
 List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
 
 void main(){
+  test('106-K: review replaces credited defender without increasing outs or stale route',(){
+    final before=[
+      {'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0},
+      {'player_id':'g','position':'2B','putouts':0,'assist':true,'errors':0},
+    ];
+    final after=[
+      {'player_id':'f','position':'1B','putouts':0,'assist':true,'errors':0,'reviewed':true},
+      {'player_id':'g','position':'2B','putouts':1,'assist':false,'errors':0,'reviewed':true},
+    ];
+    final play=event(3,'COMPOUND_OUT',{
+      'batter_id':'b','pitcher_id':'p','play_kind':'FIELDER_CHOICE','outs_added':1,
+      'ab':1,'sf':0,'plate_appearance_completed':true,'runs':1,'rbi':1,
+      'scoring_player_ids':['r3'],'runs_before_final_out':[3],
+      'safe_destinations':{'0':1,'1':2,'3':4},'retirements':[{'source':2,'kind':'TAG'}],
+      'swl_fielding_route':['2B','1B'],'fielding_credits':after,
+    });
+    final correction=event(4,'BASE_APPEAL',{
+      'appeal_original_version':3,'appeal_kind':'MISSED_BASE','appeal_removed_runs':1,
+      'appeal_force_confirmed':true,'appeal_force_scope':'FC_UNCHANGED',
+      'appeal_review_other_unchanged':true,
+      'appeal_defense_review':{'confirmed':true,'before':before,'after':after},
+      'score_overlay':{'runs':0,'rbi':0,'scoring_player_ids':[],
+        'runs_before_final_out':[],'swl_fielding_route':null},
+    });
+    final rows=[hit(1,'r2'),hit(2,'r3'),play,correction];
+    final ps=pitches();ps.last['outs']=1;
+    final box=SwlGameBoxData(game(0,4),rows,ps);
+    expect(box.fielding['home']![('g','2B')]!.putouts,1);
+    expect(box.fielding['home']![('f','1B')]!.assists,1);
+    expect(box.fielding['home']!.values.fold<int>(0,(n,v)=>n+v.putouts),1);
+    final effective=swlEffectiveAppealEvents(rows,4);
+    expect(effective.unresolvedTeams,isEmpty);
+    expect(effective.events.last['event_data']['swl_fielding_route'],isNull);
+    final invalid=event(4,'BASE_APPEAL',{...correction['event_data'] as Map,
+      'appeal_defense_review':{'confirmed':true,'before':before,'after':[
+        {...after[0],'player_id':'unproven'},after[1]]}});
+    final bad=swlEffectiveAppealEvents([...rows.take(3),invalid],4);
+    expect(bad.unresolvedTeams,{'away'});
+    expect(bad.events.last['event_data']['fielding_credits'],isEmpty);
+    final restored={...play,'event_data':{...play['event_data'] as Map,'fielding_credits':before}};
+    final undone=event(5,'UNDO_APPEAL',{'appeal_original_version':3,'appeal_applied_version':4,
+      'appeal_kind':'MISSED_BASE','appeal_removed_runs':1});
+    final undoBox=SwlGameBoxData(game(1,5),[...rows.take(2),restored,correction,undone],ps);
+    expect(undoBox.fielding['home']![('f','1B')]!.putouts,1);
+    expect(undoBox.fielding['home']![('g','2B')]!.assists,1);
+  });
+
   test('CL: complete annulment certifies zero, other halves retain their own CL',(){
     final play=original();
     final d=play['event_data'] as Map;
