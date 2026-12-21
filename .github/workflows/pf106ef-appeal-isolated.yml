@@ -1,0 +1,72 @@
+name: PF106-E-F - isolated appeal candidates
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/pf106ef-appeal-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: pf106e
+            commit: 8e9a68cec4522c173ad753e402c6eb11b5579eec
+            folder: propuestas_lab/106e_apelacion_sf_rpc
+            install: eace5794e06cb0986dd6d6cbf0c0968c6380583e36d2f659c85fe193c5e591f0
+            revert: 4a557677025a6fb0385f4eed48ccb984764efc2d3d68e88b2c41d0e1e81a68bb
+            harness: 36e6023f2503fa0fe6d1ad78d36d68807773cc737a035fb978b8bd7257ef85ca
+          - tag: pf106f
+            commit: ebaa79d537b713c820e0ffa7f4b2151ee8357586
+            folder: propuestas_lab/106f_apelacion_forzada_fc
+            install: c1441a5b9f849fd03dc5fc9f732ca12d5f374263f7f89455b47cabff17be0f21
+            revert: 07fcf41c67e42901b38cd1139b6101eb900918f6e24b7b37aa733b900b65d762
+            harness: a73265c719e3ccaebbeeedad1b2c8940fa360cf0e3c1ced2fcf9c42519495262
+    env:
+      CANDIDATE: ${{ matrix.commit }}
+      FOLDER: ${{ matrix.folder }}
+      INSTALL_SHA: ${{ matrix.install }}
+      REVERT_SHA: ${{ matrix.revert }}
+      HARNESS_SHA: ${{ matrix.harness }}
+      TAG: ${{ matrix.tag }}
+    steps:
+      - name: Checkout exact authorized immutable candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - name: Verify commit and checksums before execution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          printf '%s\n' \
+            "$INSTALL_SHA $FOLDER/instalacion.sql" \
+            "$REVERT_SHA $FOLDER/reversion.sql" \
+            "$HARNESS_SHA $FOLDER/ensayo.py" \
+            '9b0e27e01a6a5e9f90f2f4cb947864241109978d92997eed3152fac9ad9f1ae7 propuestas_lab/106b_apelacion_revision/ensayo.py' | sha256sum -c -
+          python3 "$FOLDER/ensayo.py" --verify-only
+      - name: Run independent isolated PostgreSQL installation and reversal only
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          docker run --rm -d --name "$TAG-isolated-db" --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop "$TAG-isolated-db" >/dev/null' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$TAG-isolated-db" pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec "$TAG-isolated-db" pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python3 -m venv "$RUNNER_TEMP/$TAG"
+          "$RUNNER_TEMP/$TAG/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/$TAG/bin/python" "$FOLDER/ensayo.py" 5432 2>&1 | tee evidence/resultado.txt
+      - name: Save evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.tag }}-isolated-evidence
+          path: evidence/
+          if-no-files-found: ignore
