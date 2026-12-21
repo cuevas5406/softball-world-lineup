@@ -71,7 +71,9 @@ swlEffectiveAppealEvents(
           version != applied + 1 ||
           swlHistoryVersion(data['appeal_applied_version']) != applied ||
           priorData is! Map || priorData['appeal_removed_runs'] != data['appeal_removed_runs'] ||
-          priorData['appeal_kind'] != data['appeal_kind']) {
+          priorData['appeal_kind'] != data['appeal_kind'] ||
+          ((priorData['appeal_classification']=='HIT_TO_FC' || data['appeal_classification']=='HIT_TO_FC') &&
+            priorData['appeal_classification'] != data['appeal_classification'])) {
         bad(marker,original);
       } else {
         changes[original] = marker;
@@ -116,8 +118,11 @@ swlEffectiveAppealEvents(
       if (overlay != null || swlHistoryVersion(data['appeal_applied_version']) != applied ||
           !scoresValid(data) ||
           (data['sf'] == 1 && (data['runs'] == 0 || data['rbi'] == 0)) ||
-          (classification != null && (classification != 'SF_TO_AB' ||
-            data['ab'] != 1 || data['sf'] != 0 || data['runs'] != 0 || data['rbi'] != 0))) {
+          (classification != null && (
+            const {'SF_TO_AB','HIT_TO_FC'}.contains(classification)==false ||
+            data['ab'] != 1 || data['sf'] != 0 || data['runs'] != 0 || data['rbi'] != 0 ||
+            (classification == 'HIT_TO_FC' &&
+              (data['play_kind'] != 'FIELDER_CHOICE' || data['batter_base'] != 0))))) {
         bad(play,version);
       }
       effective.add(play);
@@ -134,6 +139,30 @@ swlEffectiveAppealEvents(
         retired.first['source'] == 0 && retired.first['kind'] == 'CATCH' &&
         overlay['sf'] == 0 && overlay['ab'] == 1 &&
         overlay['runs'] == 0 && overlay['rbi'] == 0;
+    final isHitToFc = reclass == 'HIT_TO_FC';
+    final beforePitch = m['pitch_before'], afterPitch = m['pitch_after'];
+    final confirmedHit = isHitToFc && overlay is Map &&
+        m['appeal_force_confirmed'] == true &&
+        m['appeal_review_other_unchanged'] == true &&
+        m['appeal_kind'] == 'MISSED_BASE' &&
+        data['play_kind'] == 'MIXED_BATTED' &&
+        const [1,2,3].contains(data['batter_base']) &&
+        data['ab'] == 1 && data['sf'] == 0 &&
+        data['errors_added'] == 0 && data['outs_added'] == 1 &&
+        data['plate_appearance_completed'] == true &&
+        retired is List && retired.length == 1 && retired.first is Map &&
+        retired.first['kind'] == 'TAG' &&
+        overlay['play_kind'] == 'FIELDER_CHOICE' && overlay['batter_base'] == 0 &&
+        overlay['runs'] == 0 && overlay['rbi'] == 0 &&
+        beforePitch is Map && afterPitch is Map &&
+        beforePitch['hits'] == 1 && afterPitch['hits'] == 0 &&
+        beforePitch['version'] == version && afterPitch['version'] == version &&
+        beforePitch['pitcher_id'] == data['pitcher_id'] &&
+        beforePitch['outs'] == 1 && beforePitch['walks'] == 0 &&
+        beforePitch['strikes_out'] == 0 &&
+        beforePitch.length == afterPitch.length &&
+        beforePitch.keys.every((key) => afterPitch.containsKey(key) &&
+          (key == 'hits' || beforePitch[key] == afterPitch[key]));
     final forceScope = m['appeal_force_scope'];
     final confirmedForce = forceScope == 'FC_UNCHANGED' && overlay is Map &&
         m['appeal_force_confirmed'] == true &&
@@ -147,10 +176,11 @@ swlEffectiveAppealEvents(
     const fields = {'runs','rbi','scoring_player_ids','runs_before_final_out',
       'rbi_sources','error_only_run_sources'};
     if (overlay is! Map || !scoresValid(data) || !scoresValid(overlay) ||
-        (reclass != null && !confirmedSf) ||
-        ((forceScope != null || m['appeal_force_confirmed'] != null) && !confirmedForce) ||
+        (reclass != null && !confirmedSf && !confirmedHit) ||
+        ((forceScope != null || m['appeal_force_confirmed'] != null) && !confirmedForce && !confirmedHit) ||
         overlay.keys.any((key) => !fields.contains(key) &&
-          !(confirmedSf && (key == 'ab' || key == 'sf'))) ||
+          !(confirmedSf && (key == 'ab' || key == 'sf')) &&
+          !(confirmedHit && (key == 'play_kind' || key == 'batter_base'))) ||
         (data['runs'] as int) - (overlay['runs'] as int) != m['appeal_removed_runs'] ||
         (overlay['rbi'] as int) > (data['rbi'] as int) ||
         (overlay['scoring_player_ids'] as List).any((v) =>
