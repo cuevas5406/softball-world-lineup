@@ -43,6 +43,52 @@ List<SwlRow> pitches()=>[
 List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
 
 void main(){
+  test('106-H: clean hit to FC projection and undo preserve PA, IP and defense',(){
+    for(final bases in [1,2,3]){
+      final play=event(3,'COMPOUND_OUT',{
+        'batter_id':'b','pitcher_id':'p','play_kind':'MIXED_BATTED','outs_added':1,
+        'batter_base':bases,'errors_added':0,'ab':1,'sf':0,'plate_appearance_completed':true,
+        'runs':1,'rbi':1,'scoring_player_ids':['r3'],'runs_before_final_out':[3],
+        'safe_destinations':{'0':bases,'1':bases+1,'3':4},
+        'retirements':[{'source':2,'kind':'TAG'}],
+        'fielding_credits':[{'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0}],
+      });
+      final revised={'runs':0,'rbi':0,'scoring_player_ids':[],'runs_before_final_out':[],
+        'play_kind':'FIELDER_CHOICE','batter_base':0};
+      final ps=pitches();ps.last['outs']=1;
+      final before=<String,dynamic>{...ps.last,'hits':1};
+      final correction=event(4,'BASE_APPEAL',{
+        'appeal_original_version':3,'appeal_kind':'MISSED_BASE','appeal_removed_runs':1,
+        'appeal_classification':'HIT_TO_FC','appeal_force_confirmed':true,
+        'appeal_review_other_unchanged':true,'score_overlay':revised,
+        'pitch_before':before,'pitch_after':ps.last,
+      });
+      final rows=[hit(1,'r2'),hit(2,'r3'),play,correction];
+      final box=SwlGameBoxData(game(0,4),rows,ps);
+      expect(box.batting['away']!['b'],[1,1,0,0,0,0,0,0,0,0,0]);
+      expect(box.runCredit.runs('home','p'),0);
+      expect(box.incompleteRuns,isEmpty);
+      expect(box.fielding['home']!.values.fold<int>(0,(n,v)=>n+v.putouts),1);
+      expect(box.pitchingLine('home',pitcher:'p',runsAllowed:0)[0],'0.1');
+      final projected=[...rows.take(2),{...play,'event_data':{
+        ...play['event_data'] as Map,...revised,'appeal_applied_version':4}},
+        event(4,'BASE_APPEAL',{'appeal_original_version':3,'appeal_kind':'MISSED_BASE','appeal_removed_runs':1})];
+      expect(swlEffectiveAppealEvents(projected,4).unresolvedTeams,isEmpty);
+      expect(SwlGameBoxData(game(0,4),projected,ps).batting['away']!['b'],box.batting['away']!['b']);
+      final undone=event(5,'UNDO_APPEAL',{
+        'appeal_original_version':3,'appeal_applied_version':4,'appeal_kind':'MISSED_BASE',
+        'appeal_removed_runs':1,'appeal_classification':'HIT_TO_FC',
+      });
+      final restored=SwlGameBoxData({...game(1,5),'away_hits':3},[...rows,undone],[...ps.take(2),before]);
+      expect(restored.batting['away']!['b']![3],1);
+      expect(restored.batting['away']!['b']![7],1);
+      expect(restored.incompleteRuns,isEmpty);
+      final bad=event(4,'BASE_APPEAL',{...correction['event_data'] as Map,
+        'pitch_after':{...ps.last,'outs':2}});
+      expect(swlEffectiveAppealEvents([...rows.take(3),bad],4).unresolvedTeams,{'away'});
+    }
+  });
+
   test('106-F: forced FC correction preserves no-hit PA and defensive out',(){
     final play=event(3,'COMPOUND_OUT',{
       'batter_id':'b','pitcher_id':'p','play_kind':'FIELDER_CHOICE','outs_added':1,
