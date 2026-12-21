@@ -43,6 +43,70 @@ List<SwlRow> pitches()=>[
 List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
 
 void main(){
+  test('106-D: raw full SF reclassification updates VB/SF, not PA or IP',(){
+    final play=original();
+    final d=play['event_data'] as Map;
+    d['retirements']=[{'source':0,'kind':'CATCH'},{'source':1,'kind':'TAG'}];
+    final revised={'runs':0,'rbi':0,'scoring_player_ids':[],
+      'runs_before_final_out':[],'ab':1,'sf':0};
+    final correction=event(4,'BASE_APPEAL',{
+      'appeal_original_version':3,'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':2,
+      'appeal_classification':'SF_TO_AB','appeal_review_other_unchanged':true,
+      'score_overlay':revised,
+    });
+    final rows=[hit(1,'r2'),hit(2,'r3'),play,correction];
+    final box=SwlGameBoxData(game(0,4),rows,pitches());
+    expect(box.batting['away']!['b'],[1,1,0,0,0,0,0,0,0,0,0]);
+    expect(box.batting['away']!['r2']![2],0);
+    expect(box.batting['away']!['r3']![2],0);
+    expect(box.incompleteRuns,isEmpty);
+    expect(box.incompleteRbi,isEmpty);
+    expect(box.pitchingLine('home',pitcher:'p',runsAllowed:0)[0],'0.2');
+    expect(box.fielding['home']!.values.fold<int>(0,(n,v)=>n+v.putouts),2);
+    expect(d['sf'],1);
+    expect(d['ab'],0);
+    final undone=event(5,'UNDO_APPEAL',{
+      'appeal_original_version':3,'appeal_applied_version':4,
+      'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':2,
+    });
+    final restored=SwlGameBoxData(game(2,5),[...rows,undone],pitches());
+    expect(restored.batting['away']!['b'],[1,0,0,0,0,0,0,2,0,0,1]);
+    expect(restored.incompleteRuns,isEmpty);
+  });
+  test('106-D: projected fan stream already has corrected AB and SF',(){
+    final play=original();
+    final d=play['event_data'] as Map;
+    d.addAll({'runs':0,'rbi':0,'scoring_player_ids':[],'runs_before_final_out':[],
+      'ab':1,'sf':0,'appeal_applied_version':4,'compound_undo_available':false});
+    final correction=event(4,'BASE_APPEAL',{
+      'appeal_original_version':3,'appeal_kind':'EARLY_RETOUCH','appeal_removed_runs':2,
+    });
+    final rows=[hit(1,'r2'),hit(2,'r3'),play,correction];
+    expect(swlEffectiveAppealEvents(rows,4).unresolvedTeams,isEmpty);
+    expect(SwlGameBoxData(game(0,4),rows,pitches()).batting['away']!['b'],
+      [1,1,0,0,0,0,0,0,0,0,0]);
+  });
+  test('106-D: reject unauthorized AB/SF mutation, surviving run and non-catch',(){
+    final play=original();
+    final d=play['event_data'] as Map;
+    d['retirements']=[{'source':0,'kind':'CATCH'},{'source':1,'kind':'TAG'}];
+    final revised={'runs':0,'rbi':0,'scoring_player_ids':[],
+      'runs_before_final_out':[],'ab':1,'sf':0};
+    final good={'appeal_original_version':3,'appeal_kind':'EARLY_RETOUCH',
+      'appeal_removed_runs':2,'appeal_classification':'SF_TO_AB',
+      'appeal_review_other_unchanged':true,'score_overlay':revised};
+    for(final bad in [
+      {...good,'appeal_classification':null},
+      {...good,'appeal_review_other_unchanged':false},
+      {...good,'appeal_removed_runs':1,'score_overlay':{...overlay(),'ab':1,'sf':0}},
+      {...good,'score_overlay':{...revised,'ab':0}},
+    ]){
+      expect(swlEffectiveAppealEvents([play,event(4,'BASE_APPEAL',bad)],4).unresolvedTeams,{'away'});
+    }
+    d['retirements']=[{'source':0,'kind':'BEFORE_FIRST'},{'source':1,'kind':'TAG'}];
+    expect(swlEffectiveAppealEvents([play,event(4,'BASE_APPEAL',good)],4).unresolvedTeams,{'away'});
+  });
+
   test('106-B: raw event overlay retains one PA, two IP outs and original defense',(){
     final rows=stream();
     final box=SwlGameBoxData(game(1,4),rows,pitches());
