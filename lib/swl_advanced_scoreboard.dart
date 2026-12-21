@@ -3614,6 +3614,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     final uid=client.auth.currentUser?.id;
     if(game==null || !_appealAvailable(game,uid,undo:undo)) return;
     Map<String,dynamic> params={'p_game_id':game.gameId,'p_expected_version':game.version};
+    var rpc=undo?'swl_v59_undo_fourth_out_appeal':'swl_v59_apply_fourth_out_appeal';
     if(undo){
       final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
         title:const Text('Deshacer apelación'),
@@ -3629,6 +3630,10 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       final choice=await showSwlAppealForm(context,swlAppealChoices(data));
       if(choice==null || !mounted) return;
       params=choice.rpcParams(game.gameId,game.version);
+      if(choice.reclassifySf){
+        if(!swlAppealSfEnabled) return;
+        rpc='swl_v59_apply_sf_to_ab_appeal';
+      }
     }
     // A half may advance, roster/account may change or another request may
     // be queued while the dialog is open. Never send against changed context.
@@ -3640,8 +3645,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     }
     setState((){_liveActionInFlight=true;_liveActionError=null;});
     try{
-      await client.rpc(undo?'swl_v59_undo_fourth_out_appeal':'swl_v59_apply_fourth_out_appeal',
-        params:params).timeout(const Duration(seconds:12));
+      await client.rpc(rpc,params:params).timeout(const Duration(seconds:12));
       await _refreshLiveScore();
       await _refreshLiveHistory();
       await widget.onLiveRefresh?.call();
