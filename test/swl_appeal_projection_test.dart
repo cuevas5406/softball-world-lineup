@@ -43,6 +43,31 @@ List<SwlRow> pitches()=>[
 List<SwlRow> stream()=>[hit(1,'r2'),hit(2,'r3'),original(),marker()];
 
 void main(){
+  test('106-F: forced FC correction preserves no-hit PA and defensive out',(){
+    final play=event(3,'COMPOUND_OUT',{
+      'batter_id':'b','pitcher_id':'p','play_kind':'FIELDER_CHOICE','outs_added':1,
+      'ab':1,'sf':0,'plate_appearance_completed':true,'runs':1,'rbi':1,
+      'scoring_player_ids':['r3'],'runs_before_final_out':[3],
+      'safe_destinations':{'0':1,'1':2,'3':4},
+      'retirements':[{'source':2,'kind':'TAG'}],
+      'fielding_credits':[{'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0}],
+    });
+    final correction=event(4,'BASE_APPEAL',{
+      'appeal_original_version':3,'appeal_kind':'MISSED_BASE','appeal_removed_runs':1,
+      'appeal_force_confirmed':true,'appeal_force_scope':'FC_UNCHANGED',
+      'appeal_review_other_unchanged':true,
+      'score_overlay':{'runs':0,'rbi':0,'scoring_player_ids':[],'runs_before_final_out':[]},
+    });
+    final rows=[hit(1,'r2'),hit(2,'r3'),play,correction];
+    final ps=pitches();ps.last['outs']=1;
+    final box=SwlGameBoxData(game(0,4),rows,ps);
+    expect(box.batting['away']!['b'],[1,1,0,0,0,0,0,0,0,0,0]);
+    expect(box.runCredit.runs('home','p'),0);
+    expect(box.incompleteRuns,isEmpty);
+    expect(box.fielding['home']!.values.fold<int>(0,(n,v)=>n+v.putouts),1);
+    expect(box.pitchingLine('home',pitcher:'p',runsAllowed:0)[0],'0.1');
+  });
+
   test('106-D: raw full SF reclassification updates VB/SF, not PA or IP',(){
     final play=original();
     final d=play['event_data'] as Map;
