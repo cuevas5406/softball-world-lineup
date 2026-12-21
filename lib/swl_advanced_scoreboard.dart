@@ -3616,9 +3616,17 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     Map<String,dynamic> params={'p_game_id':game.gameId,'p_expected_version':game.version};
     var rpc=undo?'swl_v59_undo_fourth_out_appeal':'swl_v59_apply_fourth_out_appeal';
     if(undo){
+      final hitCorrection=_latestAppealEvent?['event_data'] is Map &&
+          _latestAppealEvent!['event_data']['appeal_classification']=='HIT_TO_FC';
+      if(hitCorrection){
+        if(!swlAppealHitEnabled) return;
+        rpc='swl_v59_undo_hit_to_fc_appeal';
+      }
       final confirmed=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
         title:const Text('Deshacer apelación'),
-        content:const Text('Se restaurarán las carreras anuladas sin cambiar el turno al bate ni los outs.'),
+        content:Text(hitCorrection
+          ? 'Se restaurarán las carreras y el hit original del bateador, lanzador y equipo, sin cambiar el turno ni los outs.'
+          : 'Se restaurarán las carreras anuladas sin cambiar el turno al bate ni los outs.'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancelar')),
           FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Deshacer')),
@@ -3633,6 +3641,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
       if(choice.reclassifySf){
         if(!swlAppealSfEnabled) return;
         rpc='swl_v59_apply_sf_to_ab_appeal';
+      }else if(choice.reclassifyHit){
+        if(!swlAppealHitEnabled) return;
+        rpc='swl_v59_apply_hit_to_fc_appeal';
       }else if(choice.forced){
         if(!swlAppealForceEnabled) return;
         rpc='swl_v59_apply_force_fc_appeal';
