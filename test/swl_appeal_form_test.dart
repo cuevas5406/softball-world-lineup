@@ -22,6 +22,60 @@ SwlLiveScoreboardSnapshot snapshot([Map<String,dynamic> overrides=const {}]) =>
     });
 
 void main(){
+  test('106-F: force from 1B removes preceding runner score only when enabled and qualified',(){
+    final data=<String,dynamic>{
+      'play_kind':'FIELDER_CHOICE','ab':1,'sf':0,'plate_appearance_completed':true,
+      'safe_destinations':{'0':1,'1':2,'3':4},
+      'retirements':[{'source':2,'kind':'TAG'}],
+      'runs_before_final_out':[3],'scoring_player_ids':['r3'],'runs':1,'rbi':1,
+    };
+    expect(swlAppealForceEnabled,false);
+    expect(swlAppealChoices(data).where((c)=>c.forced),isEmpty);
+    final force=swlAppealChoices(data,includeForce:true).where((c)=>c.forced).single;
+    expect(force.source,1);
+    expect(force.base,2);
+    expect(force.removedRuns,1);
+    expect(force.removedRbi,1);
+    expect(force.rpcParams('game',4),{
+      'p_game_id':'game','p_expected_version':4,'p_source':1,'p_base':2,
+      'p_window_confirmed':true,'p_base_force_confirmed':true,'p_review_other_unchanged':true,
+    });
+    for(final bad in [
+      {...data,'play_kind':'MIXED_BATTED','batter_base':1},
+      {...data,'errors_added':1},
+      {...data,'safe_destinations':{'1':2,'3':4}},
+    ]){
+      expect(swlAppealChoices(bad,includeForce:true).where((c)=>c.forced),isEmpty);
+    }
+  });
+  testWidgets('106-F: force requires distinct explicit umpire confirmation',(tester) async{
+    SwlAppealChoice? selected;
+    const choice=SwlAppealChoice(1,2,'MISSED_BASE',1,1,forced:true);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
+      TextButton(onPressed:() async {
+        selected=await showSwlAppealForm(context,[choice]);
+      },child:const Text('Abrir'))))));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Omitió 2B (forzada) · corredor de 1B'));
+    await tester.pumpAndSettle();
+    final submit=find.widgetWithText(FilledButton,'REGISTRAR APELACIÓN');
+    final checks=find.byType(CheckboxListTile);
+    expect(checks,findsNWidgets(2));
+    await tester.ensureVisible(checks.at(0));
+    await tester.tap(checks.at(0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed,isNull);
+    await tester.ensureVisible(checks.at(1));
+    await tester.tap(checks.at(1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed,isNotNull);
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(selected?.forced,true);
+  });
+
   test('106-D: SF removal only after separate flag and exact caught fly evidence',(){
     final data={...scoring(),'ab':0,'plate_appearance_completed':true};
     expect(swlAppealSfEnabled,false);
