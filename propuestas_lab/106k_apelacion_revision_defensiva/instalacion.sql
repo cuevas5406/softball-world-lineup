@@ -112,7 +112,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
 DECLARE
  g public.swl_live_games%ROWTYPE; e public.swl_game_events%ROWTYPE; m public.swl_game_events%ROWTYPE;
  defense public.swl_game_lineups%ROWTYPE; actor uuid:=auth.uid(); old_credits jsonb;
- canonical jsonb:='[]'; c jsonb; id uuid; pos text; po integer; er integer; a boolean;
+ canonical jsonb:='[]'; c jsonb; v_player_id uuid; pos text; po integer; er integer; a boolean;
  seen uuid[]:=ARRAY[]::uuid[]; outs_total integer:=0; errors_total integer:=0;
  expected_outs integer; expected_errors integer; original_errors integer; result jsonb;
 BEGIN
@@ -122,9 +122,9 @@ BEGIN
  OR p_classification_confirmed IS DISTINCT FROM (p_mode IN ('SF_TO_AB','HIT_TO_FC'))
  OR (p_mode IN ('FORCE_FC','HIT_TO_FC') AND p_kind IS DISTINCT FROM 'MISSED_BASE')
  THEN RAISE EXCEPTION 'PF106K_REVIEW_REQUIRED' USING ERRCODE='42501'; END IF;
- SELECT * INTO STRICT g FROM public.swl_live_games WHERE id=p_game_id FOR UPDATE;
+ SELECT lg.* INTO STRICT g FROM public.swl_live_games lg WHERE lg.id=p_game_id FOR UPDATE;
  IF g.version IS DISTINCT FROM p_expected_version THEN RAISE EXCEPTION 'PF106B_STALE'; END IF;
- SELECT * INTO STRICT e FROM public.swl_game_events WHERE game_id=g.id AND version=g.version;
+ SELECT ev.* INTO STRICT e FROM public.swl_game_events ev WHERE ev.game_id=g.id AND ev.version=g.version;
  IF e.event_type IS DISTINCT FROM 'COMPOUND_OUT' THEN RAISE EXCEPTION 'PF106B_ORIGINAL_REQUIRED'; END IF;
  IF actor IS DISTINCT FROM e.actor_id
  OR actor IS DISTINCT FROM (CASE WHEN e.is_top THEN g.away_manager_id ELSE g.home_manager_id END)
@@ -132,7 +132,7 @@ BEGIN
  THEN RAISE EXCEPTION 'PF106B_NOT_ORIGINAL_SCORER' USING ERRCODE='42501'; END IF;
  IF jsonb_typeof(p_credits) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'PF106K_CREDITS_INVALID'; END IF;
  IF jsonb_array_length(p_credits) NOT BETWEEN 1 AND 10 THEN RAISE EXCEPTION 'PF106K_CREDITS_INVALID'; END IF;
- SELECT credits INTO STRICT old_credits FROM swl_private.v59_fielding_event WHERE event_id=e.id FOR UPDATE;
+ SELECT fe.credits INTO STRICT old_credits FROM swl_private.v59_fielding_event fe WHERE fe.event_id=e.id FOR UPDATE;
  IF jsonb_typeof(old_credits) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'PF106K_ORIGINAL_CREDITS_REQUIRED'; END IF;
  IF jsonb_array_length(old_credits) NOT BETWEEN 1 AND 10 THEN RAISE EXCEPTION 'PF106K_ORIGINAL_CREDITS_REQUIRED'; END IF;
  expected_outs:=(e.event_data->>'outs_added')::int;
@@ -153,16 +153,16 @@ BEGIN
     OR jsonb_typeof(c->'assist') IS DISTINCT FROM 'boolean'
     OR c->'errors' NOT IN ('0'::jsonb,'1'::jsonb)
    THEN RAISE EXCEPTION 'PF106K_CREDITS_INVALID'; END IF;
-   id:=(c->>'player_id')::uuid; pos:=c->>'position'; po:=(c->>'putouts')::int;
+   v_player_id:=(c->>'player_id')::uuid; pos:=c->>'position'; po:=(c->>'putouts')::int;
    er:=(c->>'errors')::int; a:=(c->>'assist')::boolean;
-   IF id=ANY(seen) OR pos IS NULL OR pos NOT IN ('P','C','1B','2B','3B','SS','LF','CF','RF','SF')
-   OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(old_credits) o WHERE o->>'player_id'=id::text AND o->>'position'=pos)
-   OR (CASE WHEN pos='P' THEN defense.pitcher_id IS DISTINCT FROM id OR e.event_data->>'pitcher_id' IS DISTINCT FROM id::text
-        ELSE defense.defensive_positions->>id::text IS DISTINCT FROM pos END)
+   IF v_player_id=ANY(seen) OR pos IS NULL OR pos NOT IN ('P','C','1B','2B','3B','SS','LF','CF','RF','SF')
+   OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(old_credits) o WHERE o->>'player_id'=v_player_id::text AND o->>'position'=pos)
+   OR (CASE WHEN pos='P' THEN defense.pitcher_id IS DISTINCT FROM v_player_id OR e.event_data->>'pitcher_id' IS DISTINCT FROM v_player_id::text
+        ELSE defense.defensive_positions->>v_player_id::text IS DISTINCT FROM pos END)
    THEN RAISE EXCEPTION 'PF106K_FIELDER_NOT_PROVEN'; END IF;
    IF (po=0 AND er>0 AND a) OR (po=0 AND er=0 AND NOT a) THEN RAISE EXCEPTION 'PF106K_CREDITS_INVALID'; END IF;
-   seen:=array_append(seen,id); outs_total:=outs_total+po; errors_total:=errors_total+er;
-   canonical:=canonical||jsonb_build_array(jsonb_build_object('player_id',id,'position',pos,'putouts',po,'assist',a,'errors',er,'reviewed',true));
+   seen:=array_append(seen,v_player_id); outs_total:=outs_total+po; errors_total:=errors_total+er;
+   canonical:=canonical||jsonb_build_array(jsonb_build_object('player_id',v_player_id,'position',pos,'putouts',po,'assist',a,'errors',er,'reviewed',true));
  END LOOP;
  IF outs_total IS DISTINCT FROM expected_outs THEN RAISE EXCEPTION 'PF106K_OUT_TOTAL_CHANGED'; END IF;
  IF errors_total IS DISTINCT FROM expected_errors THEN RAISE EXCEPTION 'PF106K_ERROR_TOTAL_CHANGED'; END IF;
@@ -174,10 +174,10 @@ BEGIN
  WHEN 'FORCE_FC' THEN result:=swl_private.pf106f_apply_force_fc(g.id,g.version,p_source,p_base,true,p_window_confirmed,true);
  WHEN 'HIT_TO_FC' THEN result:=swl_private.pf106h_apply_force_hit_to_fc(g.id,g.version,p_source,p_base,true,p_window_confirmed,true,true);
  END CASE;
- SELECT * INTO STRICT m FROM public.swl_game_events WHERE game_id=g.id AND version=g.version+1 FOR UPDATE;
+ SELECT ev.* INTO STRICT m FROM public.swl_game_events ev WHERE ev.game_id=g.id AND ev.version=g.version+1 FOR UPDATE;
  IF m.event_type IS DISTINCT FROM 'BASE_APPEAL' OR m.actor_id IS DISTINCT FROM actor OR jsonb_typeof(m.event_data->'score_overlay') IS DISTINCT FROM 'object'
  THEN RAISE EXCEPTION 'PF106K_APPEAL_MISMATCH'; END IF;
- UPDATE swl_private.v59_fielding_event SET credits=canonical WHERE event_id=e.id;
+ UPDATE swl_private.v59_fielding_event fe SET credits=canonical WHERE fe.event_id=e.id;
  -- Only augment the marker just created within this transaction. Original
  -- sports event remains immutable. The old route is no longer certified.
  UPDATE public.swl_game_events ev SET event_data=m.event_data ||
