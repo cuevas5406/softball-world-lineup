@@ -1,0 +1,7 @@
+# PF106-F — Cuarto out forzado sobre elección defensiva sin hit (candidata)
+No ejecutar sin autorización independiente. El motor exige decisión arbitral explícita de base forzada omitida, cadena de fuerza comprobable con PF106-A, anotador original/versionado/ventana, revisión expresa de que las demás clasificaciones y créditos defensivos no cambian. Solo elección defensiva preexistente sin hit ni error, AB=1 SF=0, CL desactivada. Todas las carreras y CE anuladas. No cambia hit, defensa, PA, outs, IP ni turno; conserva evento original, append-only, Deshacer PF106-B. Revierte entrypoint solo si no hay histórico. Función privada sin EXECUTE de roles app; no interfaz aún. Rechaza explícitamente hit que deba reclasificarse como FC, CL activa, finales, cambios PO/A/E, apelaciones múltiples. No es una certificación de todos los outs forzados. Referencia WBSC 2026–2029 regla 1.2.5 y anexo de anotación.
+
+Instalación SHA-256: c1441a5b9f849fd03dc5fc9f732ca12d5f374263f7f89455b47cabff17be0f21
+Reversión SHA-256: 07fcf41c67e42901b38cd1139b6101eb900918f6e24b7b37aa733b900b65d762
+Arnés SHA-256: a73265c719e3ccaebbeeedad1b2c8940fa360cf0e3c1ced2fcf9c42519495262
+Arnés propone bases llenas, dos outs, elección defensiva, corredor de 3B anota antes de tag de corredor de 2B en home, apelación por omisión de segunda del corredor de 1B (fuerza confirmada), anulación total; valida ACL, rechazo de hit original, marcador, acumulado, proyecciones y Deshacer, guardia histórica/reversión. No ejecutado.
