@@ -35,6 +35,83 @@ enum _EarnedStatus { earned, unearned, unknown }
   return pitcher == null || team == null ? null : (pitcher: pitcher, team: team);
 }
 
+/// Candidate plan for the next retained-CL server review. This deliberately
+/// covers only a complete, closed, single-pitcher half with no error,
+/// passed-ball, substitution, runner replacement or other uncertain facts.
+/// It does NOT authorize an appeal or override the existing CL display.
+Map<String,dynamic>? swlPlanRetainedCleanAppeal({
+  required List<Map<String,dynamic>> half,
+  required List<Map<String,dynamic>> pitches,
+  required int officialRuns,
+  required int officialErrors,
+  required bool completeHalf,
+}) {
+  if(!completeHalf || officialErrors!=0 || officialRuns<1 || half.isEmpty || pitches.length!=half.length) return null;
+  final rows=[...half];
+  if(rows.any((e)=>e['version'] is! int || e['event_data'] is! Map ||
+      e['inning'] is! int || e['is_top'] is! bool || e['batting_team_id'] is! String)) return null;
+  rows.sort((a,b)=>(a['version'] as int).compareTo(b['version'] as int));
+  final first=rows.first, last=rows.last;
+  if(rows.any((e)=>e['inning']!=first['inning'] || e['is_top']!=first['is_top'] ||
+      e['batting_team_id']!=first['batting_team_id']) ||
+      rows.map((e)=>e['version']).toSet().length!=rows.length ||
+      pitches.map((p)=>p['version']).toSet().length!=pitches.length) return null;
+  final owner=pitches.first['pitcher_id'];
+  if(owner is! String || owner.isEmpty || pitches.any((p)=>p['pitcher_id']!=owner || p['outs'] is! int)) return null;
+  final reached=<String>{};
+  final retained=<String,Map<String,String>>{};
+  var outs=0,runs=0;
+  for(final e in rows){
+    final d=e['event_data'] as Map;
+    final type=e['event_type'];
+    final finalPlay=identical(e,last);
+    final pitch=pitches.where((p)=>p['version']==e['version']).firstOrNull;
+    if(pitch==null || d['pitcher_id']!=owner || d['plate_appearance_completed']!=true ||
+       d['batter_id'] is! String || (d['batter_id'] as String).isEmpty ||
+       d['runs'] is! int || d['runs']<0 ||
+       d['scoring_player_ids'] is! List ||
+       (d['errors_added']!=null && d['errors_added']!=0) ||
+       ['cl_evidence','cl_errorless','cl_reconstruction','error_only_run_sources'].any((k)=>
+         d[k]!=null && !(k=='error_only_run_sources' && d[k] is List && (d[k] as List).isEmpty))) return null;
+    final scorers=d['scoring_player_ids'] as List;
+    if(scorers.length!=d['runs'] || scorers.toSet().length!=scorers.length ||
+       scorers.any((v)=>v is! String || v.isEmpty)) return null;
+    if(finalPlay){
+      if(type!='COMPOUND_OUT' || d['appeal_applied_version'] is! int ||
+          (d['appeal_applied_version'] as int)<=(e['version'] as int) ||
+          !const {'DOUBLE_PLAY','TRIPLE_PLAY','FIELDER_CHOICE'}.contains(d['play_kind']) ||
+          d['outs_added'] is! int || d['outs_added']!=pitch['outs'] ||
+          d['runs_before_final_out'] is! List ||
+          (d['runs_before_final_out'] as List).length!=scorers.length ||
+          d['safe_destinations'] is! Map ||
+          (d['runs_before_final_out'] as List).toSet().length!=scorers.length ||
+          (d['runs_before_final_out'] as List).any((v)=>v is! int || v<1 || v>3 || d['safe_destinations']['$v']!=4)) return null;
+    }else if(d['appeal_applied_version']!=null || !const {'HIT','OUT'}.contains(type)){
+      return null;
+    }
+    final batter=d['batter_id'] as String;
+    if(type=='HIT'){
+      if(pitch['outs']!=0 || !const [1,2,3,4].contains(d['batter_base']) ||
+          reached.contains(batter)) return null;
+      if(d['batter_base']==4 && !scorers.contains(batter)) return null;
+      reached.add(batter);
+    }else if(type=='OUT'){
+      if(pitch['outs']!=1 || scorers.isNotEmpty || reached.contains(batter)) return null;
+    }
+    for(final id in scorers.cast<String>()){
+      if(!reached.remove(id) || retained.containsKey(id)) return null;
+      retained[id]={'pitcher_id':owner,'pitcher':'EARNED','team':'EARNED'};
+    }
+    final retired=d['out_runner_ids'];
+    if(retired is List) for(final id in retired) {reached.remove(id);}
+    outs+=pitch['outs'] as int;
+    runs+=scorers.length;
+    if(outs>3 || (!finalPlay && outs>=3)) return null;
+  }
+  if(outs!=3 || runs!=officialRuns || retained.isEmpty) return null;
+  return {'schema':1,'runs':retained};
+}
+
 /// Replays each half with the UUIDs and versions recorded by the server.
 class SwlPitchRunCredit {
   final firstPitchVersion = <String, int>{};
