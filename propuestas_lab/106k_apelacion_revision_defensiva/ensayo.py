@@ -6,7 +6,7 @@ import sys
 folder=Path(__file__).resolve().parent
 root=folder.parent
 j=root/"106j_apelacion_cl_cero_media"
-hashes={"instalacion.sql":"d2648493d65c991719b541a22fdd55445982e1b0c3eb419db026d2955ea887c4","reversion.sql":"063a6eee39743f68861f6818048023ed8822eeb1a47915230bd6e52d73001b99"}
+hashes={"instalacion.sql":"df8782ec9684ebb74911b8653b4f847332e731ae33c01ed841b7590acffbe26b","reversion.sql":"063a6eee39743f68861f6818048023ed8822eeb1a47915230bd6e52d73001b99"}
 spec=importlib.util.spec_from_file_location("pf106j",j/"ensayo.py")
 prior=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prior)
