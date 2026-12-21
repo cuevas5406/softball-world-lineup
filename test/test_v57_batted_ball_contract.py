@@ -109,6 +109,9 @@ class BattedBallContract(unittest.TestCase):
         committed, uncertain = appeal.split('}catch(_)', 1)
         ordered = r'await _refreshLiveScore\(\);\s+await _refreshLiveHistory\(\);'
         self.assertIn("'swl_v59_undo_fourth_out_appeal':'swl_v59_apply_fourth_out_appeal'", committed)
+        self.assertIn("rpc='swl_v59_apply_sf_to_ab_appeal'", committed)
+        self.assertIn("if(!swlAppealSfEnabled) return;", committed)
+        self.assertIn("await client.rpc(rpc,params:params)", committed)
         self.assertRegex(committed, r'await client\.rpc\([\s\S]*?\.timeout\([\s\S]*?\);\s+' + ordered)
         self.assertRegex(committed, ordered + r'\s+await widget\.onLiveRefresh\?\.call\(\);')
         self.assertRegex(uncertain, ordered)
