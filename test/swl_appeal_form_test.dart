@@ -22,6 +22,50 @@ SwlLiveScoreboardSnapshot snapshot([Map<String,dynamic> overrides=const {}]) =>
     });
 
 void main(){
+  test('106-D: SF removal only after separate flag and exact caught fly evidence',(){
+    final data={...scoring(),'ab':0,'plate_appearance_completed':true};
+    expect(swlAppealSfEnabled,false);
+    expect(swlAppealChoices(data).where((c)=>c.reclassifySf),isEmpty);
+    final choices=swlAppealChoices(data,includeSfReclassification:true);
+    final sf=choices.where((c)=>c.reclassifySf).toList();
+    expect(sf.length,2);
+    expect(sf.every((c)=>c.source==3 && c.removedRuns==2 && c.removedRbi==2),true);
+    expect(sf.first.rpcParams('game',4),{
+      'p_game_id':'game','p_expected_version':4,'p_source':3,'p_base':3,
+      'p_kind':'EARLY_RETOUCH','p_window_confirmed':true,
+      'p_review_sf_to_ab':true,'p_review_other_unchanged':true,
+    });
+    final wrong={...data,'retirements':[{'source':0,'kind':'BEFORE_FIRST'}]};
+    expect(swlAppealChoices(wrong,includeSfReclassification:true).where((c)=>c.reclassifySf),isEmpty);
+  });
+  testWidgets('106-D: both confirmations required before SF correction',(tester) async{
+    SwlAppealChoice? selected;
+    const choice=SwlAppealChoice(3,3,'EARLY_RETOUCH',2,2,reclassifySf:true);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Builder(builder:(context)=>
+      TextButton(onPressed:() async {
+        selected=await showSwlAppealForm(context,[choice]);
+      },child:const Text('Abrir'))))));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salió antes del fly · corredor de 3B'));
+    await tester.pumpAndSettle();
+    final submit=find.widgetWithText(FilledButton,'REGISTRAR APELACIÓN');
+    final checks=find.byType(CheckboxListTile);
+    expect(checks,findsNWidgets(2));
+    await tester.ensureVisible(checks.at(0));
+    await tester.tap(checks.at(0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed,isNull);
+    await tester.ensureVisible(checks.at(1));
+    await tester.tap(checks.at(1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed,isNotNull);
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(selected?.reclassifySf,true);
+  });
+
   test('106-C: exposed options match restricted non-force fourth-out and SF',(){
     final choices=swlAppealChoices(scoring());
     expect(choices.length,3);
