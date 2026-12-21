@@ -15,6 +15,31 @@ Map<String, dynamic> play(int version, String type, Map<String, dynamic> data) =
 };
 
 void main() {
+  test('reviewed defense moves PO/A/E only among recorded players',(){
+    final old=[
+      {'player_id':'f','position':'1B','putouts':1,'assist':false,'errors':0},
+      {'player_id':'g','position':'2B','putouts':0,'assist':false,'errors':1},
+    ];
+    final revised=[
+      {'player_id':'f','position':'1B','putouts':0,'assist':false,'errors':1},
+      {'player_id':'g','position':'2B','putouts':1,'assist':true,'errors':0},
+    ];
+    final canonical=swlReviewFieldingCredits(original:old,replacement:revised,outs:1,errors:1);
+    expect(canonical,isNotNull);
+    expect(canonical!.every((r)=>r['reviewed']==true),true);
+    expect(swlFieldingCredits(canonical,doublePlay:false)[('g','2B')]!.putouts,1);
+    expect(swlFieldingCredits(canonical,doublePlay:false)[('f','1B')]!.errors,1);
+    for(final bad in [
+      [{...revised[0],'player_id':'unproven'},revised[1]],
+      [{...revised[0],'position':'SS'},revised[1]],
+      [revised[0],{...revised[1],'putouts':2}],
+      [{...revised[0],'errors':0},revised[1]],
+      [revised[0],{...revised[1],'assist':false,'putouts':0}],
+    ]){
+      expect(swlReviewFieldingCredits(original:old,replacement:bad,outs:1,errors:1),isNull);
+    }
+  });
+
   test('Rechaza créditos históricos incompatibles con el contrato del evento', () {
     expect(swlFieldingCredits([
       credit('a', 'SF', errors: 1),
