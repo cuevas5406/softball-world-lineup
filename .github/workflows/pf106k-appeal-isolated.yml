@@ -15,11 +15,11 @@ jobs:
       matrix:
         include:
           - tag: pf106k
-            commit: d62e21e0b1734a5895a96724e3003dfe0b62dc55
+            commit: 7646619d13691e10534ce34eae7d3e5334ddc79d
             folder: propuestas_lab/106k_apelacion_revision_defensiva
-            install: d2648493d65c991719b541a22fdd55445982e1b0c3eb419db026d2955ea887c4
+            install: df8782ec9684ebb74911b8653b4f847332e731ae33c01ed841b7590acffbe26b
             revert: 063a6eee39743f68861f6818048023ed8822eeb1a47915230bd6e52d73001b99
-            harness: 55f5d961c3523975dc1948a08e68e1d80be09f989e39f9f5f222967914628cdf
+            harness: c85c103fb0105e4ea8025e66a1177fcf00ac364f115a09a1fd32795f1eeccf54
     env:
       CANDIDATE: ${{ matrix.commit }}
       FOLDER: ${{ matrix.folder }}
