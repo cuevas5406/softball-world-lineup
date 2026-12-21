@@ -1,3 +1,4 @@
+import 'swl_fielding_stats.dart';
 
 bool swlIsAppealMarker(Object? type) =>
     type == 'BASE_APPEAL' || type == 'UNDO_APPEAL';
@@ -173,6 +174,17 @@ swlEffectiveAppealEvents(
         (data['batter_base'] == null || data['batter_base'] == 0) &&
         (data['errors_added'] == null || data['errors_added'] == 0) &&
         overlay['runs'] == 0 && overlay['rbi'] == 0;
+    final defenseAudit=m['appeal_defense_review'];
+    final expectedErrors=data['errors_added'] ?? (data['play_kind']=='MIXED_BATTED'?null:0);
+    final reviewedDefense=defenseAudit is Map && data['outs_added'] is int &&
+        expectedErrors is int && defenseAudit['confirmed']==true &&
+        swlReviewFieldingCredits(original:defenseAudit['before'], replacement:defenseAudit['after'],
+          outs:data['outs_added'] as int, errors:expectedErrors)!=null;
+    if(defenseAudit!=null && !reviewedDefense){
+      bad(play,version);
+      effective.add({...play,'event_data':{...data,'fielding_credits':[], 'swl_fielding_route':null}});
+      continue;
+    }
     const fields = {'runs','rbi','scoring_player_ids','runs_before_final_out',
       'rbi_sources','error_only_run_sources'};
     if (overlay is! Map || !scoresValid(data) || !scoresValid(overlay) ||
@@ -180,7 +192,8 @@ swlEffectiveAppealEvents(
         ((forceScope != null || m['appeal_force_confirmed'] != null) && !confirmedForce && !confirmedHit) ||
         overlay.keys.any((key) => !fields.contains(key) &&
           !(confirmedSf && (key == 'ab' || key == 'sf')) &&
-          !(confirmedHit && (key == 'play_kind' || key == 'batter_base'))) ||
+          !(confirmedHit && (key == 'play_kind' || key == 'batter_base')) &&
+          !(reviewedDefense && key=='swl_fielding_route' && overlay[key]==null)) ||
         (data['runs'] as int) - (overlay['runs'] as int) != m['appeal_removed_runs'] ||
         (overlay['rbi'] as int) > (data['rbi'] as int) ||
         (overlay['scoring_player_ids'] as List).any((v) =>
