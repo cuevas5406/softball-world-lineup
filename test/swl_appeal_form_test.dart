@@ -96,6 +96,18 @@ void main(){
     expect(swlCanReviewAppeal(active,'away-manager',row,undo:false),false);
   });
 
+  test('106-M: retained candidates are independently gated and exclude uncertain defense',(){
+    final row={...latest(),'event_data':{...scoring(),'play_kind':'DOUBLE_PLAY'}};
+    final active=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[3]});
+    expect(swlAppealRetainedClEnabled,false);
+    expect(swlAppealChoicesForGame(active,row,includeCl:true),isEmpty);
+    final allowed=swlAppealChoicesForGame(active,row,includeCl:true,includeRetainedCl:true);
+    expect(allowed,isNotEmpty);
+    expect(allowed.every((c)=>!c.forced&&!c.reclassifySf&&!c.reclassifyHit),true);
+    final errors=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[3],'home_errors':1});
+    expect(swlAppealChoicesForGame(errors,row,includeCl:true,includeRetainedCl:true),isEmpty);
+  });
+
   test('106-H: hit correction requires own flag and clean third tag',(){
     for(final hit in [1,2,3]){
       final data=<String,dynamic>{
