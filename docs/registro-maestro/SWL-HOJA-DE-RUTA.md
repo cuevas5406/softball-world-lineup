@@ -4,6 +4,8 @@
 
 Decisión del 22 de diciembre de 2026. La prioridad es cerrar y publicar SWL V5.9 en enero de 2027. Torneos y Copas siguen aprobados para Competencias SWL. Si al cierre de diciembre todavía requieren desarrollo o validaciones, pasan a una actualización posterior y la publicación de enero sigue con el alcance validado.
 
+Los rankings de peloteros y los contenidos de inicio ya acordados para Pelotero, Fanático y Mánager forman parte del alcance de enero. El ranking general debe estar disponible en los tres inicios sin depender de Torneos y Copas. Los rankings específicos de competencia se entregan con su módulo.
+
 El cierre da prioridad al flujo de partidos, la anotación y sincronización en vivo, los permisos por rol, Agenda, Fanático, estadísticas y Box Score. La entrega pública requiere verificar el corte consolidado y preparar su publicación en Google Play. Para 106-N, el ensayo aislado está aprobado y la instalación en LAB queda sujeta a preparar sus dependencias y al permiso correspondiente.
 
 ## Completado
