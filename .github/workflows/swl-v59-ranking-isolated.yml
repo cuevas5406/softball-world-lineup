@@ -1,0 +1,47 @@
+name: SWL V5.9 - ensayo aislado ranking general
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-ranking-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify and rehearse exact authorized ranking SQL
+        env:
+          CANDIDATE: abd0e42538907f0eae4dd066f8ee048520550aef
+          INST_SHA: c6f408a77b1e6aea5a63b5712f792842bc1a108b9fceb0fe37ecb40b1be0571b
+          REV_SHA: b9395a69372ad37a5990973afdc613bb5b4504e34e9a07f739abe2868e45e58c
+        run: |
+          set -euo pipefail
+          folder=propuestas_lab/ranking_general_v59
+          git show "$CANDIDATE:$folder/instalacion.sql" > "$RUNNER_TEMP/ranking-install.sql"
+          git show "$CANDIDATE:$folder/reversion.sql" > "$RUNNER_TEMP/ranking-revert.sql"
+          printf '%s  %s\n' "$INST_SHA" "$RUNNER_TEMP/ranking-install.sql" "$REV_SHA" "$RUNNER_TEMP/ranking-revert.sql" | sha256sum -c -
+          docker run --rm -d --name swl-ranking-isolated --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_ranking_isolated \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop swl-ranking-isolated' EXIT
+          for n in $(seq 1 30); do
+            if docker exec swl-ranking-isolated pg_isready -U postgres -d swl_ranking_isolated; then break; fi
+            sleep 1
+          done
+          isolated_psql() {
+            docker exec -i swl-ranking-isolated psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d swl_ranking_isolated "$@"
+          }
+          test "$(isolated_psql -c "SELECT current_database() || ':' || current_setting('server_version_num')")" = swl_ranking_isolated:170011
+          isolated_psql < "$folder/fixture_aislado.sql"
+          docker exec swl-ranking-isolated pg_dump -s -U postgres swl_ranking_isolated | sed '/^\\restrict /d; /^\\unrestrict /d' > "$RUNNER_TEMP/ranking-before.schema"
+          isolated_psql < "$RUNNER_TEMP/ranking-install.sql"
+          isolated_psql < "$folder/verificacion.sql"
+          isolated_psql < "$RUNNER_TEMP/ranking-revert.sql"
+          docker exec swl-ranking-isolated pg_dump -s -U postgres swl_ranking_isolated | sed '/^\\restrict /d; /^\\unrestrict /d' > "$RUNNER_TEMP/ranking-after.schema"
+          diff -u "$RUNNER_TEMP/ranking-before.schema" "$RUNNER_TEMP/ranking-after.schema"
+          test "$(isolated_psql -c 'SELECT count(*) FROM public.swl_game_events')" = 41
+          echo RANKING_ISOLATED_REVERSAL_OK
