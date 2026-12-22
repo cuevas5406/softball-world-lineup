@@ -35,7 +35,84 @@ enum _EarnedStatus { earned, unearned, unknown }
   return pitcher == null || team == null ? null : (pitcher: pitcher, team: team);
 }
 
-/// Candidate plan for the next retained-CL server review. This deliberately
+// Validate the runner identities for the earlier compound plays in a retained
+// appeal half. The last play has its own appeal-specific validation.
+bool _replayPriorBases(Map data, Object? type, List<String?> bases) {
+  final batter = data['batter_id'] as String;
+  if (bases.contains(batter)) return false;
+  if (type == 'OUT') return true;
+
+  final next = List<String?>.filled(3, null);
+  final scored = <String>[];
+  if (type == 'HIT') {
+    final batterBase = data['batter_base'] as int;
+    if (batterBase == 4) {
+      scored.add(batter);
+    } else {
+      next[batterBase - 1] = batter;
+    }
+    for (final (index, key) in const ['first_to', 'second_to', 'third_to'].indexed) {
+      final runner = bases[index], destination = data[key];
+      if (runner == null) {
+        if (destination != null) return false;
+        continue;
+      }
+      if (destination == 0) {
+        scored.add(runner);
+      } else {
+        if (destination is! int || destination <= index || destination > 3 ||
+            next[destination - 1] != null || batterBase == 4) return false;
+        next[destination - 1] = runner;
+      }
+    }
+    final reported = data['scoring_player_ids'] as List;
+    if (scored.length != reported.length || !scored.every(reported.contains)) return false;
+  } else {
+    final ids = [batter, ...bases];
+    final retired = <int>{};
+    final retiredIds = <String>[];
+    final retirements = data['retirements'] as List;
+    final safe = data['safe_destinations'] as Map;
+    for (final item in retirements) {
+      final source = item is Map ? item['source'] : null;
+      if (source is! int || source < 0 || source > 3 ||
+          ids[source] == null || !retired.add(source)) return false;
+      retiredIds.add(ids[source]!);
+    }
+    if (!_sameIds(retiredIds, data['out_runner_ids']) ||
+        data['last_out_player_id'] != retiredIds.last ||
+        safe.keys.any((key) => !const {'0', '1', '2', '3'}.contains(key))) return false;
+
+    var previous = 0;
+    for (final (source, runner) in ids.indexed) {
+      final key = '$source';
+      if (runner == null || retired.contains(source)) {
+        if (safe.containsKey(key)) return false;
+        continue;
+      }
+      final destination = safe[key];
+      if (destination is! int || destination < 1 || destination > 4 ||
+          destination < source || destination < previous ||
+          (destination == previous && destination != 4)) return false;
+      previous = destination;
+      if (destination == 4) {
+        scored.add(runner);
+      } else {
+        next[destination - 1] = runner;
+      }
+    }
+    if (!_sameIds(scored, data['scoring_player_ids'])) return false;
+  }
+  bases.setAll(0, next);
+  return true;
+}
+
+bool _sameIds(List<String> expected, Object? actual) {
+  if (actual is! List || actual.length != expected.length) return false;
+  return expected.asMap().entries.every((entry) => actual[entry.key] == entry.value);
+}
+
+/// Candidate plan for retained clean runs after an appeal. This deliberately
 /// covers only a complete, closed, single-pitcher half with no error,
 /// passed-ball, substitution, runner replacement or other uncertain facts.
 /// It does NOT authorize an appeal or override the existing CL display.
@@ -59,6 +136,8 @@ Map<String,dynamic>? swlPlanRetainedCleanAppeal({
   final owner=pitches.first['pitcher_id'];
   if(owner is! String || owner.isEmpty || pitches.any((p)=>p['pitcher_id']!=owner || p['outs'] is! int)) return null;
   final reached=<String>{};
+  final replayBases = rows.take(rows.length - 1).any((e) => e['event_type'] == 'COMPOUND_OUT');
+  final bases = List<String?>.filled(3, null);
   final retained=<String,Map<String,String>>{};
   var outs=0,runs=0;
   for(final e in rows){
@@ -86,8 +165,17 @@ Map<String,dynamic>? swlPlanRetainedCleanAppeal({
           d['safe_destinations'] is! Map ||
           (d['runs_before_final_out'] as List).toSet().length!=scorers.length ||
           (d['runs_before_final_out'] as List).any((v)=>v is! int || v<1 || v>3 || d['safe_destinations']['$v']!=4)) return null;
-    }else if(d['appeal_applied_version']!=null || !const {'HIT','OUT'}.contains(type)){
+    }else if(d['appeal_applied_version']!=null || !const {'HIT','OUT','COMPOUND_OUT'}.contains(type)){
       return null;
+    }else if(type=='COMPOUND_OUT'){
+      final count = pitch['outs'] as int;
+      if (d['scope']!='compound_out' ||
+          !const {'BATTED_OUT','FIELDER_CHOICE','DOUBLE_PLAY'}.contains(d['play_kind']) ||
+          (d['previous_version']!=null && d['previous_version']!=(e['version'] as int)-1) ||
+          count<1 || count>2 || d['outs_added']!=count || outs+count>=3 ||
+          d['runs_before_final_out'] is! List || (d['runs_before_final_out'] as List).isNotEmpty ||
+          d['retirements'] is! List || (d['retirements'] as List).length!=count ||
+          d['safe_destinations'] is! Map) return null;
     }
     final batter=d['batter_id'] as String;
     if(type=='HIT'){
@@ -97,6 +185,15 @@ Map<String,dynamic>? swlPlanRetainedCleanAppeal({
       reached.add(batter);
     }else if(type=='OUT'){
       if(pitch['outs']!=1 || scorers.isNotEmpty || reached.contains(batter)) return null;
+    }
+    if (type == 'HIT' && d['batter_base'] is! int) return null;
+    if (replayBases && !finalPlay) {
+      if (!_replayPriorBases(d, type, bases)) return null;
+      if (type == 'COMPOUND_OUT' && swlCompoundBatterReached(d)) reached.add(batter);
+    }
+    if (replayBases && finalPlay) {
+      final sources = d['runs_before_final_out'] as List;
+      if (!_sameIds([for (final source in sources.cast<int>()) bases[source - 1] ?? ''], scorers)) return null;
     }
     for(final id in scorers.cast<String>()){
       if(!reached.remove(id) || retained.containsKey(id)) return null;
