@@ -1,0 +1,66 @@
+name: PF106-N - isolated retained clean runs with prior compound plays
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/pf106n-appeal-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: pf106n
+            commit: 3aab2a15dacd724c0bfd8a1760faeaeb92cc4c28
+            folder: propuestas_lab/106n_cl_compuestas
+            install: dafe9f29a6ae6276a7ad1a0bcc3d2bf42231a9b3436a5e4b35d0c67cdd664628
+            revert: 32f53b3087fec80d5bc71c1ac9d2ad0963747d5ed618218ecf8f63794ec090e0
+            harness: 93e9d0b0f12d2f00306a414002aa0346912d44d87e9f524e48fc9165e2b77aca
+    env:
+      CANDIDATE: ${{ matrix.commit }}
+      FOLDER: ${{ matrix.folder }}
+      INSTALL_SHA: ${{ matrix.install }}
+      REVERT_SHA: ${{ matrix.revert }}
+      HARNESS_SHA: ${{ matrix.harness }}
+      TAG: ${{ matrix.tag }}
+    steps:
+      - name: Checkout exact authorized immutable candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - name: Verify commit and checksums before execution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          printf '%s\n' \
+            "$INSTALL_SHA $FOLDER/instalacion.sql" \
+            "$REVERT_SHA $FOLDER/reversion.sql" \
+            "$HARNESS_SHA $FOLDER/ensayo.py" \
+            '9b0e27e01a6a5e9f90f2f4cb947864241109978d92997eed3152fac9ad9f1ae7 propuestas_lab/106b_apelacion_revision/ensayo.py' | sha256sum -c -
+          python3 "$FOLDER/ensayo.py" --verify-only
+      - name: Run independent isolated PostgreSQL installation and reversal only
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          docker run --rm -d --name "$TAG-isolated-db" --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop "$TAG-isolated-db" >/dev/null' EXIT
+          for i in $(seq 1 30); do
+            if docker exec "$TAG-isolated-db" pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec "$TAG-isolated-db" pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python3 -m venv "$RUNNER_TEMP/$TAG"
+          "$RUNNER_TEMP/$TAG/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/$TAG/bin/python" "$FOLDER/ensayo.py" --authorized-isolated 5432 2>&1 | tee evidence/resultado.txt
+      - name: Save evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.tag }}-isolated-evidence
+          path: evidence/
+          if-no-files-found: ignore
