@@ -25,12 +25,13 @@ void main(){
     final priorCompound = scenario == 'prior sacrifice' || scenario == 'prior FC';
     final priorFc = scenario == 'prior FC';
     final offset = priorHr || priorCompound ? 1 : 0;
+    final hitOffset = priorHr ? 1 : 0;
     final v=5+offset;
     final initial=<Map<String,dynamic>>[
       if(priorHr) hit(1,'hr',hr:true),
-      hit(1+offset,'r3'),
-      event(2+offset,'HIT',{...(hit(2+offset,'r2')['event_data'] as Map<String,dynamic>),'first_to':2}),
-      event(3+offset,'HIT',{...(hit(3+offset,'r1')['event_data'] as Map<String,dynamic>),'first_to':2,'second_to':3}),
+      hit(1+hitOffset,'r3'),
+      event(2+hitOffset,'HIT',{...(hit(2+hitOffset,'r2')['event_data'] as Map<String,dynamic>),'first_to':2}),
+      event(3+hitOffset,'HIT',{...(hit(3+hitOffset,'r1')['event_data'] as Map<String,dynamic>),'first_to':2,'second_to':3}),
       if (priorCompound) ...[
         event(4, 'COMPOUND_OUT', {
           'scope':'compound_out','previous_version':3,'batter_id':'out','pitcher_id':'p',
@@ -65,7 +66,7 @@ void main(){
       'runs':{retained:ledgerRow(v),if(priorHr)'hr':ledgerRow(1),if(priorCompound)'r3':ledgerRow(4)}};
     final markerData=<String,dynamic>{'appeal_original_version':v,'appeal_removed_runs':1,
       'appeal_kind':'EARLY_RETOUCH','appeal_cl_scope':scope,'appeal_cl_review':proof};
-    final pitches=[if(priorHr)pitch(1,0,1),pitch(1+offset,0,1),pitch(2+offset,0,1),pitch(3+offset,0,1),
+    final pitches=[if(priorHr)pitch(1,0,1),pitch(1+hitOffset,0,1),pitch(2+hitOffset,0,1),pitch(3+hitOffset,0,1),
       if(priorCompound) ...[pitch(4,1,0),pitch(5,0,1)] else pitch(4+offset,1,0),pitch(v,2,0)];
     SwlGameBoxData box({bool projected=false,Map<String,dynamic>? review,bool undo=false,
       List<Map<String,dynamic>>? pitchRows,int? officialRuns,bool badDestinations=false}) {
@@ -83,7 +84,7 @@ void main(){
           'appeal_removed_runs':1,'appeal_kind':'EARLY_RETOUCH'}),
       ],pitchRows??pitches);
     }
-    test('106-M: manager and fan agree on retained CL, $scenario',(){
+    test('Retained CL: manager and fan agree on retained CL, $scenario',(){
       for(final projected in [false,true]){
         final result=box(projected:projected);
         expect(result.runCredit.runs('home','p'),runs);
@@ -96,7 +97,7 @@ void main(){
         expect(restored.runCredit.cleanTotal('home'),runs+1);
       }
     });
-    test('106-M: incomplete, stale or contradictory proof cannot certify CL, $scenario',(){
+    test('Retained CL: incomplete, stale or contradictory proof cannot certify CL, $scenario',(){
       for(final bad in [
         {...proof,'original_version':v-1},
         {...proof,'retained_runs':runs+1},
