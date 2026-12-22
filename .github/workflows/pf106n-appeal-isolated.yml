@@ -15,11 +15,11 @@ jobs:
       matrix:
         include:
           - tag: pf106n
-            commit: 3aab2a15dacd724c0bfd8a1760faeaeb92cc4c28
+            commit: 3eeed912c7a59718efcc8a5680f4038b1b01ad9d
             folder: propuestas_lab/106n_cl_compuestas
             install: dafe9f29a6ae6276a7ad1a0bcc3d2bf42231a9b3436a5e4b35d0c67cdd664628
             revert: 32f53b3087fec80d5bc71c1ac9d2ad0963747d5ed618218ecf8f63794ec090e0
-            harness: 93e9d0b0f12d2f00306a414002aa0346912d44d87e9f524e48fc9165e2b77aca
+            harness: 5055a38e2fd39e7f79cc2a8add6b342764344ffad59fd04e77af821342750d94
     env:
       CANDIDATE: ${{ matrix.commit }}
       FOLDER: ${{ matrix.folder }}
