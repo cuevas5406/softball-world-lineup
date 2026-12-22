@@ -7,7 +7,6 @@ import sys
 folder=Path(__file__).resolve().parent
 root=folder.parent
 m106=root/"106m_apelacion_cl_aplicacion"
-l106=root/"106l_apelacion_cl_retenidas"
 hashes={'instalacion.sql': 'dafe9f29a6ae6276a7ad1a0bcc3d2bf42231a9b3436a5e4b35d0c67cdd664628', 'reversion.sql': '32f53b3087fec80d5bc71c1ac9d2ad0963747d5ed618218ecf8f63794ec090e0'}
 def main():
     for name, expected in hashes.items():
@@ -30,7 +29,7 @@ def main():
         assert base.scalar(db,"SELECT current_database()")=="swl_v59_isolated"
         assert base.scalar(db,"SHOW server_version_num")=="170011"
         assert base.scalar(db,"SELECT host(inet_server_addr())")=="127.0.0.1"
-        db.execute((l106/"instalacion.sql").read_text(),prepare=False)
+        # El ensayo de M revierte M y deja instalada su dependencia L.
         db.execute((m106/"instalacion.sql").read_text(),prepare=False)
         def defs():
             return base.scalar(db,"""SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.oid),'[]')

@@ -9,7 +9,7 @@ Amplía el planificador privado de 106-L que consume 106-M. La media entrada cer
 - Se conserva el alcance de un solo lanzador y cero errores del equipo a la defensiva. Los batazos mixtos, relevos, sustituciones, passed balls, correcciones previas, apelaciones forzadas y reclasificaciones de la jugada final quedan fuera de esta ampliación.
 - La reversión devuelve el planificador a 106-L. Las certificaciones que 106-M ya haya guardado conservan su formato y su historial. Tanto instalar como revertir comprueba el cuerpo de la dependencia 106-M y que se preserven los metadatos del planificador.
 
-El arnés cubre un sacrificio previo con carrera, una selección del fildeador previa con carrera, rechazo por ausencia del estado previo o retiro inconsistente, Box Score en ambas fuentes, Deshacer, preservación de datos y reversión. Los casos de Flutter incluyen un destino incompatible con la certificación. El ensayo SQL está pendiente.
+El arnés cubre un sacrificio previo con carrera, una selección del fildeador previa con carrera, rechazo por ausencia del estado previo o retiro inconsistente, Box Score en ambas fuentes, Deshacer, preservación de datos y reversión. Los casos de Flutter incluyen un destino incompatible con la certificación. El primer ensayo superó las regresiones hasta 106-M. El arnés de 106-N intentó reinstalar 106-L, que seguía instalada al revertir 106-M. Corregida la carga duplicada del arnés. La instalación y reversión de 106-N están pendientes. [Evidencia del primer ensayo](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51109504575).
 
 ## Huellas SHA-256
 
@@ -17,4 +17,4 @@ El arnés cubre un sacrificio previo con carrera, una selección del fildeador p
 | --- | --- |
 | `instalacion.sql` | `dafe9f29a6ae6276a7ad1a0bcc3d2bf42231a9b3436a5e4b35d0c67cdd664628` |
 | `reversion.sql` | `32f53b3087fec80d5bc71c1ac9d2ad0963747d5ed618218ecf8f63794ec090e0` |
-| `ensayo.py` | `93e9d0b0f12d2f00306a414002aa0346912d44d87e9f524e48fc9165e2b77aca` |
+| `ensayo.py` | `5055a38e2fd39e7f79cc2a8add6b342764344ffad59fd04e77af821342750d94` |
