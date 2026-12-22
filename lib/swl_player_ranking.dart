@@ -34,13 +34,20 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
     ];
   }
 
+  void _refresh() {
+    final ranking = _load();
+    setState(() {
+      _ranking = ranking;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return SwlCollapsibleSection(
       title: 'Ranking de peloteros',
       subtitle: const Text('Líderes en hits · año actual'),
       onExpansionChanged: (open) {
-        if (open) setState(() => _ranking = _load());
+        if (open) _refresh();
       },
       children: [
         if (_ranking case final ranking?)
@@ -57,7 +64,7 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
                 return ListTile(
                   title: const Text('Ranking no disponible.'),
                   trailing: TextButton(
-                    onPressed: () => setState(() => _ranking = _load()),
+                    onPressed: _refresh,
                     child: const Text('Reintentar'),
                   ),
                 );
