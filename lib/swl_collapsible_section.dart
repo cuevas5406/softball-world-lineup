@@ -20,12 +20,14 @@ class SwlCollapsibleSection extends StatelessWidget {
     required this.children,
     this.subtitle,
     this.storageId,
+    this.onExpansionChanged,
   });
 
   final String title;
   final List<Widget> children;
   final Widget? subtitle;
   final String? storageId;
+  final ValueChanged<bool>? onExpansionChanged;
 
   @override
   Widget build(BuildContext context) => _SwlSection(
@@ -66,6 +68,7 @@ class _SwlSectionState extends State<_SwlSection> {
     child: ExpansionTile(
       key: PageStorageKey(widget.section.storageId ?? widget.section.title),
       controller: _controller,
+      onExpansionChanged: widget.section.onExpansionChanged,
       subtitle: widget.section.subtitle,
       title: Text(widget.section.title, style: const TextStyle(fontWeight: FontWeight.w800)),
       textColor: Colors.amber,

@@ -1,0 +1,28 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import '../lib/swl_player_ranking.dart';
+
+void main() {
+  testWidgets('Loads official leaders only when expanded', (tester) async {
+    var requests = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SwlPlayerRanking(load: () async {
+          requests++;
+          return [(place: 1, name: 'Pelotero de prueba', hits: 12, homeRuns: 3)];
+        }),
+      ),
+    ));
+
+    expect(requests, 0);
+    expect(find.text('Pelotero de prueba'), findsNothing);
+
+    await tester.tap(find.text('Ranking de peloteros'));
+    await tester.pumpAndSettle();
+
+    expect(requests, 1);
+    expect(find.text('Pelotero de prueba'), findsOneWidget);
+    expect(find.text('12 H'), findsOneWidget);
+    expect(find.text('3 HR'), findsOneWidget);
+  });
+}

@@ -6,6 +6,7 @@ import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_scoreboard_game_status.dart';
 import 'swl_collapsible_section.dart';
+import 'swl_player_ranking.dart';
 import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
@@ -1906,6 +1907,10 @@ class _MasterHomeTabState extends State<MasterHomeTab> {
                 ),
               ),
             ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SwlPlayerRanking(),
           ),
         ],
       ),

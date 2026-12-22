@@ -10,6 +10,7 @@ import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
 import 'swl_quick_player_card.dart';
 import 'swl_collapsible_section.dart';
+import 'swl_player_ranking.dart';
 import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_game_detail_page.dart';
@@ -528,6 +529,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     changeVisibility: !_busy
         ? _changeVisibility : null,
     legacyStats: _legacyStats(profile),
+    ranking: const SwlPlayerRanking(),
     openGame: (id, teams, {required boxScore}) {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => boxScore
         ? SwlGameDetailPage(
@@ -1100,6 +1102,8 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               key: PageStorageKey('fan-$_section'),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
+                if (_section == 'IN_PROGRESS' && _teamScope == null)
+                  const SwlPlayerRanking(),
                 if (_section == 'favorite') ...[
                   if (_error)
                     const ListTile(
