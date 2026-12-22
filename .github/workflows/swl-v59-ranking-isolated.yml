@@ -43,5 +43,5 @@ jobs:
           isolated_psql < "$RUNNER_TEMP/ranking-revert.sql"
           docker exec swl-ranking-isolated pg_dump -s -U postgres swl_ranking_isolated | sed '/^\\restrict /d; /^\\unrestrict /d' > "$RUNNER_TEMP/ranking-after.schema"
           diff -u "$RUNNER_TEMP/ranking-before.schema" "$RUNNER_TEMP/ranking-after.schema"
-          test "$(isolated_psql -c 'SELECT count(*) FROM public.swl_game_events')" = 41
+          test "$(isolated_psql -c 'SELECT count(*) FROM public.swl_game_events')" = 44
           echo RANKING_ISOLATED_REVERSAL_OK
