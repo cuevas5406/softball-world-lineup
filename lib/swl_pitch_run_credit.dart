@@ -133,7 +133,7 @@ Map<String,dynamic>? _retainedAppealReview(
       proof['original_version']!=version || proof['inning']!=inning || proof['is_top']!=top ||
       proof['pitcher_id'] is! String || proof['retained_runs'] is! int ||
       proof['runs'] is! Map || data['appeal_applied_version']!=version+1 ||
-      half.any((e)=>e['version'] is! int || e['is_top']!=top)) return null;
+      half.any((e)=>e['version'] is! int || e['is_top']!=top || e['event_data'] is! Map)) return null;
   final official=game[top?'away_innings':'home_innings'];
   if(official is! List || official.length<inning || official[inning-1] is! int ||
       official[inning-1]!=proof['retained_runs']) return null;
