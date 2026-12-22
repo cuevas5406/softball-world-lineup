@@ -3630,7 +3630,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
         content:Text((hitCorrection
           ? 'Se restaurarán las carreras y el hit original del bateador, lanzador y equipo, sin cambiar el turno ni los outs.'
           : 'Se restaurarán las carreras anuladas sin cambiar el turno al bate ni los outs.')+
-          (defenseCorrection?' También se restaurarán los créditos defensivos originales.':'')),
+          (defenseCorrection?' También se restaurarán los créditos defensivos originales.':'')+
+          (_latestAppealEvent?['event_data'] is Map && _latestAppealEvent!['event_data']['appeal_cl_scope']=='RETAINED_CLEAN_HALF'
+            ?' Box Score volverá a calcular las carreras limpias de la jugada original.':'')),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('Cancelar')),
           FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('Deshacer')),
