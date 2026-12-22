@@ -126,7 +126,11 @@ swlEffectiveAppealEvents(
               (data['play_kind'] != 'FIELDER_CHOICE' || data['batter_base'] != 0))))) {
         bad(play,version);
       }
-      effective.add(play);
+      effective.add({
+        ...play, 'event_data': {...data,
+          'appeal_cl_scope':m['appeal_cl_scope'],
+          'appeal_cl_review':m['appeal_cl_review']},
+      });
       continue;
     }
     final reclass = m['appeal_classification'];
@@ -222,7 +226,8 @@ swlEffectiveAppealEvents(
     }
     effective.add({
       ...play, 'event_data': {...data,...overlay,
-        'appeal_applied_version':applied,'compound_undo_available':false},
+        'appeal_applied_version':applied,'compound_undo_available':false,
+        'appeal_cl_scope':m['appeal_cl_scope'],'appeal_cl_review':m['appeal_cl_review']},
     });
   }
   return (events: effective, unresolvedTeams: unresolved);
