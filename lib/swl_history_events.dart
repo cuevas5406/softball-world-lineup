@@ -128,8 +128,8 @@ swlEffectiveAppealEvents(
       }
       effective.add({
         ...play, 'event_data': {...data,
-          'appeal_cl_scope':m['appeal_cl_scope'],
-          'appeal_cl_review':m['appeal_cl_review']},
+          if(m['appeal_cl_scope']=='RETAINED_CLEAN_HALF') 'appeal_cl_scope':m['appeal_cl_scope'],
+          if(m['appeal_cl_scope']=='RETAINED_CLEAN_HALF') 'appeal_cl_review':m['appeal_cl_review']},
       });
       continue;
     }
@@ -227,7 +227,8 @@ swlEffectiveAppealEvents(
     effective.add({
       ...play, 'event_data': {...data,...overlay,
         'appeal_applied_version':applied,'compound_undo_available':false,
-        'appeal_cl_scope':m['appeal_cl_scope'],'appeal_cl_review':m['appeal_cl_review']},
+        if(m['appeal_cl_scope']=='RETAINED_CLEAN_HALF') 'appeal_cl_scope':m['appeal_cl_scope'],
+        if(m['appeal_cl_scope']=='RETAINED_CLEAN_HALF') 'appeal_cl_review':m['appeal_cl_review']},
     });
   }
   return (events: effective, unresolvedTeams: unresolved);
