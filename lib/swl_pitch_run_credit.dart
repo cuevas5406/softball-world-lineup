@@ -112,6 +112,66 @@ Map<String,dynamic>? swlPlanRetainedCleanAppeal({
   return {'schema':1,'runs':retained};
 }
 
+/// Validate the server's active PF106-M ledger against every effective scoring
+/// event, not just the final play. A partial stream or conflicting owner leaves
+/// the whole half's CL unknown. The ledger is never used after Undo.
+Map<String,dynamic>? _retainedAppealReview(
+  _Play game, List<_Play> half, List<_Play> pitches, String offense,
+) {
+  if (game['swl_cl_capture_enabled'] != true || half.isEmpty) return null;
+  final corrected=half.where((e)=>e['event_data'] is Map &&
+      e['event_data']['appeal_applied_version']!=null).toList();
+  if(corrected.length!=1) return null;
+  final finalEvent=corrected.single;
+  final data=finalEvent['event_data'] as Map;
+  final proof=data['appeal_cl_review'];
+  final inning=finalEvent['inning'], top=finalEvent['is_top'], version=finalEvent['version'];
+  if(data['appeal_cl_scope']!='RETAINED_CLEAN_HALF' || proof is! Map ||
+      proof['schema']!=1 || proof['scope']!='RETAINED_CLEAN_HALF' ||
+      inning is! int || inning<1 || top is! bool || version is! int ||
+      (top?game['away_team_id']:game['home_team_id'])!=offense ||
+      proof['original_version']!=version || proof['inning']!=inning || proof['is_top']!=top ||
+      proof['pitcher_id'] is! String || proof['retained_runs'] is! int ||
+      proof['runs'] is! Map || data['appeal_applied_version']!=version+1 ||
+      half.any((e)=>e['version'] is! int || e['is_top']!=top)) return null;
+  final official=game[top?'away_innings':'home_innings'];
+  if(official is! List || official.length<inning || official[inning-1] is! int ||
+      official[inning-1]!=proof['retained_runs']) return null;
+  final rows=[...half]..sort((a,b)=>(a['version'] as int).compareTo(b['version'] as int));
+  if(rows.last['version']!=version || version-(rows.first['version'] as int)+1!=rows.length) return null;
+  final versions=rows.map((e)=>e['version']).toSet();
+  final rowsPitch=pitches.where((p)=>versions.contains(p['version'])).toList();
+  if(rowsPitch.any((p)=>p['pitcher_id']!=proof['pitcher_id'] ||
+      p['walks']!=0 || p['strikes_out']!=0)) return null;
+  for(final e in rows){
+    final matches=rowsPitch.where((p)=>p['version']==e['version']);
+    if(matches.length!=1 || matches.single['hits']!=(e['event_type']=='HIT'?1:0)) return null;
+  }
+  // The archived HIT RPC may omit pitcher_id or the PA marker. Its matching
+  // single hit pitching row establishes those facts; contradictory values do not.
+  final normalized=<Map<String,dynamic>>[for(final e in rows) {...e,'event_data':{
+    ...(e['event_data'] as Map),
+    if(e['event_data']['pitcher_id']==null) 'pitcher_id':proof['pitcher_id'],
+    if(e['event_type']=='HIT' && e['event_data']['plate_appearance_completed']==null)
+      'plate_appearance_completed':true,
+  }}];
+  final candidate=swlPlanRetainedCleanAppeal(half:normalized,pitches:rowsPitch,
+    officialRuns:official[inning-1] as int,officialErrors:0,completeHalf:true);
+  if(candidate==null) return null;
+  final expected=candidate['runs'] as Map, ledger=proof['runs'] as Map;
+  if(ledger.length!=expected.length || ledger.length!=proof['retained_runs']) return null;
+  for(final e in rows){
+    final scorers=e['event_data']['scoring_player_ids'] as List;
+    for(final id in scorers){
+      final row=ledger[id], local=expected[id];
+      if(row is! Map || local is! Map || row['version']!=e['version'] ||
+          row['pitcher_id']!=local['pitcher_id'] || row['pitcher']!='EARNED' ||
+          row['team']!='EARNED') return null;
+    }
+  }
+  return Map<String,dynamic>.from(proof);
+}
+
 /// Replays each half with the UUIDs and versions recorded by the server.
 class SwlPitchRunCredit {
   final firstPitchVersion = <String, int>{};
@@ -206,6 +266,8 @@ class SwlPitchRunCredit {
         team, entry.value, owners, creditedOuts,
         captureEnabled: game['swl_cl_capture_enabled'] == true,
         reviewAppeal: reviewAppeal,
+        retainedReview: reviewAppeal && !unresolvedOffense.contains(entry.key.$2)
+          ? _retainedAppealReview(game,entry.value,pitches,entry.key.$2) : null,
       );
       recorded.update(team, (total) => total + runs, ifAbsent: () => runs);
     }
@@ -227,6 +289,7 @@ class SwlPitchRunCredit {
     Map<Object?, int> creditedOuts, {
     required bool captureEnabled,
     required bool reviewAppeal,
+    required Map<String,dynamic>? retainedReview,
   }) {
     plays.sort((a, b) => (a['version'] as num).compareTo(b['version'] as num));
     final hasEvidence = plays.any((play) =>
@@ -449,8 +512,15 @@ class SwlPitchRunCredit {
         // Retained runs in an appealed half need a fresh errorless review;
         // credit the responsible pitcher but do not reuse stale CL evidence.
         if (reviewAppeal) {
-          (_unknownEarned[team] ??= {}).add(chargedPitcher);
-          _unknownTeamEarned.add(team);
+          final reviewed=_reviewForRun(retainedReview,id,chargedPitcher);
+          if (reviewed?.pitcher==_EarnedStatus.earned &&
+              reviewed?.team==_EarnedStatus.earned) {
+            (earned[team] ??= {}).update(chargedPitcher,(n)=>n+1,ifAbsent:()=>1);
+            teamEarned.update(team,(n)=>n+1,ifAbsent:()=>1);
+          } else {
+            (_unknownEarned[team] ??= {}).add(chargedPitcher);
+            _unknownTeamEarned.add(team);
+          }
           continue;
         }
         final ambiguousTeamOuts =
