@@ -18,6 +18,9 @@ const swlAppealHitEnabled = bool.fromEnvironment('SWL_APPEAL_HIT_ENABLED', defau
 /// Requires PF106-J, restricted to zero-run corrected halves.
 const swlAppealClEnabled = bool.fromEnvironment('SWL_APPEAL_CL_ENABLED', defaultValue:false);
 
+/// Requires PF106-M; server must prove the complete retained clean half.
+const swlAppealRetainedClEnabled = bool.fromEnvironment('SWL_APPEAL_RETAINED_CL_ENABLED', defaultValue:false);
+
 /// Requires PF106-K and capture of private defensive credits.
 const swlAppealDefenseEnabled = bool.fromEnvironment('SWL_APPEAL_DEFENSE_ENABLED', defaultValue:false);
 
@@ -192,11 +195,11 @@ List<SwlAppealChoice> swlAppealChoices(Map data,
   return result;
 }
 
-/// Do not expose an active-CL appeal unless the official inning score proves
-/// that the entire half becomes scoreless. Server rechecks the saved snapshot.
+/// Zero-CL appeals require an entirely scoreless corrected half. PF106-M
+/// optionally offers retained-run candidates; the server alone certifies the half.
 List<SwlAppealChoice> swlAppealChoicesForGame(
     SwlLiveScoreboardSnapshot game, Map<String,dynamic> event,
-    {bool includeCl=swlAppealClEnabled}) {
+    {bool includeCl=swlAppealClEnabled, bool includeRetainedCl=swlAppealRetainedClEnabled}) {
   final data=event['event_data'];
   if(data is! Map) return const [];
   final choices=swlAppealChoices(data);
@@ -210,8 +213,15 @@ List<SwlAppealChoice> swlAppealChoicesForGame(
   if(inning==null || inning<1 || inning>innings.length ||
       innings.any((v)=>v==null || v<0) ||
       innings.fold<int>(0,(sum,v)=>sum+(v??0))!=total ||
-      innings[inning-1]!=data['runs']) return const [];
-  return choices.where((c)=>c.removedRuns==data['runs']).toList();
+      (innings[inning-1]??-1)<(data['runs'] as int)) return const [];
+  final halfRuns=innings[inning-1]!;
+  final cleanDefense=(top?game.homeErrors:game.awayErrors)==0;
+  return choices.where((c){
+    if(halfRuns==c.removedRuns) return true;
+    return includeRetainedCl && cleanDefense &&
+      !c.forced && !c.reclassifySf && !c.reclassifyHit &&
+      const {'DOUBLE_PLAY','TRIPLE_PLAY','FIELDER_CHOICE'}.contains(data['play_kind']);
+  }).toList();
 }
 
 /// The original scorer may act after the half changes, even though the
