@@ -52,6 +52,7 @@ class SwlPlayerRanking extends StatefulWidget {
 
 class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
   Future<List<SwlRankingRow>>? _ranking;
+  late final _averageRanking = _loadRanking(category: _RankingCategory.average);
 
   void _refresh() {
     final ranking = (widget.load ?? _loadRanking)();
@@ -62,27 +63,58 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
 
   @override
   Widget build(BuildContext context) {
-    return SwlCollapsibleSection(
-      title: 'Ranking de peloteros',
-      subtitle: const Text('Líderes en hits · año actual'),
-      onExpansionChanged: (open) {
-        if (open) _refresh();
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_ranking case final ranking?)
-          _RankingResults(ranking: ranking, retry: _refresh),
-        if (_ranking case final ranking?)
-          ListTile(
-            leading: const Icon(Icons.emoji_events_outlined),
-            title: const Text('Ver ranking nacional'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => _NationalRankingScreen(
-                initialRanking: ranking,
-                load: widget.load ?? _loadRanking,
-              ),
-            )),
+        if (_averageRankingEnabled)
+          FutureBuilder<List<SwlRankingRow>>(
+            future: _averageRanking,
+            builder: (context, snapshot) {
+              final rows = snapshot.data;
+              if (rows == null || rows.isEmpty) return const SizedBox.shrink();
+              final leader = rows.first;
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.emoji_events, color: Colors.amber),
+                  title: Text(rows.length > 1 && rows[1].place == leader.place
+                      ? 'Líder nacional SWL · empate' : 'Líder nacional SWL'),
+                  subtitle: Text('${leader.name}\n${formatSwlBattingAverage(leader.average)} AVE · ${leader.homeRuns} HR'),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => _NationalRankingScreen(
+                      initialRanking: _averageRanking,
+                      initialCategory: _RankingCategory.average,
+                      load: widget.load ?? _loadRanking,
+                    ),
+                  )),
+                ),
+              );
+            },
           ),
+        SwlCollapsibleSection(
+          title: 'Ranking de peloteros',
+          subtitle: const Text('Líderes en hits · año actual'),
+          onExpansionChanged: (open) {
+            if (open) _refresh();
+          },
+          children: [
+            if (_ranking case final ranking?)
+              _RankingResults(ranking: ranking, retry: _refresh),
+            if (_ranking case final ranking?)
+              ListTile(
+                leading: const Icon(Icons.emoji_events_outlined),
+                title: const Text('Ver ranking nacional'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => _NationalRankingScreen(
+                    initialRanking: ranking,
+                    load: widget.load ?? _loadRanking,
+                  ),
+                )),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -107,9 +139,14 @@ Future<List<SwlRankingRow>> _loadRanking({_RankingCategory category = _RankingCa
 
 
 class _NationalRankingScreen extends StatefulWidget {
-  const _NationalRankingScreen({this.initialRanking, required this.load});
+  const _NationalRankingScreen({
+    this.initialRanking,
+    this.initialCategory = _RankingCategory.hits,
+    required this.load,
+  });
 
   final Future<List<SwlRankingRow>>? initialRanking;
+  final _RankingCategory initialCategory;
   final Future<List<SwlRankingRow>> Function() load;
 
   @override
@@ -119,7 +156,7 @@ class _NationalRankingScreen extends StatefulWidget {
 class _NationalRankingScreenState extends State<_NationalRankingScreen> {
   late Future<List<SwlRankingRow>> _ranking = widget.initialRanking ?? widget.load();
 
-  _RankingCategory _category = _RankingCategory.hits;
+  late _RankingCategory _category = widget.initialCategory;
 
   Future<void> _refresh() => _selectCategory(_category);
 
