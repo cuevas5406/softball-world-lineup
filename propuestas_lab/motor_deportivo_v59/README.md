@@ -1,8 +1,8 @@
 # Motor deportivo V5.9 · inventario para el corte LAB
 
-Referencia inmutable `476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f`. El orden de 106 reproduce la acumulación de dependencias del arnés que culminó en 106-N. La evidencia aislada prueba la funcionalidad de la cadena en su fixture. Falta conciliar el catálogo efectivo de LAB para construir el tramo aplicable.
+Referencia inmutable `476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f`. El orden de 106 reproduce la acumulación de dependencias del arnés que culminó en 106-N. La evidencia aislada prueba la funcionalidad de la cadena en su fixture. La consulta de catálogo confirmó 102 instalada y ausencia del snapshot de 103. Coinciden las siete huellas previas exigidas por 103. El tramo candidato empieza en 103 y termina en 106-N.
 
-- 102 figura como instalada en LAB. Verificar sus firmas y huellas en el catálogo, junto con 103–105 y las dependencias de 106. La última consulta encontró ausentes las seis funciones de 106 inspeccionadas.
+- 102 figura como instalada en LAB. Verificar sus firmas y huellas en el catálogo, junto con 103–105 y las dependencias de 106. La consulta de catálogo encontró ausentes las funciones privadas de 103 a 106 inspeccionadas.
 - Para preparar la transacción, seleccionar únicamente el tramo compatible con las definiciones reales del proyecto LAB `wgeziptdoabyicufnrfk`. Si hay un objeto con cuerpo distinto, resolver la discrepancia antes de solicitar instalación.
 - Verificar que la transacción de instalación conserve partidos, eventos, identidades deportivas, estadísticas, permisos y el ranking general ya habilitado. Para reversión, recorrer en orden inverso sólo las capas aplicadas y respetar los bloqueos si existe historial de correcciones.
 - La ejecución en LAB requiere una autorización de escritura aparte. El inventario no es un script ejecutable.
@@ -29,3 +29,7 @@ Referencia inmutable `476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f`. El orden de 106
 | 16 | [106-L](https://github.com/cuevas5406/softball-world-lineup/tree/476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f/propuestas_lab/106l_apelacion_cl_retenidas) | `063fda489cd3d4eb486d29e39738ad2e4d4283bb277ba1e281cd3b2ccaa3ce18` | `0878c4d2d57d1a8a0ca54f334f55af758a2a578c4906f81e9124d938addb4268` |
 | 17 | [106-M](https://github.com/cuevas5406/softball-world-lineup/tree/476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f/propuestas_lab/106m_apelacion_cl_aplicacion) | `3126db9a8559ed9df98950303e854304e252fab320d8c7b70a6f4ebfb3ac3629` | `aab345883432a6f9c7562d4e4110d16ea46b7e21173b6cdca250edb3ccbc9c84` |
 | 18 | [106-N](https://github.com/cuevas5406/softball-world-lineup/tree/476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f/propuestas_lab/106n_cl_compuestas) | `dafe9f29a6ae6276a7ad1a0bcc3d2bf42231a9b3436a5e4b35d0c67cdd664628` | `32f53b3087fec80d5bc71c1ac9d2ad0963747d5ed618218ecf8f63794ec090e0` |
+
+## Generación del candidato
+
+`python3 propuestas_lab/motor_deportivo_v59/generar.py instalacion` verifica los 34 archivos originales y emite una única transacción para las 17 capas de 103 a 106-N. El modo `reversion` emite el orden inverso. 102 queda fuera del SQL generado porque está instalada en LAB. Los dos candidatos agrupados requieren validación aislada antes de pedir autorización de instalación en LAB.
