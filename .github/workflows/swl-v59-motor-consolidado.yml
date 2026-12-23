@@ -1,0 +1,47 @@
+name: SWL V5.9 - motor consolidado aislado
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-motor-consolidado.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify consolidated SQL and rehearse on loopback
+        env:
+          CANDIDATE: 7e16463997344f554884c32cd5ca8cfdacaf12f4
+        run: |
+          set -euo pipefail
+          folder=propuestas_lab/motor_deportivo_v59
+          git diff --exit-code "$CANDIDATE" -- propuestas_lab ':!propuestas_lab/motor_deportivo_v59/ensayo_aislado.py'
+          mkdir -p evidence
+          python "$folder/generar.py" instalacion > "$RUNNER_TEMP/motor-install.sql"
+          python "$folder/generar.py" reversion > "$RUNNER_TEMP/motor-revert.sql"
+          printf '%s  %s\n' \
+            '22ed4f5b117d5a7e7ca9a9ed4698b79778ba990c53f53973fc20d745a9d9b03e' "$RUNNER_TEMP/motor-install.sql" \
+            'f28e59f10e288061ad16e99be1afa598ba6e93d5e848865d164c00ef43b88a67' "$RUNNER_TEMP/motor-revert.sql" | sha256sum -c -
+          docker run --rm -d --name swl-motor-isolated --network host \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated \
+            postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop swl-motor-isolated >/dev/null' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec swl-motor-isolated pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec swl-motor-isolated pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated
+          python -m venv "$RUNNER_TEMP/motor-venv"
+          "$RUNNER_TEMP/motor-venv/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/motor-venv/bin/python" "$folder/ensayo_aislado.py" 5432 "$RUNNER_TEMP/motor-install.sql" "$RUNNER_TEMP/motor-revert.sql" 2>&1 | tee evidence/resultado.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: motor-v59-consolidado-aislado
+          path: evidence/
+          if-no-files-found: ignore
