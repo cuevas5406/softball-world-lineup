@@ -36,3 +36,7 @@ Referencia inmutable `476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f`. El orden de 106
 
 - SHA-256 de instalación agrupada `22ed4f5b117d5a7e7ca9a9ed4698b79778ba990c53f53973fc20d745a9d9b03e`.
 - SHA-256 de reversión agrupada `f28e59f10e288061ad16e99be1afa598ba6e93d5e848865d164c00ef43b88a67`.
+
+## Instalación autorizada en LAB
+
+Aplicada la migración `swl_v59_motor_103_106n_consolidado` sobre `wgeziptdoabyicufnrfk` en una sola transacción. Antes de confirmar se cotejaron contenido, propietario, permisos y RLS de 12 tablas. La lectura posterior confirmó nueve partidos oficiales, la entrada de apelaciones, la huella de la 106-N y la huella del ranking general. Queda pendiente la prueba funcional en Android. Producción intacta.
