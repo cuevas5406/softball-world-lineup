@@ -1655,6 +1655,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         appBar: AppBar(
           title: Text(experience == 'player' ? 'Pelotero' : 'Fanático'),
           actions: [
+            const SwlNationalRankingAction(),
             _inviteUser(),
             _experienceMenu(),
             _noticeButton(),
@@ -1729,6 +1730,7 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
           ],
         ),
         actions: [
+          const SwlNationalRankingAction(),
           _inviteUser(),
           _experienceMenu(),
           _noticeButton(),

@@ -5,6 +5,19 @@ import 'swl_collapsible_section.dart';
 
 typedef SwlRankingRow = ({int place, String name, int hits, int homeRuns});
 
+class SwlNationalRankingAction extends StatelessWidget {
+  const SwlNationalRankingAction({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Ranking nacional',
+    icon: const Icon(Icons.emoji_events_outlined, color: Colors.amber),
+    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const _NationalRankingScreen(load: _loadRanking),
+    )),
+  );
+}
+
 class SwlPlayerRanking extends StatefulWidget {
   const SwlPlayerRanking({super.key, this.load});
 
@@ -69,9 +82,9 @@ Future<List<SwlRankingRow>> _loadRanking() async {
 
 
 class _NationalRankingScreen extends StatefulWidget {
-  const _NationalRankingScreen({required this.initialRanking, required this.load});
+  const _NationalRankingScreen({this.initialRanking, required this.load});
 
-  final Future<List<SwlRankingRow>> initialRanking;
+  final Future<List<SwlRankingRow>>? initialRanking;
   final Future<List<SwlRankingRow>> Function() load;
 
   @override
@@ -79,7 +92,7 @@ class _NationalRankingScreen extends StatefulWidget {
 }
 
 class _NationalRankingScreenState extends State<_NationalRankingScreen> {
-  late Future<List<SwlRankingRow>> _ranking = widget.initialRanking;
+  late Future<List<SwlRankingRow>> _ranking = widget.initialRanking ?? widget.load();
 
   Future<void> _refresh() async {
     final ranking = widget.load();
