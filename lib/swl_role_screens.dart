@@ -1102,8 +1102,16 @@ class _SwlFanScreenState extends State<SwlFanScreen> {
               key: PageStorageKey('fan-$_section'),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                if (_section == 'IN_PROGRESS' && _teamScope == null)
-                  const SwlPlayerRanking(),
+                if (_section == 'IN_PROGRESS' && _teamScope == null) ...[
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10, bottom: 12),
+                    child: SwlSponsorCarousel(),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: SwlPlayerRanking(),
+                  ),
+                ],
                 if (_section == 'favorite') ...[
                   if (_error)
                     const ListTile(
