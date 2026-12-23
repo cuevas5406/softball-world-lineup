@@ -6,4 +6,4 @@ La RPC autenticada usa el criterio de publicación de Fanático y devuelve hasta
 
 ## Validación LAB
 
-[Ensayo aislado aprobado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51411771011). Instalación autorizada en `wgeziptdoabyicufnrfk` con SHA-256 `16d8160758d3f6d8ee3e0d89af131cdb2bddcd365c44a3469ad50355e13a64c5`. La consulta autenticada devolvió 10 peloteros elegibles, máximo .667, puestos válidos y nueve partidos oficiales conservados. Roles anon y service_role sin EXECUTE. Pendiente integración del selector AVE en Flutter. Producción intacta.
+[Ensayo aislado aprobado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51411771011). Instalación autorizada en `wgeziptdoabyicufnrfk` con SHA-256 `16d8160758d3f6d8ee3e0d89af131cdb2bddcd365c44a3469ad50355e13a64c5`. La consulta autenticada devolvió 10 peloteros elegibles, máximo .667, puestos válidos y nueve partidos oficiales conservados. Roles anon y service_role sin EXECUTE. Selector AVE integrado en Flutter y habilitado para el próximo corte LAB. Producción intacta.

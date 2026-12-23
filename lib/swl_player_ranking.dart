@@ -7,12 +7,22 @@ const _homeRunRankingEnabled = bool.fromEnvironment('SWL_RANKING_HR_ENABLED');
 
 const _rbiRankingEnabled = bool.fromEnvironment('SWL_RANKING_CI_ENABLED');
 
-typedef SwlRankingRow = ({int place, String name, int hits, int homeRuns, int? rbi});
+const _averageRankingEnabled = bool.fromEnvironment('SWL_RANKING_AVE_ENABLED');
+
+typedef SwlRankingRow = ({
+  int place,
+  String name,
+  int hits,
+  int homeRuns,
+  int? rbi,
+  num? average,
+});
 
 enum _RankingCategory {
   hits('Hits', 'hits', 'swl_v59_player_hit_leaders'),
   homeRuns('Jonrones', 'jonrones', 'swl_v59_player_home_run_leaders'),
-  rbi('Impulsadas', 'impulsadas', 'swl_v59_player_rbi_leaders');
+  rbi('Impulsadas', 'impulsadas', 'swl_v59_player_rbi_leaders'),
+  average('Promedio (AVE)', 'promedio de bateo', 'swl_v59_player_average_leaders');
 
   const _RankingCategory(this.label, this.stat, this.rpc);
   final String label, stat, rpc;
@@ -90,6 +100,7 @@ Future<List<SwlRankingRow>> _loadRanking({_RankingCategory category = _RankingCa
         hits: row['hits'] as int,
         homeRuns: row['home_runs'] as int,
         rbi: row['rbi'] as int?,
+        average: row['average'] as num?,
       ),
   ];
 }
@@ -135,7 +146,7 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          if (_homeRunRankingEnabled || _rbiRankingEnabled)
+          if (_homeRunRankingEnabled || _rbiRankingEnabled || _averageRankingEnabled)
             Wrap(
               spacing: 8,
               children: [
@@ -143,6 +154,7 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
                   _RankingCategory.hits,
                   if (_homeRunRankingEnabled) _RankingCategory.homeRuns,
                   if (_rbiRankingEnabled) _RankingCategory.rbi,
+                  if (_averageRankingEnabled) _RankingCategory.average,
                 ])
                   ChoiceChip(
                     label: Text(category.label),
@@ -212,10 +224,17 @@ class _RankingResults extends StatelessWidget {
                 _RankingCategory.hits => '${row.hits} H',
                 _RankingCategory.homeRuns => '${row.homeRuns} HR',
                 _RankingCategory.rbi => '${row.rbi ?? '—'} CI',
+                _RankingCategory.average => '${formatSwlBattingAverage(row.average)} AVE',
               }),
             ),
         ],
       );
     },
   );
+}
+
+String formatSwlBattingAverage(num? average) {
+  if (average == null) return '—';
+  final result = average.toStringAsFixed(3);
+  return result.startsWith('0.') ? result.substring(1) : result;
 }
