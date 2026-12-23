@@ -32,4 +32,7 @@ Referencia inmutable `476c62a5ee06ef8d48c094fc1dde78d09fb7bb0f`. El orden de 106
 
 ## Generación del candidato
 
-`python3 propuestas_lab/motor_deportivo_v59/generar.py instalacion` verifica los 34 archivos originales y emite una única transacción para las 17 capas de 103 a 106-N. El modo `reversion` emite el orden inverso. 102 queda fuera del SQL generado porque está instalada en LAB. Los dos candidatos agrupados requieren validación aislada antes de pedir autorización de instalación en LAB.
+`python3 propuestas_lab/motor_deportivo_v59/generar.py instalacion` verifica los 34 archivos originales y emite una única transacción para las 17 capas de 103 a 106-N. El modo `reversion` emite el orden inverso. 102 queda fuera del SQL generado porque está instalada en LAB. Los dos candidatos agrupados pasaron el ensayo en PostgreSQL 17.11 aislado. Se verificó la instalación de las 17 capas, la apelación con carreras limpias retenidas, las fuentes del Box Score v57/v59, Deshacer y la restauración del catálogo y las filas iniciales. LAB y producción quedaron intactos. [Evidencia de GitHub Actions](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51229129085)
+
+- SHA-256 de instalación agrupada `22ed4f5b117d5a7e7ca9a9ed4698b79778ba990c53f53973fc20d745a9d9b03e`.
+- SHA-256 de reversión agrupada `f28e59f10e288061ad16e99be1afa598ba6e93d5e848865d164c00ef43b88a67`.
