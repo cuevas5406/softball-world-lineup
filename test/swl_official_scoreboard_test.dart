@@ -251,9 +251,15 @@ void main() {
         expect(second, findsNothing);
         expect(tester.getTopLeft(ad).dy, greaterThan(tester.getTopLeft(featured).dy));
         await capture('despues');
+        final scrollable = find.descendant(
+          of: find.byKey(const PageStorageKey('fan-IN_PROGRESS')),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+          ),
+        );
+        await tester.scrollUntilVisible(partial, 120, scrollable: scrollable);
         await tester.tap(partial);
         await tester.pumpAndSettle();
-        final scrollable = find.byType(Scrollable).first;
         await tester.scrollUntilVisible(third, 180, scrollable: scrollable);
         if (size.width >= 680) {
           expect(tester.getTopLeft(second).dy, tester.getTopLeft(third).dy);
