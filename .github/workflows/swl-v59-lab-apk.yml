@@ -69,37 +69,37 @@ jobs:
           grep -Fq 'applicationId = "com.softballworld.lineup.softball_world_lineup"' android/app/build.gradle.kts
           grep -Fq "$logo" pubspec.yaml
       - name: Compilar bundle interno sin firma
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         run: |
           flutter build bundle --release --no-pub
           logo=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cmp "$logo" "build/flutter_assets/$logo"
       - name: Descargar APK LAB estable de V5.8
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 46800153479 --name SWL-V58-LAB-APK --dir previous
       - name: Registrar certificado y tamaño de la APK LAB V5.8
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         run: |
           mkdir -p entrega
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$apksigner" verify --print-certs previous/app-release.apk > entrega/certificado-lab-v58.txt
           stat -c %s previous/app-release.apk > entrega/tamano-lab-v58-bytes.txt
       - name: Comparar recursos del bundle interno con V5.8
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         run: |
           mkdir -p entrega
           python3 scripts/swl_compare_apks.py --bundle previous/app-release.apk build/flutter_assets | tee entrega/recursos-v58-v59.json
       - name: Empaquetar fuentes y evidencia
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         run: |
           mkdir -p entrega
           git archive --format=zip --output=entrega/Softball-World-Lineup-V5.9-fuentes.zip HEAD
           unzip -tq entrega/Softball-World-Lineup-V5.9-fuentes.zip
           cp pubspec.lock entrega/
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         with:
           name: SWL-V59-fuentes-y-evidencia
           path: |
@@ -108,19 +108,15 @@ jobs:
           if-no-files-found: error
       - name: Comprobar disponibilidad de firma LAB
         id: lab_signing
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
         env:
           LAB_KEYSTORE_BASE64: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
-          WORKFLOW_EVENT: ${{ github.event_name }}
         run: |
           if [[ -n "$LAB_KEYSTORE_BASE64" ]]; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
-          elif [[ "$WORKFLOW_EVENT" == 'workflow_dispatch' ]]; then
+          else
             echo '::error::Falta el almacén persistente de firma LAB.'
             exit 1
-          else
-            echo '::notice::Validación interna completada. La APK requiere firma persistente LAB.'
-            echo 'ready=false' >> "$GITHUB_OUTPUT"
           fi
       - name: Verificar APK LAB firmada de referencia (código 10)
         env:
@@ -193,7 +189,14 @@ jobs:
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
             --dart-define=SWL_V59_DOCUMENT_EDGE_ENABLED=false \
             --dart-define=SWL_V59_FIELDING_ENABLED=true \
-            --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
+            --dart-define=SWL_V59_BACKOFFICE_ENABLED=true \
+            --dart-define=SWL_APPEAL_ENABLED=true \
+            --dart-define=SWL_APPEAL_SF_ENABLED=true \
+            --dart-define=SWL_APPEAL_FORCE_ENABLED=true \
+            --dart-define=SWL_APPEAL_HIT_ENABLED=true \
+            --dart-define=SWL_APPEAL_CL_ENABLED=true \
+            --dart-define=SWL_APPEAL_RETAINED_CL_ENABLED=true \
+            --dart-define=SWL_APPEAL_DEFENSE_ENABLED=true
           mkdir -p startup-evidence
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
             "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" | tee startup-evidence/lab-signing-sha256.txt
