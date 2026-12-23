@@ -37,10 +37,10 @@ def main():
             return [base.scalar(db, f"SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)::text),'[]') FROM {table} x") for (table,) in tables]
         def sequences():
             return db.execute("SELECT schemaname,sequencename,last_value FROM pg_sequences ORDER BY 1,2").fetchall()
-        before = rows()
+        baseline_rows = rows()
         before_sequences = sequences()
         db.execute(install,prepare=False)
-        assert rows() == before and sequences() == before_sequences
+        assert rows() == baseline_rows and sequences() == before_sequences
         print("MOTOR_17_INSTALL_OK")
         def as_actor(sql,args):
             db.execute("SET LOCAL ROLE authenticated")
@@ -143,11 +143,11 @@ def main():
                     src=as_actor("SELECT public."+rpc+"(%s)",(game,))
                     restored=next(e["event_data"] for e in src["events"] if e["version"]==v)
                     assert restored["runs"]==2 and "appeal_applied_version" not in restored
-        assert rows() == before
+        assert rows() == baseline_rows
         before_revert_sequences = sequences()
         print("MOTOR_APPEAL_BOX_AND_UNDO_OK")
         db.execute(revert,prepare=False)
-        assert p106.catalog(db, base) == catalog and rows() == before
+        assert p106.catalog(db, base) == catalog and rows() == baseline_rows
         restored_sequences = sequences()
         assert all(row in before_revert_sequences for row in restored_sequences)
         assert [(s,n) for s,n,_ in restored_sequences] == [(s,n) for s,n,_ in before_sequences]
