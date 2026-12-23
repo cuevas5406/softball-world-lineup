@@ -9,7 +9,7 @@ void main() {
       home: Scaffold(
         body: SwlPlayerRanking(load: () async {
           requests++;
-          return [(place: 1, name: 'Pelotero de prueba', hits: 12, homeRuns: 3)];
+          return [(place: 1, name: 'Pelotero de prueba', hits: 12, homeRuns: 3, rbi: null)];
         }),
       ),
     ));
@@ -31,5 +31,6 @@ void main() {
     expect(find.text('🥇'), findsOneWidget);
     expect(find.text('Pelotero de prueba'), findsOneWidget);
     expect(requests, 1);
+    expect(find.text('Impulsadas'), const bool.fromEnvironment('SWL_RANKING_CI_ENABLED') ? findsOneWidget : findsNothing);
   });
 }

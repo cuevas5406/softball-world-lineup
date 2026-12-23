@@ -5,7 +5,18 @@ import 'swl_collapsible_section.dart';
 
 const _homeRunRankingEnabled = bool.fromEnvironment('SWL_RANKING_HR_ENABLED');
 
-typedef SwlRankingRow = ({int place, String name, int hits, int homeRuns});
+const _rbiRankingEnabled = bool.fromEnvironment('SWL_RANKING_CI_ENABLED');
+
+typedef SwlRankingRow = ({int place, String name, int hits, int homeRuns, int? rbi});
+
+enum _RankingCategory {
+  hits('Hits', 'hits', 'swl_v59_player_hit_leaders'),
+  homeRuns('Jonrones', 'jonrones', 'swl_v59_player_home_run_leaders'),
+  rbi('Impulsadas', 'impulsadas', 'swl_v59_player_rbi_leaders');
+
+  const _RankingCategory(this.label, this.stat, this.rpc);
+  final String label, stat, rpc;
+}
 
 class SwlNationalRankingAction extends StatelessWidget {
   const SwlNationalRankingAction({super.key});
@@ -67,9 +78,9 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
   }
 }
 
-Future<List<SwlRankingRow>> _loadRanking({bool homeRuns = false}) async {
+Future<List<SwlRankingRow>> _loadRanking({_RankingCategory category = _RankingCategory.hits}) async {
   final response = await Supabase.instance.client
-      .rpc(homeRuns ? 'swl_v59_player_home_run_leaders' : 'swl_v59_player_hit_leaders')
+      .rpc(category.rpc)
       .timeout(const Duration(seconds: 10));
   return [
     for (final row in response as List)
@@ -78,6 +89,7 @@ Future<List<SwlRankingRow>> _loadRanking({bool homeRuns = false}) async {
         name: row['name'] as String,
         hits: row['hits'] as int,
         homeRuns: row['home_runs'] as int,
+        rbi: row['rbi'] as int?,
       ),
   ];
 }
@@ -96,14 +108,15 @@ class _NationalRankingScreen extends StatefulWidget {
 class _NationalRankingScreenState extends State<_NationalRankingScreen> {
   late Future<List<SwlRankingRow>> _ranking = widget.initialRanking ?? widget.load();
 
-  bool _homeRuns = false;
+  _RankingCategory _category = _RankingCategory.hits;
 
-  Future<void> _refresh() => _selectCategory(_homeRuns);
+  Future<void> _refresh() => _selectCategory(_category);
 
-  Future<void> _selectCategory(bool homeRuns) async {
-    final ranking = homeRuns ? _loadRanking(homeRuns: true) : widget.load();
+  Future<void> _selectCategory(_RankingCategory category) async {
+    final ranking = category == _RankingCategory.hits
+        ? widget.load() : _loadRanking(category: category);
     setState(() {
-      _homeRuns = homeRuns;
+      _category = category;
       _ranking = ranking;
     });
     try {
@@ -122,32 +135,30 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          if (_homeRunRankingEnabled)
+          if (_homeRunRankingEnabled || _rbiRankingEnabled)
             Wrap(
               spacing: 8,
               children: [
-                ChoiceChip(
-                  label: const Text('Hits'),
-                  selected: !_homeRuns,
-                  onSelected: (selected) {
-                    if (selected && _homeRuns) _selectCategory(false);
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('Jonrones'),
-                  selected: _homeRuns,
-                  onSelected: (selected) {
-                    if (selected && !_homeRuns) _selectCategory(true);
-                  },
-                ),
+                for (final category in [
+                  _RankingCategory.hits,
+                  if (_homeRunRankingEnabled) _RankingCategory.homeRuns,
+                  if (_rbiRankingEnabled) _RankingCategory.rbi,
+                ])
+                  ChoiceChip(
+                    label: Text(category.label),
+                    selected: _category == category,
+                    onSelected: (selected) {
+                      if (selected && _category != category) _selectCategory(category);
+                    },
+                  ),
               ],
             ),
           Text(
-            _homeRuns ? 'Líderes en jonrones · año actual' : 'Líderes en hits · año actual',
+            'Líderes en ${_category.stat} · año actual',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
-          _RankingResults(ranking: _ranking, retry: _refresh, showMedals: true, homeRunFirst: _homeRuns),
+          _RankingResults(ranking: _ranking, retry: _refresh, showMedals: true, category: _category),
         ],
       ),
     ),
@@ -155,12 +166,12 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
 }
 
 class _RankingResults extends StatelessWidget {
-  const _RankingResults({required this.ranking, required this.retry, this.showMedals = false, this.homeRunFirst = false});
+  const _RankingResults({required this.ranking, required this.retry, this.showMedals = false, this.category = _RankingCategory.hits});
 
   final Future<List<SwlRankingRow>> ranking;
   final VoidCallback retry;
   final bool showMedals;
-  final bool homeRunFirst;
+  final _RankingCategory category;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<SwlRankingRow>>(
@@ -196,8 +207,12 @@ class _RankingResults extends StatelessWidget {
                 semanticsLabel: 'Puesto ${row.place}',
               ),
               title: Text(row.name),
-              subtitle: Text(homeRunFirst ? '${row.hits} H' : '${row.homeRuns} HR'),
-              trailing: Text(homeRunFirst ? '${row.homeRuns} HR' : '${row.hits} H'),
+              subtitle: Text(category == _RankingCategory.hits ? '${row.homeRuns} HR' : '${row.hits} H'),
+              trailing: Text(switch (category) {
+                _RankingCategory.hits => '${row.hits} H',
+                _RankingCategory.homeRuns => '${row.homeRuns} HR',
+                _RankingCategory.rbi => '${row.rbi ?? '—'} CI',
+              }),
             ),
         ],
       );
