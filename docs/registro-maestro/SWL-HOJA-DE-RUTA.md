@@ -10,6 +10,12 @@ El primer corte del ranking general muestra los líderes anuales en hits y sus j
 
 El cierre da prioridad al flujo de partidos, la anotación y sincronización en vivo, los permisos por rol, Agenda, Fanático, estadísticas y Box Score. La entrega pública requiere verificar el corte consolidado y preparar su publicación en Google Play. Para 106-N, el ensayo aislado está aprobado y la instalación en LAB queda sujeta a preparar sus dependencias y al permiso correspondiente.
 
+### APK LAB V5.9.0+11
+
+Corte `fc323e8b0de8f0a4944a4b38de2ae90de15c0858`. Incluye ranking general y apelaciones del motor 103 a 106-N. GitHub Actions aprobó 496 pruebas Flutter, 92 contratos Python, la firma LAB, el arranque limpio y la actualización 10 → 11 en emulador Android. SHA-256 de app-release.apk `9883635a8ab044c9a6dc34ac2b4920df7c9611716e35596edd69ce8228c1c101`. Queda el recorrido en dispositivo de los tres roles y una apelación con Deshacer en un partido de prueba.
+
+[APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51233700558/artifacts/17621008352) · [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51233700558/artifacts/17621751176) · [Evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51233700558)
+
 ## Completado
 
 - V5.6 consolidó alineaciones, pizarra sincronizada y cierres reglamentarios.
