@@ -257,7 +257,7 @@ void main() {
             (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
           ),
         );
-        await tester.scrollUntilVisible(partial, 120, scrollable: scrollable);
+        await tester.scrollUntilVisible(partial.hitTestable(), 120, scrollable: scrollable);
         await tester.tap(partial);
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(third, 180, scrollable: scrollable);
