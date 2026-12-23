@@ -196,7 +196,8 @@ jobs:
             --dart-define=SWL_APPEAL_HIT_ENABLED=true \
             --dart-define=SWL_APPEAL_CL_ENABLED=true \
             --dart-define=SWL_APPEAL_RETAINED_CL_ENABLED=true \
-            --dart-define=SWL_APPEAL_DEFENSE_ENABLED=true
+            --dart-define=SWL_APPEAL_DEFENSE_ENABLED=true \
+            --dart-define=SWL_RANKING_HR_ENABLED=true
           mkdir -p startup-evidence
           bash scripts/swl_verify_lab_signature.sh build/app/outputs/flutter-apk/app-release.apk \
             "$SWL_LAB_SIGNING_CERT_SHA256" "$apksigner" | tee startup-evidence/lab-signing-sha256.txt
