@@ -24,5 +24,12 @@ void main() {
     expect(find.text('Pelotero de prueba'), findsOneWidget);
     expect(find.text('12 H'), findsOneWidget);
     expect(find.text('3 HR'), findsOneWidget);
+
+    await tester.tap(find.text('Ver ranking nacional'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ranking nacional'), findsOneWidget);
+    expect(find.text('🥇'), findsOneWidget);
+    expect(find.text('Pelotero de prueba'), findsOneWidget);
+    expect(requests, 1);
   });
 }
