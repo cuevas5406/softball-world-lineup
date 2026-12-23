@@ -16,6 +16,12 @@ Corte `fc323e8b0de8f0a4944a4b38de2ae90de15c0858`. Incluye ranking general y apel
 
 [APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51233700558/artifacts/17621008352) · [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51233700558/artifacts/17621751176) · [Evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51233700558)
 
+### Clasificación de efectividad
+
+La EFE del ranking debe usar el mismo criterio que el Box Score de SWL. Se calcula con 18 × carreras limpias / outs acreditados y se ordena de menor a mayor antes de redondear. Los totales requieren cobertura completa de outs y carreras limpias de los partidos oficiales del período. Cero limpias con evidencia completa es un dato válido. Si las carreras limpias son indeterminadas, se conserva el estado de evidencia incompleta y el lanzador no se clasifica.
+
+Flutter ya reconstruye ese crédito para el Box Score, incluida la evidencia de apelaciones. Para el ranking queda construir una fuente que reproduzca esos créditos para todos los lanzadores elegibles antes de ordenar, y definir el requisito de entradas lanzadas. [Evidencia del motor de pitcheo](SWL-EVIDENCIA-PITCHEO-0019.md)
+
 ## Completado
 
 - V5.6 consolidó alineaciones, pizarra sincronizada y cierres reglamentarios.
