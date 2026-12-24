@@ -2,4 +2,4 @@
 
 Candidato para corregir el valor municipal detectado en LAB. Santo Domingo Oeste se agrupa bajo Santo Domingo en las dos consultas de ranking provincial. Se conserva el valor en equipos. La consulta conserva también la entrada histórica Santo Domingo Oeste como alias. Las demás etiquetas territoriales mantienen su valor recortado. Fuente: [Oficina Nacional de Estadística, ficha de Santo Domingo Oeste](https://www.one.gob.do/media/pslnwdfc/municipio-en-cifras-santo-domingo-oeste.pdf).
 
-Pendiente ensayo aislado. Verificar que ambas etiquetas den la misma tabla, se agrupen en una sola opción, se mantengan otras localidades y la reversión recupere el contrato previo.
+[Ensayo aislado aprobado](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51592632697). Aplicación autorizada en Supabase LAB con SHA-256 `6f46f5b8edac3ace10769cb3f648ea9d0d9a76b95d76cf482886e8d0f6e34a76`. La consulta autenticada devolvió una opción «Santo Domingo», diez peloteros elegibles y resultados idénticos con el alias «Santo Domingo Oeste». Se conservaron nueve partidos oficiales y diez filas nacionales. Acceso anónimo bloqueado. Queda integrar el selector Flutter.
