@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_collapsible_section.dart';
+import 'swl_share_message.dart';
 
 const _homeRunRankingEnabled = bool.fromEnvironment('SWL_RANKING_HR_ENABLED');
 
 const _rbiRankingEnabled = bool.fromEnvironment('SWL_RANKING_CI_ENABLED');
 
 const _averageRankingEnabled = bool.fromEnvironment('SWL_RANKING_AVE_ENABLED');
+
+const _rankingCardsEnabled = bool.fromEnvironment('SWL_RANKING_CARDS_ENABLED');
 
 typedef SwlRankingRow = ({
   int place,
@@ -16,6 +19,8 @@ typedef SwlRankingRow = ({
   int homeRuns,
   int? rbi,
   num? average,
+  String? playerId,
+  String? photoUrl,
 });
 
 enum _RankingCategory {
@@ -75,7 +80,9 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
               final leader = rows.first;
               return Card(
                 child: ListTile(
-                  leading: const Icon(Icons.emoji_events, color: Colors.amber),
+                  leading: leader.photoUrl == null
+                      ? const Icon(Icons.emoji_events, color: Colors.amber)
+                      : _RankingAvatar(photoUrl: leader.photoUrl),
                   title: Text(rows.length > 1 && rows[1].place == leader.place
                       ? 'Líder nacional SWL · empate' : 'Líder nacional SWL'),
                   subtitle: Text('${leader.name}\n${formatSwlBattingAverage(leader.average)} AVE · ${leader.homeRuns} HR'),
@@ -122,7 +129,8 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
 
 Future<List<SwlRankingRow>> _loadRanking({_RankingCategory category = _RankingCategory.hits}) async {
   final response = await Supabase.instance.client
-      .rpc(category.rpc)
+      .rpc(_rankingCardsEnabled && category == _RankingCategory.average
+          ? 'swl_v59_player_average_cards' : category.rpc)
       .timeout(const Duration(seconds: 10));
   return [
     for (final row in response as List)
@@ -133,6 +141,8 @@ Future<List<SwlRankingRow>> _loadRanking({_RankingCategory category = _RankingCa
         homeRuns: row['home_runs'] as int,
         rbi: row['rbi'] as int?,
         average: row['average'] as num?,
+        playerId: row['player_id'] as String?,
+        photoUrl: row['photo_url'] as String?,
       ),
   ];
 }
@@ -256,6 +266,8 @@ class _RankingResults extends StatelessWidget {
                 semanticsLabel: 'Puesto ${row.place}',
               ),
               title: Text(row.name),
+              onTap: category == _RankingCategory.average && row.playerId != null
+                  ? () => _showRankingCard(context, row) : null,
               subtitle: Text(category == _RankingCategory.hits ? '${row.homeRuns} HR' : '${row.hits} H'),
               trailing: Text(switch (category) {
                 _RankingCategory.hits => '${row.hits} H',
@@ -274,4 +286,60 @@ String formatSwlBattingAverage(num? average) {
   if (average == null) return '—';
   final result = average.toStringAsFixed(3);
   return result.startsWith('0.') ? result.substring(1) : result;
+}
+
+class _RankingAvatar extends StatelessWidget {
+  const _RankingAvatar({required this.photoUrl});
+
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    const fallback = CircleAvatar(child: Icon(Icons.person_outline));
+    final photo = photoUrl;
+    if (photo == null || photo.isEmpty) return fallback;
+    return ClipOval(
+      child: Image.network(
+        photo,
+        width: 40,
+        height: 40,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      ),
+    );
+  }
+}
+
+void _showRankingCard(BuildContext context, SwlRankingRow row) {
+  final summary = 'Puesto ${row.place} · ${formatSwlBattingAverage(row.average)} AVE · ${row.homeRuns} HR';
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          ListTile(
+            leading: _RankingAvatar(photoUrl: row.photoUrl),
+            title: Text(row.name),
+            subtitle: Text('Ranking nacional · año actual\n$summary'),
+            isThreeLine: true,
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.share_outlined),
+            label: const Text('Compartir puesto'),
+            onPressed: () {
+              Navigator.of(sheet).pop();
+              swlShareMessage(
+                context,
+                subject: 'Ranking nacional SWL',
+                message: 'Ranking nacional SWL · AVE del año\n${row.name}\n$summary',
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
 }

@@ -16,7 +16,7 @@ void main() {
       home: Scaffold(
         body: SwlPlayerRanking(load: () async {
           requests++;
-          return [(place: 1, name: 'Pelotero de prueba', hits: 12, homeRuns: 3, rbi: null, average: null)];
+          return [(place: 1, name: 'Pelotero de prueba', hits: 12, homeRuns: 3, rbi: null, average: null, playerId: null, photoUrl: null)];
         }),
       ),
     ));
