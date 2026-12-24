@@ -12,6 +12,8 @@ const _averageRankingEnabled = bool.fromEnvironment('SWL_RANKING_AVE_ENABLED');
 
 const _rankingCardsEnabled = bool.fromEnvironment('SWL_RANKING_CARDS_ENABLED');
 
+const _provinceRankingEnabled = bool.fromEnvironment('SWL_RANKING_PROVINCE_ENABLED');
+
 typedef SwlRankingRow = ({
   int place,
   String name,
@@ -127,10 +129,17 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
   }
 }
 
-Future<List<SwlRankingRow>> _loadRanking({_RankingCategory category = _RankingCategory.hits}) async {
+Future<List<SwlRankingRow>> _loadRanking({
+  _RankingCategory category = _RankingCategory.hits,
+  String? province,
+}) async {
+  final rpc = switch ((category, province)) {
+    (_RankingCategory.average, final String _) => 'swl_v59_player_average_by_province',
+    (_RankingCategory.average, null) when _rankingCardsEnabled => 'swl_v59_player_average_cards',
+    _ => category.rpc,
+  };
   final response = await Supabase.instance.client
-      .rpc(_rankingCardsEnabled && category == _RankingCategory.average
-          ? 'swl_v59_player_average_cards' : category.rpc)
+      .rpc(rpc, params: province == null ? null : {'p_province': province})
       .timeout(const Duration(seconds: 10));
   return [
     for (final row in response as List)
@@ -168,13 +177,24 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
 
   late _RankingCategory _category = widget.initialCategory;
 
-  Future<void> _refresh() => _selectCategory(_category);
+  String? _province;
+  late Future<List<String>> _provinces = _loadProvinces();
 
-  Future<void> _selectCategory(_RankingCategory category) async {
+  Future<List<String>> _loadProvinces() async {
+    final result = await Supabase.instance.client
+        .rpc('swl_v59_ranking_provinces')
+        .timeout(const Duration(seconds: 10));
+    return [for (final row in result as List) row['province'] as String];
+  }
+
+  Future<void> _refresh() => _selectCategory(_category, province: _province);
+
+  Future<void> _selectCategory(_RankingCategory category, {String? province}) async {
     final ranking = category == _RankingCategory.hits
-        ? widget.load() : _loadRanking(category: category);
+        ? widget.load() : _loadRanking(category: category, province: province);
     setState(() {
       _category = category;
+      _province = province;
       _ranking = ranking;
     });
     try {
@@ -183,6 +203,35 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
       // The results show the retry action.
     }
   }
+
+  Widget _buildProvinceSelector() => FutureBuilder<List<String>>(
+    future: _provinces,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return TextButton(
+          onPressed: () => setState(() {
+            _provinces = _loadProvinces();
+          }),
+          child: const Text('Reintentar cargar provincias'),
+        );
+      }
+      if (!snapshot.hasData) return const LinearProgressIndicator();
+      return DropdownButton<String>(
+        isExpanded: true,
+        value: _province ?? '',
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Nacional')),
+          for (final province in snapshot.requireData)
+            DropdownMenuItem(value: province, child: Text(province)),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            _selectCategory(_RankingCategory.average, province: value.isEmpty ? null : value);
+          }
+        },
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -212,12 +261,14 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
                   ),
               ],
             ),
+          if (_provinceRankingEnabled && _category == _RankingCategory.average)
+            _buildProvinceSelector(),
           Text(
             'Líderes en ${_category.stat} · año actual',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
-          _RankingResults(ranking: _ranking, retry: _refresh, showMedals: true, category: _category),
+          _RankingResults(ranking: _ranking, retry: _refresh, showMedals: true, category: _category, province: _province),
         ],
       ),
     ),
@@ -225,12 +276,13 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
 }
 
 class _RankingResults extends StatelessWidget {
-  const _RankingResults({required this.ranking, required this.retry, this.showMedals = false, this.category = _RankingCategory.hits});
+  const _RankingResults({required this.ranking, required this.retry, this.showMedals = false, this.category = _RankingCategory.hits, this.province});
 
   final Future<List<SwlRankingRow>> ranking;
   final VoidCallback retry;
   final bool showMedals;
   final _RankingCategory category;
+  final String? province;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<SwlRankingRow>>(
@@ -267,7 +319,7 @@ class _RankingResults extends StatelessWidget {
               ),
               title: Text(row.name),
               onTap: category == _RankingCategory.average && row.playerId != null
-                  ? () => _showRankingCard(context, row) : null,
+                  ? () => _showRankingCard(context, row, province) : null,
               subtitle: Text(category == _RankingCategory.hits ? '${row.homeRuns} HR' : '${row.hits} H'),
               trailing: Text(switch (category) {
                 _RankingCategory.hits => '${row.hits} H',
@@ -310,7 +362,8 @@ class _RankingAvatar extends StatelessWidget {
   }
 }
 
-void _showRankingCard(BuildContext context, SwlRankingRow row) {
+void _showRankingCard(BuildContext context, SwlRankingRow row, String? province) {
+  final scope = province == null ? 'Ranking nacional' : 'Ranking de $province';
   final summary = 'Puesto ${row.place} · ${formatSwlBattingAverage(row.average)} AVE · ${row.homeRuns} HR';
   showModalBottomSheet<void>(
     context: context,
@@ -323,7 +376,7 @@ void _showRankingCard(BuildContext context, SwlRankingRow row) {
           ListTile(
             leading: _RankingAvatar(photoUrl: row.photoUrl),
             title: Text(row.name),
-            subtitle: Text('Ranking nacional · año actual\n$summary'),
+            subtitle: Text('$scope · año actual\n$summary'),
             isThreeLine: true,
           ),
           FilledButton.icon(
@@ -333,8 +386,8 @@ void _showRankingCard(BuildContext context, SwlRankingRow row) {
               Navigator.of(sheet).pop();
               swlShareMessage(
                 context,
-                subject: 'Ranking nacional SWL',
-                message: 'Ranking nacional SWL · AVE del año\n${row.name}\n$summary',
+                subject: '$scope SWL',
+                message: '$scope SWL · AVE del año\n${row.name}\n$summary',
               );
             },
           ),
