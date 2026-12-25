@@ -1,0 +1,20 @@
+CREATE ROLE anon;
+CREATE ROLE authenticated;
+CREATE ROLE service_role;
+CREATE SCHEMA auth;
+CREATE SCHEMA swl_private;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$$;
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,email text,full_name text);
+CREATE TABLE public.teams(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text,province text,manager_name text,created_by uuid);
+CREATE TABLE public.team_admins(team_id uuid,user_id uuid,status text,appointed_by uuid);
+CREATE TABLE public.team_admin_audit(team_id uuid,actor_id uuid,target_user_id uuid,action text,details jsonb);
+DO $fixture$ BEGIN EXECUTE E'CREATE OR REPLACE FUNCTION public.swl_create_team(p_name text, p_province text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''''\nAS $function$DECLARE\r\n    v_uid uuid := auth.uid();\r\n    v_team_id uuid;\r\nBEGIN\r\n\r\n    -- 1. Verificar usuario y correo confirmado.\r\n    IF v_uid IS NULL OR NOT EXISTS (\r\n        SELECT 1\r\n        FROM auth.users u\r\n        WHERE u.id = v_uid\r\n          AND u.email_confirmed_at IS NOT NULL\r\n    ) THEN\r\n        RAISE EXCEPTION\r\n            ''Se requiere una cuenta con correo confirmado'';\r\n    END IF;\r\n\r\n    -- 2. Validar nombre y provincia.\r\n    IF length(pg_catalog.btrim(\r\n        COALESCE(p_name, '''')\r\n    )) NOT BETWEEN 2 AND 100\r\n    OR length(pg_catalog.btrim(\r\n        COALESCE(p_province, '''')\r\n    )) NOT BETWEEN 2 AND 100\r\n    THEN\r\n        RAISE EXCEPTION\r\n            ''Nombre y provincia deben tener entre 2 y 100 caracteres'';\r\n    END IF;\r\n\r\n    -- 3. Crear perfil si no existe.\r\n    INSERT INTO public.profiles (\r\n        id,\r\n        email,\r\n        full_name\r\n    )\r\n    SELECT\r\n        u.id,\r\n        u.email,\r\n        COALESCE(\r\n            u.raw_user_meta_data->>''full_name'',\r\n            ''''\r\n        )\r\n    FROM auth.users u\r\n    WHERE u.id = v_uid\r\n    ON CONFLICT (id) DO NOTHING;\r\n\r\n    -- 4. Crear equipo y registrar al creador.\r\n    INSERT INTO public.teams (\r\n        name,\r\n        province,\r\n        manager_name,\r\n        created_by\r\n    )\r\n    VALUES (\r\n        pg_catalog.btrim(p_name),\r\n        pg_catalog.btrim(p_province),\r\n        (\r\n            SELECT NULLIF(\r\n                pg_catalog.btrim(full_name),\r\n                ''''\r\n            )\r\n            FROM public.profiles\r\n            WHERE id = v_uid\r\n        ),\r\n        v_uid\r\n    )\r\n    RETURNING id INTO v_team_id;\r\n\r\n    -- 5. Nombrar al primer administrador.\r\n    INSERT INTO public.team_admins (\r\n        team_id,\r\n        user_id,\r\n        status,\r\n        appointed_by\r\n    )\r\n    VALUES (\r\n        v_team_id,\r\n        v_uid,\r\n        ''active'',\r\n        v_uid\r\n    );\r\n\r\n    -- 6. Registrar el movimiento administrativo.\r\n    INSERT INTO public.team_admin_audit (\r\n        team_id,\r\n        actor_id,\r\n        target_user_id,\r\n        action,\r\n        details\r\n    )\r\n    VALUES (\r\n        v_team_id,\r\n        v_uid,\r\n        v_uid,\r\n        ''TEAM_CREATED'',\r\n        pg_catalog.jsonb_build_object(\r\n            ''admin_role'', ''initial_admin''\r\n        )\r\n    );\r\n\r\n    -- No se inserta nada en team_managers.\r\n    RETURN v_team_id;\r\n\r\nEND;$function$\n'; END $fixture$;
+REVOKE ALL ON FUNCTION public.swl_create_team(text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.swl_create_team(text,text) TO authenticated;
+INSERT INTO auth.users VALUES
+ ('00000000-0000-0000-0000-000000000001','confirmado@example.test',now(),'{"full_name":"Prueba SWL"}'),
+ ('00000000-0000-0000-0000-000000000002','pendiente@example.test',NULL,'{}');
+INSERT INTO public.teams(name,province) VALUES ('Equipo histórico','Santo Domingo Oeste');
