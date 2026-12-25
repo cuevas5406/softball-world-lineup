@@ -87,7 +87,7 @@ void main() {
         case 'swl_v59_team_municipalities':
           final province = jsonDecode(request.body)['p_province'] as String;
           requested.add(province);
-          return jsonResponse([{'municipality': province == 'Santiago' ? 'Baitoa' : 'Santo Domingo Oeste'}]);
+          return jsonResponse([{'municipality': province == 'Baoruco' ? 'Neiba' : 'Estebanía'}]);
         case 'swl_v59_create_team_with_municipality':
           saved.add(jsonDecode(request.body) as Map<String, dynamic>);
           return jsonResponse('equipo-creado');
@@ -111,29 +111,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await choose(0, 'Santo Domingo');
-    await choose(1, 'Santo Domingo Oeste');
-    await choose(0, 'Santiago');
-    expect(find.text('Santo Domingo Oeste'), findsNothing);
+    await choose(0, 'Azua');
+    await choose(1, 'Estebanía');
+    await choose(0, 'Baoruco');
+    expect(find.text('Estebanía'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, 'Crear equipo'));
     await tester.pumpAndSettle();
     expect(find.text('Selecciona el municipio del equipo.'), findsOneWidget);
     expect(saved, isEmpty);
 
-    await choose(1, 'Baitoa');
+    await choose(1, 'Neiba');
     await tester.tap(find.widgetWithText(FilledButton, 'Crear equipo'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Santiago · Baitoa'), findsOneWidget);
+    expect(find.textContaining('Baoruco · Neiba'), findsOneWidget);
     await tester.tap(find.descendant(
       of: find.byType(AlertDialog),
       matching: find.widgetWithText(FilledButton, 'Crear equipo'),
     ));
     await tester.pumpAndSettle();
-    expect(requested, ['Santo Domingo', 'Santiago']);
+    expect(requested, ['Azua', 'Baoruco']);
     expect(saved, [{
       'p_name': 'Equipo sintético',
-      'p_province': 'Santiago',
-      'p_municipality': 'Baitoa',
+      'p_province': 'Baoruco',
+      'p_municipality': 'Neiba',
     }]);
   }, skip: !const bool.fromEnvironment('SWL_TEAM_MUNICIPALITY_ENABLED'));
 
