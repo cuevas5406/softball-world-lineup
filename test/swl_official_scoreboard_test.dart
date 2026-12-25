@@ -115,18 +115,18 @@ void main() {
     await choose(1, 'Estebanía');
     await choose(0, 'Baoruco');
     expect(find.text('Estebanía'), findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'Crear equipo'));
+    await tester.tap(find.text('Crear equipo'));
     await tester.pumpAndSettle();
     expect(find.text('Selecciona el municipio del equipo.'), findsOneWidget);
     expect(saved, isEmpty);
 
     await choose(1, 'Neiba');
-    await tester.tap(find.widgetWithText(FilledButton, 'Crear equipo'));
+    await tester.tap(find.text('Crear equipo'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Baoruco · Neiba'), findsOneWidget);
     await tester.tap(find.descendant(
       of: find.byType(AlertDialog),
-      matching: find.widgetWithText(FilledButton, 'Crear equipo'),
+      matching: find.text('Crear equipo'),
     ));
     await tester.pumpAndSettle();
     expect(requested, ['Azua', 'Baoruco']);
