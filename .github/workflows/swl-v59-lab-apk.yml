@@ -37,7 +37,7 @@ jobs:
           SWL_EXPORT_SAMPLE_DIR: ${{ github.workspace }}/muestras-exportacion
         run: |
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
-          flutter test --no-pub --reporter expanded --dart-define=SWL_RANKING_AVE_ENABLED=true --dart-define=SWL_RANKING_CI_ENABLED=true --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
+          flutter test --no-pub --reporter expanded --dart-define=SWL_TEAM_MUNICIPALITY_ENABLED=true --dart-define=SWL_RANKING_AVE_ENABLED=true --dart-define=SWL_RANKING_CI_ENABLED=true --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
           flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
           python3 -m unittest discover -s test -p 'test_*.py'
       - name: Verificar firma permanente, logo oficial y configuración LAB

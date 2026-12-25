@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:softball_world_lineup/main.dart' show MainAppMasterHub, MasterTeamTab, MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel;
+import 'package:softball_world_lineup/main.dart' show MainAppMasterHub, MasterTeamTab, MasterScheduleTab, SoftballWorldApp, SwlPlayersLabPanel, SwlTeamLabPanel;
 import 'package:softball_world_lineup/swl_advanced_scoreboard.dart';
 import 'package:softball_world_lineup/swl_game_detail_page.dart';
 import 'package:softball_world_lineup/swl_live_scoreboard_snapshot.dart';
@@ -65,6 +65,77 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  testWidgets('Crear equipo borra el municipio al cambiar de provincia', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 875));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = Supabase.instance.client.auth;
+    final expiry = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+    final payload = base64Url.encode(utf8.encode(jsonEncode({'exp': expiry})));
+    await auth.recoverSession(jsonEncode({
+      'access_token': 'e30.$payload.signature',
+      'refresh_token': 'test-token',
+      'token_type': 'bearer',
+      'user': {'id': 'manager', 'aud': 'authenticated', 'created_at': '2026-11-29T00:00:00Z'},
+    }));
+    addTearDown(() => auth.signOut(scope: SignOutScope.local));
+
+    final saved = <Map<String, dynamic>>[];
+    final requested = <String>[];
+    respond = (request) async {
+      switch (request.url.path.split('/').last) {
+        case 'swl_v59_team_municipalities':
+          final province = jsonDecode(request.body)['p_province'] as String;
+          requested.add(province);
+          return jsonResponse([{'municipality': province == 'Santiago' ? 'Baitoa' : 'Santo Domingo Oeste'}]);
+        case 'swl_v59_create_team_with_municipality':
+          saved.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return jsonResponse('equipo-creado');
+        default:
+          return jsonResponse([]);
+      }
+    };
+
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(child: SwlTeamLabPanel())),
+    ));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Equipo sintético');
+
+    Future<void> choose(int field, String label) async {
+      await tester.tap(find.byType(DropdownButtonFormField<String>).at(field));
+      await tester.pumpAndSettle();
+      final option = find.text(label).hitTestable().last;
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
+    await choose(0, 'Santo Domingo');
+    await choose(1, 'Santo Domingo Oeste');
+    await choose(0, 'Santiago');
+    expect(find.text('Santo Domingo Oeste'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Crear equipo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selecciona el municipio del equipo.'), findsOneWidget);
+    expect(saved, isEmpty);
+
+    await choose(1, 'Baitoa');
+    await tester.tap(find.widgetWithText(FilledButton, 'Crear equipo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Santiago · Baitoa'), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Crear equipo'),
+    ));
+    await tester.pumpAndSettle();
+    expect(requested, ['Santo Domingo', 'Santiago']);
+    expect(saved, [{
+      'p_name': 'Equipo sintético',
+      'p_province': 'Santiago',
+      'p_municipality': 'Baitoa',
+    }]);
+  }, skip: !const bool.fromEnvironment('SWL_TEAM_MUNICIPALITY_ENABLED'));
 
   testWidgets('Banner único debajo del historial en la pizarra oficial', (tester) async {
     await tester.binding.setSurfaceSize(const Size(412, 875));
