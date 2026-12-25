@@ -22,6 +22,12 @@ La EFE del ranking debe usar el mismo criterio que el Box Score de SWL. Se calcu
 
 Flutter ya reconstruye ese crédito para el Box Score, incluida la evidencia de apelaciones. Para el ranking queda construir una fuente que reproduzca esos créditos para todos los lanzadores elegibles antes de ordenar, y definir el requisito de entradas lanzadas. [Evidencia del motor de pitcheo](SWL-EVIDENCIA-PITCHEO-0019.md)
 
+### APK LAB V5.9.0+12 · 25 de diciembre de 2026
+
+Corte `8840a2a016295c6da0cfde20af69ade6f9c97b6b`. Consolida carrusel de Fanático, trofeo en los tres roles, líder nacional, categorías Hits, HR, CI y AVE, filtro provincial de AVE y cromito con puesto compartible. GitHub Actions aprobó 497 pruebas Flutter, 92 contratos Python, firma LAB, arranque limpio y actualización 11 → 12 en emulador. SHA-256 de app-release.apk `246f7984f1416f5dd8cd004a6339200c3f1566d1cb080f438d7bca10a679fabf`. Queda el recorrido en dispositivo. La clasificación EFE sigue pendiente.
+
+[APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305/artifacts/17854291288) · [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305/artifacts/17854335012) · [Evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305)
+
 ## Completado
 
 - V5.6 consolidó alineaciones, pizarra sincronizada y cierres reglamentarios.
