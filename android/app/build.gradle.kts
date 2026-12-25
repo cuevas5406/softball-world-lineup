@@ -7,8 +7,17 @@ plugins {
 
 val labSigningStore = providers.environmentVariable("SWL_LAB_SIGNING_STORE").orNull
 
-if (providers.environmentVariable("SWL_REQUIRE_LAB_SIGNING").orNull == "true") {
+val requireLabSigning = providers.environmentVariable("SWL_REQUIRE_LAB_SIGNING").orNull == "true"
+val requireOfficialSigning = providers.environmentVariable("SWL_REQUIRE_OFFICIAL_SIGNING").orNull == "true"
+val officialSigningStore = providers.environmentVariable("SWL_OFFICIAL_SIGNING_STORE").orNull
+
+check(!(requireLabSigning && requireOfficialSigning)) { "Selecciona una sola firma." }
+if (requireLabSigning) {
     check(!labSigningStore.isNullOrBlank()) { "Falta el almacén persistente de firma LAB." }
+}
+if (requireOfficialSigning) {
+    check(labSigningStore == null) { "Retira el almacén LAB del entorno de compilación oficial." }
+    check(!officialSigningStore.isNullOrBlank()) { "Falta el almacén de firma oficial." }
 }
 
 android {
@@ -45,11 +54,24 @@ android {
         }
     }
 
+    if (requireOfficialSigning) {
+        signingConfigs.create("swlOfficial") {
+            storeFile = file(checkNotNull(officialSigningStore))
+            storePassword = providers.environmentVariable("SWL_OFFICIAL_SIGNING_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("SWL_OFFICIAL_SIGNING_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("SWL_OFFICIAL_SIGNING_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
             proguardFiles("proguard-rules.pro")
             signingConfig = signingConfigs.getByName(
-                if (labSigningStore == null) "debug" else "swlLab"
+                when {
+                    requireOfficialSigning -> "swlOfficial"
+                    labSigningStore != null -> "swlLab"
+                    else -> "debug"
+                }
             )
         }
     }

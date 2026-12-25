@@ -30,6 +30,12 @@ Corte `8840a2a016295c6da0cfde20af69ade6f9c97b6b`. Consolida carrusel de Fanátic
 
 [APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305/artifacts/17854291288) · [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305/artifacts/17854335012) · [Evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305)
 
+### Preparación de Google Play
+
+La configuración de Android incluye un modo de firma oficial explícito y separado de LAB. La compilación oficial falla si se pide la firma y falta su almacén, o si el entorno mezcla el almacén LAB con el modo oficial. Queda verificar el certificado de carga y generar el AAB contra la configuración oficial cuando se autorice ese corte.
+
+Antes de enviar a revisión, confirmar el acceso a producción en Play Console, el formulario de seguridad de datos, el flujo de solicitud de eliminación de cuenta dentro de la app y su enlace web. Estado de la cuenta y las URLs públicas pendientes de confirmación. [Eliminación de cuentas](https://support.google.com/googleplay/android-developer/answer/13327111) · [Pruebas cerradas de cuentas personales nuevas](https://support.google.com/googleplay/android-developer/answer/14151465)
+
 ## Completado
 
 - V5.6 consolidó alineaciones, pizarra sincronizada y cierres reglamentarios.
