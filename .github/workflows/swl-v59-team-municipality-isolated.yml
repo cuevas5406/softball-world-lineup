@@ -16,8 +16,8 @@ jobs:
           fetch-depth: 0
       - name: Verify and rehearse exact authorized ranking SQL
         env:
-          CANDIDATE: 618764fc9b36f601d1c6167e8190e8cc522232d0
-          INST_SHA: b884ad1c66dd8a533c1dd528568ea504c2d3b670bbe201336afff7fb8e2c901a
+          CANDIDATE: 012ad47c5a52d1a16176f25e92177651fdc54477
+          INST_SHA: 69d6b3c2a93601b1221b6c87201f51d37f0e19504b519ec9fb2185e53cc3f66c
           REV_SHA: 2203e822c03e57ed59834ff108d7ecf3bf5c63784f8b79875e0d4695a7d57f86
         run: |
           set -euo pipefail

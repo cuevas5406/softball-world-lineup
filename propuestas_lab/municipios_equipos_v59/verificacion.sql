@@ -24,7 +24,9 @@ END $invalid$;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 DO $valid$
 BEGIN
-  IF NOT EXISTS(SELECT FROM public.swl_v59_team_municipalities('Santo Domingo') WHERE municipality='Santo Domingo Oeste')
+  IF (SELECT array_agg(municipality) FROM public.swl_v59_team_municipalities('Distrito Nacional'))
+      IS DISTINCT FROM ARRAY['Santo Domingo de Guzmán']
+    OR NOT EXISTS(SELECT FROM public.swl_v59_team_municipalities('Santo Domingo') WHERE municipality='Santo Domingo Oeste')
     OR EXISTS(SELECT FROM public.swl_v59_team_municipalities('Santiago') WHERE municipality='Santo Domingo Oeste')
   THEN RAISE EXCEPTION 'MUNICIPAL_FILTER'; END IF;
   BEGIN
