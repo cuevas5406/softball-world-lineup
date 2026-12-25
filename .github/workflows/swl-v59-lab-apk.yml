@@ -69,37 +69,37 @@ jobs:
           grep -Fq 'applicationId = "com.softballworld.lineup.softball_world_lineup"' android/app/build.gradle.kts
           grep -Fq "$logo" pubspec.yaml
       - name: Compilar bundle interno sin firma
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         run: |
           flutter build bundle --release --no-pub
           logo=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cmp "$logo" "build/flutter_assets/$logo"
       - name: Descargar APK LAB estable de V5.8
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download 46800153479 --name SWL-V58-LAB-APK --dir previous
       - name: Registrar certificado y tamaño de la APK LAB V5.8
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         run: |
           mkdir -p entrega
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$apksigner" verify --print-certs previous/app-release.apk > entrega/certificado-lab-v58.txt
           stat -c %s previous/app-release.apk > entrega/tamano-lab-v58-bytes.txt
       - name: Comparar recursos del bundle interno con V5.8
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         run: |
           mkdir -p entrega
           python3 scripts/swl_compare_apks.py --bundle previous/app-release.apk build/flutter_assets | tee entrega/recursos-v58-v59.json
       - name: Empaquetar fuentes y evidencia
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         run: |
           mkdir -p entrega
           git archive --format=zip --output=entrega/Softball-World-Lineup-V5.9-fuentes.zip HEAD
           unzip -tq entrega/Softball-World-Lineup-V5.9-fuentes.zip
           cp pubspec.lock entrega/
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         with:
           name: SWL-V59-fuentes-y-evidencia
           path: |
@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: error
       - name: Comprobar disponibilidad de firma LAB
         id: lab_signing
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-11]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk-lab-v59-12]')
         env:
           LAB_KEYSTORE_BASE64: ${{ secrets.SWL_LAB_SIGNING_KEYSTORE_BASE64 }}
         run: |
@@ -118,16 +118,16 @@ jobs:
             echo '::error::Falta el almacén persistente de firma LAB.'
             exit 1
           fi
-      - name: Verificar APK LAB firmada de referencia (código 10)
+      - name: Verificar APK LAB firmada de referencia (código 11)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 50500292353 --name SWL-V59-LAB-APK --dir previous-v59
+          gh run download 51233700558 --name SWL-V59-LAB-APK --dir previous-v59
           apk=previous-v59/app-release.apk
-          printf '%s  %s\n' '78510acc02fc2f5f434de95c469df7e3caebb09a17acaac2cc20584c8ba0b4d4' "$apk" | sha256sum --check
+          printf '%s  %s\n' '9883635a8ab044c9a6dc34ac2b4920df7c9611716e35596edd69ce8228c1c101' "$apk" | sha256sum --check
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          test "$("$analyzer" manifest version-code "$apk")" = 10
+          test "$("$analyzer" manifest version-code "$apk")" = 11
           test "$("$analyzer" manifest application-id "$apk")" = 'com.softballworld.lineup.softball_world_lineup'
           bash scripts/swl_verify_lab_signature.sh "$apk" \
             266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04 "$apksigner"
@@ -183,7 +183,7 @@ jobs:
           fi
           export SWL_LAB_SIGNING_CERT_SHA256="$expected"
           chmod +x android/gradlew
-          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=11 \
+          flutter build apk --no-pub --release --build-name=5.9.0 --build-number=12 \
             --dart-define=SUPABASE_URL=https://wgeziptdoabyicufnrfk.supabase.co \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
@@ -225,8 +225,8 @@ jobs:
           analyzer=$(find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
           package=$("$analyzer" manifest application-id "$apk")
           test "$package" = 'com.softballworld.lineup.softball_world_lineup'
-          test "$("$analyzer" manifest version-code previous-v59/app-release.apk)" = 10
-          test "$("$analyzer" manifest version-code "$apk")" = 11
+          test "$("$analyzer" manifest version-code previous-v59/app-release.apk)" = 11
+          test "$("$analyzer" manifest version-code "$apk")" = 12
           printf '%s\n' "$package" > startup-evidence/package.txt
       - name: Arranque limpio y actualización en Android
         if: steps.lab_signing.outputs.ready == 'true'
