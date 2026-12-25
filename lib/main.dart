@@ -7,6 +7,7 @@ import 'swl_agenda_date.dart';
 import 'swl_scoreboard_game_status.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_player_ranking.dart';
+import 'swl_dominican_provinces.dart';
 import 'swl_startup_gate.dart';
 import 'swl_tab_pages.dart';
 import 'swl_stats_profiles.dart';
@@ -305,7 +306,7 @@ class SwlTeamLabPanel extends StatefulWidget {
 
 class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
   final _nameController = TextEditingController();
-  final _provinceController = TextEditingController();
+  String? _province;
   Future<List<Map<String, dynamic>>>? _teamsFuture;
   bool _creating = false;
   String? _notice;
@@ -329,8 +330,8 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
   Future<void> _createTeam() async {
     if (_creating) return;
     final name = _nameController.text.trim();
-    final province = _provinceController.text.trim();
-    if (name.isEmpty || province.isEmpty) {
+    final province = _province;
+    if (name.isEmpty || province == null) {
       setState(() => _notice = 'Completa el nombre y la provincia.');
       return;
     }
@@ -386,7 +387,6 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
   @override
   void dispose() {
     _nameController.dispose();
-    _provinceController.dispose();
     super.dispose();
   }
 
@@ -404,7 +404,18 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
             const Text('Los permisos de mánager se administran por separado.'),
             const SizedBox(height: 12),
             TextField(controller: _nameController, maxLength: 100, decoration: const InputDecoration(labelText: 'Nombre del equipo')),
-            TextField(controller: _provinceController, maxLength: 100, decoration: const InputDecoration(labelText: 'Provincia o municipio')),
+            DropdownButtonFormField<String>(
+              initialValue: _province,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Provincia'),
+              items: [
+                for (final province in swlDominicanProvinces)
+                  DropdownMenuItem(value: province, child: Text(province)),
+              ],
+              onChanged: _creating ? null : (province) {
+                setState(() => _province = province);
+              },
+            ),
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: _creating ? null : _createTeam,
