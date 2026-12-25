@@ -306,7 +306,26 @@ class SwlTeamLabPanel extends StatefulWidget {
 
 class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
   final _nameController = TextEditingController();
+  static const _municipalitiesEnabled = bool.fromEnvironment('SWL_TEAM_MUNICIPALITY_ENABLED');
   String? _province;
+  String? _municipality;
+  Future<List<String>>? _municipalities;
+
+  Future<List<String>> _readMunicipalities(String province) async {
+    final result = await Supabase.instance.client
+        .rpc('swl_v59_team_municipalities', params: {'p_province': province})
+        .timeout(const Duration(seconds: 10));
+    return [for (final row in result as List) row['municipality'] as String];
+  }
+
+  void _selectProvince(String? province) {
+    setState(() {
+      _province = province;
+      _municipality = null;
+      _municipalities = _municipalitiesEnabled && province != null
+          ? _readMunicipalities(province) : null;
+    });
+  }
   Future<List<Map<String, dynamic>>>? _teamsFuture;
   bool _creating = false;
   String? _notice;
@@ -322,7 +341,9 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
     setState(() {
       _teamsFuture = Supabase.instance.client
           .from('teams')
-          .select('id, name, province, created_by')
+          .select(_municipalitiesEnabled
+              ? 'id, name, province, municipality, created_by'
+              : 'id, name, province, created_by')
           .order('name');
     });
   }
@@ -331,10 +352,16 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
     if (_creating) return;
     final name = _nameController.text.trim();
     final province = _province;
+    final municipality = _municipality;
     if (name.isEmpty || province == null) {
       setState(() => _notice = 'Completa el nombre y la provincia.');
       return;
     }
+    if (_municipalitiesEnabled && municipality == null) {
+      setState(() => _notice = 'Selecciona el municipio del equipo.');
+      return;
+    }
+    final location = municipality == null ? province : '$province · $municipality';
     final auth = Supabase.instance.client.auth;
     if (auth.currentUser == null) {
       setState(() => _notice = 'Debes iniciar sesión para crear un equipo.');
@@ -344,7 +371,7 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirmar creación de equipo'),
-        content: Text('¿Crear el equipo "$name" en $province en Supabase LAB? Esta operación guardará datos reales.'),
+        content: Text('¿Crear el equipo "$name" en $location en Supabase LAB? Esta operación guardará datos reales.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear equipo')),
@@ -357,8 +384,12 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
       // La RPC comprueba autorización y crea los registros que su lógica defina.
       // Nunca insertar directamente en teams o team_admins desde Flutter.
       final result = await Supabase.instance.client.rpc(
-        'swl_create_team',
-        params: {'p_name': name, 'p_province': province},
+        _municipalitiesEnabled ? 'swl_v59_create_team_with_municipality' : 'swl_create_team',
+        params: {
+          'p_name': name,
+          'p_province': province,
+          if (_municipalitiesEnabled) 'p_municipality': municipality,
+        },
       );
       if (result == null || result.toString().isEmpty) {
         throw StateError('La función no devolvió un identificador de equipo.');
@@ -373,6 +404,8 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
       if (!mounted) return;
       setState(() => _notice = switch (e.code) {
         '42501' => 'Esta cuenta no tiene permiso para crear un equipo.',
+        '22023' when e.message == 'SWL_TEAM_LOCATION_INVALID' =>
+          'Selecciona un municipio válido para la provincia.',
         '23505' => 'Ya existe un equipo con estos datos.',
         _ => 'No se pudo crear el equipo. Inténtalo de nuevo.',
       });
@@ -412,11 +445,39 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
                 for (final province in swlDominicanProvinces)
                   DropdownMenuItem(value: province, child: Text(province)),
               ],
-              onChanged: _creating ? null : (province) {
-                setState(() => _province = province);
-              },
+              onChanged: _creating ? null : _selectProvince,
             ),
             const SizedBox(height: 8),
+            if (_municipalitiesEnabled && _province != null)
+              FutureBuilder<List<String>>(
+                key: ValueKey(_province),
+                future: _municipalities,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return TextButton(
+                      onPressed: _creating ? null : () => _selectProvince(_province),
+                      child: const Text('Reintentar cargar municipios'),
+                    );
+                  }
+                  if (!snapshot.hasData) return const LinearProgressIndicator();
+                  final municipalities = snapshot.requireData;
+                  if (municipalities.isEmpty) {
+                    return const Text('No hay municipios disponibles para esta provincia.');
+                  }
+                  return DropdownButtonFormField<String>(
+                    initialValue: _municipality,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Municipio'),
+                    items: [
+                      for (final name in municipalities)
+                        DropdownMenuItem(value: name, child: Text(name)),
+                    ],
+                    onChanged: _creating ? null : (name) {
+                      setState(() => _municipality = name);
+                    },
+                  );
+                },
+              ),
             FilledButton.icon(
               onPressed: _creating ? null : _createTeam,
               icon: _creating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_circle_outline),
@@ -448,7 +509,10 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text('${team['name'] ?? 'Sin nombre'}'),
-                    subtitle: Text('${team['province'] ?? 'Provincia no indicada'}'),
+                    subtitle: Text([
+                      team['province'] ?? 'Provincia no indicada',
+                      if (team['municipality'] case final String municipality) municipality,
+                    ].join(' · ')),
                     trailing: team['id']?.toString() == _createdTeamId
                         ? const Icon(Icons.check_circle, color: Colors.amber)
                         : null,
