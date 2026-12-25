@@ -2,6 +2,8 @@
 
 ## Publicación pública de V5.9 · enero de 2027
 
+**Plataformas.** Android y Google Play tienen prioridad para el lanzamiento público de enero de 2027. El trabajo de iOS se retoma después del lanzamiento. El arquitecto evaluará entonces si conviene acelerar la salida para iPhone, según el avance de la app.
+
 Decisión del 22 de diciembre de 2026. La prioridad es cerrar y publicar SWL V5.9 en enero de 2027. Torneos y Copas siguen aprobados para Competencias SWL. Si al cierre de diciembre todavía requieren desarrollo o validaciones, pasan a una actualización posterior y la publicación de enero sigue con el alcance validado.
 
 Los rankings de peloteros y los contenidos de inicio ya acordados para Pelotero, Fanático y Mánager forman parte del alcance de enero. El ranking general debe estar disponible en los tres inicios sin depender de Torneos y Copas. Los rankings específicos de competencia se entregan con su módulo.
