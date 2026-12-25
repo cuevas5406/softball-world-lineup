@@ -186,4 +186,43 @@ $catalog$;
 REVOKE ALL ON FUNCTION public.swl_v59_team_municipalities(text)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.swl_v59_team_municipalities(text) TO authenticated;
+DO $dependency$
+BEGIN
+  IF (SELECT md5(prosrc) FROM pg_proc
+      WHERE oid=to_regprocedure('public.swl_create_team(text,text)'))
+      IS DISTINCT FROM '47a91d45c1d7cdb9d2559210df02780e'
+  THEN RAISE EXCEPTION 'SWL_TEAM_CREATION_DEPENDENCY_DRIFT'; END IF;
+END $dependency$;
+
+CREATE FUNCTION public.swl_v59_create_team_with_municipality(
+  p_name text, p_province text, p_municipality text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $create_team$
+DECLARE
+  actor uuid := auth.uid();
+  new_team uuid;
+BEGIN
+  IF actor IS NULL THEN
+    RAISE EXCEPTION 'SWL_TEAM_AUTH_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT FROM swl_private.v59_team_municipalities c
+    WHERE c.province = p_province AND c.municipality = p_municipality
+  ) THEN
+    RAISE EXCEPTION 'SWL_TEAM_LOCATION_INVALID' USING ERRCODE = '22023';
+  END IF;
+
+  new_team := public.swl_create_team(p_name, p_province);
+  UPDATE public.teams
+     SET municipality = p_municipality
+   WHERE id = new_team AND created_by = actor;
+  IF NOT FOUND THEN RAISE EXCEPTION 'SWL_TEAM_MUNICIPALITY_NOT_SAVED'; END IF;
+  RETURN new_team;
+END $create_team$;
+
+REVOKE ALL ON FUNCTION public.swl_v59_create_team_with_municipality(text,text,text)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.swl_v59_create_team_with_municipality(text,text,text)
+  TO authenticated;
 COMMIT;
