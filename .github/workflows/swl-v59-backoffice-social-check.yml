@@ -1,0 +1,72 @@
+name: SWL V5.9 - prueba de tarjetas sociales
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-backoffice-social-check.yml', 'backoffice/**']
+permissions:
+  contents: read
+jobs:
+  social:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Probar tarjetas con sesión simulada
+        run: |
+          set -euo pipefail
+          cp -r backoffice "$RUNNER_TEMP/swl-portal"
+          cd "$RUNNER_TEMP/swl-portal"
+          node --test *.test.mjs
+          sed -i 's|src="./startup.mjs"|src="./verify.mjs"|' index.html
+          cat > verify.mjs <<'SCRIPT'
+          let session=true;
+          globalThis.swlBackofficeClient={auth:{
+           getSession:async()=>({data:{session:session?{}:null}}),
+           mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
+           signOut:async()=>{session=false;return{};},onAuthStateChange:()=>{}
+          },rpc:async()=>({data:{sponsors:true,stadiums:false,archive:false}})};
+          const result=document.createElement('pre');document.body.append(result);
+          const el=id=>document.getElementById(id);
+          const assert=(value,message)=>{if(!value)throw Error(message)};
+          try{
+           await import('./app.mjs');
+           await new Promise(resolve=>setTimeout(resolve,100));
+           assert(!el('social').hidden,'social access');
+           el('social').click();
+           const form=el('socialEditor');
+           assert(form&&form.elements.month.value,'editor and month');
+           let download;
+           HTMLAnchorElement.prototype.click=function(){download={url:this.href,name:this.download};};
+           const fill=(i)=>{form.elements['player'+i].value='Jugador '+i;form.elements['stats'+i].value='.425 AVE · 5 HR · 18 CI';};
+           fill(1);form.requestSubmit();
+           assert(form.querySelector('textarea').value.includes('Jugador 1'),'winner caption');
+           form.querySelector('[data-download]').click();
+           assert(download.url.startsWith('data:image/png;base64,iVBOR')&&download.name.startsWith('swl-winner-'),'winner PNG');
+           form.elements.kind.value='top';form.elements.kind.dispatchEvent(new Event('input',{bubbles:true}));
+           assert(form.querySelector('canvas').hidden,'stale preview hidden');
+           for(let i=2;i<=5;i++)fill(i);
+           form.requestSubmit();
+           assert(form.querySelector('textarea').value.includes('5. Jugador 5'),'top five caption');
+           form.querySelector('[data-download]').click();
+           assert(download.name.startsWith('swl-top-'),'top five PNG');
+           el('logout').click();
+           await new Promise(resolve=>setTimeout(resolve,100));
+           assert(!el('socialEditor')&&el('social').hidden,'logout clears editor');
+           result.textContent='SWL_SOCIAL_BROWSER_OK';
+          }catch(error){result.textContent='SWL_SOCIAL_BROWSER_ERROR '+error.stack;}
+          SCRIPT
+          python3 -m http.server 18765 --bind 127.0.0.1 >http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          google-chrome --headless --no-sandbox --disable-gpu \
+            --virtual-time-budget=5000 --dump-dom http://127.0.0.1:18765/ >dom.txt
+          if ! grep -q 'SWL_SOCIAL_BROWSER_OK' dom.txt; then
+            grep -A 5 'SWL_SOCIAL_BROWSER_ERROR' dom.txt || true
+            exit 1
+          fi
