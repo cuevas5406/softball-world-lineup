@@ -66,9 +66,116 @@ if(client) {
  globalThis.addEventListener('beforeunload',event=>{
   if(hasChanges()){event.preventDefault();event.returnValue='';}
  });
+
+ const socialButton=document.createElement('button');
+ socialButton.id='social';
+ socialButton.textContent='Contenido para redes';
+ socialButton.hidden=true;
+ el('audit').after(socialButton);
+
+ function openSocialEditor(){
+  const form=document.createElement('form');
+  form.innerHTML=`
+    <p>Introduce los puestos y estadísticas que ya revisaste para el mes.</p>
+    <label>Mes <input type="month" name="month" required></label>
+    <label>Publicación <select name="kind">
+      <option value="winner">Jugador del Mes SWL</option>
+      <option value="top">Top 5 MVP de bateo</option>
+    </select></label>
+    <div data-players></div>
+    <button>Preparar vista previa</button>
+    <p role="status" data-status></p>
+    <canvas width="1080" height="1080" aria-label="Vista previa de la tarjeta" style="width:100%;max-width:540px" hidden></canvas>
+    <label data-caption hidden>Texto para redes <textarea rows="8" readonly></textarea></label>
+    <button type="button" data-download hidden>Descargar PNG</button>
+  `;
+  const players=form.querySelector('[data-players]');
+  for(let i=1;i<=5;i++){
+   const row=document.createElement('fieldset');
+   row.innerHTML=`<legend>Puesto ${i}</legend>
+     <label>Pelotero <input name="player${i}" maxlength="75" required></label>
+     <label>Equipo y provincia <input name="team${i}" maxlength="85"></label>
+     <label>Estadísticas <input name="stats${i}" placeholder=".425 AVE · 5 HR · 18 CI" maxlength="85" required></label>`;
+   players.append(row);
+  }
+  const canvas=form.querySelector('canvas');
+  const caption=form.querySelector('[data-caption]');
+  const download=form.querySelector('[data-download]');
+  const status=form.querySelector('[data-status]');
+  const month=form.elements.month;
+  const monthParts=new Intl.DateTimeFormat('es-DO',{year:'numeric',month:'2-digit',timeZone:'America/Santo_Domingo'}).formatToParts(new Date());
+  month.value=['year','month'].map(type=>monthParts.find(part=>part.type===type).value).join('-');
+  function resetPreview(){
+   canvas.hidden=true;caption.hidden=true;download.hidden=true;status.textContent='';
+   const top=form.elements.kind.value==='top';
+   [...players.children].slice(1).forEach(row=>{row.hidden=!top;row.disabled=!top;});
+  }
+  form.addEventListener('input',resetPreview);
+  resetPreview();
+  form.onsubmit=event=>{
+   event.preventDefault();
+   if(view!=='social'||activePermissions?.sponsors!==true)return;
+   const top=form.elements.kind.value==='top';
+   const title=top?'Top 5 MVP de bateo':'Jugador del Mes SWL';
+   const date=new Date(month.value+'-15T12:00:00Z');
+   if(Number.isNaN(date.getTime()))return;
+   const period=new Intl.DateTimeFormat('es-DO',{month:'long',year:'numeric',timeZone:'America/Santo_Domingo'}).format(date);
+   const data=new FormData(form);
+   const rows=Array.from({length:top?5:1},(_,index)=>{
+    const place=index+1;
+    return ['player','team','stats'].map(key=>String(data.get(key+place)??'').trim());
+   });
+   if(rows.some(([name,,stats])=>!name||!stats)){
+    status.textContent='Completa el nombre y las estadísticas de cada puesto.';
+    return;
+   }
+   const logo=document.querySelector('.swl-logo');
+   if(!logo?.naturalWidth){status.textContent='El logo oficial aún no está disponible. Vuelve a intentar.';return;}
+   const context=canvas.getContext('2d');
+   if(!context){status.textContent='Este navegador no puede generar la tarjeta.';return;}
+   context.fillStyle='#111a27';context.fillRect(0,0,1080,1080);
+   context.fillStyle='#ffcc24';context.fillRect(0,0,1080,16);
+   const scale=100/Math.max(logo.naturalWidth,logo.naturalHeight);
+   context.drawImage(logo,72,60,logo.naturalWidth*scale,logo.naturalHeight*scale);
+   function line(value,x,y,size,color,weight='600'){
+    context.fillStyle=color;context.font=`${weight} ${size}px sans-serif`;
+    context.fillText(value,x,y,1008-x);
+   }
+   line('Softball World Lineup',195,118,36,'#ffffff');
+   line(title,72,235,68,'#ffcc24','800');
+   line(period,72,300,38,'#ffffff');
+   rows.forEach(([name,team,stats],index)=>{
+    const y=top?399+index*132:565;
+    line(top?`${index+1}. ${name}`:name,72,y,top?46:74,'#ffffff','800');
+    if(team)line(team,72,y+(top?35:60),top?27:42,'#c9d5e2');
+    line(stats,72,y+(top?72:122),top?30:50,'#ffcc24');
+   });
+   caption.querySelector('textarea').value=[`${title} · ${period}`,
+    ...rows.map(([name,team,stats],index)=>[top?`${index+1}. ${name}`:name,team,stats].filter(Boolean).join(' · ')),
+    '#SoftballWorldLineup'].join('\n');
+   canvas.hidden=false;caption.hidden=false;download.hidden=false;
+  };
+  download.onclick=()=>{
+   if(view!=='social'||activePermissions?.sponsors!==true||canvas.hidden)return;
+   const link=document.createElement('a');
+   link.href=canvas.toDataURL('image/png');
+   link.download=`swl-${form.elements.kind.value}-${month.value}.png`;
+   link.click();
+  };
+  el('results').after(form);
+  form.id='socialEditor';
+ }
+ socialButton.onclick=()=>{
+  if(busy||activePermissions?.sponsors!==true)return;
+  rememberView();clearEditor();version++;
+  el('newCampaign').hidden=true;el('results').replaceChildren();
+  selectModule('social');openSocialEditor();
+ };
+
  const moduleTitles={sponsors:'Campañas publicitarias',carousel:'Carrusel',stadiums:'Revisión de estadios',
-  photos:'Fotografías pendientes',archive:'Retiro administrativo',audit:'Mi actividad auditada'};
+  photos:'Fotografías pendientes',archive:'Retiro administrativo',audit:'Mi actividad auditada',social:'Contenido para redes'};
  function selectModule(scope){
+  el('socialEditor')?.remove();
   view=scope;
   for(const id of Object.keys(moduleTitles)){
    if(id===scope)el(id).setAttribute('aria-current','page');
@@ -85,8 +192,8 @@ if(client) {
   el('adFrame').replaceChildren();el('adPreview').hidden=true;el('publishCampaign').disabled=true;
   el('adDestination').removeAttribute('href');
  }
- function hide(preserve=false){if(!preserve){workspaces.clear();scrollPositions.clear();sessionKey=null;suspended=null;}clearEditor();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('results').replaceChildren();selectModule(null);}
- function show(state,preserve=false){hide(preserve);if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}sessionKey=state.sessionKey??null;activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ function hide(preserve=false){if(!preserve){workspaces.clear();scrollPositions.clear();sessionKey=null;suspended=null;}clearEditor();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','social','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('results').replaceChildren();selectModule(null);}
+ function show(state,preserve=false){hide(preserve);if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}sessionKey=state.sessionKey??null;activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';socialButton.hidden=state.stage!=='ready'||state.capabilities?.sponsors!==true;for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
  async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
  el('enroll').onclick=()=>void run(()=>access.enroll());
