@@ -109,4 +109,35 @@ void main() {
     expect(displayed(),endsWith('/dos.png'));
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('Mantiene el único anuncio vigente durante el intervalo comercial', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final sponsor = _CoolingSponsor(image: image, destination: link, starts: start, ends: end);
+    Widget banner(DateTime now) => MaterialApp(home: Scaffold(body: SwlAdBanner(
+      readOnly: true, now: now, sponsors: [sponsor],
+      networkBanner: (_) => const Text('Contenido alternativo'),
+    )));
+
+    await tester.pumpWidget(banner(start));
+    expect(find.byType(Image), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Contenido alternativo'), findsNothing);
+
+    await tester.pumpWidget(banner(end));
+    expect(find.byType(Image), findsNothing);
+    expect(find.text('Contenido alternativo'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+class _CoolingSponsor extends SwlSponsor {
+  const _CoolingSponsor({
+    required super.image,
+    required super.destination,
+    required super.starts,
+    required super.ends,
+  }) : super(name: 'Campaña vigente', commercialExposure: 2, commercialInterval: 30);
+
+  @override
+  bool canAppear(DateTime now) => false;
 }

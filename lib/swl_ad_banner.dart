@@ -256,7 +256,10 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
     final available = same ?? [
       for (var offset = 1; offset <= ranked.length; offset++)
         ranked[(lastIndex + offset) % ranked.length].$2,
-    ].where((ad) => ad.canAppear(date)).firstOrNull;
+    ].where((ad) => ad.canAppear(date)).firstOrNull ??
+        // El intervalo limita nuevas impresiones, no la permanencia de un anuncio vigente.
+        eligible.where((ad) => _creativeKey(ad) == _lastShownKey).firstOrNull ??
+        ranked.firstOrNull?.$2;
     if (ranked.length > 1 || ranked.any((entry) => entry.$2.commercialExposure != null)) {
       if (current != null && (same == null ||
           same.commercialExposure != current.commercialExposure)) {
