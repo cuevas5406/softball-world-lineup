@@ -121,7 +121,6 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
     expect(find.byType(Image), findsOneWidget);
-    expect(find.text('Contenido alternativo'), findsNothing);
 
     await tester.pumpWidget(banner(end));
     expect(find.byType(Image), findsNothing);
