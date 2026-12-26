@@ -1,0 +1,31 @@
+name: SWL V5.9 - ranking provincial por categoría
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-ranking-categorias-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: e7e3484bb8a158c00aa6a76f4affe5eb5b295824
+          persist-credentials: false
+      - name: Ensayar archivos autorizados
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name swl-ranking-isolated --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_ranking_isolated \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop swl-ranking-isolated' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec swl-ranking-isolated pg_isready -U postgres -d swl_ranking_isolated; then break; fi
+            sleep 1
+          done
+          docker cp propuestas_lab swl-ranking-isolated:/tmp/propuestas_lab
+          docker exec swl-ranking-isolated psql -X -v ON_ERROR_STOP=1 -U postgres -d swl_ranking_isolated \
+            -f /tmp/propuestas_lab/ranking_categorias_provincia_v59/ensayo_aislado.sql
+          echo RANKING_ISOLATED_REVERSAL_OK
