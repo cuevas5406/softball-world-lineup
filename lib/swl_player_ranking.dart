@@ -12,6 +12,8 @@ const _averageRankingEnabled = bool.fromEnvironment('SWL_RANKING_AVE_ENABLED');
 
 const _rankingCardsEnabled = bool.fromEnvironment('SWL_RANKING_CARDS_ENABLED');
 
+const _allProvinceCategoriesEnabled =
+    bool.fromEnvironment('SWL_RANKING_ALL_PROVINCES_ENABLED');
 const _provinceRankingEnabled = bool.fromEnvironment('SWL_RANKING_PROVINCE_ENABLED');
 
 typedef SwlRankingRow = ({
@@ -134,6 +136,9 @@ Future<List<SwlRankingRow>> _loadRanking({
   String? province,
 }) async {
   final rpc = switch ((category, province)) {
+    (_RankingCategory.hits, String()) => 'swl_v59_player_hits_by_province',
+    (_RankingCategory.homeRuns, String()) => 'swl_v59_player_home_runs_by_province',
+    (_RankingCategory.rbi, String()) => 'swl_v59_player_rbi_by_province',
     (_RankingCategory.average, final String _) => 'swl_v59_player_average_by_province',
     (_RankingCategory.average, null) when _rankingCardsEnabled => 'swl_v59_player_average_cards',
     _ => category.rpc,
@@ -190,7 +195,7 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
   Future<void> _refresh() => _selectCategory(_category, province: _province);
 
   Future<void> _selectCategory(_RankingCategory category, {String? province}) async {
-    final ranking = category == _RankingCategory.hits
+    final ranking = category == _RankingCategory.hits && province == null
         ? widget.load() : _loadRanking(category: category, province: province);
     setState(() {
       _category = category;
@@ -226,7 +231,7 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
         ],
         onChanged: (value) {
           if (value != null) {
-            _selectCategory(_RankingCategory.average, province: value.isEmpty ? null : value);
+            _selectCategory(_category, province: value.isEmpty ? null : value);
           }
         },
       );
@@ -256,12 +261,17 @@ class _NationalRankingScreenState extends State<_NationalRankingScreen> {
                     label: Text(category.label),
                     selected: _category == category,
                     onSelected: (selected) {
-                      if (selected && _category != category) _selectCategory(category);
+                      if (selected && _category != category) {
+                        _selectCategory(category,
+                          province: _allProvinceCategoriesEnabled ? _province : null,
+                        );
+                      }
                     },
                   ),
               ],
             ),
-          if (_provinceRankingEnabled && _category == _RankingCategory.average)
+          if (_allProvinceCategoriesEnabled ||
+              (_provinceRankingEnabled && _category == _RankingCategory.average))
             _buildProvinceSelector(),
           Text(
             'Líderes en ${_category.stat} · año actual',
