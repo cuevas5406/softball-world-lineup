@@ -15,6 +15,11 @@ if(client) {
  }
  function rememberView(){
   if(view)scrollPositions.set(view,window.scrollY);
+  const socialForm=el('socialEditor');
+  if(view==='social'&&socialForm){
+   const fields=[...socialForm.elements].filter(field=>field.name);
+   workspaces.set('social',{values:Object.fromEntries(fields.map(field=>[field.name,field.value]))});
+  }
   const form=el('campaign');
   if(form.hidden)return;
   const values=Object.fromEntries(fieldsToRetain.map(key=>[key,form.elements[key].value]));
@@ -109,6 +114,10 @@ if(client) {
    canvas.hidden=true;caption.hidden=true;download.hidden=true;status.textContent='';
    const top=form.elements.kind.value==='top';
    [...players.children].slice(1).forEach(row=>{row.hidden=!top;row.disabled=!top;});
+  }
+  const saved=workspaces.get('social');
+  if(saved){
+   for(const [name,value] of Object.entries(saved.values))form.elements[name].value=value;
   }
   form.addEventListener('input',resetPreview);
   resetPreview();
