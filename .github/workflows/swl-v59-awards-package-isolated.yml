@@ -1,0 +1,42 @@
+name: SWL V5.9 - paquete consolidado de premios aislado
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-awards-package-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 3af0a44142858b6393c9c690ce9e472193e33116
+          persist-credentials: false
+      - name: Ensamblar y ensayar exactamente el paquete autorizado
+        run: |
+          set -euo pipefail
+          folder=propuestas_lab/premios_bateo_pitcheo_v59
+          node "$folder/ensamblar_paquete.mjs" instalar > "$RUNNER_TEMP/swl-premios-instalar.sql"
+          node "$folder/ensamblar_paquete.mjs" revertir > "$RUNNER_TEMP/swl-premios-revertir.sql"
+          printf '%s  %s\n' \
+            f606f7208c565f35b1fde7812020316085dd1d91e874f82774391df587973c5f "$RUNNER_TEMP/swl-premios-instalar.sql" \
+            4f080bbe7fc60087e9445e9211b92e8d3f25def2cb2a1d868ba5c0b6267fdf1f "$RUNNER_TEMP/swl-premios-revertir.sql" \
+            | sha256sum -c -
+          docker run --rm -d --name swl-award-package-isolated --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_award_package_isolated \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop swl-award-package-isolated' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec swl-award-package-isolated pg_isready -U postgres -d swl_award_package_isolated; then break; fi
+            sleep 1
+          done
+          docker exec swl-award-package-isolated pg_isready -U postgres -d swl_award_package_isolated
+          docker cp propuestas_lab swl-award-package-isolated:/tmp/propuestas_lab
+          docker cp "$RUNNER_TEMP/swl-premios-instalar.sql" swl-award-package-isolated:/tmp/swl-premios-instalar.sql
+          docker cp "$RUNNER_TEMP/swl-premios-revertir.sql" swl-award-package-isolated:/tmp/swl-premios-revertir.sql
+          docker exec swl-award-package-isolated psql -X -v ON_ERROR_STOP=1 -U postgres \
+            -d swl_award_package_isolated \
+            -v awards_install=/tmp/swl-premios-instalar.sql -v awards_revert=/tmp/swl-premios-revertir.sql \
+            -f /tmp/propuestas_lab/premios_bateo_pitcheo_v59/ensayo_paquete_premios.sql
