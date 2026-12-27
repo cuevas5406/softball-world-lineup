@@ -24,6 +24,7 @@ jobs:
           let session=true;
           const claims=btoa(JSON.stringify({sub:'fixture',session_id:'fixture-session'}));
           const calls=[];
+          let awardState='PROVISIONAL';
           globalThis.swlBackofficeClient={auth:{
            getSession:async()=>({data:{session:session?{access_token:'x.'+claims+'.x',user:{id:'fixture'}}:null}}),
            mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
@@ -33,6 +34,14 @@ jobs:
            if(name.endsWith('monthly_batting')){
             calls.push(params);
             return {data:[{place:1,name:'Pelotero de prueba',hits:12,home_runs:3,rbi:9,average:.4}]};
+           }
+           if(name.endsWith('award_standings')){
+            calls.push(params);
+            return {data:{state:awardState,revision:2,positions:[
+             {place:1,name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
+             {place:1,name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
+             {place:3,name:'Tercero',score:65,stats:{era:2.5}},
+            ]}};
            }
            return {data:{sponsors:true,stadiums:false,archive:false}};
           }};
@@ -49,6 +58,7 @@ jobs:
            const controls=form.elements;
            if(sessionStorage.getItem('swlVerifyReload')){
             assert(controls.province.value==='Santiago'&&controls.municipality.value==='Tamboril','filters restored after reload');
+            assert(controls.kind.value==='year'&&controls.award.value==='PITCHING','award choices restored after reload');
             el('logout').click();await tick();
             assert(!el('socialEditor')&&!sessionStorage.getItem('swl.backoffice.socialDraft'),'logout clears draft');
             sessionStorage.removeItem('swlVerifyReload');
@@ -67,6 +77,25 @@ jobs:
             HTMLAnchorElement.prototype.click=function(){downloaded=this.href;};
             form.querySelector('[data-download]').click();
             assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'ranking PNG');
+            input(controls.kind,'year');
+            input(controls.award,'PITCHING');
+            input(controls.year,'2026');
+            form.requestSubmit();await tick();
+            assert(controls.month.disabled&&!controls.year.disabled,'year picker');
+            assert(calls[2].p_award==='PITCHING'&&calls[2].p_period==='YEAR'&&calls[2].p_start==='2026-01-01'&&
+              calls[2].p_municipality==='Tamboril','award parameters');
+            assert(form.querySelector('canvas').hidden,'provisional cannot generate winner');
+            input(controls.kind,'top_year');
+            form.requestSubmit();await tick();
+            assert(form.querySelector('textarea').value.includes('Provisional · Revisión 2'),'provisional top five');
+            awardState='OFFICIAL';
+            input(controls.kind,'year');
+            form.requestSubmit();await tick();
+            const caption=form.querySelector('textarea').value;
+            assert(caption.includes('Pitcher destacado del Año')&&caption.includes('Lanzador Uno')&&
+              caption.includes('Lanzador Dos')&&!caption.includes('Tercero'),'tied official winners');
+            form.querySelector('[data-download]').click();
+            assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'award PNG');
             sessionStorage.setItem('swlVerifyReload','yes');location.reload();
            }
           }catch(error){result.textContent='SWL_SOCIAL_BROWSER_ERROR '+error.stack;}
