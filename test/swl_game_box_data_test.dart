@@ -50,7 +50,7 @@ void main() {
         .awardPitchingCredits, isEmpty);
   });
 
-  test('Créditos del premio conservan ponches y limpias sin verificar como nulos', () {
+  test('Créditos del premio conservan ponches sin verificar como nulos', () {
     final match = {...game(), 'id': 'oficial', 'status': 'OFFICIAL'};
     final events = [
       play(1, 'STRIKE', {'batter_id': 'b', 'plate_appearance_completed': true}),
@@ -60,12 +60,6 @@ void main() {
     expect(line.outs, 1);
     expect(line.strikeouts, isNull);
 
-    final incomplete = SwlGameBoxData(
-      {...match, 'away_runs': 1},
-      passedBallHalf(includeHomer: false),
-      passedBallCredits(includeHomer: false),
-    );
-    expect(incomplete.awardPitchingCredits.single.earnedRuns, isNull);
   });
 
   test('La conciliación cuenta PO faltantes por jugada y descarta las revertidas', () {
@@ -406,10 +400,14 @@ void main() {
   });
 
   test('sin jugada que pruebe el resultado alternativo, CL sigue indeterminada', () {
-    final stats = SwlGameBoxData(game(awayRuns: 1), passedBallHalf(includeHomer: false),
-        passedBallCredits(includeHomer: false));
+    final stats = SwlGameBoxData(
+      {...game(awayRuns: 1), 'id': 'oficial', 'status': 'OFFICIAL'},
+      passedBallHalf(includeHomer: false),
+      passedBallCredits(includeHomer: false),
+    );
     expect(stats.runCredit.runs('home', 'p'), 1);
     expect(stats.runCredit.cleanRuns('home', 'p'), isNull);
+    expect(stats.awardPitchingCredits.single.earnedRuns, isNull);
   });
 
   test('un tercer out teórico anterior impide que el jonrón certifique carreras', () {
