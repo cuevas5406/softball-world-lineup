@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { preparePitchingPublication, rankPitchingPeriod } from './pitcheo_periodo.mjs';
+import {
+  preparePitchingPublication, preparePitchingPublicationFromPages, rankPitchingPeriod,
+} from './pitcheo_periodo.mjs';
 
 function snapshot(id, pitcher, team, createdAt, {
   homer = false, missingStrikeout = false, status = 'OFFICIAL',
@@ -138,4 +140,62 @@ test('La publicación de pitcheo conserva el período, los créditos y la cobert
     playerId: 'A', place: 1, score: 100,
     stats: { games: 3, era: 0, whip: 0, outs: 27, hitsAllowed: 0, walks: 0, strikeouts: 9, earnedRuns: 0 },
   });
+});
+
+const batchPublication = { publicationId: 'synthetic-pages', state: 'PROVISIONAL', rulesVersion: 'sintetica-1' };
+const official = snapshots.filter(snapshot =>
+  snapshot.game.status === 'OFFICIAL' && march.includes(snapshot.game.created_at));
+official.sort((left, right) =>
+  right.game.created_at.localeCompare(left.game.created_at) || right.game.id.localeCompare(left.game.id));
+
+function pageAt(start) {
+  const games = official.slice(start, start + 5);
+  const last = games.at(-1)?.game;
+  return {
+    games, teams: [...teams].map(([id, location]) => ({ id, ...location })),
+    certifiedPlayerIds: ['A', 'B', 'C'],
+    next: start + 5 < official.length ? { id: last.id, date: last.created_at } : null,
+  };
+}
+
+test('La publicación calcula los puestos después de reunir todas las páginas', async () => {
+  const requests = [];
+  const fromPages = await preparePitchingPublicationFromPages(
+    params => {
+      const index = requests.length * 5;
+      requests.push(params);
+      return pageAt(index);
+    },
+    page => project(page.games),
+    filters, batchPublication,
+  );
+  assert.deepEqual(fromPages, preparePitchingPublication(projection, filters, batchPublication));
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests[0], {
+    p_start: '2026-03-01', p_period: 'MONTH', p_before_date: null, p_before_id: null,
+  });
+  assert.equal(requests[1].p_before_id, official[4].game.id);
+  assert.equal(requests[2].p_before_date, official[9].game.created_at);
+});
+
+test('Una página incompleta o repetida impide preparar la publicación', async () => {
+  const incomplete = { ...pageAt(0) };
+  delete incomplete.next;
+  const projector = () => ({ inningsForEra: 6, credits: [] });
+  await assert.rejects(
+    preparePitchingPublicationFromPages(() => incomplete, projector, filters, batchPublication),
+    /Página de pitcheo incompleta/,
+  );
+
+  const repeated = pageAt(0);
+  await assert.rejects(
+    preparePitchingPublicationFromPages(() => repeated, projector, filters, batchPublication),
+    /Partido repetido/,
+  );
+
+  const incorrectCursor = { ...pageAt(0), next: { id: 'ghost', date: official[0].game.created_at } };
+  await assert.rejects(
+    preparePitchingPublicationFromPages(() => incorrectCursor, projector, filters, batchPublication),
+    /Cursor de pitcheo inválido/,
+  );
 });
