@@ -99,23 +99,30 @@ if(client) {
  function openSocialEditor(){
   const form=document.createElement('form');
   form.innerHTML=`
-
-    <label>Mes <input type="month" name="month" required></label>
     <label>Publicación <select name="kind">
-      <option value="top">Top 5 mensual</option>
+      <option value="top">Top 5 mensual por categoría</option>
+      <option value="top_mvp">Top 5 MVP del Mes</option>
+      <option value="top_year">Top 5 MVP del Año</option>
       <option value="winner">Jugador del Mes (MVP)</option>
       <option value="year">Jugador del Año</option>
     </select></label>
+    <label>Mes <input type="month" name="month" required></label>
+    <label hidden>Año <input type="number" name="year" min="1" max="9999" step="1" disabled required></label>
     <label>Categoría <select name="category">
       <option value="hits">Hits</option>
       <option value="home_runs">Jonrones</option>
       <option value="rbi">Impulsadas</option>
       <option value="average">Promedio (AVE)</option>
     </select></label>
+    <label hidden>Premio <select name="award" disabled>
+      <option value="BATTING">MVP de bateo</option>
+      <option value="PITCHING">Pitcher destacado</option>
+    </select></label>
     <label>Provincia <select name="province"><option value="">Nacional</option></select></label>
     <label>Municipio <select name="municipality" disabled><option value="">Todos los municipios</option></select></label>
     <button>Preparar vista previa</button>
     <p role="status" data-status></p>
+    <label data-pages hidden>Tarjeta <select aria-label="Tarjeta"></select></label>
     <canvas width="1080" height="1080" aria-label="Vista previa de la tarjeta" style="width:100%;max-width:540px" hidden></canvas>
     <label data-caption hidden>Texto para redes <textarea rows="8" readonly></textarea></label>
     <button type="button" data-download hidden>Descargar PNG</button>
@@ -124,24 +131,30 @@ if(client) {
   const caption=form.querySelector('[data-caption]');
   const download=form.querySelector('[data-download]');
   const status=form.querySelector('[data-status]');
-  const kind=form.elements.kind;
-  const submit=form.querySelector('button:not([type])');
-  const month=form.elements.month;
+  const pages=form.querySelector('[data-pages]');
+  const pagePicker=pages.querySelector('select');
+  const {kind,month,year,award,category,province,municipality}=form.elements;
   const monthParts=new Intl.DateTimeFormat('es-DO',{year:'numeric',month:'2-digit',timeZone:'America/Santo_Domingo'}).formatToParts(new Date());
-  month.value=['year','month'].map(type=>monthParts.find(part=>part.type===type).value).join('-');
-  function resetPreview(){
-   canvas.hidden=true;caption.hidden=true;download.hidden=true;
-   const mvpPending=kind.value!=='top';
-   submit.disabled=mvpPending;
-   status.textContent=mvpPending
-    ? `${kind.selectedOptions[0].textContent} estará disponible cuando se apruebe su regla de clasificación.`
-    : '';
-  }
+  year.value=monthParts.find(part=>part.type==='year').value;
+  month.value=year.value+'-'+monthParts.find(part=>part.type==='month').value;
   const saved=workspaces.get('social')??restoreStoredSocialDraft();
-  const province=form.elements.province;
-  const municipality=form.elements.municipality;
-  const category=form.elements.category;
+  const annual=()=>['top_year','year'].includes(kind.value);
   let locations=[];
+  let request=0;
+  let ready=null;
+  function showControl(field,visible){
+   field.parentElement.hidden=!visible;
+   field.disabled=!visible;
+  }
+  function resetPreview(){
+   ready=null;
+   canvas.hidden=true;caption.hidden=true;download.hidden=true;pages.hidden=true;
+   status.textContent='';
+   showControl(month,!annual());
+   showControl(year,annual());
+   showControl(category,kind.value==='top');
+   showControl(award,kind.value!=='top');
+  }
   function updateMunicipalities(selected=''){
    municipality.replaceChildren(new Option('Todos los municipios',''));
    for(const row of locations.filter(row=>row.province===province.value)){
@@ -150,11 +163,14 @@ if(client) {
    municipality.disabled=!province.value;
    if([...municipality.options].some(option=>option.value===selected))municipality.value=selected;
   }
-  if(['winner','year'].includes(saved?.values.kind))kind.value=saved.values.kind;
-  if(saved?.values.month)month.value=saved.values.month;
-  if(saved?.values.category)category.value=saved.values.category;
-  let request=0;
+  for(const field of [kind,month,year,award,category]){
+   const savedValue=saved?.values[field.name];
+   if(savedValue&&(!field.options||[...field.options].some(option=>option.value===savedValue))){
+    field.value=savedValue;
+   }
+  }
   form.addEventListener('input',event=>{
+   if(event.target===pagePicker)return;
    request++;
    if(event.target===province)updateMunicipalities();
    saveSocialDraft(form);
@@ -172,69 +188,141 @@ if(client) {
     updateMunicipalities(saved?.values.municipality);
    }catch{if(form.isConnected)status.textContent='No se pudo cargar el catálogo de ubicaciones.';}
   })();
-  form.onsubmit=async event=>{
-   event.preventDefault();
-   if(view!=='social'||activePermissions?.sponsors!==true)return;
-   resetPreview();
-   if(kind.value!=='top')return;
-   const ticket=++request;
-   const title='Top 5 · '+category.selectedOptions[0].textContent;
-   const scope=[municipality.value,province.value].filter(Boolean).join(', ')||'Nacional';
-   const date=new Date(month.value+'-15T12:00:00Z');
-   if(Number.isNaN(date.getTime()))return;
-   const period=new Intl.DateTimeFormat('es-DO',{month:'long',year:'numeric',timeZone:'America/Santo_Domingo'}).format(date);
-   status.textContent='Consultando partidos oficiales…';
-   let ranking;
-   try{
-    const {data,error}=await client.rpc('swl_v59_backoffice_monthly_batting',{
-     p_month:month.value+'-01',p_category:category.value,p_province:province.value||null,
-     p_municipality:municipality.value||null,
-    });
-    if(error)throw error;
-    ranking=data;
-   }catch{
-    if(ticket===request&&form.isConnected)status.textContent='No se pudo consultar el ranking mensual.';
-    return;
-   }
-   if(ticket!==request||!form.isConnected)return;
-   if(!ranking.length){status.textContent='No hay peloteros clasificados para estos filtros.';return;}
-   const rows=ranking.map(row=>[
-    `${row.place}. ${row.name}`,scope,
-    [row.average!=null?`${Number(row.average).toFixed(3)} AVE`:null,
-     `${row.hits} H`,`${row.home_runs} HR`,row.rbi!=null?`${row.rbi} CI`:null].filter(Boolean).join(' · '),
-   ]);
-   status.textContent='';
+
+  function awardLine(row){
+   const metrics=award.value==='BATTING'
+    ? [['hits','H'],['homeRuns','HR'],['rbi','CI']]
+    : [['era','EFE',2],['whip','WHIP',2],['strikeouts','K']];
+   return [`${Number(row.score).toFixed(1)} pts`,
+    ...metrics.filter(([key])=>typeof row.stats?.[key]==='number')
+     .map(([key,label,precision])=>`${row.stats[key].toFixed(precision??0)} ${label}`),
+   ].join(' · ');
+  }
+  async function portrait(value){
+   let url;
+   try{url=new URL(value);}catch{return null;}
+   if(url.protocol!=='https:')return null;
+   return new Promise(resolve=>{
+    const photo=new Image();
+    const finish=value=>{clearTimeout(timer);photo.onload=null;photo.onerror=null;resolve(value);};
+    const timer=setTimeout(()=>finish(null),3000);
+    photo.crossOrigin='anonymous';
+    photo.onload=()=>finish(photo.naturalWidth?photo:null);
+    photo.onerror=()=>finish(null);
+    photo.src=url.href;
+   });
+  }
+  async function draw(card,page){
+   canvas.hidden=true;caption.hidden=true;download.hidden=true;
+   const rows=card.rows.slice(page*5,page*5+5);
+   const photos=card.award?await Promise.all(rows.map(row=>portrait(row.photo))):[];
+   if(ready!==card||Number(pagePicker.value)!==page||!form.isConnected)return;
    const logo=document.querySelector('.swl-logo');
-   if(!logo?.naturalWidth){status.textContent='El logo oficial aún no está disponible. Vuelve a intentar.';return;}
+   if(!logo?.naturalWidth){status.textContent='El logo oficial aún no está disponible.';return;}
    const context=canvas.getContext('2d');
    if(!context){status.textContent='Este navegador no puede generar la tarjeta.';return;}
    context.fillStyle='#111a27';context.fillRect(0,0,1080,1080);
    context.fillStyle='#ffcc24';context.fillRect(0,0,1080,16);
    const scale=100/Math.max(logo.naturalWidth,logo.naturalHeight);
    context.drawImage(logo,72,60,logo.naturalWidth*scale,logo.naturalHeight*scale);
-   function line(value,x,y,size,color,weight='600'){
+   function line(value,x,y,size,color,weight='600',width=1008-x){
     context.fillStyle=color;context.font=`${weight} ${size}px sans-serif`;
-    context.fillText(value,x,y,1008-x);
+    context.fillText(value,x,y,width);
    }
    line('Softball World Lineup',195,118,36,'#ffffff');
-   line(title,72,235,68,'#ffcc24','800');
-   line(period,72,300,38,'#ffffff');
-   rows.forEach(([name,team,stats],index)=>{
+   line(card.title,72,235,62,'#ffcc24','800');
+   line(card.subtitle,72,302,36,'#ffffff');
+   rows.forEach((row,index)=>{
     const y=399+index*132;
-    line(name,72,y,46,'#ffffff','800');
-    if(team)line(team,72,y+35,27,'#c9d5e2');
-    line(stats,72,y+72,30,'#ffcc24');
+    if(card.award){
+     const photo=photos[index];
+     if(photo){
+      const side=Math.min(photo.naturalWidth,photo.naturalHeight);
+      context.drawImage(photo,(photo.naturalWidth-side)/2,(photo.naturalHeight-side)/2,side,side,72,y-35,100,100);
+     }else{
+      context.fillStyle='#263447';context.fillRect(72,y-35,100,100);
+      const initials=row.name.trim().split(/\s+/u).slice(0,2).map(word=>[...word][0]).join('').toUpperCase();
+      line(initials,90,y+25,36,'#ffcc24','800',64);
+     }
+    }
+    const x=card.award?195:72;
+    line(`${row.place}. ${row.name}`,x,y,44,'#ffffff','800');
+    line(row.stats,x,y+52,30,'#ffcc24');
    });
-   caption.querySelector('textarea').value=[`${title} · ${period}`,
-    ...rows.map(([name,team,stats])=>[name,team,stats].filter(Boolean).join(' · ')),
-    '#SoftballWorldLineup'].join('\n');
+   if(card.footer)line(card.footer,72,1040,24,'#c9d5e2');
+   caption.querySelector('textarea').value=[card.title+' · '+card.subtitle,
+    ...rows.map(row=>`${row.place}. ${row.name} · ${row.stats}`),
+    card.footer,'#SoftballWorldLineup'].filter(Boolean).join('\n');
    canvas.hidden=false;caption.hidden=false;download.hidden=false;
+  }
+  pagePicker.onchange=()=>{if(ready)void draw(ready,Number(pagePicker.value));};
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(view!=='social'||activePermissions?.sponsors!==true)return;
+   resetPreview();
+   const ticket=++request;
+   const scope=[municipality.value,province.value].filter(Boolean).join(', ')||'Nacional';
+   const awards=kind.value!=='top';
+   const winners=['winner','year'].includes(kind.value);
+   const start=annual()?year.value.padStart(4,'0')+'-01-01':month.value+'-01';
+   const date=new Date(start+'T12:00:00Z');
+   if(Number.isNaN(date.getTime()))return;
+   const period=annual()?year.value:new Intl.DateTimeFormat('es-DO',{
+    month:'long',year:'numeric',timeZone:'America/Santo_Domingo',
+   }).format(date);
+   const territory={p_province:province.value||null,p_municipality:municipality.value||null};
+   status.textContent='Consultando resultados…';
+   let response;
+   try{
+    response=awards
+     ? await client.rpc('swl_v59_award_standings',{
+        p_start:start,p_period:annual()?'YEAR':'MONTH',p_award:award.value,...territory,
+       })
+     : await client.rpc('swl_v59_backoffice_monthly_batting',{
+        p_month:start,p_category:category.value,...territory,
+       });
+    if(response.error)throw response.error;
+   }catch(error){
+    if(ticket===request&&form.isConnected)status.textContent=awards&&['PGRST202','42883'].includes(error?.code)
+      ? 'El registro de premios aún no está disponible en este entorno.'
+      : 'No se pudo consultar el resultado.';
+    return;
+   }
+   if(ticket!==request||!form.isConnected)return;
+   const data=response.data;
+   if(awards&&(!data||winners&&data.state!=='OFFICIAL')){
+    status.textContent=winners?'Todavía no hay un ganador oficial para esta selección.'
+      :'Todavía no hay un resultado publicado para esta selección.';
+    return;
+   }
+   const title=awards
+    ? (winners?`${award.selectedOptions[0].textContent} del ${annual()?'Año':'Mes'}`
+       :`Top 5 · ${award.selectedOptions[0].textContent}`)
+    :'Top 5 · '+category.selectedOptions[0].textContent;
+   const rows=awards
+    ? data.positions.filter(row=>!winners||row.place===1).map(row=>({
+       place:row.place,name:row.name,stats:awardLine(row),photo:row.photoUrl,
+      }))
+    : (data??[]).map(row=>({place:row.place,name:row.name,stats:[
+       row.average!=null?`${Number(row.average).toFixed(3)} AVE`:null,
+       `${row.hits} H`,`${row.home_runs} HR`,row.rbi!=null?`${row.rbi} CI`:null,
+      ].filter(Boolean).join(' · ')}));
+   if(!rows.length){status.textContent='No hay peloteros publicados para esta selección.';return;}
+   const footer=awards?`${data.state==='OFFICIAL'?'Oficial':'Provisional'} · Revisión ${data.revision}`:'';
+   ready={title,subtitle:period+' · '+scope,footer,rows,award:awards,
+    filename:`swl-${kind.value}-${awards?award.value.toLowerCase():category.value}-${start.slice(0,7)}`};
+   const pageCount=Math.ceil(rows.length/5);
+   pagePicker.replaceChildren(...Array.from({length:pageCount},(_,index)=>
+    new Option(`${index+1} de ${pageCount}`,String(index))));
+   pages.hidden=pageCount===1;
+   status.textContent='';
+   await draw(ready,0);
   };
   download.onclick=()=>{
-   if(view!=='social'||activePermissions?.sponsors!==true||canvas.hidden)return;
+   if(view!=='social'||activePermissions?.sponsors!==true||canvas.hidden||!ready)return;
    const link=document.createElement('a');
    link.href=canvas.toDataURL('image/png');
-   link.download=`swl-top-${category.value}-${month.value}.png`;
+   link.download=`${ready.filename}-${Number(pagePicker.value)+1}.png`;
    link.click();
   };
   el('results').after(form);
