@@ -25,6 +25,9 @@ jobs:
           const claims=btoa(JSON.stringify({sub:'fixture',session_id:'fixture-session'}));
           const calls=[];
           let awardState='PROVISIONAL';
+          const locations=[{province:'Santiago',municipality:'Tamboril'},{province:'Santiago',municipality:'Licey'},{province:'La Vega',municipality:'Constanza'}];
+          let settleLocations;
+          let deferLocations=sessionStorage.getItem('swlVerifyReload')==='yes';
           globalThis.swlBackofficeClient={auth:{
            getSession:async()=>({data:{session:session?{access_token:'x.'+claims+'.x',user:{id:'fixture'}}:null}}),
            mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
@@ -33,7 +36,8 @@ jobs:
            if(name==='swl_pf_backoffice_sponsors')return {data:[
             {id:'sponsor-1',name:'Campaña de prueba',image_url:'http://127.0.0.1:18765/logo.png'},
            ]};
-           if(name.endsWith('locations'))return {data:[{province:'Santiago',municipality:'Tamboril'},{province:'Santiago',municipality:'Licey'},{province:'La Vega',municipality:'Constanza'}]};
+           if(name.endsWith('locations'))return deferLocations
+            ? new Promise(resolve=>{settleLocations=resolve;}) : {data:locations};
            if(name.endsWith('monthly_batting')){
             calls.push(params);
             return {data:[{place:1,name:'Pelotero de prueba',hits:12,home_runs:3,rbi:9,average:.4}]};
@@ -64,6 +68,20 @@ jobs:
             assert(controls.province.value==='Santiago'&&controls.municipality.value==='Tamboril','filters restored after reload');
             assert(controls.kind.value==='year'&&controls.award.value==='PITCHING','award choices restored after reload');
             assert(controls.sponsorName.value==='Patrocinador de prueba'&&controls.sponsorCampaign.value==='sponsor-1','sponsorship restored after reload');
+            form.requestSubmit();await tick();
+            assert(calls.at(-1).p_province==='Santiago'&&calls.at(-1).p_municipality==='Tamboril','pending catalog cannot broaden an award');
+            settleLocations({error:{code:'OFFLINE'}});await tick();
+            assert(!form.querySelector('[data-location-status]').hidden,'catalog failure is visible');
+            form.requestSubmit();await tick();
+            assert(calls.at(-1).p_province==='Santiago'&&calls.at(-1).p_municipality==='Tamboril','failed catalog cannot broaden an award');
+            el('social').click();await tick();
+            const reopened=el('socialEditor');
+            assert(reopened.elements.municipality.value==='Tamboril','territory survives reopening during a slow catalog request');
+            input(reopened.elements.province,'');
+            settleLocations({data:locations});await tick();
+            assert(reopened.elements.province.value===''&&reopened.elements.municipality.disabled,'catalog response respects a change to Nacional');
+            reopened.requestSubmit();await tick();
+            assert(calls.at(-1).p_province===null&&calls.at(-1).p_municipality===null,'national scope chosen explicitly');
             el('logout').click();await tick();
             assert(!el('socialEditor')&&!sessionStorage.getItem('swl.backoffice.socialDraft'),'logout clears draft');
             sessionStorage.removeItem('swlVerifyReload');

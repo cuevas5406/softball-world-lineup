@@ -120,6 +120,7 @@ if(client) {
     </select></label>
     <label>Provincia <select name="province"><option value="">Nacional</option></select></label>
     <label>Municipio <select name="municipality" disabled><option value="">Todos los municipios</option></select></label>
+    <p role="status" data-location-status hidden></p>
     <fieldset data-sponsorship hidden>
       <legend>Patrocinio opcional</legend>
       <label>Nombre del patrocinador <input name="sponsorName" maxlength="90"></label>
@@ -142,6 +143,7 @@ if(client) {
   const {kind,month,year,award,category,province,municipality,sponsorName,sponsorCampaign}=form.elements;
   const sponsorship=form.querySelector('[data-sponsorship]');
   const sponsorStatus=form.querySelector('[data-sponsor-status]');
+  const locationStatus=form.querySelector('[data-location-status]');
   const campaigns=new Map();
   let campaignRequest;
   const monthParts=new Intl.DateTimeFormat('es-DO',{year:'numeric',month:'2-digit',timeZone:'America/Santo_Domingo'}).formatToParts(new Date());
@@ -170,11 +172,13 @@ if(client) {
   }
   function updateMunicipalities(selected=''){
    municipality.replaceChildren(new Option('Todos los municipios',''));
-   for(const row of locations.filter(row=>row.province===province.value)){
-    municipality.add(new Option(row.municipality,row.municipality));
+   const names=new Set(locations.filter(row=>row.province===province.value).map(row=>row.municipality));
+   names.add(selected);
+   for(const name of names){
+    if(name)municipality.add(new Option(name,name));
    }
    municipality.disabled=!province.value;
-   if([...municipality.options].some(option=>option.value===selected))municipality.value=selected;
+   municipality.value=province.value?selected:'';
   }
   function loadSponsorCampaigns(){
    campaignRequest??=(async()=>{
@@ -200,6 +204,12 @@ if(client) {
     field.value=savedValue;
    }
   }
+  // Restore the draft scope before any network request can change the options.
+  if(saved?.values.province){
+   province.add(new Option(saved.values.province,saved.values.province));
+   province.value=saved.values.province;
+   updateMunicipalities(saved.values.municipality??'');
+  }
   form.addEventListener('input',event=>{
    if(event.target===pagePicker)return;
    request++;
@@ -209,15 +219,27 @@ if(client) {
   });
   resetPreview();
   void (async()=>{
+   locationStatus.textContent='Cargando ubicaciones…';
+   locationStatus.hidden=false;
    try{
     const {data,error}=await client.rpc('swl_v59_backoffice_ranking_locations');
     if(error)throw error;
     if(!form.isConnected)return;
-    for(const name of new Set(data.map(row=>row.province)))province.add(new Option(name,name));
+    const selectedProvince=province.value;
+    const selectedMunicipality=municipality.value;
     locations=data;
-    if([...province.options].some(option=>option.value===saved?.values.province))province.value=saved.values.province;
-    updateMunicipalities(saved?.values.municipality);
-   }catch{if(form.isConnected)status.textContent='No se pudo cargar el catálogo de ubicaciones.';}
+    const names=new Set(locations.map(row=>row.province));
+    names.add(selectedProvince);
+    province.replaceChildren(new Option('Nacional',''));
+    for(const name of names){
+     if(name)province.add(new Option(name,name));
+    }
+    province.value=selectedProvince;
+    updateMunicipalities(selectedMunicipality);
+    locationStatus.hidden=true;
+   }catch{
+    if(form.isConnected)locationStatus.textContent='No se pudo cargar el catálogo de ubicaciones.';
+   }
   })();
 
   function awardLine(row){
@@ -414,8 +436,8 @@ if(client) {
   }
  });};
  el('logout').onclick=()=>{
-  clearStoredSocialDraft();
   if(hasChanges()&&!confirmDiscard())return;
+  clearStoredSocialDraft();
   void run(async()=>{await access.logout();return {stage:'login'};});
  };
  function addCoverage(zone={}){
