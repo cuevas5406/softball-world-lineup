@@ -34,8 +34,10 @@ export function rankPitchingPeriod(projection, {
     throw new RangeError('Ubicación inválida');
   }
 
-  const credits = projection.credits.filter(row => {
-    if (row.status !== 'OFFICIAL' || !certifiedPlayerIds.has(row.playerId)) return false;
+  if (!Array.isArray(projection.pendingTeamGames)) throw new TypeError('Falta la cobertura de pitcheo');
+
+  const inScope = row => {
+    if (row.status !== 'OFFICIAL') return false;
     const team = teams.get(row.teamId);
     if (province !== null && normalizeProvince(team?.province) !== provinceKey) return false;
     if (municipality !== null && team?.municipality !== municipality) return false;
@@ -48,8 +50,14 @@ export function rankPitchingPeriod(projection, {
     const parts = santoDomingoCalendar.formatToParts(date);
     return Number(parts.find(part => part.type === 'year').value) === year &&
       (month === null || Number(parts.find(part => part.type === 'month').value) === month);
-  });
-  return rankOfficialCredits('pitching', credits, { inningsForEra: projection.inningsForEra });
+  };
+  const credits = projection.credits.filter(row => certifiedPlayerIds.has(row.playerId) && inScope(row));
+  const pendingTeamGames = new Set(projection.pendingTeamGames.filter(inScope)
+    .map(row => JSON.stringify([row.gameId, row.teamId])));
+  return {
+    ...rankOfficialCredits('pitching', credits, { inningsForEra: projection.inningsForEra }),
+    pendingTeamGames: pendingTeamGames.size,
+  };
 }
 
 export function preparePitchingPublication(projection, filters, { publicationId, state, rulesVersion }) {
@@ -62,7 +70,7 @@ export function preparePitchingPublication(projection, filters, { publicationId,
     p_municipality: filters.municipality ?? null,
     p_state: state,
     p_rules_version: rulesVersion,
-    p_pending_count: result.pending.length + result.unverifiedParticipation.length,
+    p_pending_count: result.pending.length + result.unverifiedParticipation.length + result.pendingTeamGames,
     p_positions: result.ranked.map(({ candidate, place, score }) => ({
       playerId: candidate.id, place, score,
       stats: {
@@ -93,6 +101,7 @@ export async function preparePitchingPublicationFromPages(readPage, projectPage,
   const certifiedPlayerIds = new Set();
   const teams = new Map();
   const credits = [];
+  const pendingTeamGames = [];
   let inningsForEra;
   let cursor = null;
 
@@ -137,21 +146,22 @@ export async function preparePitchingPublicationFromPages(readPage, projectPage,
     const projection = await projectPage(page);
     inningsForEra ??= projection.inningsForEra;
     if (projection.inningsForEra !== inningsForEra || !Number.isSafeInteger(inningsForEra) ||
-        inningsForEra <= 0 || !Array.isArray(projection.credits)) {
+        inningsForEra <= 0 || !Array.isArray(projection.credits) || !Array.isArray(projection.pendingTeamGames)) {
       throw new RangeError('Proyección de pitcheo inconsistente');
     }
-    for (const row of projection.credits) {
+    for (const row of [...projection.credits, ...projection.pendingTeamGames]) {
       const game = pageGames.get(row.gameId);
       if (!game || row.createdAt !== game.created_at || row.status !== 'OFFICIAL' ||
           ![game.home_team_id, game.away_team_id].includes(row.teamId)) {
         throw new RangeError('Crédito ajeno al partido oficial');
       }
-      credits.push(row);
     }
+    credits.push(...projection.credits);
+    pendingTeamGames.push(...projection.pendingTeamGames);
     cursor = page.next;
   } while (cursor !== null);
 
   return preparePitchingPublication(
-    { inningsForEra, credits }, { ...filters, teams, certifiedPlayerIds }, publication,
+    { inningsForEra, credits, pendingTeamGames }, { ...filters, teams, certifiedPlayerIds }, publication,
   );
 }
