@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { rankPitchingPeriod } from './pitcheo_periodo.mjs';
+import { preparePitchingPublication, rankPitchingPeriod } from './pitcheo_periodo.mjs';
 
 function snapshot(id, pitcher, team, createdAt, {
   homer = false, missingStrikeout = false, status = 'OFFICIAL',
@@ -123,4 +123,19 @@ test('La página de partidos aporta evidencia separada al cálculo de limpias', 
   const [record] = project([fixture]).credits;
   assert.equal(record.outs, 3);
   assert.equal(record.earnedRuns, 0);
+});
+
+test('La publicación de pitcheo conserva el período, los créditos y la cobertura', () => {
+  const publication = preparePitchingPublication(projection, {
+    ...filters, month: null, province: 'Santiago', municipality: 'Tamboril',
+  }, { publicationId: 'synthetic-publication', state: 'PROVISIONAL', rulesVersion: 'sintetica-1' });
+  assert.equal(publication.p_period, 'YEAR');
+  assert.equal(publication.p_start, '2026-01-01');
+  assert.equal(publication.p_municipality, 'Tamboril');
+  assert.equal(publication.p_pending_count, 1);
+  assert.equal(publication.p_positions.length, 1);
+  assert.deepEqual(publication.p_positions[0], {
+    playerId: 'A', place: 1, score: 100,
+    stats: { games: 3, era: 0, whip: 0, outs: 27, hitsAllowed: 0, walks: 0, strikeouts: 9, earnedRuns: 0 },
+  });
 });
