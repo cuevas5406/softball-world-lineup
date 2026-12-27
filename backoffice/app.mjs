@@ -104,6 +104,7 @@ if(client) {
     <label>Publicación <select name="kind">
       <option value="top">Top 5 mensual</option>
       <option value="winner">Jugador del Mes (MVP)</option>
+      <option value="year">Jugador del Año</option>
     </select></label>
     <label>Categoría <select name="category">
       <option value="hits">Hits</option>
@@ -130,9 +131,11 @@ if(client) {
   month.value=['year','month'].map(type=>monthParts.find(part=>part.type===type).value).join('-');
   function resetPreview(){
    canvas.hidden=true;caption.hidden=true;download.hidden=true;
-   const mvpPending=kind.value==='winner';
+   const mvpPending=kind.value!=='top';
    submit.disabled=mvpPending;
-   status.textContent=mvpPending?'El Jugador del Mes estará disponible cuando se apruebe la regla de MVP.':'';
+   status.textContent=mvpPending
+    ? `${kind.selectedOptions[0].textContent} estará disponible cuando se apruebe su regla de clasificación.`
+    : '';
   }
   const saved=workspaces.get('social')??restoreStoredSocialDraft();
   const province=form.elements.province;
@@ -147,7 +150,7 @@ if(client) {
    municipality.disabled=!province.value;
    if([...municipality.options].some(option=>option.value===selected))municipality.value=selected;
   }
-  if(saved?.values.kind==='winner')kind.value='winner';
+  if(['winner','year'].includes(saved?.values.kind))kind.value=saved.values.kind;
   if(saved?.values.month)month.value=saved.values.month;
   if(saved?.values.category)category.value=saved.values.category;
   let request=0;
