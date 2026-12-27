@@ -99,28 +99,22 @@ if(client) {
  function openSocialEditor(){
   const form=document.createElement('form');
   form.innerHTML=`
-    <p>Introduce los puestos y estadísticas que ya revisaste para el mes.</p>
+
     <label>Mes <input type="month" name="month" required></label>
-    <label>Publicación <select name="kind">
-      <option value="winner">Jugador del Mes SWL</option>
-      <option value="top">Top 5 MVP de bateo</option>
+    <label>Categoría <select name="category">
+      <option value="hits">Hits</option>
+      <option value="home_runs">Jonrones</option>
+      <option value="rbi">Impulsadas</option>
+      <option value="average">Promedio (AVE)</option>
     </select></label>
-    <div data-players></div>
+    <label>Provincia <select name="province"><option value="">Nacional</option></select></label>
+    <label>Municipio <select name="municipality" disabled><option value="">Todos los municipios</option></select></label>
     <button>Preparar vista previa</button>
     <p role="status" data-status></p>
     <canvas width="1080" height="1080" aria-label="Vista previa de la tarjeta" style="width:100%;max-width:540px" hidden></canvas>
     <label data-caption hidden>Texto para redes <textarea rows="8" readonly></textarea></label>
     <button type="button" data-download hidden>Descargar PNG</button>
   `;
-  const players=form.querySelector('[data-players]');
-  for(let i=1;i<=5;i++){
-   const row=document.createElement('fieldset');
-   row.innerHTML=`<legend>Puesto ${i}</legend>
-     <label>Pelotero <input name="player${i}" maxlength="75" required></label>
-     <label>Equipo y provincia <input name="team${i}" maxlength="85"></label>
-     <label>Estadísticas <input name="stats${i}" placeholder=".425 AVE · 5 HR · 18 CI" maxlength="85" required></label>`;
-   players.append(row);
-  }
   const canvas=form.querySelector('canvas');
   const caption=form.querySelector('[data-caption]');
   const download=form.querySelector('[data-download]');
@@ -130,35 +124,72 @@ if(client) {
   month.value=['year','month'].map(type=>monthParts.find(part=>part.type===type).value).join('-');
   function resetPreview(){
    canvas.hidden=true;caption.hidden=true;download.hidden=true;status.textContent='';
-   const top=form.elements.kind.value==='top';
-   [...players.children].slice(1).forEach(row=>{row.hidden=!top;row.disabled=!top;});
   }
   const saved=workspaces.get('social')??restoreStoredSocialDraft();
-  if(saved){
-   for(const [name,value] of Object.entries(saved.values))form.elements[name].value=value;
+  const province=form.elements.province;
+  const municipality=form.elements.municipality;
+  const category=form.elements.category;
+  let locations=[];
+  function updateMunicipalities(selected=''){
+   municipality.replaceChildren(new Option('Todos los municipios',''));
+   for(const row of locations.filter(row=>row.province===province.value)){
+    municipality.add(new Option(row.municipality,row.municipality));
+   }
+   municipality.disabled=!province.value;
+   if([...municipality.options].some(option=>option.value===selected))municipality.value=selected;
   }
-  form.addEventListener('input',()=>{
+  if(saved?.values.month)month.value=saved.values.month;
+  if(saved?.values.category)category.value=saved.values.category;
+  let request=0;
+  form.addEventListener('input',event=>{
+   request++;
+   if(event.target===province)updateMunicipalities();
    saveSocialDraft(form);
    resetPreview();
   });
   resetPreview();
-  form.onsubmit=event=>{
+  void (async()=>{
+   try{
+    const {data,error}=await client.rpc('swl_v59_backoffice_ranking_locations');
+    if(error)throw error;
+    if(!form.isConnected)return;
+    for(const name of new Set(data.map(row=>row.province)))province.add(new Option(name,name));
+    locations=data;
+    if([...province.options].some(option=>option.value===saved?.values.province))province.value=saved.values.province;
+    updateMunicipalities(saved?.values.municipality);
+   }catch{if(form.isConnected)status.textContent='No se pudo cargar el catálogo de ubicaciones.';}
+  })();
+  form.onsubmit=async event=>{
    event.preventDefault();
    if(view!=='social'||activePermissions?.sponsors!==true)return;
-   const top=form.elements.kind.value==='top';
-   const title=top?'Top 5 MVP de bateo':'Jugador del Mes SWL';
+   resetPreview();
+   const ticket=++request;
+   const title='Top 5 · '+category.selectedOptions[0].textContent;
+   const scope=[municipality.value,province.value].filter(Boolean).join(', ')||'Nacional';
    const date=new Date(month.value+'-15T12:00:00Z');
    if(Number.isNaN(date.getTime()))return;
    const period=new Intl.DateTimeFormat('es-DO',{month:'long',year:'numeric',timeZone:'America/Santo_Domingo'}).format(date);
-   const data=new FormData(form);
-   const rows=Array.from({length:top?5:1},(_,index)=>{
-    const place=index+1;
-    return ['player','team','stats'].map(key=>String(data.get(key+place)??'').trim());
-   });
-   if(rows.some(([name,,stats])=>!name||!stats)){
-    status.textContent='Completa el nombre y las estadísticas de cada puesto.';
+   status.textContent='Consultando partidos oficiales…';
+   let ranking;
+   try{
+    const {data,error}=await client.rpc('swl_v59_backoffice_monthly_batting',{
+     p_month:month.value+'-01',p_category:category.value,p_province:province.value||null,
+     p_municipality:municipality.value||null,
+    });
+    if(error)throw error;
+    ranking=data;
+   }catch{
+    if(ticket===request&&form.isConnected)status.textContent='No se pudo consultar el ranking mensual.';
     return;
    }
+   if(ticket!==request||!form.isConnected)return;
+   if(!ranking.length){status.textContent='No hay peloteros clasificados para estos filtros.';return;}
+   const rows=ranking.map(row=>[
+    `${row.place}. ${row.name}`,scope,
+    [row.average!=null?`${Number(row.average).toFixed(3)} AVE`:null,
+     `${row.hits} H`,`${row.home_runs} HR`,row.rbi!=null?`${row.rbi} CI`:null].filter(Boolean).join(' · '),
+   ]);
+   status.textContent='';
    const logo=document.querySelector('.swl-logo');
    if(!logo?.naturalWidth){status.textContent='El logo oficial aún no está disponible. Vuelve a intentar.';return;}
    const context=canvas.getContext('2d');
@@ -175,13 +206,13 @@ if(client) {
    line(title,72,235,68,'#ffcc24','800');
    line(period,72,300,38,'#ffffff');
    rows.forEach(([name,team,stats],index)=>{
-    const y=top?399+index*132:565;
-    line(top?`${index+1}. ${name}`:name,72,y,top?46:74,'#ffffff','800');
-    if(team)line(team,72,y+(top?35:60),top?27:42,'#c9d5e2');
-    line(stats,72,y+(top?72:122),top?30:50,'#ffcc24');
+    const y=399+index*132;
+    line(name,72,y,46,'#ffffff','800');
+    if(team)line(team,72,y+35,27,'#c9d5e2');
+    line(stats,72,y+72,30,'#ffcc24');
    });
    caption.querySelector('textarea').value=[`${title} · ${period}`,
-    ...rows.map(([name,team,stats],index)=>[top?`${index+1}. ${name}`:name,team,stats].filter(Boolean).join(' · ')),
+    ...rows.map(([name,team,stats])=>[name,team,stats].filter(Boolean).join(' · ')),
     '#SoftballWorldLineup'].join('\n');
    canvas.hidden=false;caption.hidden=false;download.hidden=false;
   };
@@ -189,7 +220,7 @@ if(client) {
    if(view!=='social'||activePermissions?.sponsors!==true||canvas.hidden)return;
    const link=document.createElement('a');
    link.href=canvas.toDataURL('image/png');
-   link.download=`swl-${form.elements.kind.value}-${month.value}.png`;
+   link.download=`swl-top-${category.value}-${month.value}.png`;
    link.click();
   };
   el('results').after(form);
