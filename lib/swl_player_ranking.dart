@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'swl_award_standings.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_share_message.dart';
 
@@ -103,6 +104,7 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
               );
             },
           ),
+        if (swlAwardsHomeEnabled) const SwlAwardsHome(),
         SwlCollapsibleSection(
           title: 'Ranking de peloteros',
           subtitle: const Text('Líderes en hits · año actual'),
