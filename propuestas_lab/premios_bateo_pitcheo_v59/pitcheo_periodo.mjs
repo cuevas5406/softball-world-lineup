@@ -103,7 +103,8 @@ export async function preparePitchingPublicationFromPages(readPage, projectPage,
       p_before_id: cursor?.id ?? null,
     });
     if (!page || !Array.isArray(page.games) || !Array.isArray(page.teams) ||
-        !Array.isArray(page.certifiedPlayerIds) || !Object.hasOwn(page, 'next')) {
+        !Array.isArray(page.certifiedPlayerIds) || !Object.hasOwn(page, 'next') ||
+        cursor !== null && page.games.length === 0) {
       throw new TypeError('Página de pitcheo incompleta');
     }
 
