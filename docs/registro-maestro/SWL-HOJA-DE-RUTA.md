@@ -30,6 +30,16 @@ Corte `8840a2a016295c6da0cfde20af69ade6f9c97b6b`. Consolida carrusel de Fanátic
 
 [APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305/artifacts/17854291288) · [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305/artifacts/17854335012) · [Evidencia](https://github.com/cuevas5406/softball-world-lineup/actions/runs/51798700305)
 
+### APK LAB V5.9.0+13 · 27 de diciembre de 2026
+
+Corte para la última prueba en el teléfono de Los Jodones y la tablet de Los 300. Commit `9e89cab4490760cab69486cb9ecc3d68ac383999`. Incluye el selector Provincia → Municipio y el ajuste que conserva el banner mientras carga la siguiente imagen. El ranking de bateo sigue disponible en los tres roles. La sección móvil de Premios y la captura documental siguen desactivadas en este corte.
+
+GitHub Actions aprobó 502 pruebas Flutter, una verificación adicional con defensa desactivada y 92 contratos Python. El analizador registró 84 avisos o informaciones no bloqueantes. La APK usa la firma permanente LAB, declara API objetivo 36 y pasó arranque limpio y actualización 12 → 13 en emulador. Tamaño de `app-release.apk`: 73.532.709 bytes. SHA-256 `1bc2ad882bb6046ce09bd5624e12894ecd0ae881572016b4dfedebef03834e50`. Descarga independiente del ZIP de APK, fuentes y evidencia verificada, incluidas las huellas y el commit del archivo de fuentes.
+
+Falta validar en dispositivos la sincronización, el doble play 3–4–3, fly con tiro, Deshacer, Box Score y los recorridos por rol del [guion de prueba](SWL-V59-PLAY-PRUEBA-CERRADA.md). Después corresponde generar y verificar el AAB oficial para Play Console.
+
+[APK LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52154815865/artifacts/17993509244) · [ZIP de fuentes](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52154815865/artifacts/17994360852) · [Evidencia Android](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52154815865/artifacts/17994252333)
+
 ### Preparación de Google Play
 
 La configuración de Android incluye un modo de firma oficial explícito y separado de LAB. La compilación oficial falla si se pide la firma y falta su almacén, o si el entorno mezcla el almacén LAB con el modo oficial. Queda verificar el certificado de carga y generar el AAB contra la configuración oficial cuando se autorice ese corte.
