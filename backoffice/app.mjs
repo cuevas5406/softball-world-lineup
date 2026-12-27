@@ -120,6 +120,12 @@ if(client) {
     </select></label>
     <label>Provincia <select name="province"><option value="">Nacional</option></select></label>
     <label>Municipio <select name="municipality" disabled><option value="">Todos los municipios</option></select></label>
+    <fieldset data-sponsorship hidden>
+      <legend>Patrocinio opcional</legend>
+      <label>Nombre del patrocinador <input name="sponsorName" maxlength="90"></label>
+      <label>Imagen de campaña <select name="sponsorCampaign"><option value="">Sin imagen de campaña</option></select></label>
+      <p role="status" data-sponsor-status></p>
+    </fieldset>
     <button>Preparar vista previa</button>
     <p role="status" data-status></p>
     <label data-pages hidden>Tarjeta <select aria-label="Tarjeta"></select></label>
@@ -133,7 +139,11 @@ if(client) {
   const status=form.querySelector('[data-status]');
   const pages=form.querySelector('[data-pages]');
   const pagePicker=pages.querySelector('select');
-  const {kind,month,year,award,category,province,municipality}=form.elements;
+  const {kind,month,year,award,category,province,municipality,sponsorName,sponsorCampaign}=form.elements;
+  const sponsorship=form.querySelector('[data-sponsorship]');
+  const sponsorStatus=form.querySelector('[data-sponsor-status]');
+  const campaigns=new Map();
+  let campaignRequest;
   const monthParts=new Intl.DateTimeFormat('es-DO',{year:'numeric',month:'2-digit',timeZone:'America/Santo_Domingo'}).formatToParts(new Date());
   year.value=monthParts.find(part=>part.type==='year').value;
   month.value=year.value+'-'+monthParts.find(part=>part.type==='month').value;
@@ -154,6 +164,9 @@ if(client) {
    showControl(year,annual());
    showControl(category,kind.value==='top');
    showControl(award,kind.value!=='top');
+   sponsorship.hidden=kind.value==='top';
+   sponsorship.disabled=sponsorship.hidden;
+   if(!sponsorship.hidden)loadSponsorCampaigns();
   }
   function updateMunicipalities(selected=''){
    municipality.replaceChildren(new Option('Todos los municipios',''));
@@ -163,7 +176,25 @@ if(client) {
    municipality.disabled=!province.value;
    if([...municipality.options].some(option=>option.value===selected))municipality.value=selected;
   }
-  for(const field of [kind,month,year,award,category]){
+  function loadSponsorCampaigns(){
+   campaignRequest??=(async()=>{
+    sponsorStatus.textContent='Consultando campañas…';
+    try{
+     const rows=await access.read('sponsors');
+     if(!form.isConnected)return;
+     for(const row of rows){
+      if(typeof row.id!=='string'||typeof row.name!=='string'||!row.name.trim()||!row.image_url)continue;
+      campaigns.set(row.id,row);
+      sponsorCampaign.add(new Option(row.name,row.id));
+     }
+     if(campaigns.has(saved?.values.sponsorCampaign))sponsorCampaign.value=saved.values.sponsorCampaign;
+     sponsorStatus.textContent='';
+    }catch{
+     if(form.isConnected)sponsorStatus.textContent='Las imágenes de campañas no están disponibles.';
+    }
+   })();
+  }
+  for(const field of [kind,month,year,award,category,sponsorName]){
    const savedValue=saved?.values[field.name];
    if(savedValue&&(!field.options||[...field.options].some(option=>option.value===savedValue))){
     field.value=savedValue;
@@ -198,7 +229,7 @@ if(client) {
      .map(([key,label,precision])=>`${row.stats[key].toFixed(precision??0)} ${label}`),
    ].join(' · ');
   }
-  async function portrait(value){
+  async function loadCardImage(value){
    let url;
    try{url=new URL(value);}catch{return null;}
    if(url.protocol!=='https:')return null;
@@ -215,7 +246,10 @@ if(client) {
   async function draw(card,page){
    canvas.hidden=true;caption.hidden=true;download.hidden=true;
    const rows=card.rows.slice(page*5,page*5+5);
-   const photos=card.award?await Promise.all(rows.map(row=>portrait(row.photo))):[];
+   const [photos,brand]=await Promise.all([
+    card.award?Promise.all(rows.map(row=>loadCardImage(row.photo))):[],
+    card.sponsor?.image?loadCardImage(card.sponsor.image):null,
+   ]);
    if(ready!==card||Number(pagePicker.value)!==page||!form.isConnected)return;
    const logo=document.querySelector('.swl-logo');
    if(!logo?.naturalWidth){status.textContent='El logo oficial aún no está disponible.';return;}
@@ -232,6 +266,14 @@ if(client) {
    line('Softball World Lineup',195,118,36,'#ffffff');
    line(card.title,72,235,62,'#ffcc24','800');
    line(card.subtitle,72,302,36,'#ffffff');
+   if(card.sponsor){
+    line('Patrocinador · '+card.sponsor.name,72,343,24,'#c9d5e2');
+    if(brand){
+     const scale=Math.min(225/brand.naturalWidth,95/brand.naturalHeight);
+     context.drawImage(brand,1008-brand.naturalWidth*scale,62,
+       brand.naturalWidth*scale,brand.naturalHeight*scale);
+    }
+   }
    rows.forEach((row,index)=>{
     const y=399+index*132;
     if(card.award){
@@ -252,7 +294,8 @@ if(client) {
    if(card.footer)line(card.footer,72,1040,24,'#c9d5e2');
    caption.querySelector('textarea').value=[card.title+' · '+card.subtitle,
     ...rows.map(row=>`${row.place}. ${row.name} · ${row.stats}`),
-    card.footer,'#SoftballWorldLineup'].filter(Boolean).join('\n');
+    card.footer,card.sponsor?'Patrocinador · '+card.sponsor.name:null,
+    '#SoftballWorldLineup'].filter(Boolean).join('\n');
    canvas.hidden=false;caption.hidden=false;download.hidden=false;
   }
   pagePicker.onchange=()=>{if(ready)void draw(ready,Number(pagePicker.value));};
@@ -309,7 +352,10 @@ if(client) {
       ].filter(Boolean).join(' · ')}));
    if(!rows.length){status.textContent='No hay peloteros publicados para esta selección.';return;}
    const footer=awards?`${data.state==='OFFICIAL'?'Oficial':'Provisional'} · Revisión ${data.revision}`:'';
+   const selectedCampaign=awards?campaigns.get(sponsorCampaign.value):null;
+   const sponsorLabel=awards?(sponsorName.value.trim()||selectedCampaign?.name):null;
    ready={title,subtitle:period+' · '+scope,footer,rows,award:awards,
+    sponsor:sponsorLabel?{name:sponsorLabel,image:selectedCampaign?.image_url}:null,
     filename:`swl-${kind.value}-${awards?award.value.toLowerCase():category.value}-${start.slice(0,7)}`};
    const pageCount=Math.ceil(rows.length/5);
    pagePicker.replaceChildren(...Array.from({length:pageCount},(_,index)=>
