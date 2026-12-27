@@ -30,7 +30,7 @@ WITH requested (code, expected_version) AS (
     (SELECT count(DISTINCT s.value) FROM jsonb_array_elements_text(
       CASE WHEN jsonb_typeof(a.event_data->'scoring_player_ids')='array'
         THEN a.event_data->'scoring_player_ids' ELSE '[]'::jsonb END
-    ) s WHERE nullif(btrim(s.value),'') IS NOT NULL) AS recorded_scorers
+    ) s WHERE EXISTS (SELECT FROM public.players p WHERE p.id::text=s.value)) AS recorded_scorers
   FROM active a
 ), findings AS (
   SELECT e.*,
