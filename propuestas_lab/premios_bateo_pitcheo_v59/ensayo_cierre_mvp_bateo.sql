@@ -1,4 +1,12 @@
 \set ON_ERROR_STOP on
+DO $isolated$
+BEGIN
+  IF current_database() <> 'swl_award_closure_isolated' THEN
+    RAISE EXCEPTION 'SWL_MVP_SYNTHETIC_DATABASE_REQUIRED';
+  END IF;
+END
+$isolated$;
+
 -- Este archivo modifica únicamente los tres partidos sintéticos creados por el fixture.
 \ir ensayo_puntaje_bateo.sql
 \ir fuente_bateo.sql
@@ -46,7 +54,7 @@ $before$;
 UPDATE public.swl_game_events
 SET event_data=event_data || jsonb_build_object(
   'batter_base',4,'runs',1,'rbi',1,
-  'scoring_player_ids',jsonb_build_array('00000000-0000-0000-0000-000000000003')
+  'scoring_player_ids',jsonb_build_array('00000000-0000-0000-0000-000000000003'::text)
 )
 WHERE game_id IN ('40000000-0000-0000-0000-000000000001',
                   '40000000-0000-0000-0000-000000000002',
