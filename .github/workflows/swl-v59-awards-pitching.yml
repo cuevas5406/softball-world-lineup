@@ -1,0 +1,29 @@
+name: SWL V5.9 - premios de pitcheo con datos sintéticos
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-awards-pitching.yml'
+      - 'propuestas_lab/premios_bateo_pitcheo_v59/*.mjs'
+      - 'propuestas_lab/premios_bateo_pitcheo_v59/*.dart'
+      - 'lib/swl_game_box_data.dart'
+      - 'lib/swl_pitch_run_credit.dart'
+      - 'lib/swl_history_events.dart'
+      - 'lib/swl_errorless_half.dart'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Probar el recorrido de Box Score a puntaje
+        run: node --test propuestas_lab/premios_bateo_pitcheo_v59/*.test.mjs
