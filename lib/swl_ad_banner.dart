@@ -219,12 +219,10 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
   SwlSponsor? _current;
   SwlSponsor? _displayed;
   Uri? _requestedImage;
-  bool _imageFailed = false;
 
   void _prepareImage(SwlSponsor? sponsor) {
     if (_requestedImage == sponsor?.image) return;
     _requestedImage = sponsor?.image;
-    _imageFailed = false;
     if (sponsor == null) return;
     final requested = sponsor.image;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -232,11 +230,8 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
       var failed = false;
       await precacheImage(NetworkImage(requested.toString()), context,
         onError: (_, _) => failed = true);
-      if (!mounted || _requestedImage != requested) return;
-      setState(() {
-        _imageFailed = failed;
-        if (!failed) _displayed = sponsor;
-      });
+      if (!mounted || _requestedImage != requested || failed) return;
+      setState(() => _displayed = sponsor);
     });
   }
 
@@ -314,8 +309,8 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
     final displayed = _displayed;
     final retained = displayed == null ? null : eligible.where((ad) =>
         _creativeKey(ad) == _creativeKey(displayed) && ad.image == displayed.image).firstOrNull;
-    final visibleSponsor = !_imageFailed && displayed?.image == available?.image
-        ? available : retained ?? (_imageFailed ? null : available);
+    final visibleSponsor = displayed?.image == available?.image
+        ? available : retained ?? available;
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
       final sponsorSize = swlSponsorBannerSize(constraints.maxWidth);
