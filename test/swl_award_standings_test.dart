@@ -30,8 +30,8 @@ void main() {
       home: Scaffold(body: ListView(
         children: [
           SwlAwardsHome(load: load, loadMunicipalities: (province) async {
-            expect(province, 'Santiago');
-            return ['Tamboril'];
+            expect(province, 'Azua');
+            return ['Las Charcas'];
           }),
         ],
       )),
@@ -55,13 +55,13 @@ void main() {
 
     await tester.tap(find.byKey(const Key('award-province')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Santiago').last);
+    await tester.tap(find.text('Azua').last);
     await tester.pumpAndSettle();
-    expect(calls.last, (SwlAwardKind.pitching, SwlAwardPeriod.year, 'Santiago', null));
+    expect(calls.last, (SwlAwardKind.pitching, SwlAwardPeriod.year, 'Azua', null));
     await tester.tap(find.byKey(const Key('award-municipality')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tamboril').last);
+    await tester.tap(find.text('Las Charcas').last);
     await tester.pumpAndSettle();
-    expect(calls.last, (SwlAwardKind.pitching, SwlAwardPeriod.year, 'Santiago', 'Tamboril'));
+    expect(calls.last, (SwlAwardKind.pitching, SwlAwardPeriod.year, 'Azua', 'Las Charcas'));
   });
 }
