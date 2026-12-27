@@ -1,0 +1,77 @@
+name: SWL V5.9 - ranking mensual aislado
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-monthly-ranking-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 8c56e4b70e5292d7c0fd19ba6de2cfdaa6ab6ca4
+          persist-credentials: false
+      - name: Ensayar ranking mensual
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name swl-monthly-isolated --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_monthly_isolated \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop swl-monthly-isolated' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec swl-monthly-isolated pg_isready -U postgres -d swl_monthly_isolated; then break; fi
+            sleep 1
+          done
+          docker cp propuestas_lab swl-monthly-isolated:/tmp/propuestas_lab
+          docker exec -i swl-monthly-isolated psql -X -U postgres -d swl_monthly_isolated <<'SQL'
+          \set ON_ERROR_STOP on
+          \ir /tmp/propuestas_lab/ranking_provincia_normalizada_v59/fixture_aislado.sql
+          \ir /tmp/propuestas_lab/ranking_provincia_normalizada_v59/instalacion.sql
+          ALTER TABLE public.teams ADD COLUMN municipality text;
+          CREATE TABLE swl_private.v59_team_municipalities(province text,municipality text,PRIMARY KEY(province,municipality));
+          INSERT INTO swl_private.v59_team_municipalities VALUES ('Santiago','Tamboril'),('Santiago','Licey');
+          UPDATE public.teams SET province='Santiago',municipality=CASE WHEN name='Equipo Santiago' AND id::text LIKE '%0001' THEN 'Tamboril' ELSE 'Licey' END;
+          CREATE FUNCTION swl_private.pf_backoffice_require(p_scope text) RETURNS void LANGUAGE plpgsql AS $auth$
+          BEGIN
+           IF p_scope <> 'sponsors' OR auth.uid() IS NULL THEN
+             RAISE EXCEPTION 'Denied' USING ERRCODE='42501';
+           END IF;
+          END $auth$;
+          \ir /tmp/propuestas_lab/ranking_mensual_redes_v59/instalacion.sql
+          SET ROLE authenticated;
+          DO $checks$
+          DECLARE m date:=date_trunc('year',now() AT TIME ZONE 'America/Santo_Domingo')::date;
+          BEGIN
+           BEGIN
+             PERFORM public.swl_v59_backoffice_monthly_batting(m,'hits');
+             RAISE EXCEPTION 'Missing authorization check';
+           EXCEPTION WHEN insufficient_privilege THEN NULL;
+           END;
+           PERFORM set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000001',false);
+           IF (SELECT count(*) FROM public.swl_v59_backoffice_ranking_locations())<>2
+              OR (SELECT max(hits) FROM public.swl_v59_backoffice_monthly_batting(m,'hits')) IS DISTINCT FROM 4::bigint
+              OR (SELECT max(hits) FROM public.swl_v59_backoffice_monthly_batting(m,'hits','Santiago')) IS DISTINCT FROM 4::bigint
+              OR (SELECT max(hits) FROM public.swl_v59_backoffice_monthly_batting(m,'hits','Santiago','Tamboril')) IS DISTINCT FROM 2::bigint
+              OR (SELECT max(home_runs) FROM public.swl_v59_backoffice_monthly_batting(m,'home_runs','Santiago','Tamboril')) IS DISTINCT FROM 1::bigint
+              OR EXISTS (SELECT FROM public.swl_v59_backoffice_monthly_batting(m,'rbi','Santiago','Tamboril'))
+              OR (SELECT max(average) FROM public.swl_v59_backoffice_monthly_batting(m,'average','Santiago','Tamboril')) IS DISTINCT FROM 1::numeric
+           THEN RAISE EXCEPTION 'Monthly ranking totals'; END IF;
+           BEGIN
+             PERFORM public.swl_v59_backoffice_monthly_batting(m,'hits','Santiago','Constanza');
+             RAISE EXCEPTION 'Invalid municipality accepted';
+           EXCEPTION WHEN invalid_parameter_value THEN NULL;
+           END;
+          END $checks$;
+          RESET ROLE;
+          \ir /tmp/propuestas_lab/ranking_mensual_redes_v59/reversion.sql
+          DO $checks$
+          BEGIN
+           IF to_regprocedure('public.swl_v59_backoffice_monthly_batting(date,text,text,text)') IS NOT NULL
+              OR to_regprocedure('public.swl_v59_backoffice_ranking_locations()') IS NOT NULL
+              OR to_regprocedure('public.swl_v59_player_average_by_province(text)') IS NULL
+           THEN RAISE EXCEPTION 'Reversion failed'; END IF;
+          END $checks$;
+          SQL
