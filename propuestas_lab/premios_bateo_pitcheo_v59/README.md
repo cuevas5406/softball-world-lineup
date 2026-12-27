@@ -1,0 +1,38 @@
+# Premios de bateo y pitcheo de SWL V5.9
+
+## Reglas candidatas
+
+SWL calcula dos clasificaciones por período y territorio. MVP de bateo y Pitcher destacado tienen ganadores independientes. El período es un mes o un año calendario en hora dominicana. Solo cuentan partidos oficiales y créditos vigentes. Nacional incluye todos los equipos elegibles. Provincia suma los créditos obtenidos para equipos de esa provincia. Municipio limita el mismo cálculo a ese municipio y es opcional. Los equipos sin municipio asignado pueden contar en su provincia y en Nacional.
+
+| Bateo | Peso candidato |
+| --- | ---: |
+| Porcentaje de embasado | 30% |
+| Slugging | 30% |
+| Impulsadas por aparición al plato | 20% |
+| Carreras anotadas por aparición al plato | 20% |
+
+| Pitcheo | Peso candidato |
+| --- | ---: |
+| Efectividad, menor es mejor | 35% |
+| Hits y boletos permitidos por entrada, menor es mejor | 30% |
+| Ponches por entrada | 20% |
+| Entradas lanzadas | 15% |
+
+Los hits, dobles, triples y jonrones ya intervienen en embasado y slugging. La tarjeta puede mostrar esos totales sin darles un segundo peso adicional. Las entradas lanzadas se calculan desde outs registrados. La efectividad se compara con la misma base de entradas para todo el grupo. Cuando falte cobertura de alguna métrica, la clasificación provisional señala los datos pendientes y el cierre exige resolverlos. Un dato ausente no equivale a cero.
+
+Para comparar métricas con unidades distintas, cada una otorga de 0 a 100 según la posición relativa en el mismo grupo elegible. Los valores empatados reciben el mismo percentil, calculado con el promedio de las posiciones empatadas. Un grupo de un único candidato recibe 100 en cada indicador completo. Los pesos anteriores producen un puntaje entre 0 y 100. Se ordena con precisión completa y se redondea solo al mostrar.
+
+## Participación y desempates
+
+Para calibrar con datos sintéticos, ensayar en bateo un mínimo de 3 partidos y 2.5 apariciones al plato por partido jugado. Para pitcheo, ensayar un mínimo de 3 apariciones como lanzador y 27 outs acreditados. Los mismos mínimos sirven de base para el período anual hasta evaluar distribuciones de ambos períodos. Son parámetros candidatos, sujetos a validación antes de una premiación.
+
+En bateo, desempatar por embasado, slugging y apariciones al plato. En pitcheo, desempatar por efectividad, corredores permitidos por entrada y outs acreditados. Si persiste el empate, conservar el puesto compartido. El resultado oficial identifica ganadores compartidos.
+
+## Aplicación y Backoffice
+
+- Mostrar líderes provisionales en Inicio de Mánager, Pelotero y Fanático. Abrir el Top 5 con selector de período, premio y ubicación.
+- Guardar al cierre la versión de las reglas, filtros, candidatos, puntajes y datos de respaldo. Una corrección posterior genera una revisión con historial.
+- Generar desde ese mismo resultado la tarjeta de ganador y del Top 5. Incluir foto aprobada si existe, estadísticas, período, zona y logo oficial SWL. El patrocinador solo añade su identificación visual.
+- Verificar que los tres roles y el Backoffice coincidan para la misma revisión. Ensayar empates, pocos participantes, cambios de equipo, eventos revertidos, datos de pitcheo incompletos y cierres repetidos.
+
+El alcance de este archivo es una propuesta de cálculo. Los pesos y cortes candidatos no designan ganadores oficiales.
