@@ -37,6 +37,15 @@ jobs:
            await new Promise(resolve=>setTimeout(resolve,100));
            assert(!el('social').hidden,'social access');
            el('social').click();
+           if(sessionStorage.getItem('swlVerifyReload')){
+            assert(el('socialEditor').elements.player5.value==='Jugador 5','draft restored after page reload');
+            el('logout').click();
+            await new Promise(resolve=>setTimeout(resolve,100));
+            assert(!el('socialEditor')&&el('social').hidden,'logout clears editor');
+            assert(!sessionStorage.getItem('swl.backoffice.socialDraft'),'logout clears persisted draft');
+            sessionStorage.removeItem('swlVerifyReload');
+            result.textContent='SWL_SOCIAL_BROWSER_OK';
+           }else{
            const form=el('socialEditor');
            assert(form&&form.elements.month.value,'editor and month');
            let download;
@@ -64,10 +73,9 @@ jobs:
            document.dispatchEvent(new Event('visibilitychange'));
            await new Promise(resolve=>setTimeout(resolve,100));
            assert(el('socialEditor')?.elements.player5.value==='Jugador 5','draft restored after returning');
-           el('logout').click();
-           await new Promise(resolve=>setTimeout(resolve,100));
-           assert(!el('socialEditor')&&el('social').hidden,'logout clears editor');
-           result.textContent='SWL_SOCIAL_BROWSER_OK';
+           sessionStorage.setItem('swlVerifyReload','yes');
+           location.reload();
+           }
           }catch(error){result.textContent='SWL_SOCIAL_BROWSER_ERROR '+error.stack;}
           SCRIPT
           python3 -m http.server 18765 --bind 127.0.0.1 >http.log 2>&1 &
