@@ -217,6 +217,28 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
   String? _lastShownKey;
   String _creativeKey(SwlSponsor sponsor) => sponsor.editorialId ?? sponsor.image.toString();
   SwlSponsor? _current;
+  SwlSponsor? _displayed;
+  Uri? _requestedImage;
+  bool _imageFailed = false;
+
+  void _prepareImage(SwlSponsor? sponsor) {
+    if (_requestedImage == sponsor?.image) return;
+    _requestedImage = sponsor?.image;
+    _imageFailed = false;
+    if (sponsor == null) return;
+    final requested = sponsor.image;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _requestedImage != requested) return;
+      var failed = false;
+      await precacheImage(NetworkImage(requested.toString()), context,
+        onError: (_, _) => failed = true);
+      if (!mounted || _requestedImage != requested) return;
+      setState(() {
+        _imageFailed = failed;
+        if (!failed) _displayed = sponsor;
+      });
+    });
+  }
 
   @override
   void dispose() {
@@ -287,6 +309,13 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
       _lastShownKey = null;
       _current = null;
     }
+    if (available == null) _displayed = null;
+    _prepareImage(available);
+    final displayed = _displayed;
+    final retained = displayed == null ? null : eligible.where((ad) =>
+        _creativeKey(ad) == _creativeKey(displayed) && ad.image == displayed.image).firstOrNull;
+    final visibleSponsor = !_imageFailed && displayed?.image == available?.image
+        ? available : retained;
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
       final sponsorSize = swlSponsorBannerSize(constraints.maxWidth);
@@ -306,14 +335,14 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
           else
             const Text('Publicidad', style: TextStyle(color: Color(0xffb8c2d0), fontSize: 10)),
           const SizedBox(height: 3),
-          if (available == null)
+          if (visibleSponsor == null)
             withoutSponsor()
           else
-            Image.network(available.image.toString(),
+            Image.network(visibleSponsor.image.toString(),
                 width: sponsorSize.width, height: sponsorSize.height, fit: BoxFit.contain,
                 frameBuilder: (_, image, frame, synchronous) {
                   if (!synchronous && frame == null) return fallback;
-                  return _SwlVisibleCreative(sponsor: available, placement: 'banner',
+                  return _SwlVisibleCreative(sponsor: visibleSponsor, placement: 'banner',
                     clickable: widget.readOnly, child: image);
                 },
                 errorBuilder: (_, _, _) => withoutSponsor(),
