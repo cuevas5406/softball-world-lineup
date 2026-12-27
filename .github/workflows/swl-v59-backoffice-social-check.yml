@@ -22,8 +22,10 @@ jobs:
           sed -i 's|src="./startup.mjs"|src="./verify.mjs"|' index.html
           cat > verify.mjs <<'SCRIPT'
           let session=true;
+          const claims=btoa(JSON.stringify({sub:'fixture',session_id:'fixture-session'}));
+          const signedSession={access_token:'header.'+claims+'.signature',user:{id:'fixture'}};
           globalThis.swlBackofficeClient={auth:{
-           getSession:async()=>({data:{session:session?{}:null}}),
+           getSession:async()=>({data:{session:session?signedSession:null}}),
            mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
            signOut:async()=>{session=false;return{};},onAuthStateChange:()=>{}
           },rpc:async()=>({data:{sponsors:true,stadiums:false,archive:false}})};
@@ -51,6 +53,17 @@ jobs:
            assert(form.querySelector('textarea').value.includes('5. Jugador 5'),'top five caption');
            form.querySelector('[data-download]').click();
            assert(download.name.startsWith('swl-top-'),'top five PNG');
+           el('audit').click();
+           el('social').click();
+           assert(el('socialEditor').elements.player5.value==='Jugador 5','draft survives module switch');
+           let hidden=true;
+           Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+           document.dispatchEvent(new Event('visibilitychange'));
+           assert(!el('socialEditor'),'editor suspended');
+           hidden=false;
+           document.dispatchEvent(new Event('visibilitychange'));
+           await new Promise(resolve=>setTimeout(resolve,100));
+           assert(el('socialEditor')?.elements.player5.value==='Jugador 5','draft restored after returning');
            el('logout').click();
            await new Promise(resolve=>setTimeout(resolve,100));
            assert(!el('socialEditor')&&el('social').hidden,'logout clears editor');
