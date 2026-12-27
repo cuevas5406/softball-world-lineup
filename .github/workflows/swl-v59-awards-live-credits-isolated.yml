@@ -1,0 +1,32 @@
+name: SWL V5.9 - créditos de anotación aislados
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-awards-live-credits-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 10ed090d8d2cd19c3cd00212982d8d653182f0b8
+          persist-credentials: false
+      - name: Ensayar las jugadas con el motor archivado
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/swl-awards-venv"
+          "$RUNNER_TEMP/swl-awards-venv/bin/python" -m pip install 'psycopg[binary]==3.2.9'
+          docker run --rm -d --name swl-award-credits-isolated --network host \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated \
+            postgres:17.11 -c listen_addresses=127.0.0.1 -c port=55432
+          trap 'docker stop swl-award-credits-isolated' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec swl-award-credits-isolated pg_isready -h 127.0.0.1 -p 55432 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          docker exec swl-award-credits-isolated pg_isready -h 127.0.0.1 -p 55432 -U postgres -d swl_v59_isolated
+          "$RUNNER_TEMP/swl-awards-venv/bin/python" \
+            propuestas_lab/premios_bateo_pitcheo_v59/ensayo_creditos_juegos_nuevos.py --authorized-isolated 55432
