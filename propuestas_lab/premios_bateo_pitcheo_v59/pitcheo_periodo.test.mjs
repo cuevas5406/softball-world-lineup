@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { rankPitchingPeriod } from './pitcheo_periodo.mjs';
+
+function snapshot(id, pitcher, team, createdAt, {
+  homer = false, missingStrikeout = false, status = 'OFFICIAL',
+} = {}) {
+  const game = {
+    id, status, created_at: createdAt, version: 10, inning: 3,
+    home_team_id: team, away_team_id: 'visitante',
+    home_runs: 0, away_runs: homer ? 1 : 0,
+    home_innings: [0, 0, 0], away_innings: [homer ? 1 : 0, 0, 0],
+  };
+  const play = (version, inning, event_type, event_data) =>
+    ({ version, inning, event_type, event_data, batting_team_id: 'visitante' });
+  const pitch = (version, outs, hits, strikeouts) => ({
+    version, pitcher_id: pitcher, outs, hits, walks: 0,
+    ...(strikeouts == null ? {} : { strikes_out: strikeouts }),
+  });
+  const events = [];
+  const pitches = [];
+  if (homer) {
+    events.push(play(1, 1, 'HIT', {
+      batter_id: 'corredor', batter_base: 4, runs: 1, scoring_player_ids: ['corredor'],
+    }));
+    pitches.push(pitch(1, 0, 1, 0));
+  }
+  for (let i = 0; i < 9; i++) {
+    const version = i + 2;
+    const strikeout = !homer && i < 3;
+    events.push(play(version, 1 + Math.floor(i / 3), strikeout ? 'STRIKE' : 'OUT', {
+      batter_id: 'b' + i, plate_appearance_completed: true,
+    }));
+    pitches.push(pitch(version, 1, 0, strikeout ? (missingStrikeout ? null : 1) : 0));
+  }
+  return { game, events, pitches };
+}
+
+const march = ['2026-03-01T04:00:00Z', '2026-03-15T08:00:00Z', '2026-04-01T03:59:59Z'];
+const april = '2026-04-01T04:00:00Z';
+const snapshots = march.flatMap((date, i) => [
+  snapshot('a' + i, 'A', 'tamboril', date),
+  snapshot('b' + i, 'B', 'licey', date, { homer: true }),
+  snapshot('c' + i, 'C', 'tamboril', date, { missingStrikeout: i === 0 }),
+  snapshot('hidden' + i, 'privado', 'tamboril', date),
+]);
+snapshots.push(snapshot('a4', 'A', 'sdo', april));
+snapshots.push(snapshot('live', 'A', 'tamboril', march[0], { status: 'IN_PROGRESS' }));
+
+const script = fileURLToPath(new URL('./proyectar_pitcheo.dart', import.meta.url));
+const projection = JSON.parse(execFileSync('dart', [script], {
+  input: JSON.stringify(snapshots), encoding: 'utf8', timeout: 30000,
+}));
+const teams = new Map([
+  ['tamboril', { province: 'Santiago', municipality: 'Tamboril' }],
+  ['licey', { province: 'Santiago', municipality: 'Licey' }],
+  ['sdo', { province: 'Santo Domingo Oeste', municipality: 'Santo Domingo Oeste' }],
+]);
+const filters = {
+  year: 2026, month: 3, teams,
+  catalog: [...teams.values(), { province: 'Santo Domingo', municipality: 'Santo Domingo Oeste' }],
+  certifiedPlayerIds: new Set(['A', 'B', 'C']),
+};
+
+test('Box Score oficial alimenta el puntaje de marzo en hora dominicana', () => {
+  assert.equal(projection.inningsForEra, 6);
+  assert.ok(projection.credits.every(row => row.status === 'OFFICIAL'));
+  const national = rankPitchingPeriod(projection, filters);
+  assert.deepEqual(national.ranked.map(row => [row.candidate.id, row.score]), [['A', 92.5], ['B', 7.5]]);
+  assert.equal(national.ranked[1].candidate.era, 2);
+  assert.deepEqual(national.pending.map(row => row.id), ['C']);
+});
+
+test('El municipio es opcional y el año acumula créditos de varias zonas', () => {
+  const province = rankPitchingPeriod(projection, { ...filters, province: 'Santiago' });
+  const municipality = rankPitchingPeriod(projection, {
+    ...filters, province: 'Santiago', municipality: 'Tamboril',
+  });
+  assert.equal(province.ranked.length, 2);
+  assert.deepEqual(municipality.ranked.map(row => row.candidate.id), ['A']);
+  assert.equal(municipality.ranked[0].candidate.outs, 27);
+  const annual = rankPitchingPeriod(projection, { ...filters, month: null });
+  assert.equal(annual.ranked[0].candidate.outs, 36);
+  const other = rankPitchingPeriod(projection, {
+    ...filters, month: 4, province: 'Santo Domingo', municipality: 'Santo Domingo Oeste',
+  });
+  assert.deepEqual(other.ranked, []);
+  assert.equal(projection.credits.find(row => row.gameId === 'a4').outs, 9);
+  assert.throws(() => rankPitchingPeriod(projection, {
+    ...filters, province: 'Santiago', municipality: 'Santo Domingo Oeste',
+  }), /Ubicación inválida/);
+});
