@@ -30,6 +30,9 @@ jobs:
            mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
            signOut:async()=>{session=false;return{};},onAuthStateChange:()=>{}
           },rpc:async(name,params)=>{
+           if(name==='swl_pf_backoffice_sponsors')return {data:[
+            {id:'sponsor-1',name:'Campaña de prueba',image_url:'http://127.0.0.1:18765/logo.png'},
+           ]};
            if(name.endsWith('locations'))return {data:[{province:'Santiago',municipality:'Tamboril'},{province:'Santiago',municipality:'Licey'},{province:'La Vega',municipality:'Constanza'}]};
            if(name.endsWith('monthly_batting')){
             calls.push(params);
@@ -59,6 +62,7 @@ jobs:
            if(sessionStorage.getItem('swlVerifyReload')){
             assert(controls.province.value==='Santiago'&&controls.municipality.value==='Tamboril','filters restored after reload');
             assert(controls.kind.value==='year'&&controls.award.value==='PITCHING','award choices restored after reload');
+            assert(controls.sponsorName.value==='Patrocinador de prueba'&&controls.sponsorCampaign.value==='sponsor-1','sponsorship restored after reload');
             el('logout').click();await tick();
             assert(!el('socialEditor')&&!sessionStorage.getItem('swl.backoffice.socialDraft'),'logout clears draft');
             sessionStorage.removeItem('swlVerifyReload');
@@ -90,10 +94,16 @@ jobs:
             assert(form.querySelector('textarea').value.includes('Provisional · Revisión 2'),'provisional top five');
             awardState='OFFICIAL';
             input(controls.kind,'year');
+            await tick();
+            assert([...controls.sponsorCampaign.options].some(option=>option.value==='sponsor-1'),'campaign catalog loaded');
+            input(controls.sponsorCampaign,'sponsor-1');
+            input(controls.sponsorName,'Patrocinador de prueba');
             form.requestSubmit();await tick();
             const caption=form.querySelector('textarea').value;
             assert(caption.includes('Pitcher destacado del Año')&&caption.includes('Lanzador Uno')&&
               caption.includes('Lanzador Dos')&&!caption.includes('Tercero'),'tied official winners');
+            assert(caption.includes('Patrocinador · Patrocinador de prueba'),'sponsorship included in caption');
+            assert(!Object.keys(calls.at(-1)).some(key=>key.toLowerCase().includes('sponsor')),'sponsorship cannot amend award');
             form.querySelector('[data-download]').click();
             assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'award PNG');
             sessionStorage.setItem('swlVerifyReload','yes');location.reload();
