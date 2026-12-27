@@ -6,6 +6,27 @@ const client=globalThis.swlBackofficeClient;
 if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
  const workspaces=new Map(), scrollPositions=new Map();
+ const socialStorageKey='swl.backoffice.socialDraft';
+ function clearStoredSocialDraft(){
+  try{sessionStorage.removeItem(socialStorageKey);}catch{}
+ }
+ function restoreStoredSocialDraft(){
+  if(!sessionKey)return null;
+  try{
+   const stored=JSON.parse(sessionStorage.getItem(socialStorageKey));
+   if(stored?.session===sessionKey)return stored;
+   clearStoredSocialDraft();
+  }catch{}
+  return null;
+ }
+ function saveSocialDraft(form){
+  const fields=[...form.elements].filter(field=>field.name);
+  const draft={session:sessionKey,values:Object.fromEntries(fields.map(field=>[field.name,field.value]))};
+  workspaces.set('social',draft);
+  if(sessionKey){
+   try{sessionStorage.setItem(socialStorageKey,JSON.stringify(draft));}catch{}
+  }
+ }
  let view=null, dirty=false, busy=false, sessionKey=null, suspended=null;
  const fieldsToRetain=['name','image_url','whatsapp','phone','website','contact_url','starts_at','ends_at','category','position','commercial_package','commercial_goal','commercial_interval','commercial_exposure','commercial_priority'];
 
@@ -16,10 +37,7 @@ if(client) {
  function rememberView(){
   if(view)scrollPositions.set(view,window.scrollY);
   const socialForm=el('socialEditor');
-  if(view==='social'&&socialForm){
-   const fields=[...socialForm.elements].filter(field=>field.name);
-   workspaces.set('social',{values:Object.fromEntries(fields.map(field=>[field.name,field.value]))});
-  }
+  if(view==='social'&&socialForm)saveSocialDraft(socialForm);
   const form=el('campaign');
   if(form.hidden)return;
   const values=Object.fromEntries(fieldsToRetain.map(key=>[key,form.elements[key].value]));
@@ -115,11 +133,14 @@ if(client) {
    const top=form.elements.kind.value==='top';
    [...players.children].slice(1).forEach(row=>{row.hidden=!top;row.disabled=!top;});
   }
-  const saved=workspaces.get('social');
+  const saved=workspaces.get('social')??restoreStoredSocialDraft();
   if(saved){
    for(const [name,value] of Object.entries(saved.values))form.elements[name].value=value;
   }
-  form.addEventListener('input',resetPreview);
+  form.addEventListener('input',()=>{
+   saveSocialDraft(form);
+   resetPreview();
+  });
   resetPreview();
   form.onsubmit=event=>{
    event.preventDefault();
@@ -214,6 +235,7 @@ if(client) {
   }
  });};
  el('logout').onclick=()=>{
+  clearStoredSocialDraft();
   if(hasChanges()&&!confirmDiscard())return;
   void run(async()=>{await access.logout();return {stage:'login'};});
  };
@@ -617,6 +639,7 @@ if(client) {
    setTimeout(()=>{if(stamp===version)void resume();},0);
    return;
   }
+  if(event==='SIGNED_OUT'||(previous&&incoming!==previous))clearStoredSocialDraft();
   access.clear();
   const scheduledVersion=++version;
   hide();
@@ -636,7 +659,7 @@ if(client) {
    const authorized=await revalidateCapabilities(client,previous);
    if(stamp!==version || activePermissions!==previous)return;
    if(!authorized){
-    access.clear();version++;hide();el('logout').hidden=false;
+    clearStoredSocialDraft();access.clear();version++;hide();el('logout').hidden=false;
     el('status').textContent='Acceso administrativo no confirmado.';
    }
   }finally{checking=false;}
