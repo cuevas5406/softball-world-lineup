@@ -187,6 +187,13 @@ test('Una página incompleta o repetida impide preparar la publicación', async 
     /Página de pitcheo incompleta/,
   );
 
+  await assert.rejects(
+    preparePitchingPublicationFromPages(
+      params => params.p_before_id ? { ...pageAt(0), games: [], next: null } : pageAt(0),
+      projector, filters, batchPublication,
+    ), /Página de pitcheo incompleta/,
+  );
+
   const repeated = pageAt(0);
   await assert.rejects(
     preparePitchingPublicationFromPages(() => repeated, projector, filters, batchPublication),
