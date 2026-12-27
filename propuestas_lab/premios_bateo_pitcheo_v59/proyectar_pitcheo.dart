@@ -10,6 +10,7 @@ Future<void> main() async {
     (input is Map ? input['games'] : input) as List,
   );
   final credits = <Map<String, Object?>>[];
+  final pendingTeamGames = <Map<String, Object?>>[];
   for (final snapshot in snapshots) {
     final game = snapshot['game'] as SwlRow;
     if (game['status'] != 'OFFICIAL') continue;
@@ -19,6 +20,26 @@ Future<void> main() async {
       throw const FormatException('Partido oficial sin identidad o fecha');
     }
     final box = SwlOfficialStatsGame.fromJson(snapshot).box;
+    for (final (team, offense) in [
+      (game['home_team_id'], 'away'),
+      (game['away_team_id'], 'home'),
+    ]) {
+      if (team is! String || team.isEmpty) {
+        throw const FormatException('Partido oficial sin equipo');
+      }
+      final opponentRecordedOffense = swlStat(game['${offense}_runs']) > 0 ||
+          swlStat(game['${offense}_hits']) > 0;
+      final noPitchingRows = box.pitching[team]?.isEmpty ?? true;
+      if (box.hasUnattributedAwardPitching(team) ||
+          (noPitchingRows && opponentRecordedOffense)) {
+        pendingTeamGames.add({
+          'gameId': game['id'],
+          'teamId': team,
+          'status': 'OFFICIAL',
+          'createdAt': createdAt,
+        });
+      }
+    }
     for (final credit in box.awardPitchingCredits) {
       credits.add({
         'gameId': credit.gameId,
@@ -37,5 +58,6 @@ Future<void> main() async {
   stdout.writeln(jsonEncode({
     'inningsForEra': SwlGameBoxData.pitchingEraInnings,
     'credits': credits,
+    'pendingTeamGames': pendingTeamGames,
   }));
 }
