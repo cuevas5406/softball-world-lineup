@@ -33,6 +33,41 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('Créditos del premio de pitcheo usan solo jugadas oficiales vigentes', () {
+    final match = {...game(), 'id': 'oficial', 'status': 'OFFICIAL'};
+    final events = [
+      play(1, 'STRIKE', {'batter_id': 'b', 'plate_appearance_completed': true}),
+      play(2, 'HIT', {'batter_id': 'c', 'batter_base': 1}),
+      play(3, 'UNDO_OUT', {'reverts_version': 2}),
+    ];
+    final credits = [pitch(1, 'p', outs: 1, k: 1), pitch(2, 'p', hits: 1)];
+    final box = SwlGameBoxData(match, events, credits);
+    expect(box.awardPitchingCredits.single, (
+      gameId: 'oficial', playerId: 'p', teamId: 'home', status: 'OFFICIAL',
+      outs: 1, hits: 0, walks: 0, strikeouts: 1, earnedRuns: 0,
+    ));
+    expect(SwlGameBoxData({...match, 'status': 'IN_PROGRESS'}, events, credits)
+        .awardPitchingCredits, isEmpty);
+  });
+
+  test('Créditos del premio conservan ponches y limpias sin verificar como nulos', () {
+    final match = {...game(), 'id': 'oficial', 'status': 'OFFICIAL'};
+    final events = [
+      play(1, 'STRIKE', {'batter_id': 'b', 'plate_appearance_completed': true}),
+    ];
+    final credit = pitch(1, 'p', outs: 1)..remove('strikes_out');
+    final line = SwlGameBoxData(match, events, [credit]).awardPitchingCredits.single;
+    expect(line.outs, 1);
+    expect(line.strikeouts, isNull);
+
+    final incomplete = SwlGameBoxData(
+      {...match, 'away_runs': 1},
+      passedBallHalf(includeHomer: false),
+      passedBallCredits(includeHomer: false),
+    );
+    expect(incomplete.awardPitchingCredits.single.earnedRuns, isNull);
+  });
+
   test('La conciliación cuenta PO faltantes por jugada y descarta las revertidas', () {
     final game = <String, dynamic>{
       'home_team_id': 'home', 'away_team_id': 'away', 'status': 'OFFICIAL',
