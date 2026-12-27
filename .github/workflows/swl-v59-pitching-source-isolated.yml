@@ -1,0 +1,31 @@
+name: SWL V5.9 - fuente de pitcheo para premios aislada
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-pitching-source-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: f2854b03c0f8d6eabc998e247c72198291d8bafd
+          persist-credentials: false
+      - name: Ensayar la consulta y la reversión autorizadas
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name swl-pitching-isolated --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_pitching_isolated \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop swl-pitching-isolated' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec swl-pitching-isolated pg_isready -U postgres -d swl_pitching_isolated; then break; fi
+            sleep 1
+          done
+          docker exec swl-pitching-isolated pg_isready -U postgres -d swl_pitching_isolated
+          docker cp propuestas_lab swl-pitching-isolated:/tmp/propuestas_lab
+          docker exec swl-pitching-isolated psql -X -v ON_ERROR_STOP=1 -U postgres \
+            -d swl_pitching_isolated -f /tmp/propuestas_lab/premios_bateo_pitcheo_v59/ensayo_fuente_pitcheo.sql
