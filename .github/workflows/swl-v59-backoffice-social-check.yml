@@ -88,6 +88,14 @@ jobs:
             result.textContent='SWL_SOCIAL_BROWSER_OK';
            }else{
             assert(controls.municipality.disabled,'national scope');
+            assert(controls.kind.value==='winner','opens in awards');
+            assert(controls.category.disabled&&controls.category.parentElement.hidden,'hits category is hidden for awards');
+            assert(!controls.award.disabled&&[...controls.award.options].map(option=>option.value).join(',')==='BATTING,PITCHING','batting and pitching awards are available');
+            assert(!controls.month.disabled&&controls.year.disabled,'monthly award opens with month');
+            input(controls.kind,'year');
+            assert(controls.month.disabled&&!controls.year.disabled&&controls.category.parentElement.hidden,'yearly award shows year without batting category');
+            input(controls.kind,'top');
+            assert(!controls.category.disabled&&!controls.category.parentElement.hidden&&controls.award.disabled,'categories remain available for batting rankings');
             input(controls.province,'Santiago');
             assert(![...controls.municipality.options].some(option=>option.value==='Constanza'),'municipalities belong to province');
             form.requestSubmit();await tick();

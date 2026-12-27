@@ -100,11 +100,15 @@ if(client) {
   const form=document.createElement('form');
   form.innerHTML=`
     <label>Publicación <select name="kind">
-      <option value="top">Top 5 mensual por categoría</option>
-      <option value="top_mvp">Top 5 MVP del Mes</option>
-      <option value="top_year">Top 5 MVP del Año</option>
-      <option value="winner">Jugador del Mes (MVP)</option>
-      <option value="year">Jugador del Año</option>
+      <optgroup label="Premios SWL">
+        <option value="winner" selected>Jugador del Mes</option>
+        <option value="year">Jugador del Año</option>
+        <option value="top_mvp">Top 5 de Premios del Mes</option>
+        <option value="top_year">Top 5 de Premios del Año</option>
+      </optgroup>
+      <optgroup label="Ranking de bateo">
+        <option value="top">Top 5 mensual por categoría</option>
+      </optgroup>
     </select></label>
     <label>Mes <input type="month" name="month" required></label>
     <label hidden>Año <input type="number" name="year" min="1" max="9999" step="1" disabled required></label>
