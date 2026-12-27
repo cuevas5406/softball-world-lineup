@@ -2,7 +2,8 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 CREATE FUNCTION public.swl_v59_backoffice_monthly_batting(
-  p_month date, p_category text, p_province text DEFAULT NULL
+  p_month date, p_category text, p_province text DEFAULT NULL,
+  p_municipality text DEFAULT NULL
 )
 RETURNS TABLE (
   place bigint, player_id uuid, name text, hits bigint, home_runs bigint,
@@ -29,6 +30,13 @@ BEGIN
     RAISE EXCEPTION 'SWL_MONTHLY_RANKING_INVALID_PROVINCE' USING ERRCODE = '22023';
   END IF;
 
+  IF p_municipality IS NOT NULL AND NOT EXISTS (
+    SELECT FROM swl_private.v59_team_municipalities c
+    WHERE c.province = p_province AND c.municipality = p_municipality
+  ) THEN
+    RAISE EXCEPTION 'SWL_MONTHLY_RANKING_INVALID_MUNICIPALITY' USING ERRCODE = '22023';
+  END IF;
+
   RETURN QUERY
   WITH totals AS (
     SELECT batting.player_id, sum(batting.h)::bigint AS hits,
@@ -43,6 +51,7 @@ BEGIN
     WHERE g.status = 'OFFICIAL' AND g.created_at >= month_start AND g.created_at < month_end
       AND (p_province IS NULL OR
            lower(swl_private.v59_ranking_province_label(represented.province::text)) = province_key)
+      AND (p_municipality IS NULL OR represented.municipality = p_municipality)
     GROUP BY batting.player_id
   ), eligible AS (
     SELECT t.*, concat_ws(' ', p.first_name, p.last_name) AS name,
@@ -70,8 +79,23 @@ BEGIN
 END
 $ranking$;
 
-REVOKE ALL ON FUNCTION public.swl_v59_backoffice_monthly_batting(date,text,text)
+REVOKE ALL ON FUNCTION public.swl_v59_backoffice_monthly_batting(date,text,text,text)
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.swl_v59_backoffice_monthly_batting(date,text,text)
+GRANT EXECUTE ON FUNCTION public.swl_v59_backoffice_monthly_batting(date,text,text,text)
   TO authenticated;
+CREATE FUNCTION public.swl_v59_backoffice_ranking_locations()
+RETURNS TABLE (province text, municipality text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $locations$
+BEGIN
+  PERFORM swl_private.pf_backoffice_require('sponsors');
+  RETURN QUERY
+    SELECT c.province, c.municipality
+    FROM swl_private.v59_team_municipalities c
+    ORDER BY c.province, c.municipality;
+END
+$locations$;
+REVOKE ALL ON FUNCTION public.swl_v59_backoffice_ranking_locations()
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.swl_v59_backoffice_ranking_locations() TO authenticated;
 COMMIT;
