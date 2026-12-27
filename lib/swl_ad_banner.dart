@@ -315,7 +315,7 @@ class _SwlAdBannerState extends State<SwlAdBanner> {
     final retained = displayed == null ? null : eligible.where((ad) =>
         _creativeKey(ad) == _creativeKey(displayed) && ad.image == displayed.image).firstOrNull;
     final visibleSponsor = !_imageFailed && displayed?.image == available?.image
-        ? available : retained;
+        ? available : retained ?? (_imageFailed ? null : available);
     return LayoutBuilder(builder: (context, constraints) {
       const fallback = _Promotion();
       final sponsorSize = swlSponsorBannerSize(constraints.maxWidth);
