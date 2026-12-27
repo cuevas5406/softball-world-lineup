@@ -101,6 +101,10 @@ if(client) {
   form.innerHTML=`
 
     <label>Mes <input type="month" name="month" required></label>
+    <label>Publicación <select name="kind">
+      <option value="top">Top 5 mensual</option>
+      <option value="winner">Jugador del Mes (MVP)</option>
+    </select></label>
     <label>Categoría <select name="category">
       <option value="hits">Hits</option>
       <option value="home_runs">Jonrones</option>
@@ -119,11 +123,16 @@ if(client) {
   const caption=form.querySelector('[data-caption]');
   const download=form.querySelector('[data-download]');
   const status=form.querySelector('[data-status]');
+  const kind=form.elements.kind;
+  const submit=form.querySelector('button:not([type])');
   const month=form.elements.month;
   const monthParts=new Intl.DateTimeFormat('es-DO',{year:'numeric',month:'2-digit',timeZone:'America/Santo_Domingo'}).formatToParts(new Date());
   month.value=['year','month'].map(type=>monthParts.find(part=>part.type===type).value).join('-');
   function resetPreview(){
-   canvas.hidden=true;caption.hidden=true;download.hidden=true;status.textContent='';
+   canvas.hidden=true;caption.hidden=true;download.hidden=true;
+   const mvpPending=kind.value==='winner';
+   submit.disabled=mvpPending;
+   status.textContent=mvpPending?'El Jugador del Mes estará disponible cuando se apruebe la regla de MVP.':'';
   }
   const saved=workspaces.get('social')??restoreStoredSocialDraft();
   const province=form.elements.province;
@@ -138,6 +147,7 @@ if(client) {
    municipality.disabled=!province.value;
    if([...municipality.options].some(option=>option.value===selected))municipality.value=selected;
   }
+  if(saved?.values.kind==='winner')kind.value='winner';
   if(saved?.values.month)month.value=saved.values.month;
   if(saved?.values.category)category.value=saved.values.category;
   let request=0;
@@ -163,6 +173,7 @@ if(client) {
    event.preventDefault();
    if(view!=='social'||activePermissions?.sponsors!==true)return;
    resetPreview();
+   if(kind.value!=='top')return;
    const ticket=++request;
    const title='Top 5 · '+category.selectedOptions[0].textContent;
    const scope=[municipality.value,province.value].filter(Boolean).join(', ')||'Nacional';
