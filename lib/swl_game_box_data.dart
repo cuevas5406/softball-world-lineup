@@ -5,6 +5,18 @@ import 'swl_pitch_run_credit.dart';
 
 typedef SwlRow = Map<String, dynamic>;
 
+typedef SwlAwardPitchingCredit = ({
+  String gameId,
+  String playerId,
+  String teamId,
+  String status,
+  int? outs,
+  int? hits,
+  int? walks,
+  int? strikeouts,
+  int? earnedRuns,
+});
+
 int swlStat(Object? value) => value is num ? value.toInt() : 0;
 
 /// Substitution events arrive in game-version order. For each slot the first
@@ -87,6 +99,8 @@ List<({String id, String? role})> swlBoxPitcherOrder(
 }
 
 class SwlGameBoxData {
+  static const pitchingEraInnings = 6;
+  final String? _officialGameId;
   late final SwlPitchRunCredit runCredit;
   final Map<String, Map<String, List<int>>> batting = {};
   final Map<String, Map<String, List<int>>> pitching = {};
@@ -100,6 +114,8 @@ class SwlGameBoxData {
   final _unknownPitchRows = <String, Set<String?>>{};
   final _unknownOuts = <String, Set<String?>>{};
   final _unknownBaserunners = <String, Set<String?>>{};
+  final _unknownAwardStrikeouts = <String, Set<String?>>{};
+  final _ambiguousAwardPitching = <String>{};
   final Set<String> incompleteRuns = {};
   final Set<String> incompleteRbi = {};
 
@@ -239,7 +255,10 @@ class SwlGameBoxData {
     List<SwlRow> pitches, {
     List<SwlRow> changes = const [],
     List<SwlRow> lineups = const [],
-  }) {
+  }) : _officialGameId = game['status'] == 'OFFICIAL' &&
+            game['id'] is String && (game['id'] as String).isNotEmpty
+        ? game['id'] as String : null {
+
     final appeals = swlEffectiveAppealEvents(events,
       swlHistoryVersion(game['version']) ?? (1 << 62));
     events = appeals.events;
@@ -461,6 +480,9 @@ class SwlGameBoxData {
       (null, final String event) when credits == null => event,
       _ => null,
     };
+    if (credits != null && (credits.length != 1 || owner == null)) {
+      _ambiguousAwardPitching.add(defense);
+    }
     final complete = details['plate_appearance_completed'];
     final isCountEvent = type == 'BALL' || type == 'STRIKE';
     final terminalCredit = switch (type) {
@@ -483,6 +505,11 @@ class SwlGameBoxData {
       }
     }
     if (ambiguousCount) _unknownBattersFaced.add(defense);
+    if (type == 'STRIKE' && (appearance || ambiguousCount) &&
+        (pitch?['strikes_out'] is! int || owner == null ||
+         swlStat(pitch?['strikes_out']) < 0 || swlStat(pitch?['strikes_out']) > 1)) {
+      (_unknownAwardStrikeouts[defense] ??= {}).add(owner);
+    }
 
     final canRecordOut = appearance || ambiguousCount || type == 'RUNNER_OUT';
     if ((canRecordOut || pitch != null) &&
@@ -494,6 +521,35 @@ class SwlGameBoxData {
     if ((canPutOnBase || pitch != null) &&
         (pitch?['hits'] is! int || pitch?['walks'] is! int || owner == null)) {
       (_unknownBaserunners[defense] ??= {}).add(owner);
+    }
+  }
+
+  /// Créditos por partido, equipo representado y lanzador para calcular premios.
+  /// Una cifra sin cobertura se conserva como null incluso si hay un subtotal.
+  Iterable<SwlAwardPitchingCredit> get awardPitchingCredits sync* {
+    final gameId = _officialGameId;
+    if (gameId == null) return;
+    for (final team in pitching.entries) {
+      for (final pitcher in team.value.entries) {
+        final teamId = team.key;
+        final playerId = pitcher.key;
+        final row = pitcher.value;
+        final hasRows = !_ambiguousAwardPitching.contains(teamId) &&
+            hasCompletePitchRows(teamId, playerId);
+        final hasBaserunners = hasRows && hasCompleteWhipInputs(teamId, playerId);
+        yield (
+          gameId: gameId,
+          playerId: playerId,
+          teamId: teamId,
+          status: 'OFFICIAL',
+          outs: hasRows && hasCompletePitchingOuts(teamId, playerId) ? row[0] : null,
+          hits: hasBaserunners ? row[1] : null,
+          walks: hasBaserunners ? row[4] : null,
+          strikeouts: hasRows && !_incomplete(_unknownAwardStrikeouts, teamId, playerId)
+              ? row[5] : null,
+          earnedRuns: hasRows ? runCredit.cleanRuns(teamId, playerId) : null,
+        );
+      }
     }
   }
 
@@ -517,7 +573,7 @@ class SwlGameBoxData {
       pitcher == null ? '$runsAllowed' : runCredit.runsLabel(team, pitcher),
       pitcher == null ? runCredit.cleanTotalLabel(team) : runCredit.cleanLabel(team, pitcher),
       for (final n in row.skip(4)) '$n',
-      hasInnings && clean != null ? (18 * clean / outs).toStringAsFixed(2) : '—',
+      hasInnings && clean != null ? (3 * pitchingEraInnings * clean / outs).toStringAsFixed(2) : '—',
       hasInnings && hasCompleteWhipInputs(team, pitcher)
           ? (3 * (row[1] + row[4]) / outs).toStringAsFixed(2)
           : '—',
