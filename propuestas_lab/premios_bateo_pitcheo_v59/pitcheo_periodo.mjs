@@ -47,3 +47,28 @@ export function rankPitchingPeriod(projection, {
   });
   return rankOfficialCredits('pitching', credits, { inningsForEra: projection.inningsForEra });
 }
+
+export function preparePitchingPublication(projection, filters, { publicationId, state, rulesVersion }) {
+  const result = rankPitchingPeriod(projection, filters);
+  const year = String(filters.year).padStart(4, '0');
+  const month = String(filters.month ?? 1).padStart(2, '0');
+  return {
+    p_publication_id: publicationId,
+    p_start: `${year}-${month}-01`,
+    p_period: filters.month == null ? 'YEAR' : 'MONTH',
+    p_award: 'PITCHING',
+    p_province: filters.province ?? null,
+    p_municipality: filters.municipality ?? null,
+    p_state: state,
+    p_rules_version: rulesVersion,
+    p_pending_count: result.pending.length + result.unverifiedParticipation.length,
+    p_positions: result.ranked.map(({ candidate, place, score }) => ({
+      playerId: candidate.id, place, score,
+      stats: {
+        games: candidate.games, era: candidate.era, whip: candidate.whip,
+        outs: candidate.outs, hitsAllowed: candidate.totals.hits, walks: candidate.totals.walks,
+        strikeouts: candidate.totals.strikeouts, earnedRuns: candidate.totals.earnedRuns,
+      },
+    })),
+  };
+}
