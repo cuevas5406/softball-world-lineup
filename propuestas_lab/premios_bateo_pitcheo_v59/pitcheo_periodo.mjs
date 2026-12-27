@@ -14,14 +14,18 @@ function normalizeProvince(label) {
 
 // Entradas internas del piloto. El catálogo y las autorizaciones se obtienen
 // del servidor antes de llamar a este cálculo; no provienen del formulario.
-export function rankPitchingPeriod(projection, {
-  year, month = null, province = null, municipality = null,
-  teams, catalog, certifiedPlayerIds,
-}) {
+function validatePeriod(year, month) {
   if (!Number.isInteger(year) || year < 1 || year > 9999 ||
       (month !== null && (!Number.isInteger(month) || month < 1 || month > 12))) {
     throw new RangeError('Período inválido');
   }
+}
+
+export function rankPitchingPeriod(projection, {
+  year, month = null, province = null, municipality = null,
+  teams, catalog, certifiedPlayerIds,
+}) {
+  validatePeriod(year, month);
 
   const provinceKey = normalizeProvince(province);
   if ((province !== null || municipality !== null) && !catalog.some(location =>
@@ -50,12 +54,9 @@ export function rankPitchingPeriod(projection, {
 
 export function preparePitchingPublication(projection, filters, { publicationId, state, rulesVersion }) {
   const result = rankPitchingPeriod(projection, filters);
-  const year = String(filters.year).padStart(4, '0');
-  const month = String(filters.month ?? 1).padStart(2, '0');
   return {
     p_publication_id: publicationId,
-    p_start: `${year}-${month}-01`,
-    p_period: filters.month == null ? 'YEAR' : 'MONTH',
+    ...pitchingPeriodParams(filters),
     p_award: 'PITCHING',
     p_province: filters.province ?? null,
     p_municipality: filters.municipality ?? null,
@@ -71,4 +72,85 @@ export function preparePitchingPublication(projection, filters, { publicationId,
       },
     })),
   };
+}
+
+function pitchingPeriodParams({ year, month = null }) {
+  const calendarYear = String(year).padStart(4, '0');
+  const calendarMonth = String(month ?? 1).padStart(2, '0');
+  return {
+    p_start: `${calendarYear}-${calendarMonth}-01`,
+    p_period: month === null ? 'YEAR' : 'MONTH',
+  };
+}
+
+// El proceso interno debe leer las páginas dentro de la misma transacción de
+// lectura. Aquí se prepara el resultado completo para el publicador, sin escribir.
+export async function preparePitchingPublicationFromPages(readPage, projectPage, filters, publication) {
+  validatePeriod(filters.year, filters.month ?? null);
+  const period = pitchingPeriodParams(filters);
+  const seenGames = new Set();
+  const seenCursors = new Set();
+  const certifiedPlayerIds = new Set();
+  const teams = new Map();
+  const credits = [];
+  let inningsForEra;
+  let cursor = null;
+
+  do {
+    const page = await readPage({
+      ...period,
+      p_before_date: cursor?.date ?? null,
+      p_before_id: cursor?.id ?? null,
+    });
+    if (!page || !Array.isArray(page.games) || !Array.isArray(page.teams) ||
+        !Array.isArray(page.certifiedPlayerIds) || !Object.hasOwn(page, 'next')) {
+      throw new TypeError('Página de pitcheo incompleta');
+    }
+
+    const pageGames = new Map();
+    for (const { game } of page.games) {
+      if (!game?.id || game.status !== 'OFFICIAL' || seenGames.has(game.id)) {
+        throw new RangeError('Partido repetido o ajeno a la fuente oficial');
+      }
+      seenGames.add(game.id);
+      pageGames.set(game.id, game);
+    }
+    if (page.next !== null) {
+      const finalGame = page.games.at(-1)?.game;
+      const key = JSON.stringify([page.next?.date, page.next?.id]);
+      if (!finalGame || page.next?.id !== finalGame.id ||
+          page.next?.date !== finalGame.created_at || seenCursors.has(key)) {
+        throw new RangeError('Cursor de pitcheo inválido');
+      }
+      seenCursors.add(key);
+    }
+    for (const { id, province, municipality } of page.teams) {
+      const known = teams.get(id);
+      if (!id || known && (known.province !== province || known.municipality !== municipality)) {
+        throw new RangeError('Ubicación del equipo inconsistente');
+      }
+      teams.set(id, { province, municipality });
+    }
+    for (const id of page.certifiedPlayerIds) certifiedPlayerIds.add(id);
+
+    const projection = await projectPage(page);
+    inningsForEra ??= projection.inningsForEra;
+    if (projection.inningsForEra !== inningsForEra || !Number.isSafeInteger(inningsForEra) ||
+        inningsForEra <= 0 || !Array.isArray(projection.credits)) {
+      throw new RangeError('Proyección de pitcheo inconsistente');
+    }
+    for (const row of projection.credits) {
+      const game = pageGames.get(row.gameId);
+      if (!game || row.createdAt !== game.created_at || row.status !== 'OFFICIAL' ||
+          ![game.home_team_id, game.away_team_id].includes(row.teamId)) {
+        throw new RangeError('Crédito ajeno al partido oficial');
+      }
+      credits.push(row);
+    }
+    cursor = page.next;
+  } while (cursor !== null);
+
+  return preparePitchingPublication(
+    { inningsForEra, credits }, { ...filters, teams, certifiedPlayerIds }, publication,
+  );
 }
