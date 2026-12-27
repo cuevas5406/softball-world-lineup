@@ -23,58 +23,51 @@ jobs:
           cat > verify.mjs <<'SCRIPT'
           let session=true;
           const claims=btoa(JSON.stringify({sub:'fixture',session_id:'fixture-session'}));
-          const signedSession={access_token:'header.'+claims+'.signature',user:{id:'fixture'}};
+          const calls=[];
           globalThis.swlBackofficeClient={auth:{
-           getSession:async()=>({data:{session:session?signedSession:null}}),
+           getSession:async()=>({data:{session:session?{access_token:'x.'+claims+'.x',user:{id:'fixture'}}:null}}),
            mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
            signOut:async()=>{session=false;return{};},onAuthStateChange:()=>{}
-          },rpc:async()=>({data:{sponsors:true,stadiums:false,archive:false}})};
+          },rpc:async(name,params)=>{
+           if(name.endsWith('locations'))return {data:[{province:'Santiago',municipality:'Tamboril'},{province:'Santiago',municipality:'Licey'},{province:'La Vega',municipality:'Constanza'}]};
+           if(name.endsWith('monthly_batting')){
+            calls.push(params);
+            return {data:[{place:1,name:'Pelotero de prueba',hits:12,home_runs:3,rbi:9,average:.4}]};
+           }
+           return {data:{sponsors:true,stadiums:false,archive:false}};
+          }};
           const result=document.createElement('pre');document.body.append(result);
           const el=id=>document.getElementById(id);
+          const tick=()=>new Promise(resolve=>setTimeout(resolve,100));
           const assert=(value,message)=>{if(!value)throw Error(message)};
+          const input=(field,value)=>{field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));};
           try{
-           await import('./app.mjs');
-           await new Promise(resolve=>setTimeout(resolve,100));
+           await import('./app.mjs');await tick();
            assert(!el('social').hidden,'social access');
-           el('social').click();
+           el('social').click();await tick();
+           const form=el('socialEditor');
+           const controls=form.elements;
            if(sessionStorage.getItem('swlVerifyReload')){
-            assert(el('socialEditor').elements.player5.value==='Jugador 5','draft restored after page reload');
-            el('logout').click();
-            await new Promise(resolve=>setTimeout(resolve,100));
-            assert(!el('socialEditor')&&el('social').hidden,'logout clears editor');
-            assert(!sessionStorage.getItem('swl.backoffice.socialDraft'),'logout clears persisted draft');
+            assert(controls.province.value==='Santiago'&&controls.municipality.value==='Tamboril','filters restored after reload');
+            el('logout').click();await tick();
+            assert(!el('socialEditor')&&!sessionStorage.getItem('swl.backoffice.socialDraft'),'logout clears draft');
             sessionStorage.removeItem('swlVerifyReload');
             result.textContent='SWL_SOCIAL_BROWSER_OK';
            }else{
-           const form=el('socialEditor');
-           assert(form&&form.elements.month.value,'editor and month');
-           let download;
-           HTMLAnchorElement.prototype.click=function(){download={url:this.href,name:this.download};};
-           const fill=(i)=>{form.elements['player'+i].value='Jugador '+i;form.elements['stats'+i].value='.425 AVE · 5 HR · 18 CI';};
-           fill(1);form.requestSubmit();
-           assert(form.querySelector('textarea').value.includes('Jugador 1'),'winner caption');
-           form.querySelector('[data-download]').click();
-           assert(download.url.startsWith('data:image/png;base64,iVBOR')&&download.name.startsWith('swl-winner-'),'winner PNG');
-           form.elements.kind.value='top';form.elements.kind.dispatchEvent(new Event('input',{bubbles:true}));
-           assert(form.querySelector('canvas').hidden,'stale preview hidden');
-           for(let i=2;i<=5;i++)fill(i);
-           form.requestSubmit();
-           assert(form.querySelector('textarea').value.includes('5. Jugador 5'),'top five caption');
-           form.querySelector('[data-download]').click();
-           assert(download.name.startsWith('swl-top-'),'top five PNG');
-           el('audit').click();
-           el('social').click();
-           assert(el('socialEditor').elements.player5.value==='Jugador 5','draft survives module switch');
-           let hidden=true;
-           Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
-           document.dispatchEvent(new Event('visibilitychange'));
-           assert(!el('socialEditor'),'editor suspended');
-           hidden=false;
-           document.dispatchEvent(new Event('visibilitychange'));
-           await new Promise(resolve=>setTimeout(resolve,100));
-           assert(el('socialEditor')?.elements.player5.value==='Jugador 5','draft restored after returning');
-           sessionStorage.setItem('swlVerifyReload','yes');
-           location.reload();
+            assert(controls.municipality.disabled,'national scope');
+            input(controls.province,'Santiago');
+            assert(![...controls.municipality.options].some(option=>option.value==='Constanza'),'municipalities belong to province');
+            form.requestSubmit();await tick();
+            assert(calls[0].p_province==='Santiago'&&calls[0].p_municipality===null,'province without municipality');
+            input(controls.municipality,'Tamboril');input(controls.category,'home_runs');
+            form.requestSubmit();await tick();
+            assert(calls[1].p_municipality==='Tamboril'&&calls[1].p_category==='home_runs','municipal ranking parameters');
+            assert(form.querySelector('textarea').value.includes('Pelotero de prueba'),'ranking caption');
+            let downloaded;
+            HTMLAnchorElement.prototype.click=function(){downloaded=this.href;};
+            form.querySelector('[data-download]').click();
+            assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'ranking PNG');
+            sessionStorage.setItem('swlVerifyReload','yes');location.reload();
            }
           }catch(error){result.textContent='SWL_SOCIAL_BROWSER_ERROR '+error.stack;}
           SCRIPT
