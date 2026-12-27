@@ -1,14 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../lib/swl_accumulated_stats.dart';
 import '../../lib/swl_game_box_data.dart';
 
-List<SwlRow> _rows(SwlRow snapshot, String key) =>
-    List<SwlRow>.from(snapshot[key] as List? ?? const []);
-
-void main() {
+Future<void> main() async {
+  final input = jsonDecode(await stdin.transform(utf8.decoder).join());
   final snapshots = List<SwlRow>.from(
-    jsonDecode(stdin.readLineSync() ?? '') as List,
+    (input is Map ? input['games'] : input) as List,
   );
   final credits = <Map<String, Object?>>[];
   for (final snapshot in snapshots) {
@@ -19,13 +18,7 @@ void main() {
         game['id'] is! String || (game['id'] as String).isEmpty) {
       throw const FormatException('Partido oficial sin identidad o fecha');
     }
-    final box = SwlGameBoxData(
-      game,
-      _rows(snapshot, 'events'),
-      _rows(snapshot, 'pitches'),
-      changes: _rows(snapshot, 'changes'),
-      lineups: _rows(snapshot, 'lineups'),
-    );
+    final box = SwlOfficialStatsGame.fromJson(snapshot).box;
     for (final credit in box.awardPitchingCredits) {
       credits.add({
         'gameId': credit.gameId,
