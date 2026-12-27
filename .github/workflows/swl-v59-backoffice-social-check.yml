@@ -40,6 +40,7 @@ jobs:
            }
            if(name.endsWith('award_standings')){
             calls.push(params);
+            if(awardState===null)return {data:null};
             return {data:{state:awardState,revision:2,positions:[
              {place:1,name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
              {place:1,name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
@@ -106,6 +107,17 @@ jobs:
             assert(!Object.keys(calls.at(-1)).some(key=>key.toLowerCase().includes('sponsor')),'sponsorship cannot amend award');
             form.querySelector('[data-download]').click();
             assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'award PNG');
+            awardState=null;
+            input(controls.year,'2025');
+            assert(form.querySelector('canvas').hidden && form.querySelector('[data-download]').hidden,'previous award cleared');
+            form.requestSubmit();await tick();
+            assert(form.querySelector('[data-status]').textContent.includes('Todavía no hay un ganador oficial'),'empty LAB awards are pending');
+            assert(form.querySelector('[data-download]').hidden,'empty awards cannot export');
+            input(controls.kind,'top_year');
+            form.requestSubmit();await tick();
+            assert(form.querySelector('[data-status]').textContent.includes('Todavía no hay un resultado publicado'),'empty provisional ranking');
+            input(controls.kind,'year');
+            input(controls.year,'2026');
             sessionStorage.setItem('swlVerifyReload','yes');location.reload();
            }
           }catch(error){result.textContent='SWL_SOCIAL_BROWSER_ERROR '+error.stack;}
