@@ -50,9 +50,13 @@ snapshots.push(snapshot('a4', 'A', 'sdo', april));
 snapshots.push(snapshot('live', 'A', 'tamboril', march[0], { status: 'IN_PROGRESS' }));
 
 const script = fileURLToPath(new URL('./proyectar_pitcheo.dart', import.meta.url));
-const projection = JSON.parse(execFileSync('dart', [script], {
-  input: JSON.stringify(snapshots), encoding: 'utf8', timeout: 30000,
-}));
+function project(games) {
+  const page = { games, teams: [], certifiedPlayerIds: [], next: null };
+  return JSON.parse(execFileSync('dart', [script], {
+    input: JSON.stringify(page, null, 2), encoding: 'utf8', timeout: 30000,
+  }));
+}
+const projection = project(snapshots);
 const teams = new Map([
   ['tamboril', { province: 'Santiago', municipality: 'Tamboril' }],
   ['licey', { province: 'Santiago', municipality: 'Licey' }],
@@ -91,4 +95,32 @@ test('El municipio es opcional y el año acumula créditos de varias zonas', () 
   assert.throws(() => rankPitchingPeriod(projection, {
     ...filters, province: 'Santiago', municipality: 'Santo Domingo Oeste',
   }), /Ubicación inválida/);
+});
+
+test('La página de partidos aporta evidencia separada al cálculo de limpias', () => {
+  const fixture = snapshot('evidencia', 'A', 'tamboril', march[0]);
+  fixture.game.away_runs = 2;
+  fixture.game.away_innings = [2, 0, 0];
+  fixture.game.swl_cl_capture_enabled = true;
+  const base = {
+    batting_team_id: 'visitante', inning: 1, is_top: true,
+  };
+  fixture.events = [
+    { ...base, version: 1, event_type: 'OUT', event_data: { batter_id: 'b1', outs_added: 1 } },
+    { ...base, version: 2, event_type: 'OUT', event_data: { batter_id: 'b2', outs_added: 1 } },
+    { ...base, version: 3, event_type: 'ERROR',
+      event_data: { batter_id: 'r1', batter_base: 1, outs_added: 0 } },
+    { ...base, version: 4, event_type: 'HIT', event_data: {
+      batter_id: 'homer', batter_base: 4, runs: 2, scoring_player_ids: ['r1', 'homer'],
+    } },
+    { ...base, version: 5, event_type: 'OUT', event_data: { batter_id: 'b3', outs_added: 1 } },
+  ];
+  fixture.pitches = [1, 2, 3, 4, 5].map(version => ({
+    version, pitcher_id: 'A', outs: [3, 4].includes(version) ? 0 : 1,
+    hits: version === 4 ? 1 : 0, walks: 0, strikes_out: 0,
+  }));
+  fixture.evidence = [{ version: 3, sources: { 0: 'r1' }, facts: { 0: 'OUT' } }];
+  const [record] = project([fixture]).credits;
+  assert.equal(record.outs, 3);
+  assert.equal(record.earnedRuns, 0);
 });
