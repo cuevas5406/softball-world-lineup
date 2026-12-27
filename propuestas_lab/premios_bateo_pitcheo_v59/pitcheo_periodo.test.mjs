@@ -181,7 +181,7 @@ test('La publicación calcula los puestos después de reunir todas las páginas'
 test('Una página incompleta o repetida impide preparar la publicación', async () => {
   const incomplete = { ...pageAt(0) };
   delete incomplete.next;
-  const projector = () => ({ inningsForEra: 6, credits: [] });
+  const projector = () => ({ inningsForEra: 6, credits: [], pendingTeamGames: [] });
   await assert.rejects(
     preparePitchingPublicationFromPages(() => incomplete, projector, filters, batchPublication),
     /Página de pitcheo incompleta/,
@@ -205,4 +205,27 @@ test('Una página incompleta o repetida impide preparar la publicación', async 
     preparePitchingPublicationFromPages(() => incorrectCursor, projector, filters, batchPublication),
     /Cursor de pitcheo inválido/,
   );
+});
+
+test('Las jugadas sin lanzador identificado siguen pendientes dentro de su zona', async () => {
+  const missing = snapshot('sin-atribucion', 'B', 'licey', march[0]);
+  missing.pitches = [];
+  const projected = project([missing]);
+  assert.deepEqual(projected.credits, []);
+  assert.deepEqual(projected.pendingTeamGames, [
+    { gameId: 'sin-atribucion', teamId: 'licey', status: 'OFFICIAL', createdAt: march[0] },
+  ]);
+
+  const batch = opts => preparePitchingPublicationFromPages(
+    () => ({
+      games: [missing], teams: [{ id: 'licey', ...teams.get('licey') }],
+      certifiedPlayerIds: ['B'], next: null,
+    }),
+    page => project(page.games), opts, batchPublication,
+  );
+  const province = await batch({ ...filters, province: 'Santiago' });
+  assert.equal(province.p_pending_count, 1);
+  assert.deepEqual(province.p_positions, []);
+  const other = await batch({ ...filters, province: 'Santiago', municipality: 'Tamboril' });
+  assert.equal(other.p_pending_count, 0);
 });
