@@ -524,6 +524,22 @@ class SwlGameBoxData {
     }
   }
 
+  /// Señala jugadas que pueden afectar el premio y no se pudieron atribuir
+  /// a ningún lanzador con fila verificable en este equipo.
+  bool hasUnattributedAwardPitching(String team) {
+    final credited = pitching[team];
+    return _ambiguousAwardPitching.contains(team) ||
+        _unassignedBatters.contains(team) ||
+        [
+          _unknownPitchRows[team],
+          _unknownOuts[team],
+          _unknownBaserunners[team],
+          _unknownAwardStrikeouts[team],
+        ].whereType<Set<String?>>().any((owners) => owners.any(
+          (owner) => owner == null || credited?.containsKey(owner) != true,
+        ));
+  }
+
   /// Créditos por partido, equipo representado y lanzador para calcular premios.
   /// Una cifra sin cobertura se conserva como null incluso si hay un subtotal.
   Iterable<SwlAwardPitchingCredit> get awardPitchingCredits sync* {
