@@ -139,12 +139,13 @@ class _SwlAwardsHomeState extends State<SwlAwardsHome> {
           future: _results,
           builder: (context, snapshot) {
             final fresh = snapshot.connectionState == ConnectionState.done;
+            final results = fresh ? snapshot.data : null;
             return Column(
               children: [
                 for (final kind in SwlAwardKind.values)
                   ListTile(
                     title: Text(kind.label),
-                    subtitle: Text(_leaderLabel(fresh ? snapshot.data?[kind.index] : null,
+                    subtitle: Text(_leaderLabel(results == null ? null : results[kind.index],
                       waiting: !fresh, failed: fresh && snapshot.hasError)),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
