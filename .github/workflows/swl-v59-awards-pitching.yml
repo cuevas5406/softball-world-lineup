@@ -7,6 +7,7 @@ on:
       - 'propuestas_lab/premios_bateo_pitcheo_v59/*.mjs'
       - 'propuestas_lab/premios_bateo_pitcheo_v59/*.dart'
       - 'lib/swl_game_box_data.dart'
+      - 'lib/swl_accumulated_stats.dart'
       - 'lib/swl_pitch_run_credit.dart'
       - 'lib/swl_history_events.dart'
       - 'lib/swl_errorless_half.dart'
@@ -25,5 +26,7 @@ jobs:
           flutter-version: '3.50.0'
           channel: stable
           cache: true
+      - name: Resolver dependencias del lector oficial de estadísticas
+        run: flutter pub get --enforce-lockfile
       - name: Probar el recorrido de Box Score a puntaje
         run: node --test propuestas_lab/premios_bateo_pitcheo_v59/*.test.mjs
