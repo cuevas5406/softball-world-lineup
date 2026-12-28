@@ -34,4 +34,4 @@ jobs:
       - name: Premios de pitcheo con datos sintéticos
         run: |
           cd propuestas_lab/premios_bateo_pitcheo_v59
-          node --test puntaje.test.mjs creditos_oficiales.test.mjs pitcheo_periodo.test.mjs comparacion_pitcheo.test.mjs
+          node --test puntaje.test.mjs creditos_oficiales.test.mjs pitcheo_periodo.test.mjs comparacion_pitcheo.test.mjs piloto_pitcheo.test.mjs piloto_psql.test.mjs

@@ -1,0 +1,14 @@
+# Piloto interno de premios de pitchers · candidato sin instalar
+
+Reutiliza DB LAB `wgeziptdoabyicufnrfk`, la fuente privada y el publicador ya instalados. No instala SQL, no activa credenciales ni registra reglas en automático. El actor `swl_awards_pilot` se crea **NOLOGIN**, sin herencia, sin permisos directos de tablas y sin acceso desde anon/authenticated/service_role. Solo las dos funciones privadas de alcance mínimo: lectura paginada y publicación PROVISIONAL nacional de PITCHING. Ambas exigen la misma sesión AAL2 administrativa vigente. No habilita premiación oficial ni modifica las ponderaciones.
+
+## Secuencia propuesta
+
+1. Autorizar y ejecutar `ensayo_aislado.sql` solo en PostgreSQL aislado llamado `swl_awards_pilot_isolated`, vacío y desechable. No utilizar LAB ni producción.
+2. Autorizar aparte instalación LAB de los dos archivos comprobados. Autorizar por separado habilitación temporal de LOGIN y credencial exclusiva del actor; mantener NOLOGIN fuera de las ventanas autorizadas. No reutilizar las credenciales de PF-06 ni del rol postgres.
+3. En el corredor autorizado con psql, Node y Dart, proporcionar por un canal seguro las variables PGHOST, PGUSER, PGPORT=5432, PGDATABASE=postgres, PGPASSWORD, PGSSLROOTCERT; URL directa LAB o Session pooler LAB, TLS verify-full. JWT AAL2 del operador real por mecanismo seguro, nunca por chat ni en logs; SWL_AWARDS_OPERATOR_JWT y SWL_LAB_PUBLISHABLE_KEY. La verificación de sesión usa Auth LAB y la guarda instalada. No simular claims ni relajar MFA.
+4. Configurar SWL_AWARDS_YEAR, SWL_AWARDS_MONTH (omitir para año), SWL_AWARDS_PUBLICATION_ID UUID, SWL_AWARDS_RULES_VERSION. Primera ejecución `node piloto_psql.mjs preview` desde esta carpeta: REPEATABLE READ READ ONLY, reúne páginas, proyecta Box Score, prepara ambos resultados en un solo snapshot y termina en ROLLBACK. Solo imprime conteos y hash; no imprime jugadores.
+5. Si el arquitecto autoriza una revisión provisional y registra la regla candidata concreta por separado, habilitar explícitamente `SWL_AWARDS_PROVISIONAL_AUTHORIZED=yes` y ejecutar `node piloto_psql.mjs publish-provisional`. El publicador existente valida versión de reglas y revisión idempotente. No se permite OFFICIAL ni otro premio/territorio. Al finalizar, regresar el actor a NOLOGIN y revocar la credencial temporal. La comparación interna no clasificada todavía no se expone al Backoffice; la revisión provisional clasificada sí puede ser leída por las RPC existentes cuando se publique.
+6. Reversión: retira exclusivamente el actor y sus puentes; preserva datos deportivos y revisiones ya publicadas. No ejecutar mientras haya sesión del piloto abierta. No se requiere borrar registros de pruebas históricas.
+
+Los ensayos Node usan transacciones y Auth simulados. No certifican el protocolo psql real, el TLS real, la instalación SQL ni la sesión AAL2 real. Esos pasos siguen pendientes.

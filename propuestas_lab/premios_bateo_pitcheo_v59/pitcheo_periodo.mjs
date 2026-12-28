@@ -196,3 +196,12 @@ export async function preparePitchingComparisonFromPages(readPage, projectPage, 
   const data = await collectPitchingPages(readPage, projectPage, filters);
   return preparePitchingComparison(data.projection, data.filters);
 }
+
+// Both payloads come from the exact same transaction and page set.
+export async function preparePitchingBatchFromPages(readPage, projectPage, filters, publication) {
+  const data = await collectPitchingPages(readPage, projectPage, filters);
+  return {
+    comparison: preparePitchingComparison(data.projection, data.filters),
+    publication: preparePitchingPublication(data.projection, data.filters, publication),
+  };
+}
