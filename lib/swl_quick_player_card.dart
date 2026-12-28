@@ -8,6 +8,8 @@ import 'swl_favorite_button.dart';
 import 'swl_share_message.dart';
 import 'package:flutter/material.dart';
 import 'swl_accumulated_stats.dart';
+import 'swl_agenda_date.dart';
+import 'swl_award_standings.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_team_lookup.dart';
 
@@ -17,6 +19,7 @@ Future<void> swlShowQuickPlayerCard(
   String? matchStats,
   required Future<SwlStatsProfile> Function()? load,
   Future<Map<String, dynamic>?> Function()? loadIdentity,
+  SwlNationalTopLoad? loadNationalTop,
   String? teamLogo,
   bool revalidatePublic = false,
   bool Function()? isFavorite,
@@ -27,13 +30,15 @@ Future<void> swlShowQuickPlayerCard(
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => _QuickPlayerCard(name: name, matchStats: matchStats, load: load, loadIdentity: loadIdentity, teamLogo: teamLogo,
-      isFavorite: isFavorite, toggleFavorite: toggleFavorite, revalidatePublic: revalidatePublic),
+      isFavorite: isFavorite, toggleFavorite: toggleFavorite, revalidatePublic: revalidatePublic,
+      loadNationalTop: loadNationalTop ?? (swlNationalTopCardEnabled ? swlReadNationalTop : null)),
   );
 }
 
 class _QuickPlayerCard extends StatefulWidget {
-  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo, this.isFavorite, this.toggleFavorite, this.revalidatePublic = false});
+  const _QuickPlayerCard({required this.name, required this.matchStats, required this.load, this.loadIdentity, this.teamLogo, this.isFavorite, this.toggleFavorite, this.revalidatePublic = false, this.loadNationalTop});
   final bool revalidatePublic;
+  final SwlNationalTopLoad? loadNationalTop;
   final String name;
   final String? matchStats;
   final bool Function()? isFavorite;
@@ -307,6 +312,11 @@ class _QuickPlayerCardState extends State<_QuickPlayerCard> with WidgetsBindingO
                     onPressed: () => setState(() => _history = Future.sync(widget.load!))));
               }
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (widget.loadNationalTop != null && profile.playerId != null && profile.playerId!.trim().isNotEmpty)
+                  SwlNationalTopCardRanks(
+                    key: ValueKey(profile.playerId), playerId: profile.playerId!,
+                    day: swlVenueClock(DateTime.now()), load: widget.loadNationalTop!,
+                  ),
                 Wrap(spacing: 8, children: [
                   for (final (index, label) in ['Bateo', 'Pitcheo', 'Defensa'].indexed)
                     ChoiceChip(label: Text(label), selected: _discipline == index,
