@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/swl-v59-awards-qa.yml'
       - 'test/swl_award_standings_test.dart'
+      - 'test/swl_appeal_form_test.dart'
+      - 'test/flutter_test_config.dart'
       - 'lib/swl_award_standings.dart'
       - 'propuestas_lab/premios_bateo_pitcheo_v59/**'
 permissions:
