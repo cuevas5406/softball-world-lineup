@@ -1,0 +1,30 @@
+name: SWL V5.9 - ensayo aislado de impulsadas históricas
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-historical-rbi-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 6d364e644f472574f9e8ac50f91d672be6d4eb34
+          persist-credentials: false
+      - name: Ensayar instalación y reversión con datos sintéticos
+        run: |
+          set -euo pipefail
+          jq -er '.functions[] | select(.function_name=="game_batting") | .definition' propuestas_lab/103_motor_jugadas_compuestas/motor_lab_metadatos.json > "$RUNNER_TEMP/game_batting.sql"
+          printf ';\n' >> "$RUNNER_TEMP/game_batting.sql"
+          docker run -d --network none --name swl-rbi -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_historical_rbi_isolated postgres:17.11 -c listen_addresses=''
+          for attempt in {1..30}; do
+            if docker exec swl-rbi pg_isready -U postgres -d swl_historical_rbi_isolated && docker exec swl-rbi pgrep -x postgres | head -n 1 | grep -qx 1; then break; fi
+            sleep 1
+          done
+          docker cp propuestas_lab swl-rbi:/tmp/propuestas_lab
+          docker cp "$RUNNER_TEMP/game_batting.sql" swl-rbi:/tmp/game_batting.sql
+          docker exec swl-rbi psql -X -v ON_ERROR_STOP=1 -v archived_game_batting=/tmp/game_batting.sql -U postgres -d swl_historical_rbi_isolated -f /tmp/propuestas_lab/premios_bateo_pitcheo_v59/ensayo_ci_historicas.sql
