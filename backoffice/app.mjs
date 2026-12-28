@@ -180,9 +180,9 @@ if(client) {
    showControl(year,annual());
    showControl(category,kind.value==='top');
    showControl(award,kind.value!=='top');
-   sponsorship.hidden=kind.value==='top';
-   sponsorship.disabled=sponsorship.hidden;
-   if(!sponsorship.hidden)loadSponsorCampaigns();
+   sponsorship.hidden=false;
+   sponsorship.disabled=false;
+   loadSponsorCampaigns();
   }
   function updateMunicipalities(selected=''){
    municipality.replaceChildren(new Option('Todos los municipios',''));
@@ -303,11 +303,37 @@ if(client) {
     photo.src=href;
    });
   }
+  function rankingLine(row,selected){
+   const metrics=[['hits','H',0],['home_runs','HR',0],['rbi','CI',0],['average','AVE',3]];
+   const ordered=[...metrics.filter(([key])=>key===selected),...metrics.filter(([key])=>key!==selected)];
+   return ordered.map(([key,label,precision])=>{
+    const raw=row[key];
+    const value=typeof raw==='number'||typeof raw==='string'&&raw.trim()?Number(raw):NaN;
+    return `${Number.isFinite(value)?value.toFixed(precision):'—'} ${label}`;
+   }).join(' · ');
+  }
+  async function playerPhoto(row){
+   // The monthly ranking RPC returns player_id but no photo.
+   // Use the existing consent-filtered fan profile RPC; never query private player tables.
+   if(row.photo)return loadCardImage(row.photo);
+   if(!row.playerId)return null;
+   let timer;
+   try{
+    const result=await Promise.race([
+     client.rpc('swl_v59_fan_players',{p_player_id:row.playerId,p_limit:1}),
+     new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);}),
+    ]);
+    if(!result||result.error||!Array.isArray(result.data))return null;
+    const profile=result.data[0];
+    return profile?.photo_url?loadCardImage(profile.photo_url):null;
+   }catch{return null;}
+   finally{clearTimeout(timer);}
+  }
   async function draw(card,page){
    canvas.hidden=true;caption.hidden=true;download.hidden=true;
    const rows=card.rows.slice(page*5,page*5+5);
    const [photos,brand]=await Promise.all([
-    card.award?Promise.all(rows.map(row=>loadCardImage(row.photo))):[],
+    Promise.all(rows.map(playerPhoto)),
     card.sponsor?.image?loadCardImage(card.sponsor.image):null,
    ]);
    if(ready!==card||Number(pagePicker.value)!==page||!form.isConnected)return;
@@ -340,7 +366,7 @@ if(client) {
    }
    rows.forEach((row,index)=>{
     const y=399+index*132;
-    if(card.award){
+    {
      const photo=photos[index];
      if(photo){
       const side=Math.min(photo.naturalWidth,photo.naturalHeight);
@@ -351,7 +377,7 @@ if(client) {
       line(initials,90,y+25,36,'#ffcc24','800',64);
      }
     }
-    const x=card.award?195:72;
+    const x=195;
     line(`${row.place}. ${row.name}`,x,y,44,'#ffffff','800');
     line(row.stats,x,y+52,30,'#ffcc24');
    });
@@ -436,7 +462,7 @@ if(client) {
     month:'long',year:'numeric',timeZone:'America/Santo_Domingo',
    }).format(date);
    const periodHeading=period.charAt(0).toLocaleUpperCase('es-DO')+period.slice(1);
-   const imageFile=awards?sponsorImage.files[0]:null;
+   const imageFile=sponsorImage.files[0]??null;
    if(imageFile&&(!['image/png','image/jpeg','image/webp'].includes(imageFile.type)||
       !imageFile.size||imageFile.size>5*1024*1024)){
     status.textContent='Selecciona una imagen PNG, JPEG o WebP de hasta 5 MB.';
@@ -482,16 +508,16 @@ if(client) {
     ? data.positions.filter(row=>!winners||row.place===1).map(row=>({
        place:row.place,name:row.name,stats:awardLine(row),photo:row.photoUrl,
       }))
-    : (data??[]).map(row=>({place:row.place,name:row.name,stats:[
-       row.average!=null?`${Number(row.average).toFixed(3)} AVE`:null,
-       `${row.hits} H`,`${row.home_runs} HR`,row.rbi!=null?`${row.rbi} CI`:null,
-      ].filter(Boolean).join(' · ')}));
+    : (data??[]).map(row=>({
+       place:row.place,name:row.name,stats:rankingLine(row,category.value),
+       playerId:row.player_id,photo:row.photo_url,
+      }));
    if(!rows.length){status.textContent='No hay peloteros publicados para esta selección.';return;}
    const footer=awards?`${data.state==='OFFICIAL'?'Oficial':'Provisional'} · Revisión ${data.revision}`:'';
-   const selectedCampaign=awards?campaigns.get(sponsorCampaign.value):null;
-   const sponsorLabel=awards?(sponsorName.value.trim()||(!imageFile&&selectedCampaign?.name)):null;
-   const brandImage=awards?(imageFile??selectedCampaign?.image_url):null;
-   ready={title,subtitle:periodHeading+' · '+scope,footer,rows,award:awards,
+   const selectedCampaign=campaigns.get(sponsorCampaign.value);
+   const sponsorLabel=sponsorName.value.trim()||(!imageFile&&selectedCampaign?.name);
+   const brandImage=imageFile??selectedCampaign?.image_url;
+   ready={title,subtitle:periodHeading+' · '+scope,footer,rows,
     sponsor:sponsorLabel||brandImage?{name:sponsorLabel,image:brandImage}:null,
     filename:`swl-${provisionalLeader?'provisional':kind.value}-${awards?award.value.toLowerCase():category.value}-${start.slice(0,7)}`};
    const pageCount=Math.ceil(rows.length/5);

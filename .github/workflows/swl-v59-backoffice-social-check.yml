@@ -23,7 +23,8 @@ jobs:
           cat > verify.mjs <<'SCRIPT'
           let session=true;
           const claims=btoa(JSON.stringify({sub:'fixture',session_id:'fixture-session'}));
-          const calls=[];
+          const calls=[],photoCalls=[];
+          const approvedPhoto='https://fixture.invalid/approved-player.png';
           let awardState='PROVISIONAL';
           const locations=[{province:'Santiago',municipality:'Tamboril'},{province:'Santiago',municipality:'Licey'},{province:'La Vega',municipality:'Constanza'}];
           let settleLocations;
@@ -40,7 +41,18 @@ jobs:
             ? new Promise(resolve=>{settleLocations=resolve;}) : {data:locations};
            if(name.endsWith('monthly_batting')){
             calls.push(params);
-            return {data:[{place:1,name:'Pelotero de prueba',hits:12,home_runs:3,rbi:9,average:.4}]};
+            return {data:[
+             {place:1,player_id:'p1',name:'Pelotero de prueba',hits:12,home_runs:3,rbi:9,average:.4},
+             {place:2,player_id:'p2',name:'Otro pelotero',hits:10,home_runs:2,rbi:params.p_category==='rbi'?5:null,average:.35},
+             {place:3,player_id:'p3',name:'Tercer pelotero',hits:8,home_runs:1,rbi:4,average:.3},
+             {place:4,player_id:'p4',name:'Cuarto pelotero',hits:6,home_runs:1,rbi:3,average:.25},
+             {place:5,player_id:'p5',name:'Quinto pelotero',hits:4,home_runs:1,rbi:2,average:.2},
+            ]};
+           }
+           if(name==='swl_v59_fan_players'){
+            photoCalls.push(params);
+            if(params.p_player_id==='p2')return {error:{code:'DENIED'}};
+            return {data:params.p_player_id==='p1'?[{player_id:'p1',photo_url:approvedPhoto}]:[]};
            }
            if(name.endsWith('award_comparison'))return {data:[
             {name:'Pelotero con crédito',stats:{hits:0,homeRuns:2,average:.4,runs:null,rbi:5,outs:8,strikeouts:2}},
@@ -49,6 +61,11 @@ jobs:
            if(name.endsWith('award_standings')){
             calls.push(params);
             if(awardState===null)return {data:null};
+            if(params.p_award==='BATTING')return {data:{state:awardState,revision:2,positions:[
+             {place:1,name:'Bateador Uno',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
+             {place:1,name:'Bateador Dos',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
+             {place:3,name:'Tercero',score:65,stats:{hits:8,homeRuns:1,rbi:5,average:.3}},
+            ]}};
             return {data:{state:awardState,revision:2,positions:[
              {place:1,name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
              {place:1,name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
@@ -57,6 +74,11 @@ jobs:
            }
            return {data:{sponsors:true,stadiums:false,archive:false}};
           }};
+          // Serve a local synthetic fixture in place of an approved HTTPS profile photo.
+          const imageSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+          Object.defineProperty(HTMLImageElement.prototype,'src',{...imageSrc,set(value){
+           imageSrc.set.call(this,value===approvedPhoto?new URL('logo.png',location.href).href:value);
+          }});
           const result=document.createElement('pre');document.body.append(result);
           const el=id=>document.getElementById(id);
           const tick=()=>new Promise(resolve=>setTimeout(resolve,100));
@@ -155,10 +177,11 @@ jobs:
             files.items.add(new File([localLogo],'logo-patrocinador.png',{type:'image/png'}));
             controls.sponsorImage.files=files.files;
             controls.sponsorImage.dispatchEvent(new Event('input',{bubbles:true}));
-            let sponsorDraw;
+            let sponsorDraw,photoDraw;
             const drawImage=CanvasRenderingContext2D.prototype.drawImage;
             CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
              if(source.src?.startsWith('blob:'))sponsorDraw=args;
+             if(source.src?.endsWith('/logo.png')&&args.length===8)photoDraw=args;
              return drawImage.call(this,source,...args);
             };
             form.requestSubmit();await tick();
@@ -177,7 +200,7 @@ jobs:
             assert(form.querySelector('[data-status]').textContent.includes('Todavía no hay un ganador oficial'),'empty LAB awards are pending');
             assert(form.querySelector('[data-download]').hidden,'empty awards cannot export');
             const comparison=form.querySelector('[data-comparison]');
-            assert(!comparison.hidden&&comparison.querySelector('thead').textContent.includes('Outs'),'pitching comparison shown');
+            assert(!comparison.hidden&&[...comparison.querySelectorAll('thead th')].some(cell=>cell.textContent==='IP'),'pitching comparison shown');
             assert([...comparison.querySelectorAll('tbody td')].some(cell=>cell.textContent==='0'),'recorded zero is displayed');
             input(controls.award,'BATTING');
             assert(comparison.hidden,'changing filters clears old comparison');
@@ -188,6 +211,48 @@ jobs:
             assert(!comparison.hidden&&battingColumns.join(',')==='Pelotero,H,HR,CI,AVE','batting comparison uses only approved categories');
             assert([...comparison.querySelectorAll('tbody th')].length===2,'all eligible source rows shown');
             assert([...comparison.querySelectorAll('tbody td')].some(cell=>cell.textContent==='—'),'missing stats remain distinct from zero');
+            // Explicitly exercise every batting selection with the same sponsor and image layout.
+            input(controls.kind,'top');
+            input(controls.month,'2026-11');
+            assert(!form.querySelector('[data-sponsorship]').hidden,'ranking supports independent sponsorship');
+            const categories=[['hits','Hits','12 H'],['home_runs','Jonrones','3 HR'],['rbi','Impulsadas','9 CI'],['average','Promedio (AVE)','0.400 AVE']];
+            assert([...controls.category.options].map(option=>option.value).join(',')===categories.map(row=>row[0]).join(','),'all four batting categories retained');
+            for(const [province,municipality,scope] of [['','','Nacional'],['Santiago','','Santiago'],['Santiago','Tamboril','Tamboril, Santiago']]){
+             input(controls.province,province);input(controls.municipality,municipality);
+             for(const [key,label,metric] of categories){
+              input(controls.category,key);
+              assert(form.querySelector('canvas').hidden,'changing category clears stale card');
+              const startPhotos=photoCalls.length;
+              sponsorDraw=photoDraw=downloaded=null;
+              form.requestSubmit();await tick();
+              for(let retry=0;retry<10&&form.querySelector('canvas').hidden;retry++)await tick();
+              const text=form.querySelector('textarea').value;
+              const filter=calls.at(-1);
+              assert(filter.p_category===key&&filter.p_province===(province||null)&&filter.p_municipality===(municipality||null),'exact ranking filters: '+key+' '+scope);
+              assert(filter.p_month==='2026-11-01'&&!Object.keys(filter).some(key=>key.toLowerCase().includes('sponsor')),'ranking period and sponsorship independent');
+              assert(text.startsWith('Top 5 · '+label+' · Noviembre de 2026 · '+scope),'correct title and period: '+key+' '+scope);
+              assert(text.includes('Pelotero de prueba · '+metric)&&text.includes('5. Quinto pelotero'),'five places and selected stat first: '+key);
+              assert(key==='rbi'||text.includes('— CI'),'missing CI is not zero');
+              assert(text.includes('Patrocinador · Patrocinador de prueba')&&sponsorDraw?.[3]>95,'same independent sponsor on rankings');
+              assert(photoDraw?.[6]===100&&photoDraw?.[7]===100,'approved profile photo is rendered');
+              assert(photoCalls.length-startPhotos===5&&photoCalls.slice(startPhotos).every(call=>call.p_limit===1&&/^p[1-5]$/.test(call.p_player_id)),'profile lookups target ranking players only');
+              form.querySelector('[data-download]').click();
+              assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'PNG export: '+key+' '+scope);
+             }
+            }
+            // MVP remains a separate award and shares sponsorship and the official/provisional guard.
+            awardState='OFFICIAL';
+            for(const [mode,period,expected] of [['winner','MONTH','MVP de bateo del Mes'],['year','YEAR','MVP de bateo del Año'],['top_mvp','MONTH','Top 5 · MVP de bateo'],['top_year','YEAR','Top 5 · MVP de bateo']]){
+             input(controls.kind,mode);
+             input(controls.award,'BATTING');
+             input(controls.year,'2026');
+             sponsorDraw=downloaded=null;
+             form.requestSubmit();await tick();
+             assert(calls.at(-1).p_award==='BATTING'&&calls.at(-1).p_period===period,'MVP award filters');
+             assert(form.querySelector('textarea').value.startsWith(expected)&&sponsorDraw?.[3]>95,'MVP card and sponsor: '+mode);
+             form.querySelector('[data-download]').click();
+             assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'MVP PNG: '+mode);
+            }
             input(controls.award,'PITCHING');
             input(controls.kind,'year');
             input(controls.year,'2026');
@@ -203,7 +268,7 @@ jobs:
             sleep 1
           done
           google-chrome --headless --no-sandbox --disable-gpu \
-            --virtual-time-budget=5000 --dump-dom http://127.0.0.1:18765/ >dom.txt
+            --virtual-time-budget=15000 --dump-dom http://127.0.0.1:18765/ >dom.txt
           if ! grep -q 'SWL_SOCIAL_BROWSER_OK' dom.txt; then
             grep -A 5 'SWL_SOCIAL_BROWSER_ERROR' dom.txt || true
             exit 1
