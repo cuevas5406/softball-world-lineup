@@ -26,6 +26,10 @@ SELECT g.id,98,g.home_team_id,'HIT',
  '{"batter_id":"00000000-0000-0000-0000-000000000001","batter_base":1,"rbi":0,"runs":0}'::jsonb
 FROM public.swl_live_games g WHERE g.id::text LIKE '50000000-%';
 
+-- El fixture compartido también contiene partidos de enero y febrero.
+UPDATE public.swl_live_games SET status='FINAL'
+WHERE id::text NOT LIKE '40000000-%' AND id::text NOT LIKE '50000000-%';
+
 DO $verify$
 DECLARE
  m date := (date_trunc('year',now() AT TIME ZONE 'America/Santo_Domingo') - interval '10 months')::date;
