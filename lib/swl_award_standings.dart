@@ -96,6 +96,14 @@ Future<SwlPublishedAward?> swlReadAwardStandings(
   return data == null ? null : SwlPublishedAward.fromJson(Map<String, dynamic>.from(data as Map));
 }
 
+Future<SwlPublishedAward?> swlReadNationalTop(SwlAwardKind kind, DateTime day) async {
+  final data = await Supabase.instance.client.rpc('swl_v59_national_top_100', params: {
+    'p_start': SwlAwardPeriod.year.start(day),
+    'p_award': kind.value,
+  }).timeout(const Duration(seconds: 12));
+  return data == null ? null : SwlPublishedAward.fromJson(Map<String, dynamic>.from(data as Map));
+}
+
 Future<List<String>> _readMunicipalities(String province) async {
   final data = await Supabase.instance.client.rpc('swl_v59_team_municipalities',
     params: {'p_province': province}).timeout(const Duration(seconds: 12));
