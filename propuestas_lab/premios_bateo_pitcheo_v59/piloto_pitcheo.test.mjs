@@ -27,3 +27,26 @@ test('Publication is explicitly provisional and requires authorization',async()=
   }});
   assert.equal(result.revision,1);
 });
+
+test('Preflight of a period with no qualifying pitcher never invents a winner',async()=>{
+  const counts=[['A',2,8],['B',1,10],['C',1,1],['D',2,23]];
+  const credits=counts.flatMap(([playerId,count,outs])=>Array.from({length:count},(_,i)=>({
+    gameId:playerId+i,playerId,teamId:'t',status:'OFFICIAL',createdAt:date,
+    outs:Math.floor(outs/count)+(i<outs%count?1:0),
+    hits:0,walks:0,strikeouts:0,earnedRuns:null,
+  })));
+  const emptyPage={
+    games:credits.map(r=>({game:{id:r.gameId,status:'OFFICIAL',created_at:date,home_team_id:'t',away_team_id:'v'}})),
+    teams:page.teams,certifiedPlayerIds:counts.map(([id])=>id),next:null,
+  };
+  const result=await runPitchingPilot({...args,projectPage:()=>({
+    inningsForEra:6,pendingTeamGames:[],credits,
+  }),transaction:async(opts,run)=>{
+    assert.equal(opts.readOnly,true);
+    return run({readPage:async()=>emptyPage,publishProvisional:()=>assert.fail('must not publish')});
+  }});
+  assert.equal(result.playerCount,4);
+  assert.equal(result.classified,0);
+  assert.equal(result.revision,null);
+  assert.equal(Object.hasOwn(result,'positions'),false);
+});
