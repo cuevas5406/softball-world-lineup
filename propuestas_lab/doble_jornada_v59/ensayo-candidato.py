@@ -13,9 +13,9 @@ import psycopg
 root = Path(__file__).resolve().parent
 assert len(sys.argv) == 2, "Pass the isolated local PostgreSQL port"
 with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
-                     dbname="swl_double_isolated", user="postgres", autocommit=True) as db:
+                     dbname="swl_players_isolated", user="postgres", autocommit=True) as db:
     assert db.execute("SHOW server_version_num").fetchone()[0] == "170011"
-    assert db.execute("SELECT current_database()").fetchone()[0] == "swl_double_isolated"
+    assert db.execute("SELECT current_database()='swl_players_isolated' AND inet_server_addr()='127.0.0.1'::inet").fetchone()[0]
     db.execute((root.parent / "56_v59_peloteros/ensayo.sql").read_text(), prepare=False)
     db.execute("""CREATE TABLE public.swl_live_games(
         id uuid PRIMARY KEY,status text NOT NULL,
