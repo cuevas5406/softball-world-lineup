@@ -65,8 +65,11 @@ jobs:
           try{
            await import('./app.mjs');await tick();
            assert(!el('social').hidden,'social access');
-           el('social').click();await tick();
+           if(!sessionStorage.getItem('swlVerifyReload')){
+            el('social').click();await tick();
+           }
            const form=el('socialEditor');
+           assert(form&&el('social').getAttribute('aria-current')==='page','social section opens automatically when reloaded');
            const controls=form.elements;
            if(sessionStorage.getItem('swlVerifyReload')){
             assert(controls.province.value==='Santiago'&&controls.municipality.value==='Tamboril','filters restored after reload');

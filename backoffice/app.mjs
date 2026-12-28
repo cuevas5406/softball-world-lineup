@@ -7,8 +7,12 @@ if(client) {
  const access=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
  const workspaces=new Map(), scrollPositions=new Map();
  const socialStorageKey='swl.backoffice.socialDraft';
+ const socialSectionKey='swl.backoffice.socialSection';
  function clearStoredSocialDraft(){
-  try{sessionStorage.removeItem(socialStorageKey);}catch{}
+  try{
+   sessionStorage.removeItem(socialStorageKey);
+   sessionStorage.removeItem(socialSectionKey);
+  }catch{}
  }
  function restoreStoredSocialDraft(){
   if(!sessionKey)return null;
@@ -466,6 +470,12 @@ if(client) {
  function selectModule(scope){
   el('socialEditor')?.remove();
   view=scope;
+  if(scope&&sessionKey){
+   try{
+    if(scope==='social')sessionStorage.setItem(socialSectionKey,sessionKey);
+    else sessionStorage.removeItem(socialSectionKey);
+   }catch{}
+  }
   for(const id of Object.keys(moduleTitles)){
    if(id===scope)el(id).setAttribute('aria-current','page');
    else el(id).removeAttribute('aria-current');
@@ -483,7 +493,24 @@ if(client) {
  }
  function hide(preserve=false){if(!preserve){workspaces.clear();scrollPositions.clear();sessionKey=null;suspended=null;}clearEditor();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','social','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('results').replaceChildren();selectModule(null);}
  function show(state,preserve=false){hide(preserve);if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}sessionKey=state.sessionKey??null;activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';socialButton.hidden=state.stage!=='ready'||state.capabilities?.sponsors!==true;for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
- async function run(work){const stamp=++version;hide();try{const state=await work();if(stamp===version)show(state);}catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}}}
+ function restoreSocialSection(){
+  if(!sessionKey||activePermissions?.sponsors!==true)return;
+  let savedSession;
+  try{savedSession=sessionStorage.getItem(socialSectionKey);}catch{return;}
+  if(savedSession===sessionKey)socialButton.click();
+ }
+ async function run(work){
+  const stamp=++version;
+  hide();
+  try{
+   const state=await work();
+   if(stamp!==version)return;
+   show(state);
+   restoreSocialSection();
+  }catch{
+   if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Acceso no confirmado. Cierra sesión y vuelve a entrar.';}
+  }
+ }
  el('login').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);e.target.reset();void run(()=>access.login(data.get('email'),data.get('password')));};
  el('enroll').onclick=()=>void run(()=>access.enroll());
  el('mfa').onsubmit=e=>{e.preventDefault();const qr=el('totpQr').getAttribute('src');const setupKey=el('totpSetupKey').textContent;const code=new FormData(e.target).get('code');e.target.reset();void run(async()=>{
