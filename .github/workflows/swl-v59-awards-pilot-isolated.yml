@@ -1,0 +1,46 @@
+name: SWL V5.9 - ensayo aislado actor premios
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-awards-pilot-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: contains(github.event.head_commit.message, '[tests-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      pg:
+        image: postgres:17.11
+        env:
+          POSTGRES_DB: swl_awards_pilot_isolated
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: isolated-fixture-only
+        options: >-
+          --health-cmd "pg_isready -U postgres -d swl_awards_pilot_isolated"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d7392c7fc78da7f1f412b068b0c55e7635233fa4
+          persist-credentials: false
+      - name: Verificar archivos autorizados y ejecutar solo PostgreSQL aislado
+        env:
+          CONTAINER: ${{ job.services.pg.id }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d7392c7fc78da7f1f412b068b0c55e7635233fa4
+          cd propuestas_lab/premios_bateo_pitcheo_v59/piloto_actor
+          sha256sum -c <<'HASHES'
+          53496f23c228272f32c29cf7a27e1b80208f0fb1c9c5530fe17f7bfafa898dfd  instalacion.sql
+          d5a0d50a06542f6172b6a51a6b5796fe7369786c68a208c0ef82ae8f6e0bc92f  reversion.sql
+          6584231534216ad1ba7b141e56b5c18db77b65cf0636e1a0585afa2c9495ee5a  ensayo_aislado.sql
+          HASHES
+          test -n "$CONTAINER"
+          docker exec "$CONTAINER" psql -X -U postgres -d swl_awards_pilot_isolated -Atc "SELECT current_database(),current_setting('server_version')"
+          docker cp . "$CONTAINER:/tmp/swl-awards-pilot"
+          docker exec "$CONTAINER" psql -X -U postgres -d swl_awards_pilot_isolated -v ON_ERROR_STOP=1 -f /tmp/swl-awards-pilot/ensayo_aislado.sql
+          echo SWL_AWARDS_PILOT_ISOLATED_OK
