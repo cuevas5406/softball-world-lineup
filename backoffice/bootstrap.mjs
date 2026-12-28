@@ -8,5 +8,10 @@ export function validateConfig(config) {
 }
 export function initializeClient(createClient,config) {
  const {url,key}=validateConfig(config);
- return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'swl-backoffice-lab'}});
+ let storage;
+ try{storage=globalThis.sessionStorage;}catch{}
+ return createClient(url,key,{auth:{
+  persistSession:Boolean(storage),storage,autoRefreshToken:true,
+  detectSessionInUrl:false,storageKey:'swl-backoffice-lab',
+ }});
 }
