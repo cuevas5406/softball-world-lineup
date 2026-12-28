@@ -324,3 +324,93 @@ class _AwardAvatar extends StatelessWidget {
     );
   }
 }
+
+typedef SwlNationalTopLoad = Future<SwlPublishedAward?> Function(
+    SwlAwardKind kind, DateTime day);
+
+const swlNationalTopCardEnabled =
+    bool.fromEnvironment('SWL_NATIONAL_TOP_CARD_ENABLED');
+
+/// A national year ranking is a published result, never calculated by the
+/// client from a name, an incomplete history or another territorial scope.
+class SwlNationalTopCardRanks extends StatefulWidget {
+  const SwlNationalTopCardRanks({
+    super.key, required this.playerId, required this.day,
+    this.load = swlReadNationalTop,
+  });
+
+  final String playerId;
+  final DateTime day;
+  final SwlNationalTopLoad load;
+
+  @override
+  State<SwlNationalTopCardRanks> createState() =>
+      _SwlNationalTopCardRanksState();
+}
+
+class _SwlNationalTopCardRanksState extends State<SwlNationalTopCardRanks> {
+  late Future<List<(SwlAwardKind, SwlPublishedAward, SwlAwardPosition)>> _ranks;
+
+  @override
+  void initState() {
+    super.initState();
+    _ranks = _read();
+  }
+
+  @override
+  void didUpdateWidget(covariant SwlNationalTopCardRanks oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playerId != widget.playerId ||
+        oldWidget.day.year != widget.day.year ||
+        oldWidget.load != widget.load) {
+      _ranks = _read();
+    }
+  }
+
+  Future<(SwlAwardKind, SwlPublishedAward, SwlAwardPosition)?> _one(
+      SwlAwardKind kind, String playerId, DateTime day) async {
+    try {
+      final award = await widget.load(kind, day);
+      if (award == null) return null;
+      final matches = award.nationalTop
+          .where((row) => row.playerId == playerId).toList();
+      // Duplicate/missing IDs are ambiguous; display nothing, not a guess.
+      if (matches.length != 1) return null;
+      return (kind, award, matches.single);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<(SwlAwardKind, SwlPublishedAward, SwlAwardPosition)>> _read() async {
+    final id = widget.playerId;
+    final day = widget.day;
+    if (id.trim().isEmpty) return [];
+    final ranks = await Future.wait([
+      for (final kind in SwlAwardKind.values) _one(kind, id, day),
+    ]);
+    return [for (final result in ranks) if (result != null) result];
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<
+      List<(SwlAwardKind, SwlPublishedAward, SwlAwardPosition)>>(
+    future: _ranks,
+    builder: (context, snapshot) {
+      // FutureBuilder may retain the previous data during a changed identity.
+      if (snapshot.connectionState != ConnectionState.done ||
+          snapshot.hasError || (snapshot.data?.isEmpty ?? true)) {
+        return const SizedBox.shrink();
+      }
+      return Card(child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Top 100 nacional · ${widget.day.year}',
+              style: Theme.of(context).textTheme.titleMedium),
+          for (final (kind, award, rank) in snapshot.data!)
+            Text('${kind == SwlAwardKind.batting ? 'Bateo' : 'Pitcheo'} · #${rank.place} · ${award.revisionLabel}'),
+        ]),
+      ));
+    },
+  );
+}
