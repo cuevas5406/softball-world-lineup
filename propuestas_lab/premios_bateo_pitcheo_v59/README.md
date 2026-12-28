@@ -22,6 +22,18 @@ SWL calcula dos clasificaciones por período y territorio. MVP de bateo y Pitche
 | Impulsadas por aparición al plato | 20% |
 | Carreras anotadas por aparición al plato | 20% |
 
+### Estadísticas de «Pitcher destacado»
+
+La app y el Backoffice deben comparar los créditos oficiales del mismo Box Score y período. Mostrar efectividad (ERA), WHIP, carreras limpias (CL), ponches (K) y entradas lanzadas (IP). Los hits y boletos permitidos respaldan el WHIP.
+
+- **ERA.** Multiplicar las carreras limpias por la base de entradas que aplica el motor de SWL y dividir por las entradas lanzadas. Usar la misma base para todos los candidatos del grupo.
+- **WHIP.** Dividir los hits y boletos permitidos entre las entradas lanzadas.
+- **CL y K.** Mostrar los totales acreditados al lanzador. Las carreras limpias contribuyen al puntaje a través de la efectividad. Mostrar los ponches totales y usar los ponches por entrada en la fórmula candidata descrita abajo.
+- **IP.** Calcular desde los outs acreditados. Cada out equivale a un tercio de entrada.
+- **Cobertura.** Si faltan carreras limpias, mostrar pendiente en CL y ERA. Mostrar el WHIP y los ponches si sus créditos están completos. Un cero requiere un registro completo que lo respalde.
+
+Los pesos y mínimos que siguen corresponden al ensayo de SWL. Su uso para una premiación oficial sigue pendiente de aprobación.
+
 | Pitcheo | Peso candidato |
 | --- | ---: |
 | Efectividad, menor es mejor | 35% |
