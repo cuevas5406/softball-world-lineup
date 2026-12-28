@@ -53,9 +53,10 @@ class SwlNationalRankingAction extends StatelessWidget {
 }
 
 class SwlPlayerRanking extends StatefulWidget {
-  const SwlPlayerRanking({super.key, this.load});
+  const SwlPlayerRanking({super.key, this.load, this.loadNationalTop});
 
   final Future<List<SwlRankingRow>> Function()? load;
+  final SwlNationalTopLoad? loadNationalTop;
 
   @override
   State<SwlPlayerRanking> createState() => _SwlPlayerRankingState();
@@ -105,17 +106,24 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
               );
             },
           ),
-        if (swlAwardsHomeEnabled) ...[
-          const SwlAwardsHome(),
-          for (final kind in SwlAwardKind.values)
-            ListTile(
-              title: Text('Top 100 nacional · ${_topDiscipline(kind)}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => _NationalTopPage(kind: kind),
-              )),
-            ),
-        ],
+        if (swlAwardsHomeEnabled) const SwlAwardsHome(),
+        if (swlNationalTopCardEnabled || swlAwardsHomeEnabled || widget.loadNationalTop != null)
+          SwlCollapsibleSection(
+            title: 'Top 100 nacional',
+            subtitle: const Text('Bateo y pitcheo · año actual'),
+            children: [
+              for (final kind in SwlAwardKind.values)
+                ListTile(
+                  title: Text('Top 100 nacional · ${_topDiscipline(kind)}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => SwlNationalTopPage(
+                      kind: kind, load: widget.loadNationalTop ?? swlReadNationalTop,
+                    ),
+                  )),
+                ),
+            ],
+          ),
         SwlCollapsibleSection(
           title: 'Ranking de peloteros',
           subtitle: const Text('Líderes en hits · año actual'),
@@ -403,7 +411,7 @@ void _showRankingCard(BuildContext context, SwlRankingRow row, String? province)
             isThreeLine: true,
           ),
           if (swlAwardsHomeEnabled && row.playerId != null)
-            _NationalTopBadges(playerId: row.playerId!),
+            SwlNationalTopCardRanks(playerId: row.playerId!, day: _today, load: widget.load),
           FilledButton.icon(
             icon: const Icon(Icons.share_outlined),
             label: const Text('Compartir puesto'),
@@ -425,20 +433,21 @@ void _showRankingCard(BuildContext context, SwlRankingRow row, String? province)
 String _topDiscipline(SwlAwardKind kind) =>
     kind == SwlAwardKind.batting ? 'Bateo' : 'Pitcheo';
 
-class _NationalTopPage extends StatefulWidget {
-  const _NationalTopPage({required this.kind});
+class SwlNationalTopPage extends StatefulWidget {
+  const SwlNationalTopPage({super.key, required this.kind, this.load = swlReadNationalTop});
 
   final SwlAwardKind kind;
+  final SwlNationalTopLoad load;
 
   @override
-  State<_NationalTopPage> createState() => _NationalTopPageState();
+  State<SwlNationalTopPage> createState() => _NationalTopPageState();
 }
 
-class _NationalTopPageState extends State<_NationalTopPage> {
+class _NationalTopPageState extends State<SwlNationalTopPage> {
   final _today = swlVenueClock(DateTime.now());
   late var _standings = _read();
 
-  Future<SwlPublishedAward?> _read() => swlReadNationalTop(widget.kind, _today);
+  Future<SwlPublishedAward?> _read() => widget.load(widget.kind, _today);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -494,45 +503,3 @@ class _NationalTopPageState extends State<_NationalTopPage> {
   );
 }
 
-class _NationalTopBadges extends StatefulWidget {
-  const _NationalTopBadges({required this.playerId});
-
-  final String playerId;
-
-  @override
-  State<_NationalTopBadges> createState() => _NationalTopBadgesState();
-}
-
-class _NationalTopBadgesState extends State<_NationalTopBadges> {
-  final _today = swlVenueClock(DateTime.now());
-
-  Future<SwlPublishedAward?> _read(SwlAwardKind kind) async {
-    try {
-      return await swlReadNationalTop(kind, _today);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  late final _standings = Future.wait(SwlAwardKind.values.map(_read));
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<SwlPublishedAward?>>(
-    future: _standings,
-    builder: (context, snapshot) {
-      final awards = snapshot.data;
-      if (awards == null) return const SizedBox.shrink();
-      return Column(
-        children: [
-          for (final kind in SwlAwardKind.values)
-            for (final row in awards[kind.index]?.nationalTop ?? const <SwlAwardPosition>[])
-              if (row.playerId == widget.playerId)
-                ListTile(
-                  title: Text('#${row.place} nacional · ${_topDiscipline(kind)} · ${_today.year}'),
-                  subtitle: Text(awards[kind.index]!.revisionLabel),
-                ),
-        ],
-      );
-    },
-  );
-}
