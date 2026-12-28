@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_award_standings.dart';
+import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_share_message.dart';
 
@@ -104,7 +105,17 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
               );
             },
           ),
-        if (swlAwardsHomeEnabled) const SwlAwardsHome(),
+        if (swlAwardsHomeEnabled) ...[
+          const SwlAwardsHome(),
+          for (final kind in SwlAwardKind.values)
+            ListTile(
+              title: Text('Top 100 nacional · ${_topDiscipline(kind)}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => _NationalTopPage(kind: kind),
+              )),
+            ),
+        ],
         SwlCollapsibleSection(
           title: 'Ranking de peloteros',
           subtitle: const Text('Líderes en hits · año actual'),
@@ -391,6 +402,8 @@ void _showRankingCard(BuildContext context, SwlRankingRow row, String? province)
             subtitle: Text('$scope · año actual\n$summary'),
             isThreeLine: true,
           ),
+          if (swlAwardsHomeEnabled && row.playerId != null)
+            _NationalTopBadges(playerId: row.playerId!),
           FilledButton.icon(
             icon: const Icon(Icons.share_outlined),
             label: const Text('Compartir puesto'),
@@ -406,5 +419,124 @@ void _showRankingCard(BuildContext context, SwlRankingRow row, String? province)
         ],
       ),
     ),
+  );
+}
+
+String _topDiscipline(SwlAwardKind kind) =>
+    kind == SwlAwardKind.batting ? 'Bateo' : 'Pitcheo';
+
+class _NationalTopPage extends StatefulWidget {
+  const _NationalTopPage({required this.kind});
+
+  final SwlAwardKind kind;
+
+  @override
+  State<_NationalTopPage> createState() => _NationalTopPageState();
+}
+
+class _NationalTopPageState extends State<_NationalTopPage> {
+  final _today = swlVenueClock(DateTime.now());
+  late var _standings = _read();
+
+  Future<SwlPublishedAward?> _read() => swlReadAwardStandings(
+    widget.kind, SwlAwardPeriod.year, SwlAwardPeriod.year.start(_today),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Top 100 · ${_topDiscipline(widget.kind)}')),
+    body: FutureBuilder<SwlPublishedAward?>(
+      future: _standings,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: TextButton(
+            onPressed: () => setState(() => _standings = _read()),
+            child: const Text('Reintentar consulta'),
+          ));
+        }
+        final award = snapshot.data;
+        if (award == null || award.nationalTop.isEmpty) {
+          return Center(child: Text('Sin clasificación nacional publicada para ${_today.year}.'));
+        }
+        return ListView(
+          children: [
+            ListTile(title: Text('Nacional · ${_today.year}'), subtitle: Text(award.revisionLabel)),
+            for (final row in award.nationalTop)
+              ListTile(
+                leading: _RankingAvatar(photoUrl: row.photoUrl),
+                title: Text('${row.place}. ${row.name}'),
+                subtitle: Text(row.summary(widget.kind)),
+                onTap: () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (_) => SafeArea(child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      ListTile(
+                        leading: _RankingAvatar(photoUrl: row.photoUrl),
+                        title: Text(row.name),
+                        subtitle: Text(row.summary(widget.kind)),
+                      ),
+                      if (row.playerId != null)
+                        _NationalTopBadges(playerId: row.playerId!)
+                      else
+                        ListTile(title: Text(
+                          '#${row.place} nacional · ${_topDiscipline(widget.kind)} · ${_today.year}',
+                        )),
+                    ],
+                  )),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _NationalTopBadges extends StatefulWidget {
+  const _NationalTopBadges({required this.playerId});
+
+  final String playerId;
+
+  @override
+  State<_NationalTopBadges> createState() => _NationalTopBadgesState();
+}
+
+class _NationalTopBadgesState extends State<_NationalTopBadges> {
+  final _today = swlVenueClock(DateTime.now());
+
+  Future<SwlPublishedAward?> _read(SwlAwardKind kind) async {
+    try {
+      return await swlReadAwardStandings(
+        kind, SwlAwardPeriod.year, SwlAwardPeriod.year.start(_today),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  late final _standings = Future.wait(SwlAwardKind.values.map(_read));
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<SwlPublishedAward?>>(
+    future: _standings,
+    builder: (context, snapshot) {
+      final awards = snapshot.data;
+      if (awards == null) return const SizedBox.shrink();
+      return Column(
+        children: [
+          for (final kind in SwlAwardKind.values)
+            for (final row in awards[kind.index]?.nationalTop ?? const <SwlAwardPosition>[])
+              if (row.playerId == widget.playerId)
+                ListTile(
+                  title: Text('#${row.place} nacional · ${_topDiscipline(kind)} · ${_today.year}'),
+                  subtitle: Text(awards[kind.index]!.revisionLabel),
+                ),
+        ],
+      );
+    },
   );
 }
