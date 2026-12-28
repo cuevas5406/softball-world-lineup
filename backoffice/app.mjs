@@ -133,6 +133,7 @@ if(client) {
     </fieldset>
     <button>Preparar vista previa</button>
     <p role="status" data-status></p>
+    <section data-comparison hidden></section>
     <label data-pages hidden>Tarjeta <select aria-label="Tarjeta"></select></label>
     <canvas width="1080" height="1080" aria-label="Vista previa de la tarjeta" style="width:100%;max-width:540px" hidden></canvas>
     <label data-caption hidden>Texto para redes <textarea rows="8" readonly></textarea></label>
@@ -142,6 +143,7 @@ if(client) {
   const caption=form.querySelector('[data-caption]');
   const download=form.querySelector('[data-download]');
   const status=form.querySelector('[data-status]');
+  const comparison=form.querySelector('[data-comparison]');
   const pages=form.querySelector('[data-pages]');
   const pagePicker=pages.querySelector('select');
   const {kind,month,year,award,category,province,municipality,sponsorName,sponsorCampaign}=form.elements;
@@ -164,6 +166,8 @@ if(client) {
   }
   function resetPreview(){
    ready=null;
+   comparison.hidden=true;
+   comparison.replaceChildren();
    canvas.hidden=true;caption.hidden=true;download.hidden=true;pages.hidden=true;
    status.textContent='';
    showControl(month,!annual());
@@ -324,6 +328,48 @@ if(client) {
     '#SoftballWorldLineup'].filter(Boolean).join('\n');
    canvas.hidden=false;caption.hidden=false;download.hidden=false;
   }
+  function showComparison(rows){
+   const heading=document.createElement('h3');
+   heading.textContent='Comparación de estadísticas registradas';
+   const note=document.createElement('p');
+   note.textContent=award.value==='BATTING'
+    ? '— indica que el dato está pendiente o no aplica.'
+    : 'Cifras de pitcheo registradas. — indica que el dato está pendiente.';
+   const table=document.createElement('table');
+   table.setAttribute('aria-label','Estadísticas para comparar peloteros');
+   const columns=award.value==='BATTING'
+    ? [['games','J'],['hits','H'],['homeRuns','HR'],['average','AVE',3],
+       ['onBase','OBP',3],['slugging','SLG',3],['runs','CA'],['rbi','CI']]
+    : [['games','J'],['outs','Outs'],['hitsAllowed','H permitidos'],['walks','BB'],['strikeouts','K']];
+   const header=table.createTHead().insertRow();
+   for(const label of ['Pelotero',...columns.map(([,label])=>label)]){
+    const cell=document.createElement('th');
+    cell.scope='col';
+    cell.textContent=label;
+    header.append(cell);
+   }
+   const body=table.createTBody();
+   for(const player of rows){
+    const line=body.insertRow();
+    const nameCell=document.createElement('th');
+    nameCell.scope='row';
+    nameCell.textContent=player.name;
+    line.append(nameCell);
+    for(const [metric,,precision] of columns){
+     const value=player.stats?.[metric];
+     line.insertCell().textContent=typeof value==='number'
+      ? (precision===undefined?String(value):value.toFixed(precision)) : '—';
+    }
+   }
+   const scroll=document.createElement('div');
+   scroll.style.overflowX='auto';
+   scroll.tabIndex=0;
+   scroll.setAttribute('aria-label','Desplazar tabla de estadísticas');
+   scroll.append(table);
+   comparison.replaceChildren(heading,note,scroll);
+   comparison.hidden=false;
+  }
+
   pagePicker.onchange=()=>{if(ready)void draw(ready,Number(pagePicker.value));};
   form.onsubmit=async event=>{
    event.preventDefault();
@@ -341,12 +387,11 @@ if(client) {
    }).format(date);
    const territory={p_province:province.value||null,p_municipality:municipality.value||null};
    status.textContent='Consultando resultados…';
+   const awardFilters={p_start:start,p_period:annual()?'YEAR':'MONTH',p_award:award.value,...territory};
    let response;
    try{
     response=awards
-     ? await client.rpc('swl_v59_award_standings',{
-        p_start:start,p_period:annual()?'YEAR':'MONTH',p_award:award.value,...territory,
-       })
+     ? await client.rpc('swl_v59_award_standings',awardFilters)
      : await client.rpc('swl_v59_backoffice_monthly_batting',{
         p_month:start,p_category:category.value,...territory,
        });
@@ -359,9 +404,18 @@ if(client) {
    }
    if(ticket!==request||!form.isConnected)return;
    const data=response.data;
-   if(awards&&(!data||winners&&data.state!=='OFFICIAL')){
+   if(awards&&(!data||data.positions.length===0||winners&&data.state!=='OFFICIAL')){
     status.textContent=winners?'Todavía no hay un ganador oficial para esta selección.'
       :'Todavía no hay un resultado publicado para esta selección.';
+    try{
+     const result=await client.rpc('swl_v59_backoffice_award_comparison',awardFilters);
+     if(ticket!==request||!form.isConnected)return;
+     if(result.error)throw result.error;
+     if(result.data.length)showComparison(result.data);
+     else status.textContent+=' No hay estadísticas individuales disponibles para estos filtros.';
+    }catch{
+     if(ticket===request&&form.isConnected)status.textContent+=' La comparación no está disponible.';
+    }
     return;
    }
    const title=awards

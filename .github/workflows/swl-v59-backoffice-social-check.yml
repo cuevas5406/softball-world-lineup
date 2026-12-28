@@ -42,6 +42,10 @@ jobs:
             calls.push(params);
             return {data:[{place:1,name:'Pelotero de prueba',hits:12,home_runs:3,rbi:9,average:.4}]};
            }
+           if(name.endsWith('award_comparison'))return {data:[
+            {name:'Pelotero con crédito',stats:{hits:0,homeRuns:2,average:.4,runs:null,rbi:5,outs:8,strikeouts:2}},
+            {name:'Otro pelotero',stats:{hits:3,runs:1,rbi:null,outs:4,strikeouts:0}},
+           ]};
            if(name.endsWith('award_standings')){
             calls.push(params);
             if(awardState===null)return {data:null};
@@ -139,9 +143,18 @@ jobs:
             form.requestSubmit();await tick();
             assert(form.querySelector('[data-status]').textContent.includes('Todavía no hay un ganador oficial'),'empty LAB awards are pending');
             assert(form.querySelector('[data-download]').hidden,'empty awards cannot export');
+            const comparison=form.querySelector('[data-comparison]');
+            assert(!comparison.hidden&&comparison.querySelector('thead').textContent.includes('Outs'),'pitching comparison shown');
+            assert([...comparison.querySelectorAll('tbody td')].some(cell=>cell.textContent==='0'),'recorded zero is displayed');
+            input(controls.award,'BATTING');
+            assert(comparison.hidden,'changing filters clears old comparison');
             input(controls.kind,'top_year');
             form.requestSubmit();await tick();
             assert(form.querySelector('[data-status]').textContent.includes('Todavía no hay un resultado publicado'),'empty provisional ranking');
+            assert(!comparison.hidden&&comparison.querySelector('thead').textContent.includes('OBP'),'batting comparison shown');
+            assert([...comparison.querySelectorAll('tbody th')].length===2,'all eligible source rows shown');
+            assert([...comparison.querySelectorAll('tbody td')].some(cell=>cell.textContent==='—'),'missing stats remain distinct from zero');
+            input(controls.award,'PITCHING');
             input(controls.kind,'year');
             input(controls.year,'2026');
             sessionStorage.setItem('swlVerifyReload','yes');location.reload();
