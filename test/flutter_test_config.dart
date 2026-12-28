@@ -9,7 +9,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   const testAds = bool.fromEnvironment('SWL_ADMOB_TEST_ENABLED');
   if (testAds) {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/google_mobile_ads/ump'),
       (call) async {
@@ -21,7 +22,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
         }
         throw MissingPluginException('Unexpected native UMP call: ${call.method}');
       },
-    );
+      );
+    });
   }
   await testMain();
 }
