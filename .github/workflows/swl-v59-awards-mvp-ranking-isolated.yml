@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: b0babe58c5440c99c109388872664af9b6468fc2
+          ref: 0ba016db27abf882f1370ebc33678f66091d7fe2
           persist-credentials: false
       - name: Ensayar el MVP mensual y anual en PostgreSQL sin red
         run: |
