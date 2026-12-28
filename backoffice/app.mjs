@@ -24,7 +24,7 @@ if(client) {
   return null;
  }
  function saveSocialDraft(form){
-  const fields=[...form.elements].filter(field=>field.name);
+  const fields=[...form.elements].filter(field=>field.name&&field.type!=='file');
   const draft={session:sessionKey,values:Object.fromEntries(fields.map(field=>[field.name,field.value]))};
   workspaces.set('social',draft);
   if(sessionKey){
@@ -133,6 +133,8 @@ if(client) {
       <legend>Patrocinio opcional</legend>
       <label>Nombre del patrocinador <input name="sponsorName" maxlength="90"></label>
       <label>Imagen de campaña <select name="sponsorCampaign"><option value="">Sin imagen de campaña</option></select></label>
+      <label>Logo o foto del patrocinador <input type="file" name="sponsorImage" accept="image/png,image/jpeg,image/webp"></label>
+      <p>PNG, JPEG o WebP hasta 5 MB. Si eliges un archivo, se usará en la tarjeta como imagen del patrocinador.</p>
       <p role="status" data-sponsor-status></p>
     </fieldset>
     <button>Preparar vista previa</button>
@@ -150,7 +152,7 @@ if(client) {
   const comparison=form.querySelector('[data-comparison]');
   const pages=form.querySelector('[data-pages]');
   const pagePicker=pages.querySelector('select');
-  const {kind,month,year,award,category,province,municipality,sponsorName,sponsorCampaign}=form.elements;
+  const {kind,month,year,award,category,province,municipality,sponsorName,sponsorCampaign,sponsorImage}=form.elements;
   const sponsorship=form.querySelector('[data-sponsorship]');
   const sponsorStatus=form.querySelector('[data-sponsor-status]');
   const locationStatus=form.querySelector('[data-location-status]');
@@ -264,17 +266,31 @@ if(client) {
    ].join(' · ');
   }
   async function loadCardImage(value){
-   let url;
-   try{url=new URL(value);}catch{return null;}
-   if(url.protocol!=='https:')return null;
+   const local=value instanceof File;
+   let href;
+   if(local){
+    href=URL.createObjectURL(value);
+   }else{
+    try{
+     const url=new URL(value);
+     if(url.protocol!=='https:')return null;
+     href=url.href;
+    }catch{return null;}
+   }
    return new Promise(resolve=>{
     const photo=new Image();
-    const finish=value=>{clearTimeout(timer);photo.onload=null;photo.onerror=null;resolve(value);};
+    const finish=result=>{
+     clearTimeout(timer);
+     photo.onload=null;
+     photo.onerror=null;
+     if(local)URL.revokeObjectURL(href);
+     resolve(result);
+    };
     const timer=setTimeout(()=>finish(null),3000);
-    photo.crossOrigin='anonymous';
+    if(!local)photo.crossOrigin='anonymous';
     photo.onload=()=>finish(photo.naturalWidth?photo:null);
     photo.onerror=()=>finish(null);
-    photo.src=url.href;
+    photo.src=href;
    });
   }
   async function draw(card,page){
@@ -285,6 +301,10 @@ if(client) {
     card.sponsor?.image?loadCardImage(card.sponsor.image):null,
    ]);
    if(ready!==card||Number(pagePicker.value)!==page||!form.isConnected)return;
+   if(card.sponsor?.image instanceof File&&!brand){
+    status.textContent='No se pudo abrir el archivo del patrocinador. Selecciona otra imagen.';
+    return;
+   }
    const logo=document.querySelector('.swl-logo');
    if(!logo?.naturalWidth){status.textContent='El logo oficial aún no está disponible.';return;}
    const context=canvas.getContext('2d');
@@ -301,9 +321,9 @@ if(client) {
    line(card.title,72,235,62,'#ffcc24','800');
    line(card.subtitle,72,302,36,'#ffffff');
    if(card.sponsor){
-    line('Patrocinador · '+card.sponsor.name,72,343,24,'#c9d5e2');
+    if(card.sponsor.name)line('Patrocinador · '+card.sponsor.name,72,343,24,'#c9d5e2');
     if(brand){
-     const scale=Math.min(225/brand.naturalWidth,95/brand.naturalHeight);
+     const scale=Math.min(290/brand.naturalWidth,112/brand.naturalHeight);
      context.drawImage(brand,1008-brand.naturalWidth*scale,62,
        brand.naturalWidth*scale,brand.naturalHeight*scale);
     }
@@ -328,7 +348,7 @@ if(client) {
    if(card.footer)line(card.footer,72,1040,24,'#c9d5e2');
    caption.querySelector('textarea').value=[card.title+' · '+card.subtitle,
     ...rows.map(row=>`${row.place}. ${row.name} · ${row.stats}`),
-    card.footer,card.sponsor?'Patrocinador · '+card.sponsor.name:null,
+    card.footer,card.sponsor?.name?'Patrocinador · '+card.sponsor.name:null,
     '#SoftballWorldLineup'].filter(Boolean).join('\n');
    canvas.hidden=false;caption.hidden=false;download.hidden=false;
   }
@@ -389,6 +409,13 @@ if(client) {
    const period=annual()?year.value:new Intl.DateTimeFormat('es-DO',{
     month:'long',year:'numeric',timeZone:'America/Santo_Domingo',
    }).format(date);
+   const periodHeading=period.charAt(0).toLocaleUpperCase('es-DO')+period.slice(1);
+   const imageFile=awards?sponsorImage.files[0]:null;
+   if(imageFile&&(!['image/png','image/jpeg','image/webp'].includes(imageFile.type)||
+      !imageFile.size||imageFile.size>5*1024*1024)){
+    status.textContent='Selecciona una imagen PNG, JPEG o WebP de hasta 5 MB.';
+    return;
+   }
    const territory={p_province:province.value||null,p_municipality:municipality.value||null};
    status.textContent='Consultando resultados…';
    const awardFilters={p_start:start,p_period:annual()?'YEAR':'MONTH',p_award:award.value,...territory};
@@ -437,9 +464,10 @@ if(client) {
    if(!rows.length){status.textContent='No hay peloteros publicados para esta selección.';return;}
    const footer=awards?`${data.state==='OFFICIAL'?'Oficial':'Provisional'} · Revisión ${data.revision}`:'';
    const selectedCampaign=awards?campaigns.get(sponsorCampaign.value):null;
-   const sponsorLabel=awards?(sponsorName.value.trim()||selectedCampaign?.name):null;
-   ready={title,subtitle:period+' · '+scope,footer,rows,award:awards,
-    sponsor:sponsorLabel?{name:sponsorLabel,image:selectedCampaign?.image_url}:null,
+   const sponsorLabel=awards?(sponsorName.value.trim()||(!imageFile&&selectedCampaign?.name)):null;
+   const brandImage=awards?(imageFile??selectedCampaign?.image_url):null;
+   ready={title,subtitle:periodHeading+' · '+scope,footer,rows,award:awards,
+    sponsor:sponsorLabel||brandImage?{name:sponsorLabel,image:brandImage}:null,
     filename:`swl-${kind.value}-${awards?award.value.toLowerCase():category.value}-${start.slice(0,7)}`};
    const pageCount=Math.ceil(rows.length/5);
    pagePicker.replaceChildren(...Array.from({length:pageCount},(_,index)=>

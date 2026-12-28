@@ -111,6 +111,9 @@ jobs:
             form.requestSubmit();await tick();
             assert(calls[1].p_municipality==='Tamboril'&&calls[1].p_category==='home_runs','municipal ranking parameters');
             assert(form.querySelector('textarea').value.includes('Pelotero de prueba'),'ranking caption');
+            input(controls.month,'2026-11');
+            form.requestSubmit();await tick();
+            assert(form.querySelector('textarea').value.includes('Noviembre de 2026'),'capitalize the start of a standalone subtitle');
             let downloaded;
             HTMLAnchorElement.prototype.click=function(){downloaded=this.href;};
             form.querySelector('[data-download]').click();
@@ -120,8 +123,8 @@ jobs:
             input(controls.year,'2026');
             form.requestSubmit();await tick();
             assert(controls.month.disabled&&!controls.year.disabled,'year picker');
-            assert(calls[2].p_award==='PITCHING'&&calls[2].p_period==='YEAR'&&calls[2].p_start==='2026-01-01'&&
-              calls[2].p_municipality==='Tamboril','award parameters');
+            assert(calls[3].p_award==='PITCHING'&&calls[3].p_period==='YEAR'&&calls[3].p_start==='2026-01-01'&&
+              calls[3].p_municipality==='Tamboril','award parameters');
             assert(form.querySelector('canvas').hidden,'provisional cannot generate winner');
             input(controls.kind,'top_year');
             form.requestSubmit();await tick();
@@ -132,7 +135,19 @@ jobs:
             assert([...controls.sponsorCampaign.options].some(option=>option.value==='sponsor-1'),'campaign catalog loaded');
             input(controls.sponsorCampaign,'sponsor-1');
             input(controls.sponsorName,'Patrocinador de prueba');
+            const localLogo=await (await fetch('./logo.png')).blob();
+            const files=new DataTransfer();
+            files.items.add(new File([localLogo],'logo-patrocinador.png',{type:'image/png'}));
+            controls.sponsorImage.files=files.files;
+            controls.sponsorImage.dispatchEvent(new Event('input',{bubbles:true}));
+            let sponsorDraw;
+            const drawImage=CanvasRenderingContext2D.prototype.drawImage;
+            CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
+             if(source.src?.startsWith('blob:'))sponsorDraw=args;
+             return drawImage.call(this,source,...args);
+            };
             form.requestSubmit();await tick();
+            assert(sponsorDraw?.[3]>95,'local sponsor logo takes precedence and has more space');
             const caption=form.querySelector('textarea').value;
             assert(caption.includes('Pitcher destacado del Año')&&caption.includes('Lanzador Uno')&&
               caption.includes('Lanzador Dos')&&!caption.includes('Tercero'),'tied official winners');
