@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_agenda_date.dart';
+
 import 'swl_dominican_provinces.dart';
+
+const swlNationalTopLimit = 100;
 
 const swlAwardsHomeEnabled = bool.fromEnvironment('SWL_AWARDS_HOME_ENABLED');
 
@@ -45,18 +48,23 @@ class SwlPublishedAward {
   final int revision;
   final List<SwlAwardPosition> rows;
 
+  Iterable<SwlAwardPosition> get nationalTop =>
+      rows.where((row) => row.place >= 1 && row.place <= swlNationalTopLimit);
+
   String get revisionLabel => '${official ? 'Oficial' : 'Provisional'} · Revisión $revision';
 }
 
 class SwlAwardPosition {
   SwlAwardPosition._(Map data)
       : place = data['place'] as int,
+        playerId = data['playerId'] as String?,
         name = data['name'] as String,
         score = data['score'] as num,
         photoUrl = data['photoUrl'] as String?,
         stats = Map<String, dynamic>.from(data['stats'] as Map);
 
   final int place;
+  final String? playerId;
   final String name;
   final num score;
   final String? photoUrl;
@@ -74,7 +82,7 @@ class SwlAwardPosition {
   }
 }
 
-Future<SwlPublishedAward?> _readAwards(
+Future<SwlPublishedAward?> swlReadAwardStandings(
   SwlAwardKind award, SwlAwardPeriod period, String start, {
   String? province, String? municipality,
 }) async {
@@ -96,7 +104,7 @@ Future<List<String>> _readMunicipalities(String province) async {
 
 class SwlAwardsHome extends StatefulWidget {
   const SwlAwardsHome({
-    super.key, this.load = _readAwards, this.loadMunicipalities = _readMunicipalities,
+    super.key, this.load = swlReadAwardStandings, this.loadMunicipalities = _readMunicipalities,
   });
 
   final SwlAwardLoad load;
