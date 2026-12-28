@@ -155,6 +155,12 @@ jobs:
             assert(calls[3].p_award==='PITCHING'&&calls[3].p_period==='YEAR'&&calls[3].p_start==='2026-01-01'&&
               calls[3].p_municipality==='Tamboril','award parameters');
             assert(form.querySelector('canvas').hidden,'provisional pitching cannot generate winner');
+            const pitchingComparison=form.querySelector('[data-comparison]');
+            assert(!pitchingComparison.hidden&&pitchingComparison.textContent.includes('Revisión 2'),'pitching comparison shares published revision');
+            const firstPitcher=[...pitchingComparison.querySelectorAll('tbody tr')][0];
+            assert(firstPitcher.querySelector('th').textContent==='Lanzador Uno','same certified pitcher');
+            assert([...firstPitcher.querySelectorAll('td')].map(cell=>cell.textContent).slice(0,6).join(',')==='—,5.2,1.50,1.20,0,10','same published pitching metrics including zero and innings');
+            assert(form.querySelector('[data-download]').hidden,'provisional pitching winner remains non-exportable');
             input(controls.award,'BATTING');
             form.requestSubmit();await tick();
             assert(!form.querySelector('canvas').hidden,'published provisional batting leader has a card');

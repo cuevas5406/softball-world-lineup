@@ -389,13 +389,15 @@ if(client) {
     '#SoftballWorldLineup'].filter(Boolean).join('\n');
    canvas.hidden=false;caption.hidden=false;download.hidden=false;
   }
-  function showComparison(rows){
+  function showComparison(rows,publishedRevision=null){
    const heading=document.createElement('h3');
-   heading.textContent='Comparación de estadísticas registradas';
+   heading.textContent=publishedRevision===null?'Comparación de estadísticas registradas':`Comparación de pitchers · Revisión ${publishedRevision.revision}`;
    const note=document.createElement('p');
    note.textContent=award.value==='BATTING'
     ? '— indica que el dato está pendiente o no aplica.'
-    : 'Cifras de pitcheo registradas. — indica que el dato está pendiente.';
+    : publishedRevision===null
+      ? 'Créditos disponibles; EFE y CL pueden estar pendientes de cálculo. — no significa cero.'
+      : 'Estadísticas de los pitchers clasificados en la revisión provisional. No designa un ganador oficial. — indica que el dato está pendiente.';
    const table=document.createElement('table');
    table.setAttribute('aria-label','Estadísticas para comparar peloteros');
    const columns=award.value==='BATTING'
@@ -498,7 +500,12 @@ if(client) {
       ? ' La clasificación provisional está en Top 5 de Premios del Año.'
       : ' La clasificación provisional está en Top 5 de Premios del Mes.';
     }
-    await loadComparison(awardFilters,ticket);
+    if(award.value==='PITCHING'&&data?.state==='PROVISIONAL'&&data.positions.length){
+     // This is the exact published revision, not a join by name with older credits.
+     showComparison(data.positions,data);
+    }else{
+     await loadComparison(awardFilters,ticket);
+    }
     return;
    }
    const title=provisionalLeader?'Liderato provisional de bateo':awards
