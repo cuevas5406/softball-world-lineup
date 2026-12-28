@@ -132,7 +132,15 @@ jobs:
             assert(controls.month.disabled&&!controls.year.disabled,'year picker');
             assert(calls[3].p_award==='PITCHING'&&calls[3].p_period==='YEAR'&&calls[3].p_start==='2026-01-01'&&
               calls[3].p_municipality==='Tamboril','award parameters');
-            assert(form.querySelector('canvas').hidden,'provisional cannot generate winner');
+            assert(form.querySelector('canvas').hidden,'provisional pitching cannot generate winner');
+            input(controls.award,'BATTING');
+            form.requestSubmit();await tick();
+            assert(!form.querySelector('canvas').hidden,'published provisional batting leader has a card');
+            assert(form.querySelector('textarea').value.includes('Liderato provisional de bateo')
+              &&form.querySelector('textarea').value.includes('Provisional · Revisión 2')
+              &&!form.querySelector('textarea').value.includes('Tercero'),'provisional batting card uses approved first places only');
+            assert(!form.querySelector('[data-comparison]').hidden,'comparison remains available');
+            input(controls.award,'PITCHING');
             input(controls.kind,'top_year');
             form.requestSubmit();await tick();
             assert(form.querySelector('textarea').value.includes('Provisional · Revisión 2'),'provisional top five');

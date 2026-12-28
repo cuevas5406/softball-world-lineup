@@ -393,6 +393,18 @@ if(client) {
    comparison.hidden=false;
   }
 
+  async function loadComparison(awardFilters,ticket){
+    try{
+     const result=await client.rpc('swl_v59_backoffice_award_comparison',awardFilters);
+     if(ticket!==request||!form.isConnected)return;
+     if(result.error)throw result.error;
+     if(result.data.length)showComparison(result.data);
+     else status.textContent+=' No hay estadísticas individuales disponibles para estos filtros.';
+    }catch{
+     if(ticket===request&&form.isConnected)status.textContent+=' La comparación no está disponible.';
+    }
+  }
+
   pagePicker.onchange=()=>{if(ready)void draw(ready,Number(pagePicker.value));};
   form.onsubmit=async event=>{
    event.preventDefault();
@@ -434,7 +446,9 @@ if(client) {
    }
    if(ticket!==request||!form.isConnected)return;
    const data=response.data;
-   if(awards&&(!data||data.positions.length===0||winners&&data.state!=='OFFICIAL')){
+   const provisionalLeader=winners&&award.value==='BATTING'&&data?.state==='PROVISIONAL'
+    && data.positions.some(row=>row.place===1);
+   if(awards&&(!data||data.positions.length===0||winners&&data.state!=='OFFICIAL'&&!provisionalLeader)){
     status.textContent=winners?'Todavía no hay un ganador oficial para esta selección.'
       :'Todavía no hay un resultado publicado para esta selección.';
     if(winners&&data?.state==='PROVISIONAL'&&data.positions.length){
@@ -442,18 +456,10 @@ if(client) {
       ? ' La clasificación provisional está en Top 5 de Premios del Año.'
       : ' La clasificación provisional está en Top 5 de Premios del Mes.';
     }
-    try{
-     const result=await client.rpc('swl_v59_backoffice_award_comparison',awardFilters);
-     if(ticket!==request||!form.isConnected)return;
-     if(result.error)throw result.error;
-     if(result.data.length)showComparison(result.data);
-     else status.textContent+=' No hay estadísticas individuales disponibles para estos filtros.';
-    }catch{
-     if(ticket===request&&form.isConnected)status.textContent+=' La comparación no está disponible.';
-    }
+    await loadComparison(awardFilters,ticket);
     return;
    }
-   const title=awards
+   const title=provisionalLeader?'Liderato provisional de bateo':awards
     ? (winners?`${award.selectedOptions[0].textContent} del ${annual()?'Año':'Mes'}`
        :`Top 5 · ${award.selectedOptions[0].textContent}`)
     :'Top 5 · '+category.selectedOptions[0].textContent;
@@ -472,13 +478,14 @@ if(client) {
    const brandImage=awards?(imageFile??selectedCampaign?.image_url):null;
    ready={title,subtitle:periodHeading+' · '+scope,footer,rows,award:awards,
     sponsor:sponsorLabel||brandImage?{name:sponsorLabel,image:brandImage}:null,
-    filename:`swl-${kind.value}-${awards?award.value.toLowerCase():category.value}-${start.slice(0,7)}`};
+    filename:`swl-${provisionalLeader?'provisional':kind.value}-${awards?award.value.toLowerCase():category.value}-${start.slice(0,7)}`};
    const pageCount=Math.ceil(rows.length/5);
    pagePicker.replaceChildren(...Array.from({length:pageCount},(_,index)=>
     new Option(`${index+1} de ${pageCount}`,String(index))));
    pages.hidden=pageCount===1;
-   status.textContent='';
+   status.textContent=provisionalLeader?'Liderato provisional. El ganador oficial sigue pendiente.':'';
    await draw(ready,0);
+   if(provisionalLeader&&ticket===request&&form.isConnected)await loadComparison(awardFilters,ticket);
   };
   download.onclick=()=>{
    if(view!=='social'||activePermissions?.sponsors!==true||canvas.hidden||!ready)return;
