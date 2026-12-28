@@ -67,7 +67,7 @@ jobs:
              {place:3,name:'Tercero',score:65,stats:{hits:8,homeRuns:1,rbi:5,average:.3}},
             ]}};
             return {data:{state:awardState,revision:2,positions:[
-             {place:1,name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
+             {place:1,name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10,earnedRuns:0,outs:17}},
              {place:1,name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
              {place:3,name:'Tercero',score:65,stats:{era:2.5}},
             ]}};
@@ -189,6 +189,8 @@ jobs:
             const caption=form.querySelector('textarea').value;
             assert(caption.includes('Pitcher destacado del Año')&&caption.includes('Lanzador Uno')&&
               caption.includes('Lanzador Dos')&&!caption.includes('Tercero'),'tied official winners');
+            assert(caption.includes('1.50 EFE')&&caption.includes('1.20 WHIP')&&caption.includes('0 CL')&&caption.includes('10 K')&&caption.includes('5.2 IP'),'pitching card and caption show all five verified metrics');
+            assert(caption.includes('— IP'),'unknown innings are not shown as zero');
             assert(caption.includes('Patrocinador · Patrocinador de prueba'),'sponsorship included in caption');
             assert(!Object.keys(calls.at(-1)).some(key=>key.toLowerCase().includes('sponsor')),'sponsorship cannot amend award');
             form.querySelector('[data-download]').click();

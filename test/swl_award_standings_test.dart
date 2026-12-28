@@ -4,6 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/swl_award_standings.dart';
 
 void main() {
+  test('Pitcheo muestra efectividad, WHIP, limpias, ponches e innings por outs', () {
+    final result = SwlPublishedAward.fromJson({
+      'state': 'PROVISIONAL', 'revision': 1,
+      'positions': [
+        {'place': 1, 'name': 'Lanzador', 'score': 75,
+          'stats': {'era': 0, 'whip': 1.2, 'earnedRuns': 0, 'strikeouts': 8, 'outs': 17}},
+        {'place': 2, 'name': 'Pendiente', 'score': 60,
+          'stats': {'earnedRuns': null, 'outs': null}},
+      ],
+    });
+    expect(result.official, isFalse);
+    expect(result.rows.first.summary(SwlAwardKind.pitching),
+        '75.0 pts · 0.00 EFE · 1.20 WHIP · 0 CL · 8 K · 5.2 IP');
+    expect(result.rows.last.summary(SwlAwardKind.pitching), '60.0 pts');
+  });
+
   testWidgets('Inicio y el Top 5 leen el mismo premio oficial con filtros opcionales', (tester) async {
     final calls = <(SwlAwardKind, SwlAwardPeriod, String?, String?)>[];
     Future<SwlPublishedAward?> load(

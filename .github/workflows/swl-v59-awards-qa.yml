@@ -1,0 +1,37 @@
+name: SWL V5.9 - pruebas consolidadas sin APK
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-awards-qa.yml'
+      - 'test/swl_award_standings_test.dart'
+      - 'lib/swl_award_standings.dart'
+      - 'propuestas_lab/premios_bateo_pitcheo_v59/**'
+permissions:
+  contents: read
+jobs:
+  flutter-and-pitching:
+    if: contains(github.event.head_commit.message, '[tests-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Resolver dependencias
+        run: flutter pub get --enforce-lockfile
+      - name: Analizar Flutter
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
+      - name: Pruebas Flutter
+        run: flutter test --no-pub --reporter expanded --dart-define=SWL_TEAM_MUNICIPALITY_ENABLED=true --dart-define=SWL_RANKING_AVE_ENABLED=true --dart-define=SWL_RANKING_CI_ENABLED=true --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
+      - name: Prueba de configuración defensiva desactivada
+        run: flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
+      - name: Premios de pitcheo con datos sintéticos
+        run: |
+          cd propuestas_lab/premios_bateo_pitcheo_v59
+          node --test puntaje.test.mjs creditos_oficiales.test.mjs pitcheo_periodo.test.mjs
