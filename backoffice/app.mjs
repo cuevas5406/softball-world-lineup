@@ -256,13 +256,23 @@ if(client) {
    }
   })();
 
+  function pitchingDisplay(stats={}){
+   const {outs,hitsAllowed,walks}=stats;
+   const hasOuts=Number.isSafeInteger(outs)&&outs>=0;
+   const validCount=value=>Number.isSafeInteger(value)&&value>=0;
+   const whip=hasOuts&&outs>0&&validCount(hitsAllowed)&&validCount(walks)
+    ? (hitsAllowed+walks)*3/outs : null;
+   return {...stats,whip:stats.whip??whip,
+    innings:hasOuts?`${Math.floor(outs/3)}.${outs%3}`:null};
+  }
   function awardLine(row){
+   const stats=award.value==='PITCHING'?pitchingDisplay(row.stats):row.stats;
    const metrics=award.value==='BATTING'
     ? [['hits','H'],['homeRuns','HR'],['rbi','CI'],['average','AVE',3]]
-    : [['era','EFE',2],['whip','WHIP',2],['strikeouts','K']];
+    : [['era','EFE',2],['whip','WHIP',2],['earnedRuns','CL'],['strikeouts','K']];
    return [`${Number(row.score).toFixed(1)} pts`,
-    ...metrics.filter(([key])=>typeof row.stats?.[key]==='number')
-     .map(([key,label,precision])=>`${row.stats[key].toFixed(precision??0)} ${label}`),
+    ...metrics.filter(([key])=>Number.isFinite(stats?.[key]))
+     .map(([key,label,precision])=>`${stats[key].toFixed(precision??0)} ${label}`),
    ].join(' · ');
   }
   async function loadCardImage(value){
@@ -363,7 +373,7 @@ if(client) {
    table.setAttribute('aria-label','Estadísticas para comparar peloteros');
    const columns=award.value==='BATTING'
     ? [['hits','H'],['homeRuns','HR'],['rbi','CI'],['average','AVE',3]]
-    : [['games','J'],['outs','Outs'],['hitsAllowed','H permitidos'],['walks','BB'],['strikeouts','K']];
+    : [['games','J'],['innings','IP'],['era','EFE',2],['whip','WHIP',2],['earnedRuns','CL'],['strikeouts','K'],['hitsAllowed','H permitidos'],['walks','BB']];
    const header=table.createTHead().insertRow();
    for(const label of ['Pelotero',...columns.map(([,label])=>label)]){
     const cell=document.createElement('th');
@@ -378,8 +388,13 @@ if(client) {
     nameCell.scope='row';
     nameCell.textContent=player.name;
     line.append(nameCell);
+    const stats=award.value==='PITCHING'?pitchingDisplay(player.stats):player.stats;
     for(const [metric,,precision] of columns){
-     const value=player.stats?.[metric];
+     const value=stats?.[metric];
+     if(metric==='innings'){
+      line.insertCell().textContent=value??'—';
+      continue;
+     }
      line.insertCell().textContent=typeof value==='number'
       ? (precision===undefined?String(value):value.toFixed(precision)) : '—';
     }
