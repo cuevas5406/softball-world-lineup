@@ -70,6 +70,13 @@ jobs:
            }
            const form=el('socialEditor');
            assert(form&&el('social').getAttribute('aria-current')==='page','social section opens automatically when reloaded');
+           document.querySelector('main').style.maxWidth='360px';
+           const panel=el('moduleTitle').closest('.module-panel').getBoundingClientRect();
+           for(const control of form.querySelectorAll('input,select,fieldset,button')){
+            if(!control.getClientRects().length)continue;
+            const bounds=control.getBoundingClientRect();
+            assert(bounds.left>=panel.left&&bounds.right<=panel.right+1,'social controls fit a narrow panel: '+control.name);
+           }
            const controls=form.elements;
            if(sessionStorage.getItem('swlVerifyReload')){
             assert(controls.province.value==='Santiago'&&controls.municipality.value==='Tamboril','filters restored after reload');
