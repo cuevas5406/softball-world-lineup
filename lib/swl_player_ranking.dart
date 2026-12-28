@@ -460,7 +460,10 @@ class _NationalTopPageState extends State<SwlNationalTopPage> {
         }
         if (snapshot.hasError) {
           return Center(child: TextButton(
-            onPressed: () => setState(() => _standings = _read()),
+            onPressed: () {
+              final next = _read();
+              setState(() { _standings = next; });
+            },
             child: const Text('Reintentar consulta'),
           ));
         }
