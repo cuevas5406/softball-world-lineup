@@ -4,6 +4,7 @@ import 'swl_stadium_directory.dart';
 import 'swl_ad_banner.dart' show SwlAdBanner, SwlSponsorCarousel;
 import 'swl_share_message.dart';
 import 'swl_agenda_date.dart';
+import 'swl_double_jornada.dart';
 import 'swl_scoreboard_game_status.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_player_ranking.dart';
@@ -2463,19 +2464,30 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     setState(() => _changingChallenge = true);
     try {
       final stadiumId = draft['stadiumId'];
-      await _client.rpc(stadiumId == null
-          ? 'swl_v56_send_challenge' : 'swl_pf_send_challenge_at_stadium', params: {
-        'p_home_team_id': draft['homeId'],
-        'p_away_team_id': draft['awayId'],
-        'p_external_team_name': draft['awayId'] == null ? draft['away'] : null,
-        'p_scheduled_at': draft['scheduledAt'],
-        if (stadiumId == null) 'p_stadium': draft['play'] else 'p_stadium_id': stadiumId,
-      }).timeout(const Duration(seconds: 12));
+      if (swlDoubleAgendaEnabled && draft['awayId'] != null) {
+        final result = await _client.rpc('swl_v59_send_double_challenge',
+          params: swlDoubleChallengeParams(draft)).timeout(const Duration(seconds: 12));
+        if (!swlDoubleResponseComplete(result)) {
+          throw StateError('La doble jornada no devolvió ambos retos.');
+        }
+      } else {
+        await _client.rpc(stadiumId == null
+            ? 'swl_v56_send_challenge' : 'swl_pf_send_challenge_at_stadium', params: {
+          'p_home_team_id': draft['homeId'],
+          'p_away_team_id': draft['awayId'],
+          'p_external_team_name': draft['awayId'] == null ? draft['away'] : null,
+          'p_scheduled_at': draft['scheduledAt'],
+          if (stadiumId == null) 'p_stadium': draft['play'] else 'p_stadium_id': stadiumId,
+        }).timeout(const Duration(seconds: 12));
+      }
       if (!mounted || widget.teamId != teamAtStart) return;
       setState(() => matches.remove(draft));
       await _refreshAgenda();
     } catch (error) {
-      if (mounted && widget.teamId == teamAtStart) _showAgendaActionError(error);
+      if (mounted && widget.teamId == teamAtStart) {
+        _showAgendaActionError(error);
+        await _refreshAgenda();
+      }
     } finally {
       if (mounted) setState(() => _changingChallenge = false);
     }
@@ -2797,7 +2809,9 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     );
     return Card(child: Column(children: [
       ListTile(leading: SwlTeamBadge(url: swlTeamLogo(awayTeam)), title: Text('$home vs $away'),
-        subtitle: Text([label, if (date.isNotEmpty) date,
+        subtitle: Text([label,
+          if (challenge['swl_double_number'] case final int slot when slot == 1 || slot == 2) 'Partido $slot de 2',
+          if (date.isNotEmpty) date,
           if (challenge['game_pin'] case final String pin) pin.startsWith('SWL-') ? pin : 'SWL-$pin',
           if (challenge['home_runs'] is num && challenge['away_runs'] is num)
             '${challenge['home_runs']}–${challenge['away_runs']}',
@@ -2894,6 +2908,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                 'date': swlVenueDate(selectedAt),
                 'away': rival,
                 if (rivalTeam != null) 'awayId': rivalTeam!['id'].toString(),
+                if (swlDoubleAgendaEnabled && rivalTeam != null) 'doubleRequestId': swlDoubleRequestId(),
                 if (swlTeamLogo(rivalTeam) case final String url) 'awayLogo': url,
                 'home': widget.myTeamName,
                 'homeId': homeId,
@@ -3151,9 +3166,12 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
                         title: Text('${m['home']} vs ${m['away']}'),
                         subtitle: Text(m['awayId'] == null ? 'Equipo externo' : 'Equipo registrado'),
                       ),
+                      if (swlDoubleAgendaEnabled && m['awayId'] != null)
+                        Text('Partido 2: ${swlAgendaDate(swlDoubleSecondStart(DateTime.parse(m['scheduledAt']!)))}'),
                       TextButton(
                         onPressed: _changingChallenge ? null : () => _sendChallenge(m),
-                        child: Text(m['awayId'] == null ? 'PROGRAMAR EXTERNO' : 'ENVIAR RETO'),
+                        child: Text(m['awayId'] == null ? 'PROGRAMAR EXTERNO' :
+                          swlDoubleAgendaEnabled ? 'ENVIAR DOBLE JORNADA' : 'ENVIAR RETO'),
                       ),
                       TextButton(
                         onPressed: _changingChallenge ? null : () => _removeUnsentDraft(m),
