@@ -19,7 +19,7 @@ if(client) {
   try{
    const stored=JSON.parse(sessionStorage.getItem(socialStorageKey));
    if(stored?.session===sessionKey)return stored;
-   clearStoredSocialDraft();
+   sessionStorage.removeItem(socialStorageKey);
   }catch{}
   return null;
  }
