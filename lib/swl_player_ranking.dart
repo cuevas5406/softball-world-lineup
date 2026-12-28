@@ -438,9 +438,7 @@ class _NationalTopPageState extends State<_NationalTopPage> {
   final _today = swlVenueClock(DateTime.now());
   late var _standings = _read();
 
-  Future<SwlPublishedAward?> _read() => swlReadAwardStandings(
-    widget.kind, SwlAwardPeriod.year, SwlAwardPeriod.year.start(_today),
-  );
+  Future<SwlPublishedAward?> _read() => swlReadNationalTop(widget.kind, _today);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -510,9 +508,7 @@ class _NationalTopBadgesState extends State<_NationalTopBadges> {
 
   Future<SwlPublishedAward?> _read(SwlAwardKind kind) async {
     try {
-      return await swlReadAwardStandings(
-        kind, SwlAwardPeriod.year, SwlAwardPeriod.year.start(_today),
-      );
+      return await swlReadNationalTop(kind, _today);
     } catch (_) {
       return null;
     }
