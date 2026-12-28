@@ -19,6 +19,29 @@ typedef SwlAwardPitchingCredit = ({
 
 int swlStat(Object? value) => value is num ? value.toInt() : 0;
 
+/// Recovers RBI only from a recorded home run with its scoring total.
+int? swlRecordedBattingRbi(
+  Object? kind,
+  Map data, {
+  required bool allowHomeRunRecovery,
+}) {
+  for (final key in ['rbi', 'rbis']) {
+    final value = data[key];
+    if (value is int && value >= 0 && value <= 4) return value;
+  }
+  final runs = switch (data['runs']) {
+    final int count => count,
+    final String count when count.length == 1 => int.tryParse(count),
+    _ => null,
+  };
+  if (kind == 'HIT' && data['batter_base'].toString() == '4') {
+    return allowHomeRunRecovery && runs != null && runs >= 1 && runs <= 4
+        ? runs
+        : null;
+  }
+  return runs == 0 ? 0 : null;
+}
+
 /// Substitution events arrive in game-version order. For each slot the first
 /// outgoing player is the starter, even when the saved lineup is now edited.
 List<({int? order, String playerId})> swlBoxBattingOrder(
@@ -259,8 +282,11 @@ class SwlGameBoxData {
             game['id'] is String && (game['id'] as String).isNotEmpty
         ? game['id'] as String : null {
 
-    final appeals = swlEffectiveAppealEvents(events,
-      swlHistoryVersion(game['version']) ?? (1 << 62));
+    final maxVersion = swlHistoryVersion(game['version']) ?? (1 << 62);
+    final allowHomeRunRbiRecovery = !events.any((event) =>
+        (event['event_type'] == 'BASE_APPEAL' || event['event_type'] == 'UNDO_APPEAL') &&
+        (swlHistoryVersion(event['version']) ?? 0) <= maxVersion);
+    final appeals = swlEffectiveAppealEvents(events, maxVersion);
     events = appeals.events;
     incompleteRuns.addAll(appeals.unresolvedTeams);
     incompleteRbi.addAll(appeals.unresolvedTeams);
@@ -370,7 +396,10 @@ class SwlGameBoxData {
       if (runs != identifiedRuns) {
         incompleteRuns.add(team);
       }
-      if (runs > 0 && (hit || walk || sf || compound) && d['rbi'] is! num) {
+      final rbi = swlRecordedBattingRbi(type, d, allowHomeRunRecovery: allowHomeRunRbiRecovery);
+      final homeRun = type == 'HIT' && d['batter_base'].toString() == '4';
+      if (rbi == null && (hit || walk || sf || compound) &&
+          (homeRun || runs > 0 || (_officialGameId != null && !d.containsKey('runs')))) {
         incompleteRbi.add(team);
       }
       if (d['batter_id'] case final String id when vb || walk || sf) {
@@ -382,7 +411,7 @@ class SwlGameBoxData {
           final bases = swlStat(d['batter_base']);
           if (bases >= 2 && bases <= 4) row[bases + 2]++;
         }
-        row[7] += swlStat(d['rbi']);
+        row[7] += rbi ?? 0;
         if (walk) row[8]++;
         if (k) row[9]++;
         if (sf) row[10]++;

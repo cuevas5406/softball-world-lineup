@@ -33,6 +33,22 @@ SwlRow pitch(int version, String id, {int outs = 0, int hits = 0, int k = 0, int
     };
 
 void main() {
+  test('Recupera CI en jonrones históricos sin duplicar ni adivinar', () {
+    expect(swlRecordedBattingRbi('HIT', {'batter_base': 4, 'runs': 4},
+        allowHomeRunRecovery: true), 4);
+    expect(swlRecordedBattingRbi('HIT', {'batter_base': 4, 'runs': 1},
+        allowHomeRunRecovery: true), 1);
+    expect(swlRecordedBattingRbi('HIT', {'batter_base': 4, 'runs': 3, 'rbi': 3},
+        allowHomeRunRecovery: true), 3);
+    expect(swlRecordedBattingRbi('HIT', {'batter_base': 4, 'runs': 4},
+        allowHomeRunRecovery: false), isNull);
+    expect(swlRecordedBattingRbi('HIT', {'batter_base': 1, 'runs': 2},
+        allowHomeRunRecovery: true), isNull);
+    expect(swlRecordedBattingRbi('HIT', {'batter_base': 3, 'runs': 0},
+        allowHomeRunRecovery: true), 0);
+    expect(swlRecordedBattingRbi('BALL', {'plate_appearance_completed': true},
+        allowHomeRunRecovery: true), isNull);
+  });
   test('Créditos del premio de pitcheo usan solo jugadas oficiales vigentes', () {
     final match = {...game(), 'id': 'oficial', 'status': 'OFFICIAL'};
     final events = [
