@@ -81,6 +81,10 @@ BEGIN
   SELECT * INTO first_challenge FROM public.swl_v56_challenges
     WHERE game_id=NEW.id AND swl_double_number=1 AND status='ACCEPTED';
   IF NOT FOUND THEN RETURN NEW; END IF;
+  -- Lock the second row even if still SENT, so concurrent acceptance cannot
+  -- miss the uncommitted first-game finish and the release at the same time.
+  PERFORM 1 FROM public.swl_v56_challenges c
+    WHERE c.swl_double_id=first_challenge.swl_double_id AND c.swl_double_number=2 FOR UPDATE;
   UPDATE public.swl_v56_challenges c SET scheduled_at=now()
    WHERE c.swl_double_id=first_challenge.swl_double_id AND c.swl_double_number=2
     AND c.status='ACCEPTED' AND c.scheduled_at>now()
