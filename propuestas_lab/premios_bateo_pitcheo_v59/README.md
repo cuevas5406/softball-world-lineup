@@ -1,5 +1,16 @@
 # Premios de bateo y pitcheo de SWL V5.9
 
+## Criterio aprobado para el MVP de bateo
+
+El MVP de bateo se decide con las cuatro categorías del Ranking Nacional: hits, jonrones, carreras impulsadas y promedio de bateo (AVE). Cada categoría pesa 25 %. Se reutilizan las cifras oficiales, las definiciones y la elegibilidad vigentes en el ranking. Embasado, slugging y carreras anotadas quedan fuera del cálculo del MVP de bateo.
+
+- **Mensual.** Comparar los puestos del mismo período y territorio en las cuatro categorías. El puntaje conjunto define al líder del mes.
+- **Anual.** Medir la consistencia de los resultados mensuales en esas cuatro categorías. En caso de empate, usar el resultado conjunto de los acumulados oficiales del año. Si persiste el empate, compartir el puesto.
+- **Cobertura.** Mostrar las estadísticas registradas aunque falten créditos. Una comparación incompleta queda provisional. Un dato pendiente conserva su estado y queda fuera del cálculo oficial hasta que su crédito se verifique.
+
+Este criterio reemplaza los indicadores y pesos candidatos de bateo que se documentan a continuación. La fórmula y las pruebas del motor deben actualizarse antes de publicar resultados bajo esta regla.
+
+
 ## Reglas candidatas
 
 SWL calcula dos clasificaciones por período y territorio. MVP de bateo y Pitcher destacado tienen ganadores independientes. El período es un mes o un año calendario en hora dominicana. Solo cuentan partidos oficiales y créditos vigentes. Nacional incluye todos los equipos elegibles. Provincia suma los créditos obtenidos para equipos de esa provincia. Municipio limita el mismo cálculo a ese municipio y es opcional. Los equipos sin municipio asignado pueden contar en su provincia y en Nacional.
