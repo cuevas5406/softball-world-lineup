@@ -10,7 +10,7 @@ function sumCredits(rows, key) {
   return rows.reduce((total, row) => total + row[key], 0);
 }
 
-export function rankOfficialCredits(award, credits, { inningsForEra } = {}) {
+export function aggregateOfficialCredits(award, credits, { inningsForEra } = {}) {
   if (!Object.hasOwn(fields, award)) throw new RangeError('Premio desconocido');
   if (award === 'pitching' && (!Number.isSafeInteger(inningsForEra) || inningsForEra <= 0)) {
     throw new RangeError('Se requiere la base de entradas para efectividad');
@@ -29,6 +29,7 @@ export function rankOfficialCredits(award, credits, { inningsForEra } = {}) {
   }
 
   const candidates = [];
+  const comparison = [];
   const unverifiedParticipation = [];
   for (const [id, rows] of players) {
     const totals = Object.fromEntries(fields[award].map(key => [key, sumCredits(rows, key)]));
@@ -49,17 +50,24 @@ export function rankOfficialCredits(award, credits, { inningsForEra } = {}) {
       });
     } else {
       const { outs, earnedRuns, hits, walks, strikeouts } = totals;
+      const games = new Set(rows.map(row => row.gameId)).size;
+      const candidate = { id, games, outs, totals,
+        era: earnedRuns === null || !outs ? null : earnedRuns * 3 * inningsForEra / outs,
+        whip: hits === null || walks === null || !outs ? null : (hits + walks) * 3 / outs,
+        strikeoutsPerInning: strikeouts === null || !outs ? null : strikeouts * 3 / outs,
+      };
+      comparison.push(candidate);
       if (outs === null) {
         unverifiedParticipation.push(id);
         continue;
       }
-      const games = new Set(rows.map(row => row.gameId)).size;
-      candidates.push({ id, games, outs, totals,
-        era: earnedRuns === null || !outs ? null : earnedRuns * 3 * inningsForEra / outs,
-        whip: hits === null || walks === null || !outs ? null : (hits + walks) * 3 / outs,
-        strikeoutsPerInning: strikeouts === null || !outs ? null : strikeouts * 3 / outs,
-      });
+      candidates.push(candidate);
     }
   }
+  return { candidates, comparison, unverifiedParticipation };
+}
+
+export function rankOfficialCredits(award, credits, options) {
+  const { candidates, unverifiedParticipation } = aggregateOfficialCredits(award, credits, options);
   return { ...rankCandidates(award, candidates), unverifiedParticipation };
 }

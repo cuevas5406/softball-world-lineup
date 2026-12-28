@@ -1,4 +1,5 @@
-import { rankOfficialCredits } from './creditos_oficiales.mjs';
+import { aggregateOfficialCredits } from './creditos_oficiales.mjs';
+import { rankCandidates } from './puntaje.mjs';
 
 const santoDomingoCalendar = new Intl.DateTimeFormat('en', {
   timeZone: 'America/Santo_Domingo',
@@ -21,7 +22,7 @@ function validatePeriod(year, month) {
   }
 }
 
-export function rankPitchingPeriod(projection, {
+function collectPitchingPeriod(projection, {
   year, month = null, province = null, municipality = null,
   teams, catalog, certifiedPlayerIds,
 }) {
@@ -55,8 +56,31 @@ export function rankPitchingPeriod(projection, {
   const pendingTeamGames = new Set(projection.pendingTeamGames.filter(inScope)
     .map(row => JSON.stringify([row.gameId, row.teamId])));
   return {
-    ...rankOfficialCredits('pitching', credits, { inningsForEra: projection.inningsForEra }),
+    ...aggregateOfficialCredits('pitching', credits, { inningsForEra: projection.inningsForEra }),
     pendingTeamGames: pendingTeamGames.size,
+  };
+}
+
+export function rankPitchingPeriod(projection, filters) {
+  const { candidates, unverifiedParticipation, pendingTeamGames } = collectPitchingPeriod(projection, filters);
+  return { ...rankCandidates('pitching', candidates), unverifiedParticipation, pendingTeamGames };
+}
+
+function pitchingStats(candidate) {
+  return {
+    games: candidate.games, era: candidate.era, whip: candidate.whip,
+    outs: candidate.outs, hitsAllowed: candidate.totals.hits, walks: candidate.totals.walks,
+    strikeouts: candidate.totals.strikeouts, earnedRuns: candidate.totals.earnedRuns,
+  };
+}
+
+// Internal comparison: all certified pitchers in scope, even below the award
+// threshold or with unknown participation. No publication or official winner.
+export function preparePitchingComparison(projection, filters) {
+  const { comparison, pendingTeamGames } = collectPitchingPeriod(projection, filters);
+  return {
+    pendingTeamGames,
+    rows: comparison.map(candidate => ({ playerId: candidate.id, stats: pitchingStats(candidate) })),
   };
 }
 
@@ -73,11 +97,7 @@ export function preparePitchingPublication(projection, filters, { publicationId,
     p_pending_count: result.pending.length + result.unverifiedParticipation.length + result.pendingTeamGames,
     p_positions: result.ranked.map(({ candidate, place, score }) => ({
       playerId: candidate.id, place, score,
-      stats: {
-        games: candidate.games, era: candidate.era, whip: candidate.whip,
-        outs: candidate.outs, hitsAllowed: candidate.totals.hits, walks: candidate.totals.walks,
-        strikeouts: candidate.totals.strikeouts, earnedRuns: candidate.totals.earnedRuns,
-      },
+      stats: pitchingStats(candidate),
     })),
   };
 }
@@ -93,7 +113,7 @@ function pitchingPeriodParams({ year, month = null }) {
 
 // El proceso interno debe leer las páginas dentro de la misma transacción de
 // lectura. Aquí se prepara el resultado completo para el publicador, sin escribir.
-export async function preparePitchingPublicationFromPages(readPage, projectPage, filters, publication) {
+async function collectPitchingPages(readPage, projectPage, filters) {
   validatePeriod(filters.year, filters.month ?? null);
   const period = pitchingPeriodParams(filters);
   const seenGames = new Set();
@@ -161,7 +181,18 @@ export async function preparePitchingPublicationFromPages(readPage, projectPage,
     cursor = page.next;
   } while (cursor !== null);
 
-  return preparePitchingPublication(
-    { inningsForEra, credits, pendingTeamGames }, { ...filters, teams, certifiedPlayerIds }, publication,
-  );
+  return {
+    projection: { inningsForEra, credits, pendingTeamGames },
+    filters: { ...filters, teams, certifiedPlayerIds },
+  };
+}
+
+export async function preparePitchingPublicationFromPages(readPage, projectPage, filters, publication) {
+  const data = await collectPitchingPages(readPage, projectPage, filters);
+  return preparePitchingPublication(data.projection, data.filters, publication);
+}
+
+export async function preparePitchingComparisonFromPages(readPage, projectPage, filters) {
+  const data = await collectPitchingPages(readPage, projectPage, filters);
+  return preparePitchingComparison(data.projection, data.filters);
 }

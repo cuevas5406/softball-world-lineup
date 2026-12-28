@@ -59,3 +59,8 @@ En bateo, desempatar por embasado, slugging y apariciones al plato. En pitcheo, 
 - Verificar que los tres roles y el Backoffice coincidan para la misma revisión. Ensayar empates, pocos participantes, cambios de equipo, eventos revertidos, datos de pitcheo incompletos y cierres repetidos.
 
 El alcance de este archivo es una propuesta de cálculo. Los pesos y cortes candidatos no designan ganadores oficiales.
+
+
+## Comparación de pitcheo sin publicación
+
+`preparePitchingComparison` y `preparePitchingComparisonFromPages` reúnen los créditos de la misma proyección Dart del Box Score y devuelven `rows: [{playerId, stats}]` y `pendingTeamGames`. Las estadísticas son exactamente las usadas en el publicador; también incluyen lanzadores por debajo del mínimo de participación y aquellos con outs desconocidos, sin inventar ceros ni calcular un ganador. Los filtros territoriales, el período dominicano, la certificación del pelotero y la validación de páginas se comparten con el publicador. La comparación es interna: el servidor debe resolver nombres autorizados a partir de los IDs dentro de su sesión administrativa y entregar las filas al Backoffice. No reemplaza todavía la RPC SQL instalada ni realiza escrituras. La conexión a LAB queda pendiente de autorización independiente. Pruebas sintéticas: `node --test comparacion_pitcheo.test.mjs`.
