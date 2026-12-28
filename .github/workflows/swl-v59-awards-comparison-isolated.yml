@@ -1,0 +1,40 @@
+name: SWL V5.9 - comparación de premios aislada
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-awards-comparison-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verificar las huellas y ejecutar el ensayo sin acceso a la red
+        run: |
+          set -euo pipefail
+          folder=propuestas_lab/premios_bateo_pitcheo_v59
+          printf '%s  %s\n' \
+            c9059f22fcf0d3149a26c53c2bf8b02cb44d17518afa14b165e7c3b851e1f5eb "$folder/comparacion_backoffice.sql" \
+            3a5d89f8017701e8449254cae49b13626bade98c19b8f536cc5440cf4f0dbd9d "$folder/reversion_comparacion_backoffice.sql" \
+            | sha256sum -c -
+          awk '/^create function swl_private.game_pitching\(/ { found=1 } found { print } found && /^\$\$;/ { exit }' \
+            propuestas_lab/28_v57_roles_box_score.sql > "$RUNNER_TEMP/game_pitching.sql"
+          test -s "$RUNNER_TEMP/game_pitching.sql"
+          container=swl-award-comparison-isolated
+          docker run --rm -d --name "$container" --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_award_comparison_isolated \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop "$container"' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec "$container" pg_isready -U postgres -d swl_award_comparison_isolated; then break; fi
+            sleep 1
+          done
+          docker cp propuestas_lab "$container:/tmp/propuestas_lab"
+          docker cp "$RUNNER_TEMP/game_pitching.sql" "$container:/tmp/game_pitching.sql"
+          docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U postgres \
+            -d swl_award_comparison_isolated -v pitching_source=/tmp/game_pitching.sql \
+            -f "/tmp/$folder/ensayo_comparacion_backoffice.sql"
