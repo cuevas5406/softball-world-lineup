@@ -96,3 +96,13 @@ La última corrección se validó en Android según confirmó el propietario. Pa
 ## V5.9 en desarrollo
 
 La rama `pruebas-de-V5.9` continúa desde `c8d205d`. [Auditoría, cambios y pendientes de V5.9](SWL-V59-AUDITORIA.md).
+
+### Mandato de cierre V5.9 · 28 de diciembre de 2026
+
+Fecha objetivo: 30 de diciembre de 2026. Por decisión del arquitecto, la reconstrucción de CI y carreras limpias de partidos históricos de LAB no es un requisito de lanzamiento: esos datos se utilizaron para pruebas. Conservar el desarrollo de recuperación, pero no dedicar recursos a completarlo para este corte. Validar la cadena de anotación de partidos nuevos, estadísticas y premiación con resultados controlados; diferenciar datos pendientes de ceros reales. El entorno oficial debe iniciar sin datos deportivos de prueba; no se autoriza eliminar datos de LAB ni ejecutar SQL con esta decisión.
+
+- Bateadores: mantener Hits, Jonrones, Impulsadas y Promedio (AVE); cada categoría conserva 25 % en el MVP de bateo según el criterio aprobado. El MVP es un reconocimiento adicional, no sustituye los cuatro rankings.
+- Backoffice: commit `f7f9001b7443cd94fd990c12b0825714fd0aac2a`; las cuatro categorías mensuales comparten patrocinio opcional independiente, foto mediante el perfil autorizado o iniciales, orden de la estadística seleccionada y exportación PNG. Se mantiene el MVP del mes/año y sus Top 5. Sin cambios en el cálculo ni en SQL.
+- Evidencia: [tarjetas sociales en navegador con sesión simulada y datos sintéticos](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52320379880) y [pruebas del portal](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52320379913), ambas aprobadas. Matriz: cuatro categorías por tres ámbitos territoriales, cuatro modalidades de MVP, patrocinio, fotos, nulos y descarga. Falta desplegar la vista LAB autorizada y comprobar los resultados con partidos nuevos.
+- Pitchers: siguiente bloque, utilizando ERA, WHIP, carreras limpias, ponches e IP según reglas aprobadas y sin reconstrucción histórica obligatoria. Top 100: mantener lo implementado si es estable; aplazar activación si compromete el cierre. No iniciar V6.0.
+- La compilación automática [52320379854](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52320379854) se canceló, sin artefactos, para preservar una única entrega consolidada.
