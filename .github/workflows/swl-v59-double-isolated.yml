@@ -1,0 +1,33 @@
+name: SWL V5.9 - doble jornada aislada
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-double-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: contains(github.event.head_commit.message, '[tests-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 34002bd76b522759283f50b4b886c7ccddaf0753
+          persist-credentials: false
+      - name: Ensayo PostgreSQL 17.11 solo loopback
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "34002bd76b522759283f50b4b886c7ccddaf0753"
+          cd propuestas_lab/doble_jornada_v59
+          sha256sum instalacion-candidata.sql reversion-candidata.sql ensayo-candidato.py
+          cd ../..
+          docker run --rm -d --name swl-double-pg --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_players_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop swl-double-pg >/dev/null' EXIT
+          for i in {1..30}; do
+            if docker exec swl-double-pg pg_isready -h 127.0.0.1 -U postgres -d swl_players_isolated; then break; fi
+            sleep 1
+          done
+          python3 -m venv "$RUNNER_TEMP/double"
+          "$RUNNER_TEMP/double/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/double/bin/python" propuestas_lab/doble_jornada_v59/ensayo-candidato.py 5432
