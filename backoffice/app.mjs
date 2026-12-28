@@ -256,7 +256,7 @@ if(client) {
 
   function awardLine(row){
    const metrics=award.value==='BATTING'
-    ? [['hits','H'],['homeRuns','HR'],['rbi','CI']]
+    ? [['hits','H'],['homeRuns','HR'],['rbi','CI'],['average','AVE',3]]
     : [['era','EFE',2],['whip','WHIP',2],['strikeouts','K']];
    return [`${Number(row.score).toFixed(1)} pts`,
     ...metrics.filter(([key])=>typeof row.stats?.[key]==='number')

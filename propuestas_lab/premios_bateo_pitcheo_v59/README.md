@@ -8,7 +8,7 @@ El MVP de bateo se decide con las cuatro categorías del Ranking Nacional: hits,
 - **Anual.** Medir la consistencia de los resultados mensuales en esas cuatro categorías. En caso de empate, usar el resultado conjunto de los acumulados oficiales del año. Si persiste el empate, compartir el puesto.
 - **Cobertura.** Mostrar las estadísticas registradas aunque falten créditos. Una comparación incompleta queda provisional. Un dato pendiente conserva su estado y queda fuera del cálculo oficial hasta que su crédito se verifique.
 
-Este criterio reemplaza los indicadores y pesos candidatos de bateo que se documentan a continuación. La fórmula y las pruebas del motor deben actualizarse antes de publicar resultados bajo esta regla.
+La propuesta `ranking-bateo-v2` se prepara en `mvp_bateo_ranking.sql`. Convierte los puestos de cada categoría a una escala común de 0–100, con el mismo valor para puestos empatados. Usa el mínimo de participación del AVE mensual (2.5 apariciones por juego). En el anual, cada mes con clasificación aporta el mismo peso y un mes sin puesto para el jugador no aporta puntos. Los candidatos con CI pendiente siguen visibles en la comparación y quedan pendientes de puntaje. La propuesta habilita el cálculo provisional y deja la oficialización sujeta a autorización y a las validaciones existentes.
 
 
 ## Reglas candidatas
