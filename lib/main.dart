@@ -2484,10 +2484,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       setState(() => matches.remove(draft));
       await _refreshAgenda();
     } catch (error) {
-      if (mounted && widget.teamId == teamAtStart) {
-        _showAgendaActionError(error);
-        await _refreshAgenda();
-      }
+      if (mounted && widget.teamId == teamAtStart) _showAgendaActionError(error);
+      if (mounted && widget.teamId == teamAtStart) await _refreshAgenda();
     } finally {
       if (mounted) setState(() => _changingChallenge = false);
     }
