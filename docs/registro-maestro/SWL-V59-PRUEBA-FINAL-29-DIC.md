@@ -3,7 +3,7 @@
 Objetivo del arquitecto: concentrar las pruebas físicas el 29 de diciembre, antes de pasar a las pruebas de Google. Fecha objetivo de lanzamiento: 30/12/2026. Este documento es una hoja operativa, no certificación de cierre ni autorización de despliegue oficial.
 
 ## 28 de diciembre — preparación
-- [ ] Confirmar último commit integrado en `pruebas-de-V5.9` y resultados de CI. [Preflight de configuración exacta LAB](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52382878834) (en ejecución al crear esta lista).
+- [x] Preflight de configuración exacta LAB aprobado en commit `94a8c7134fbd7b79f397bdc1bd48101e79f618c9`: [GitHub Actions 52384086763](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52384086763). 505 Flutter, 92 Python, 17 Node, apelaciones con flags desactivados y defensa desactivada aprobadas; SDK UMP nativo simulado solo en widgets. Verificar integración final posterior al corte y SDK real en dispositivo.
 - [ ] Cotejar con la Agenda maestra los pendientes del resto de bloques, incluida la doble jornada (dos partidos con intervalo inicial de 3 h, habilitación anticipada si finaliza por KO/SKO y notificación). No dar por integrado lo que no se verificó.
 - [ ] Cerrar el enlace seguro de la fuente canónica de pitchers y publicación provisional o identificarlo expresamente como bloqueador/función no certificada. No declarar ganador a partir de históricos incompletos.
 - [ ] Consolidar un único corte APK LAB para ambos dispositivos, con firma permanente LAB existente; no compilar hasta coordinar el corte final. Mantener firma oficial separada y no tocar V5.7/V5.8.
