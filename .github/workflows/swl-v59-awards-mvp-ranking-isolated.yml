@@ -1,0 +1,33 @@
+name: SWL V5.9 - MVP de bateo aislado
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-awards-mvp-ranking-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: b0babe58c5440c99c109388872664af9b6468fc2
+          persist-credentials: false
+      - name: Ensayar el MVP mensual y anual en PostgreSQL sin red
+        run: |
+          set -euo pipefail
+          container=swl-mvp-ranking-isolated
+          database=swl_award_mvp_ranking_isolated
+          docker run --rm -d --name "$container" --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB="$database" \
+            postgres:17.11 -c listen_addresses=''
+          trap 'docker stop "$container"' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec "$container" pg_isready -U postgres -d "$database"; then break; fi
+            sleep 1
+          done
+          docker exec "$container" pg_isready -U postgres -d "$database"
+          docker cp propuestas_lab "$container:/tmp/propuestas_lab"
+          docker exec "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$database" \
+            -f /tmp/propuestas_lab/premios_bateo_pitcheo_v59/ensayo_mvp_bateo_ranking.sql
