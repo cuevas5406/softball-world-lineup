@@ -176,7 +176,8 @@ jobs:
             input(controls.kind,'top_year');
             form.requestSubmit();await tick();
             assert(form.querySelector('[data-status]').textContent.includes('Todavía no hay un resultado publicado'),'empty provisional ranking');
-            assert(!comparison.hidden&&comparison.querySelector('thead').textContent.includes('OBP'),'batting comparison shown');
+            const battingColumns=[...comparison.querySelectorAll('thead th')].map(cell=>cell.textContent);
+            assert(!comparison.hidden&&battingColumns.join(',')==='Pelotero,H,HR,CI,AVE','batting comparison uses only approved categories');
             assert([...comparison.querySelectorAll('tbody th')].length===2,'all eligible source rows shown');
             assert([...comparison.querySelectorAll('tbody td')].some(cell=>cell.textContent==='—'),'missing stats remain distinct from zero');
             input(controls.award,'PITCHING');

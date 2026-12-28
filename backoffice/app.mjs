@@ -362,8 +362,7 @@ if(client) {
    const table=document.createElement('table');
    table.setAttribute('aria-label','Estadísticas para comparar peloteros');
    const columns=award.value==='BATTING'
-    ? [['games','J'],['hits','H'],['homeRuns','HR'],['average','AVE',3],
-       ['onBase','OBP',3],['slugging','SLG',3],['runs','CA'],['rbi','CI']]
+    ? [['hits','H'],['homeRuns','HR'],['rbi','CI'],['average','AVE',3]]
     : [['games','J'],['outs','Outs'],['hitsAllowed','H permitidos'],['walks','BB'],['strikeouts','K']];
    const header=table.createTHead().insertRow();
    for(const label of ['Pelotero',...columns.map(([,label])=>label)]){
@@ -438,6 +437,11 @@ if(client) {
    if(awards&&(!data||data.positions.length===0||winners&&data.state!=='OFFICIAL')){
     status.textContent=winners?'Todavía no hay un ganador oficial para esta selección.'
       :'Todavía no hay un resultado publicado para esta selección.';
+    if(winners&&data?.state==='PROVISIONAL'&&data.positions.length){
+     status.textContent+=annual()
+      ? ' La clasificación provisional está en Top 5 de Premios del Año.'
+      : ' La clasificación provisional está en Top 5 de Premios del Mes.';
+    }
     try{
      const result=await client.rpc('swl_v59_backoffice_award_comparison',awardFilters);
      if(ticket!==request||!form.isConnected)return;
