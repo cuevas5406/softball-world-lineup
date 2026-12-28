@@ -411,7 +411,7 @@ void _showRankingCard(BuildContext context, SwlRankingRow row, String? province)
             isThreeLine: true,
           ),
           if (swlAwardsHomeEnabled && row.playerId != null)
-            SwlNationalTopCardRanks(playerId: row.playerId!, day: _today, load: widget.load),
+            SwlNationalTopCardRanks(playerId: row.playerId!, day: swlVenueClock(DateTime.now())),
           FilledButton.icon(
             icon: const Icon(Icons.share_outlined),
             label: const Text('Compartir puesto'),
@@ -487,7 +487,7 @@ class _NationalTopPageState extends State<SwlNationalTopPage> {
                         subtitle: Text(row.summary(widget.kind)),
                       ),
                       if (row.playerId != null)
-                        _NationalTopBadges(playerId: row.playerId!)
+                        SwlNationalTopCardRanks(playerId: row.playerId!, day: _today, load: widget.load)
                       else
                         ListTile(title: Text(
                           '#${row.place} nacional · ${_topDiscipline(widget.kind)} · ${_today.year}',
