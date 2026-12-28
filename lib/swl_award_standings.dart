@@ -73,11 +73,14 @@ class SwlAwardPosition {
   String summary(SwlAwardKind kind) {
     final metrics = kind == SwlAwardKind.batting
         ? [('hits', 'H', 0), ('homeRuns', 'HR', 0), ('rbi', 'CI', 0), ('average', 'AVE', 3)]
-        : [('era', 'EFE', 2), ('whip', 'WHIP', 2), ('strikeouts', 'K', 0)];
+        : [('era', 'EFE', 2), ('whip', 'WHIP', 2), ('earnedRuns', 'CL', 0), ('strikeouts', 'K', 0)];
     return [
       '${score.toStringAsFixed(1)} pts',
       for (final (key, label, decimals) in metrics)
         if (stats[key] case final num value) '${value.toStringAsFixed(decimals)} $label',
+      if (kind == SwlAwardKind.pitching)
+        if (stats['outs'] case final int outs when outs >= 0)
+        '${outs ~/ 3}.${outs % 3} IP',
     ].join(' · ');
   }
 }
