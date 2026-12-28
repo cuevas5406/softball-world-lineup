@@ -21,6 +21,9 @@ SwlLiveScoreboardSnapshot snapshot([Map<String,dynamic> overrides=const {}]) =>
       'status':'IN_PROGRESS','swl_cl_capture_enabled':false,...overrides,
     });
 
+// This suite runs both with the default-off flags and with the LAB release flags.
+const releaseFlags = bool.fromEnvironment('SWL_EXPECT_RELEASE_FLAGS', defaultValue:false);
+
 void main(){
   test('106-K: exact reviewed RPC payload, invalid totals and unknown participants',(){
     final old=[
@@ -29,7 +32,7 @@ void main(){
     ];
     final data={'outs_added':1,'play_kind':'FIELDER_CHOICE','fielding_credits':old};
     final revised=[{...old[0],'putouts':0,'assist':true},{...old[1],'putouts':1,'assist':false}];
-    expect(swlAppealDefenseEnabled,false);
+    expect(swlAppealDefenseEnabled,releaseFlags);
     expect(swlCanEditAppealDefense(data),true);
     expect(swlCanEditAppealDefense({...data,'fielding_credits':[]}),false);
     for(final (choice,mode) in [
@@ -84,23 +87,23 @@ void main(){
   test('106-J: CL gate permits only fully annulled reconciled half',(){
     final row={...latest(),'event_data':{...scoring(),'sf':0}};
     final active=snapshot({'swl_cl_capture_enabled':true,'away_runs':2,'away_innings':[2]});
-    expect(swlAppealClEnabled,false);
-    expect(swlAppealChoicesForGame(active,row),isEmpty);
-    final options=swlAppealChoicesForGame(active,row,includeCl:true);
+    expect(swlAppealClEnabled,releaseFlags);
+    expect(swlAppealChoicesForGame(active,row,includeCl:false,includeRetainedCl:false),isEmpty);
+    final options=swlAppealChoicesForGame(active,row,includeCl:true,includeRetainedCl:false);
     expect(options,isNotEmpty);
     expect(options.every((c)=>c.removedRuns==2),true);
     final priorRun=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[3]});
-    expect(swlAppealChoicesForGame(priorRun,row,includeCl:true),isEmpty);
+    expect(swlAppealChoicesForGame(priorRun,row,includeCl:true,includeRetainedCl:false),isEmpty);
     final mismatch=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[2]});
-    expect(swlAppealChoicesForGame(mismatch,row,includeCl:true),isEmpty);
-    expect(swlCanReviewAppeal(active,'away-manager',row,undo:false),false);
+    expect(swlAppealChoicesForGame(mismatch,row,includeCl:true,includeRetainedCl:false),isEmpty);
+    expect(swlCanReviewAppeal(active,'away-manager',row,undo:false),releaseFlags);
   });
 
   test('106-M: retained candidates are independently gated and exclude uncertain defense',(){
     final row={...latest(),'event_data':{...scoring(),'play_kind':'DOUBLE_PLAY'}};
     final active=snapshot({'swl_cl_capture_enabled':true,'away_runs':3,'away_innings':[3]});
-    expect(swlAppealRetainedClEnabled,false);
-    expect(swlAppealChoicesForGame(active,row,includeCl:true),isEmpty);
+    expect(swlAppealRetainedClEnabled,releaseFlags);
+    expect(swlAppealChoicesForGame(active,row,includeCl:true,includeRetainedCl:false),isEmpty);
     final allowed=swlAppealChoicesForGame(active,row,includeCl:true,includeRetainedCl:true);
     expect(allowed,isNotEmpty);
     expect(allowed.every((c)=>!c.forced&&!c.reclassifySf&&!c.reclassifyHit),true);
@@ -117,8 +120,8 @@ void main(){
         'retirements':[{'source':2,'kind':'TAG'}],
         'runs_before_final_out':[3],'scoring_player_ids':['r3'],'runs':1,'rbi':1,
       };
-      expect(swlAppealHitEnabled,false);
-      expect(swlAppealChoices(data,includeForce:true).where((c)=>c.reclassifyHit),isEmpty);
+      expect(swlAppealHitEnabled,releaseFlags);
+      expect(swlAppealChoices(data,includeForce:true,includeHitReclassification:false).where((c)=>c.reclassifyHit),isEmpty);
       final choice=swlAppealChoices(data,includeHitReclassification:true).where((c)=>c.reclassifyHit).single;
       expect(choice.rpcParams('game',4),{
         'p_game_id':'game','p_expected_version':4,'p_source':1,'p_base':2,
@@ -167,8 +170,8 @@ void main(){
       'retirements':[{'source':2,'kind':'TAG'}],
       'runs_before_final_out':[3],'scoring_player_ids':['r3'],'runs':1,'rbi':1,
     };
-    expect(swlAppealForceEnabled,false);
-    expect(swlAppealChoices(data).where((c)=>c.forced),isEmpty);
+    expect(swlAppealForceEnabled,releaseFlags);
+    expect(swlAppealChoices(data,includeForce:false,includeHitReclassification:false).where((c)=>c.forced),isEmpty);
     final force=swlAppealChoices(data,includeForce:true).where((c)=>c.forced).single;
     expect(force.source,1);
     expect(force.base,2);
@@ -216,8 +219,8 @@ void main(){
 
   test('106-D: SF removal only after separate flag and exact caught fly evidence',(){
     final data={...scoring(),'ab':0,'plate_appearance_completed':true};
-    expect(swlAppealSfEnabled,false);
-    expect(swlAppealChoices(data).where((c)=>c.reclassifySf),isEmpty);
+    expect(swlAppealSfEnabled,releaseFlags);
+    expect(swlAppealChoices(data,includeSfReclassification:false).where((c)=>c.reclassifySf),isEmpty);
     final choices=swlAppealChoices(data,includeSfReclassification:true);
     final sf=choices.where((c)=>c.reclassifySf).toList();
     expect(sf.length,2);
@@ -284,7 +287,7 @@ void main(){
     expect(swlCanReviewAppeal(snapshot({'version':5}),'away-manager',latest(),undo:false),false);
     expect(swlCanReviewAppeal(snapshot({'swl_cl_capture_enabled':true}),'away-manager',latest(),undo:false),false);
     expect(swlCanReviewAppeal(snapshot({'swl_home_signed':true}),'away-manager',latest(),undo:false),false);
-    expect(swlAppealEnabled,false);
+    expect(swlAppealEnabled,releaseFlags);
   });
   test('106-C: undo only current appeal by same management actor',(){
     final marker={...latest(),'version':5,'event_type':'BASE_APPEAL'};
