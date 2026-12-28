@@ -273,6 +273,7 @@ if(client) {
    return [`${Number(row.score).toFixed(1)} pts`,
     ...metrics.filter(([key])=>Number.isFinite(stats?.[key]))
      .map(([key,label,precision])=>`${stats[key].toFixed(precision??0)} ${label}`),
+    ...(award.value==='PITCHING'?[`${stats.innings??'—'} IP`]:[]),
    ].join(' · ');
   }
   async function loadCardImage(value){
