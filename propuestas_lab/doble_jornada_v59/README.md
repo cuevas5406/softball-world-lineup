@@ -16,3 +16,6 @@
 5. Instalación LAB separada, pruebas físicas de ambos mánagers y fanático; solo entonces activar gate.
 
 No se ejecutó SQL, no se cambió LAB o producción y no se compiló APK. Este archivo describe una candidata técnica, no una implementación certificada.
+
+## Revisión 2 — cotejo LAB de solo lectura, 29/12
+Las firmas y columnas necesarias existen en PostgreSQL 17.11, la protección de cancelación está activa y el trigger real de notificaciones observa UPDATE de retos y genera CHANGE al variar el horario. `pf103_undo` y `v57_undo_dp` pueden restaurar IN_PROGRESS desde FINAL no firmado: se incorporó recuperación del horario automático anterior al Deshacer antes de arrancar el segundo, respetando cambios manuales. Para evitar dos juegos activos de la misma jornada, la candidata rechaza la reapertura del primero si el segundo ya está en IN_PROGRESS/FINAL/OFFICIAL; decisión de seguridad que debe aprobar el arquitecto antes de instalar. Se serializa inicio/reapertura por identidad de pareja. [Ensayo r2](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52447725582) aprobado con PostgreSQL aislado y trigger espía de horario. No equivale a entrega real de notificaciones ni integración completa de juego. La instalación LAB y la activación del gate siguen pendientes de autorización específica de la revisión 2.
