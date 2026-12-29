@@ -6,6 +6,9 @@ on:
       - '.github/workflows/swl-v59-sports-photo-check.yml'
       - 'lib/swl_sports_photo.dart'
       - 'test/swl_sports_photo_test.dart'
+      - 'test/swl_player_hub_test.dart'
+      - 'lib/swl_role_screens.dart'
+      - 'lib/swl_player_hub.dart'
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,3 +32,7 @@ jobs:
           flutter test --no-pub --reporter expanded --dart-define=SWL_V59_FIELDING_ENABLED=true --dart-define=SWL_EXPECT_FIELDING_ENABLED=true --dart-define=SWL_V59_BACKOFFICE_ENABLED=true
       - name: Sports photo tests with candidate enabled
         run: flutter test --no-pub test/swl_sports_photo_test.dart --dart-define=SWL_SPORTS_PHOTO_ENABLED=true
+      - name: Unified photo UI and feature gate
+        run: flutter test --no-pub test/swl_sports_photo_test.dart test/swl_player_hub_test.dart --dart-define=SWL_SPORTS_PHOTO_ENABLED=true --dart-define=SWL_EXPECT_SPORTS_PHOTO_ENABLED=true --dart-define=SWL_UNIFIED_PHOTO_ENABLED=true --dart-define=SWL_EXPECT_UNIFIED_PHOTO_ENABLED=true
+      - name: Existing Python contracts
+        run: python3 -m unittest discover -s test -p 'test_*.py' -v
