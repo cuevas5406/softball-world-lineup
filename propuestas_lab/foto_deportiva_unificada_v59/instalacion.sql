@@ -22,6 +22,11 @@ BEGIN
  SELECT s.object_path INTO v_sports FROM swl_private.v59_sports_photo s WHERE s.player_id=v_player;
  IF v_profile IS DISTINCT FROM p_expected_profile OR v_sports IS DISTINCT FROM p_expected_sports THEN
   RAISE EXCEPTION 'SWL_UNIFIED_PHOTO_CONFLICT' USING ERRCODE='40001'; END IF;
+ -- Si hay nueva autorización, las dos referencias deben cambiar juntas.
+ IF p_sports_path IS NOT NULL AND
+   ((p_profile_path IS DISTINCT FROM v_profile) <> (p_sports_path IS DISTINCT FROM v_sports)
+    OR p_profile_path IS NULL) THEN
+  RAISE EXCEPTION 'SWL_UNIFIED_PHOTO_PAIR_REQUIRED' USING ERRCODE='22023'; END IF;
  IF p_profile_path IS DISTINCT FROM v_profile THEN
   IF p_profile_path IS NULL THEN RAISE EXCEPTION 'SWL_UNIFIED_PHOTO_PROFILE_REQUIRED' USING ERRCODE='42501'; END IF;
   -- Reutiliza la autorización, CAS y custodia ya instalados de la foto privada.
