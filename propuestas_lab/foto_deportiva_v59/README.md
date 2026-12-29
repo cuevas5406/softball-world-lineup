@@ -20,3 +20,12 @@ Decisión del arquitecto: la foto deportiva autorizada, nombre, código SWL, equ
 - Las políticas de almacenamiento son aditivas; validar las políticas existentes antes de dar por seguro el contrato.
 - El control de firma/longitud JPEG no sustituye validación real del archivo, incluyendo metadatos y decodificación.
 - Puede quedar objeto no autorizado tras timeout de subida o revocación; no borrar a ciegas. Evaluar limpieza restringida y reconciliación de objetos sin registros.
+
+## Evidencia del ensayo aislado autorizado · 29/12/2026
+- Commit del ensayo: `4a0dc6cfefb057e4be40820c377c7f21b459605e`.
+- GitHub Actions: https://github.com/cuevas5406/softball-world-lineup/actions/runs/52528893832 (éxito). PostgreSQL 17.12 en contenedor desechable, base sintética `swl_photo_fixture`; sin credenciales ni conexión a LAB.
+- Instalación SHA-256: `bfb4bd74f6ff89a87ec758e1fdf775fca25795b02530be6af66c78280a6b16c1`.
+- Reversión SHA-256: `a2fc08e9e20691477417fd267ac41384e066f7c134c1c92eda0473b67e8dee81`.
+- 51 comprobaciones PASS, incluidas concurrencia real con dos conexiones (conflicto 40001), cambios/retiro, perfiles ocultos y revocados, rechazo de identidad ajena/acceso anónimo, inmutabilidad de ruta autorizada y reversión conservadora. Se utilizó la función de elegibilidad exacta de la propuesta 57. Se incluyó una política deliberadamente permisiva sobre el nuevo prefijo para demostrar que las guardas restrictivas lo protegen. Primer ensayo detectó un error de delimitación SQL; se corrigió y el segundo ensayo pasó.
+- Reversión conserva el registro privado archivado y bloquea el prefijo deportivo a roles cliente mediante una guarda restrictiva. Reinstalación tras revertir requiere un procedimiento específico (no reactivar autorizaciones archivadas automáticamente).
+- Pendiente: cotejo de políticas y dependencias del catálogo LAB real; la simulación no verifica Storage HTTP, firma efectiva, bytes de imagen ni metadatos reales. Prueba de foto autorizada en LAB antes de activar Flutter o distribuir APK. Instalación LAB requiere autorización independiente sobre los hashes indicados. No se ejecutó SQL en LAB/producción.
