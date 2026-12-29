@@ -488,7 +488,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     await _mutate(() async {
       final state = await swlMySportsPhoto(_client);
       if (!mounted) return;
-      if (state == null || !state.eligible) {
+      if (state == null || (!state.eligible && state.path == null)) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
           Text('La publicación deportiva requiere verificar la elegibilidad y autorización de la ficha.')));
         return;
@@ -500,7 +500,8 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
           TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancelar')),
           if (state.path != null)
             OutlinedButton(onPressed: () => Navigator.pop(dialog, 'remove'), child: const Text('Retirar foto')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, 'select'), child: const Text('Seleccionar y autorizar')),
+          if (state.eligible)
+            FilledButton(onPressed: () => Navigator.pop(dialog, 'select'), child: const Text('Seleccionar y autorizar')),
         ],
       ));
       if (!mounted || choice == null) return;
