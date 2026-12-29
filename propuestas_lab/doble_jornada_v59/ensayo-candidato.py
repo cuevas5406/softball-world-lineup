@@ -31,7 +31,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
           INSERT INTO public.test_schedule_changes VALUES(NEW.id,NEW.scheduled_at);
           RETURN NEW;
         END $$;
-        CREATE TRIGGER test_schedule_spy AFTER UPDATE OF scheduled_at ON public.swl_v56_challenges
+        CREATE TRIGGER test_schedule_spy AFTER UPDATE ON public.swl_v56_challenges
           FOR EACH ROW WHEN (OLD.scheduled_at IS DISTINCT FROM NEW.scheduled_at)
           EXECUTE FUNCTION public.test_schedule_spy();""", prepare=False)
     db.execute((root / "instalacion-candidata.sql").read_text(), prepare=False)
@@ -91,6 +91,42 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         assert db.execute("SELECT count(*) FROM public.test_schedule_changes WHERE challenge=%s",(ids[1],)).fetchone()[0] == 1
         db.execute("UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=%s",(g2,))
         assert db.execute('SELECT count(*) FROM swl_private.v59_double_request').fetchone()[0] == 1
+        # Each scenario uses an independent future slot; no sample affects the others.
+        def scenario(offset, reason, second_status="ACCEPTED", pending_cancel=False,
+                     late_accept=False):
+            when = first_time + timedelta(days=offset)
+            as_user(manager)
+            result = send(uuid4(), when)
+            db.execute("RESET ROLE")
+            a,b = UUID(result["first"]),UUID(result["second"])
+            x,y = uuid4(),uuid4()
+            db.execute("INSERT INTO public.swl_live_games VALUES(%s,'IN_PROGRESS',NULL,NULL),(%s,'SCHEDULED',NULL,%s)",
+                       (x,y,manager if pending_cancel else None))
+            db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED',game_id=%s WHERE id=%s",(x,a))
+            db.execute("UPDATE public.swl_v56_challenges SET status=%s,game_id=%s WHERE id=%s",
+                       (second_status,y,b))
+            db.execute("UPDATE public.swl_live_games SET status='FINAL',swl_finish_reason=%s WHERE id=%s",(reason,x))
+            def read():
+                return db.execute("""SELECT scheduled_at,(SELECT count(*) FROM public.test_schedule_changes
+                   WHERE challenge=%s) FROM public.swl_v56_challenges WHERE id=%s""",(b,b)).fetchone()
+            advanced = reason in ("Knockout","Súper knockout") and second_status=="ACCEPTED" and not pending_cancel
+            at,count = read()
+            if advanced:
+                assert at < when and count == 1
+            else:
+                assert at == when+timedelta(hours=3) and count == 0
+            if late_accept:
+                db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED' WHERE id=%s",(b,))
+                at,count = read()
+                assert at < when and count == 1
+            db.execute("UPDATE public.swl_live_games SET status='OFFICIAL' WHERE id=%s",(x,))
+            assert read() == (at,count)
+        scenario(4,"Súper knockout")
+        scenario(5,"Reglamentario")
+        scenario(6,"Knockout",second_status="CANCELLED")
+        scenario(7,"Knockout",pending_cancel=True)
+        scenario(8,"Súper knockout",second_status="SENT",late_accept=True)
+        print("SWL_DOUBLE_EDGE_CASES_OK")
     db.execute("RESET ROLE")
     db.execute((root / "reversion-candidata.sql").read_text(),prepare=False)
     assert db.execute("SELECT to_regprocedure('public.swl_v59_send_double_challenge(uuid,uuid,uuid,timestamptz,text,uuid)')").fetchone()[0] is None
