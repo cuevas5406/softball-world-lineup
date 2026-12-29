@@ -107,4 +107,36 @@ void main() {
     expect(saved?['cl_evidence'], {'0': 'FIRST'});
     expect(saved?['p_batter_base'], 1);
   });
+
+  testWidgets('SWL-201244: un solo registro guarda evidencia con corredor en primera',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(600, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Map<String, dynamic>? saved;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () async {
+          saved = await showSwlBattedBallForm(
+            context,
+            live: SwlLiveScoreboardSnapshot.fromGame({
+              'outs': 1, 'bases_state': {'first': true},
+            }),
+            order: 6, batterId: 'b6', batterName: 'Bateador',
+            batterJersey: '16', batterCode: 'SWL-0016',
+            defensiveError: true, clEnabled: true,
+          );
+        },
+        child: const Text('Abrir'),
+      ),
+    ))));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Usar out sugerido'), findsNothing);
+    await tester.tap(find.text('ERROR · OUT EVITADO\nSin error: corredores en sus bases'));
+    await tester.pumpAndSettle();
+    expect(saved?['p_batter_base'], 1);
+    expect(saved?['p_first_to'], 2);
+    expect(saved?['cl_evidence'], {'0': 'OUT', '1': 'FIRST'});
+  });
+
 }
