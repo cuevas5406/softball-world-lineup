@@ -325,7 +325,8 @@ if(client) {
      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);}),
     ]);
     if(!result||result.error||!Array.isArray(result.data))return null;
-    const profile=result.data.find(profile=>profile?.player_id===row.playerId);
+    // swl_v59_fan_players RETURNS TABLE (id uuid, ..., photo_url text).
+    const profile=result.data.find(profile=>profile?.id===row.playerId);
     return profile?.photo_url?loadCardImage(profile.photo_url):null;
    }catch{return null;}
    finally{clearTimeout(timer);}
