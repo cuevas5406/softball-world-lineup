@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_award_standings.dart';
+import 'swl_sports_photo.dart';
 import 'swl_agenda_date.dart';
 import 'swl_collapsible_section.dart';
 import 'swl_share_message.dart';
@@ -167,8 +168,13 @@ Future<List<SwlRankingRow>> _loadRanking({
   final response = await Supabase.instance.client
       .rpc(rpc, params: province == null ? null : {'p_province': province})
       .timeout(const Duration(seconds: 10));
+  final rows = response as List;
+  final photos = swlSportsPhotoEnabled
+      ? await swlSportsPhotoUrls(Supabase.instance.client,
+          rows.whereType<Map>().map((row) => row['player_id']).whereType<String>())
+      : <String, String>{};
   return [
-    for (final row in response as List)
+    for (final row in rows)
       (
         place: row['place'] as int,
         name: row['name'] as String,
@@ -177,7 +183,7 @@ Future<List<SwlRankingRow>> _loadRanking({
         rbi: row['rbi'] as int?,
         average: row['average'] as num?,
         playerId: row['player_id'] as String?,
-        photoUrl: row['photo_url'] as String?,
+        photoUrl: photos[row['player_id']] ?? (row['photo_url'] as String?),
       ),
   ];
 }
