@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
+import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Se habilita únicamente después del ensayo e instalación autorizados del contrato SQL.
@@ -30,6 +32,35 @@ bool swlValidSportsJpeg(Uint8List bytes) =>
     bytes.length >= 3 && bytes.length <= 2 * 1024 * 1024 &&
     bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255;
 
+// Volver a codificar exclusivamente píxeles, sin EXIF/GPS, comentarios o perfiles
+// adjuntos. Los límites del selector y del decodificador evitan imágenes enormes.
+Uint8List? swlSanitizeSportsJpeg(Uint8List bytes) {
+  if (!swlValidSportsJpeg(bytes)) return null;
+  try {
+    final decoder = img.JpegDecoder();
+    final info = decoder.startDecode(bytes);
+    if (info == null || info.width < 1 || info.height < 1 ||
+        info.width > 1024 || info.height > 1024) return null;
+    final decoded = decoder.decode(bytes);
+    if (decoded == null) return null;
+    final oriented = img.bakeOrientation(decoded);
+    final clean = img.Image(width: oriented.width, height: oriented.height, numChannels: 3);
+    for (var y = 0; y < clean.height; y++) {
+      for (var x = 0; x < clean.width; x++) {
+        final pixel = oriented.getPixel(x, y);
+        clean.setPixelRgb(x, y, pixel.r, pixel.g, pixel.b);
+      }
+    }
+    for (final quality in [85, 70, 55]) {
+      final output = img.encodeJpg(clean, quality: quality);
+      if (swlValidSportsJpeg(output)) return output;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
 class SwlSportsPhotoState {
   const SwlSportsPhotoState(this.playerId, this.eligible, this.path);
   final String playerId;
@@ -56,8 +87,12 @@ Future<void> swlSetMySportsPhoto(SupabaseClient client, SwlSportsPhotoState stat
   String? path;
   if (bytes != null) {
     if (!state.eligible || !swlValidSportsJpeg(bytes)) throw StateError('Fotografía no elegible');
+    final clean = await compute(swlSanitizeSportsJpeg, bytes);
+    if (clean == null || client.auth.currentUser?.id != account) {
+      throw StateError('No se pudo preparar una fotografía deportiva segura');
+    }
     path = swlNewSportsPhotoPath(state.playerId);
-    await client.storage.from(swlSportsPhotoBucket).uploadBinary(path, bytes,
+    await client.storage.from(swlSportsPhotoBucket).uploadBinary(path, clean,
         fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false))
         .timeout(const Duration(seconds: 25));
   }
