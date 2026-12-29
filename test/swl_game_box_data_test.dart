@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/swl_game_box_data.dart';
+import '../lib/swl_cl_evidence.dart';
 
 SwlRow game({int awayRuns = 0}) => {
   'home_team_id': 'home',
@@ -537,6 +538,39 @@ void main() {
         _ => '≥1',
       });
     }
+  });
+
+
+  test('SWL-201244: evidencia original calcula cinco CL y ERA 30', () {
+    final facts = swlRoutineErrorEvidence(1, [2, null, null]);
+    final stats = SwlGameBoxData(
+      {...game(awayRuns: 6), 'swl_cl_capture_enabled': true},
+      [
+        play(1, 'HIT', {'batter_id': 'b1', 'batter_base': 1, 'runs': 0}),
+        play(2, 'HIT', {'batter_id': 'b2', 'batter_base': 1, 'first_to': 2, 'runs': 0}),
+        play(3, 'HIT', {'batter_id': 'b3', 'batter_base': 4,
+          'first_to': 0, 'second_to': 0, 'runs': 3,
+          'scoring_player_ids': ['b1', 'b2', 'b3']}),
+        play(4, 'STRIKE', {'batter_id': 'b4', 'plate_appearance_completed': true}),
+        play(5, 'HIT', {'batter_id': 'b5', 'batter_base': 1, 'runs': 0}),
+        play(6, 'ERROR', {'batter_id': 'b6', 'batter_base': 1,
+          'first_to': 2, 'outs_added': 0, 'runs': 0,
+          'cl_evidence': {'sources': {'0': 'b6', '1': 'b5'}, 'facts': facts}}),
+        play(7, 'HIT', {'batter_id': 'b7', 'batter_base': 4,
+          'first_to': 0, 'second_to': 0, 'runs': 3,
+          'scoring_player_ids': ['b5', 'b6', 'b7']}),
+        for (final v in [8, 9])
+          play(v, 'STRIKE', {'batter_id': 'b$v', 'plate_appearance_completed': true}),
+      ],
+      [
+        for (final v in [1, 2, 3, 5, 7]) pitch(v, 'p', hits: 1),
+        pitch(6, 'p'),
+        for (final v in [4, 8, 9]) pitch(v, 'p', outs: 1, k: 1),
+      ]..sort((a,b) => (a['version'] as int).compareTo(b['version'] as int)),
+    );
+    final line = stats.pitchingLine('home', pitcher: 'p', runsAllowed: 6);
+    expect(line.take(6), ['1.0', '5', '6', '5', '0', '3']);
+    expect(line.sublist(10), ['30.00', '5.00', '9']);
   });
 
 }
