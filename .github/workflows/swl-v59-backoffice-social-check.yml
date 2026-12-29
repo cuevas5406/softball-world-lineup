@@ -52,6 +52,7 @@ jobs:
            if(name==='swl_v59_fan_players'){
             photoCalls.push(params);
             if(params.p_player_id==='p2')return {error:{code:'DENIED'}};
+            if(params.p_player_id==='p3')return {data:[{player_id:'p1',photo_url:approvedPhoto}]}; // Reject mismatched identities.
             return {data:params.p_player_id==='p1'?[{player_id:'p1',photo_url:approvedPhoto}]:[]};
            }
            if(name.endsWith('award_comparison'))return {data:[
@@ -62,14 +63,14 @@ jobs:
             calls.push(params);
             if(awardState===null)return {data:null};
             if(params.p_award==='BATTING')return {data:{state:awardState,revision:2,positions:[
-             {place:1,name:'Bateador Uno',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
-             {place:1,name:'Bateador Dos',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
-             {place:3,name:'Tercero',score:65,stats:{hits:8,homeRuns:1,rbi:5,average:.3}},
+             {place:1,playerId:'p1',name:'Bateador Uno',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
+             {place:1,playerId:'p2',name:'Bateador Dos',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
+             {place:3,playerId:'p3',name:'Tercero',score:65,stats:{hits:8,homeRuns:1,rbi:5,average:.3}},
             ]}};
             return {data:{state:awardState,revision:2,positions:[
-             {place:1,name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10,earnedRuns:0,outs:17}},
-             {place:1,name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
-             {place:3,name:'Tercero',score:65,stats:{era:2.5}},
+             {place:1,playerId:'p1',name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10,earnedRuns:0,outs:17}},
+             {place:1,playerId:'p2',name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
+             {place:3,playerId:'p3',name:'Tercero',score:65,stats:{era:2.5}},
             ]}};
            }
            return {data:{sponsors:true,stadiums:false,archive:false}};
@@ -183,11 +184,11 @@ jobs:
             files.items.add(new File([localLogo],'logo-patrocinador.png',{type:'image/png'}));
             controls.sponsorImage.files=files.files;
             controls.sponsorImage.dispatchEvent(new Event('input',{bubbles:true}));
-            let sponsorDraw,photoDraw;
+            let sponsorDraw,photoDraw,photoDraws=0;
             const drawImage=CanvasRenderingContext2D.prototype.drawImage;
             CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
              if(source.src?.startsWith('blob:'))sponsorDraw=args;
-             if(source.src?.endsWith('/logo.png')&&args.length===8)photoDraw=args;
+             if(source.src?.endsWith('/logo.png')&&args.length===8){photoDraw=args;photoDraws++;}
              return drawImage.call(this,source,...args);
             };
             form.requestSubmit();await tick();
@@ -231,7 +232,7 @@ jobs:
               input(controls.category,key);
               assert(form.querySelector('canvas').hidden,'changing category clears stale card');
               const startPhotos=photoCalls.length;
-              sponsorDraw=photoDraw=downloaded=null;
+              sponsorDraw=photoDraw=downloaded=null;photoDraws=0;
               form.requestSubmit();await tick();
               for(let retry=0;retry<10&&form.querySelector('canvas').hidden;retry++)await tick();
               const text=form.querySelector('textarea').value;
@@ -242,25 +243,44 @@ jobs:
               assert(text.includes('Pelotero de prueba · '+metric)&&text.includes('5. Quinto pelotero'),'five places and selected stat first: '+key);
               assert(key==='rbi'||text.includes('— CI'),'missing CI is not zero');
               assert(text.includes('Patrocinador · Patrocinador de prueba')&&sponsorDraw?.[3]>95,'same independent sponsor on rankings');
-              assert(photoDraw?.[6]===100&&photoDraw?.[7]===100,'approved profile photo is rendered');
+              assert(photoDraw?.[6]===100&&photoDraw?.[7]===100&&photoDraws===1,'only exact, approved profile photo is rendered');
               assert(photoCalls.length-startPhotos===5&&photoCalls.slice(startPhotos).every(call=>call.p_limit===1&&/^p[1-5]$/.test(call.p_player_id)),'profile lookups target ranking players only');
               form.querySelector('[data-download]').click();
               assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'PNG export: '+key+' '+scope);
              }
             }
-            // MVP remains a separate award and shares sponsorship and the official/provisional guard.
+            // Both award kinds: monthly/yearly winners and Top 5, with private/mismatched images rejected.
             awardState='OFFICIAL';
-            for(const [mode,period,expected] of [['winner','MONTH','MVP de bateo del Mes'],['year','YEAR','MVP de bateo del Año'],['top_mvp','MONTH','Top 5 · MVP de bateo'],['top_year','YEAR','Top 5 · MVP de bateo']]){
-             input(controls.kind,mode);
-             input(controls.award,'BATTING');
-             input(controls.year,'2026');
-             sponsorDraw=downloaded=null;
-             form.requestSubmit();await tick();
-             assert(calls.at(-1).p_award==='BATTING'&&calls.at(-1).p_period===period,'MVP award filters');
-             assert(form.querySelector('textarea').value.startsWith(expected)&&sponsorDraw?.[3]>95,'MVP card and sponsor: '+mode);
-             form.querySelector('[data-download]').click();
-             assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'MVP PNG: '+mode);
+            for(const kind of ['BATTING','PITCHING']){
+             const label=kind==='BATTING'?'MVP de bateo':'Pitcher destacado';
+             for(const [mode,period,expected,count] of [['winner','MONTH',label+' del Mes',2],['year','YEAR',label+' del Año',2],['top_mvp','MONTH','Top 5 · '+label,3],['top_year','YEAR','Top 5 · '+label,3]]){
+              input(controls.kind,mode);
+              input(controls.award,kind);
+              input(controls.year,'2026');
+              sponsorDraw=photoDraw=downloaded=null;photoDraws=0;
+              const startPhotos=photoCalls.length;
+              form.requestSubmit();await tick();
+              for(let retry=0;retry<10&&form.querySelector('canvas').hidden;retry++)await tick();
+              assert(calls.at(-1).p_award===kind&&calls.at(-1).p_period===period,'award filters');
+              assert(form.querySelector('textarea').value.startsWith(expected)&&sponsorDraw?.[3]>95,'award card and sponsor: '+kind+' '+mode);
+              const ids=photoCalls.slice(startPhotos).map(call=>call.p_player_id);
+              assert(ids.length===count&&ids.join(',')===['p1','p2','p3'].slice(0,count).join(','),'exact award identities: '+kind+' '+mode);
+              assert(photoDraws===1&&photoDraw?.[6]===100&&photoDraw?.[7]===100,'only authorized matching award image: '+kind+' '+mode);
+              form.querySelector('[data-download]').click();
+              assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'award PNG: '+kind+' '+mode);
+             }
             }
+            // Provisional published Top 5 also uses the same permitted photo lookup.
+            awardState='PROVISIONAL';
+            for(const kind of ['BATTING','PITCHING']){
+             input(controls.kind,'top_mvp');input(controls.award,kind);
+             const startPhotos=photoCalls.length;photoDraws=0;
+             form.requestSubmit();await tick();
+             for(let retry=0;retry<10&&form.querySelector('canvas').hidden;retry++)await tick();
+             assert(form.querySelector('textarea').value.includes('Provisional · Revisión 2'),'provisional label preserved');
+             assert(photoCalls.slice(startPhotos).map(call=>call.p_player_id).join(',')==='p1,p2,p3'&&photoDraws===1,'provisional award exactly one authorized photo: '+kind);
+            }
+            awardState='OFFICIAL';
             input(controls.award,'PITCHING');
             input(controls.kind,'year');
             input(controls.year,'2026');
