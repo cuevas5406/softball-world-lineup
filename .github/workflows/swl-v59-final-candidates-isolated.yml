@@ -1,0 +1,51 @@
+name: SWL V5.9 - candidatos de cierre aislados
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-final-candidates-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  ranking-notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: PostgreSQL 17.11 sintético, sin red ni credenciales LAB
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name swl-final-sql --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17.11 -c listen_addresses=''
+          trap 'docker stop swl-final-sql >/dev/null' EXIT
+          for i in {1..30}; do
+            if docker exec swl-final-sql pg_isready -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec swl-final-sql pg_isready -U postgres
+          docker cp propuestas_lab swl-final-sql:/tmp/propuestas_lab
+          docker exec swl-final-sql createdb -U postgres swl_final_ranking_isolated
+          docker exec swl-final-sql psql -X -v ON_ERROR_STOP=1 -U postgres -d swl_final_ranking_isolated -f /tmp/propuestas_lab/ranking_dinamico_v59/ensayo_aislado.sql
+          docker exec swl-final-sql dropdb -U postgres swl_final_ranking_isolated
+          docker exec swl-final-sql psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'DROP ROLE anon,authenticated,service_role'
+          docker exec swl-final-sql createdb -U postgres swl_final_notice_isolated
+          docker exec swl-final-sql psql -X -v ON_ERROR_STOP=1 -U postgres -d swl_final_notice_isolated -f /tmp/propuestas_lab/cierre_v59_doble_avisos/ensayo_aislado.sql
+  hit-out:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ensayo del motor archivado, exclusivamente loopback
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name swl-hit-out --network host -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=swl_v59_isolated postgres:17.11 -c listen_addresses=127.0.0.1
+          trap 'docker stop swl-hit-out >/dev/null' EXIT
+          for i in {1..30}; do
+            if docker exec swl-hit-out pg_isready -h 127.0.0.1 -U postgres -d swl_v59_isolated; then break; fi
+            sleep 1
+          done
+          python3 -m venv "$RUNNER_TEMP/hit-out"
+          "$RUNNER_TEMP/hit-out/bin/pip" install 'psycopg[binary]==3.2.13'
+          "$RUNNER_TEMP/hit-out/bin/python" propuestas_lab/cierre_v59_hit_out_tercera/ensayo.py 5432
