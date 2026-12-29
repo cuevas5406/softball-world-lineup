@@ -1,6 +1,7 @@
 import {profiles,bannerGeometry,carouselGeometry,campaignClickDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
 import {campaignInput,commercialTerms,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign,enrollmentSessionKey} from './access.mjs';
+import {readLiveRanking} from './live-ranking.mjs';
 import {resolveSportsPhoto} from './sports-photo.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
@@ -111,6 +112,10 @@ if(client) {
         <option value="top_mvp">Top 5 de Premios del Mes</option>
         <option value="top_year">Top 5 de Premios del Año</option>
       </optgroup>
+      <optgroup label="Ranking acumulado">
+        <option value="live_month">Ranking acumulado del mes</option>
+        <option value="live_year">Ranking acumulado del año</option>
+      </optgroup>
       <optgroup label="Ranking de bateo">
         <option value="top">Top 5 mensual por categoría</option>
       </optgroup>
@@ -123,12 +128,17 @@ if(client) {
       <option value="rbi">Impulsadas</option>
       <option value="average">Promedio (AVE)</option>
     </select></label>
-    <label hidden>Premio <select name="award" disabled>
+    <label hidden><span data-award-label>Premio</span> <select name="award" disabled>
       <option value="BATTING">MVP de bateo</option>
       <option value="PITCHING">Pitcher destacado</option>
     </select></label>
     <label>Provincia <select name="province"><option value="">Nacional</option></select></label>
     <label>Municipio <select name="municipality" disabled><option value="">Todos los municipios</option></select></label>
+    <label hidden>Sector deportivo <select name="sector" disabled><option value="">Todos los sectores</option></select></label>
+    <label hidden>Clasificación <select name="limit" disabled>
+     <option value="5">Top 5</option><option value="10">Top 10</option><option value="20">Top 20</option>
+     <option value="50">Top 50</option><option value="100" selected>Top 100</option>
+    </select></label>
     <p role="status" data-location-status hidden></p>
     <fieldset data-sponsorship hidden>
       <legend>Patrocinio opcional</legend>
@@ -153,7 +163,7 @@ if(client) {
   const comparison=form.querySelector('[data-comparison]');
   const pages=form.querySelector('[data-pages]');
   const pagePicker=pages.querySelector('select');
-  const {kind,month,year,award,category,province,municipality,sponsorName,sponsorCampaign,sponsorImage}=form.elements;
+  const {kind,month,year,award,category,province,municipality,sector,limit,sponsorName,sponsorCampaign,sponsorImage}=form.elements;
   const sponsorship=form.querySelector('[data-sponsorship]');
   const sponsorStatus=form.querySelector('[data-sponsor-status]');
   const locationStatus=form.querySelector('[data-location-status]');
@@ -163,7 +173,9 @@ if(client) {
   year.value=monthParts.find(part=>part.type==='year').value;
   month.value=year.value+'-'+monthParts.find(part=>part.type==='month').value;
   const saved=workspaces.get('social')??restoreStoredSocialDraft();
-  const annual=()=>['top_year','year'].includes(kind.value);
+  const annual=()=>['top_year','year','live_year'].includes(kind.value);
+  const live=()=>['live_month','live_year'].includes(kind.value);
+  let sectorRequest=0;
   let locations=[];
   let request=0;
   let ready=null;
@@ -181,6 +193,10 @@ if(client) {
    showControl(year,annual());
    showControl(category,kind.value==='top');
    showControl(award,kind.value!=='top');
+   form.querySelector('[data-award-label]').textContent=live()?'Disciplina':'Premio';
+   showControl(limit,live());
+   showControl(sector,live()&&!!municipality.value);
+   if(live()&&municipality.value&&!sector.options.length)sector.disabled=true;
    sponsorship.hidden=false;
    sponsorship.disabled=false;
    loadSponsorCampaigns();
@@ -194,6 +210,28 @@ if(client) {
    }
    municipality.disabled=!province.value;
    municipality.value=province.value?selected:'';
+  }
+  async function updateSectors(selected=''){
+   const ticket=++sectorRequest;
+   sector.replaceChildren(new Option('Todos los sectores',''));
+   showControl(sector,live()&&!!municipality.value);
+   if(!live()||!municipality.value)return;
+   sector.disabled=true;
+   try{
+    const {data,error}=await client.rpc('swl_v59_ranking_sectors',{
+     p_province:province.value,p_municipality:municipality.value,
+    });
+    if(ticket!==sectorRequest||!form.isConnected)return;
+    if(error)throw error;
+    for(const row of data)sector.add(new Option(row.sector,row.sector_key));
+    if([...sector.options].some(option=>option.value===selected))sector.value=selected;
+    sector.disabled=false;
+   }catch{
+    if(ticket===sectorRequest&&form.isConnected){
+     sector.replaceChildren(new Option('Sectores no disponibles',''));
+     sector.disabled=true;
+    }
+   }
   }
   function loadSponsorCampaigns(){
    campaignRequest??=(async()=>{
@@ -213,7 +251,7 @@ if(client) {
     }
    })();
   }
-  for(const field of [kind,month,year,award,category,sponsorName]){
+  for(const field of [kind,month,year,award,category,limit,sponsorName]){
    const savedValue=saved?.values[field.name];
    if(savedValue&&(!field.options||[...field.options].some(option=>option.value===savedValue))){
     field.value=savedValue;
@@ -224,11 +262,13 @@ if(client) {
    province.add(new Option(saved.values.province,saved.values.province));
    province.value=saved.values.province;
    updateMunicipalities(saved.values.municipality??'');
+   void updateSectors(saved.values.sector??'');
   }
   form.addEventListener('input',event=>{
    if(event.target===pagePicker)return;
    request++;
    if(event.target===province)updateMunicipalities();
+   if([province,municipality,kind].includes(event.target))void updateSectors();
    saveSocialDraft(form);
    resetPreview();
   });
@@ -251,6 +291,7 @@ if(client) {
     }
     province.value=selectedProvince;
     updateMunicipalities(selectedMunicipality);
+    void updateSectors(sector.value||saved?.values.sector||'');
     locationStatus.hidden=true;
    }catch{
     if(form.isConnected)locationStatus.textContent='No se pudo cargar el catálogo de ubicaciones.';
@@ -459,9 +500,11 @@ if(client) {
    if(view!=='social'||activePermissions?.sponsors!==true)return;
    resetPreview();
    const ticket=++request;
-   const scope=[municipality.value,province.value].filter(Boolean).join(', ')||'Nacional';
+   const scope=[live()&&sector.value?sector.selectedOptions[0].textContent:'',municipality.value,province.value].filter(Boolean).join(', ')||'Nacional';
+   const isLive=live();
    const awards=kind.value!=='top';
    const winners=['winner','year'].includes(kind.value);
+   const sessionAtStart=sessionKey;
    const start=annual()?year.value.padStart(4,'0')+'-01-01':month.value+'-01';
    const date=new Date(start+'T12:00:00Z');
    if(Number.isNaN(date.getTime()))return;
@@ -480,7 +523,11 @@ if(client) {
    const awardFilters={p_start:start,p_period:annual()?'YEAR':'MONTH',p_award:award.value,...territory};
    let response;
    try{
-    response=awards
+    response=isLive
+     ? {data:await readLiveRanking(client,{...awardFilters,p_sector:sector.value||null},Number(limit.value),{
+         active:()=>ticket===request&&form.isConnected&&sessionKey===sessionAtStart&&view==='social'&&activePermissions?.sponsors===true
+       })}
+     : awards
      ? await client.rpc('swl_v59_award_standings',awardFilters)
      : await client.rpc('swl_v59_backoffice_monthly_batting',{
         p_month:start,p_category:category.value,...territory,
@@ -496,6 +543,7 @@ if(client) {
    const data=response.data;
    const provisionalLeader=winners&&award.value==='BATTING'&&data?.state==='PROVISIONAL'
     && data.positions.some(row=>row.place===1);
+   if(isLive&&!data?.positions?.length){status.textContent='Sin jugadores elegibles en este período.';return;}
    if(awards&&(!data||data.positions.length===0||winners&&data.state!=='OFFICIAL'&&!provisionalLeader)){
     status.textContent=winners?'Todavía no hay un ganador oficial para esta selección.'
       :'Todavía no hay un resultado publicado para esta selección.';
@@ -512,7 +560,7 @@ if(client) {
     }
     return;
    }
-   const title=provisionalLeader?'Liderato provisional de bateo':awards
+   const title=isLive?`Top ${limit.value} · ${award.value==='BATTING'?'Bateo':'Pitcheo'}`:provisionalLeader?'Liderato provisional de bateo':awards
     ? (winners?`${award.selectedOptions[0].textContent} del ${annual()?'Año':'Mes'}`
        :`Top 5 · ${award.selectedOptions[0].textContent}`)
     :'Top 5 · '+category.selectedOptions[0].textContent;
@@ -525,7 +573,7 @@ if(client) {
        playerId:row.player_id,photo:row.photo_url,
       }));
    if(!rows.length){status.textContent='No hay peloteros publicados para esta selección.';return;}
-   const footer=awards?`${data.state==='OFFICIAL'?'Oficial':'Provisional'} · Revisión ${data.revision}`:'';
+   const footer=isLive?'Acumulado de partidos oficiales':awards?`${data.state==='OFFICIAL'?'Oficial':'Provisional'} · Revisión ${data.revision}`:'';
    const selectedCampaign=campaigns.get(sponsorCampaign.value);
    const sponsorLabel=sponsorName.value.trim()||(!imageFile&&selectedCampaign?.name);
    const brandImage=imageFile??selectedCampaign?.image_url;
@@ -536,7 +584,7 @@ if(client) {
    pagePicker.replaceChildren(...Array.from({length:pageCount},(_,index)=>
     new Option(`${index+1} de ${pageCount}`,String(index))));
    pages.hidden=pageCount===1;
-   status.textContent=provisionalLeader?'Liderato provisional. El ganador oficial sigue pendiente.':'';
+   status.textContent=isLive&&(data.pendingPlayers||data.pendingTeamGames)?'Hay estadísticas pendientes de confirmar que no se incluyeron.':provisionalLeader?'Liderato provisional. El ganador oficial sigue pendiente.':'';
    await draw(ready,0);
    if(provisionalLeader&&ticket===request&&form.isConnected)await loadComparison(awardFilters,ticket);
   };

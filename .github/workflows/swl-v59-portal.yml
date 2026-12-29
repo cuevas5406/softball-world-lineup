@@ -13,4 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Compilar y verificar la proyección Dart compartida
+        run: |
+          dart compile js -O2 backoffice/live-ranking-bridge.dart -o "$RUNNER_TEMP/live-ranking-bridge.js"
+          node -e 'globalThis.self=globalThis;require(process.argv[1]);const a=globalThis.swlNewPitchingRanking();if(a(JSON.stringify({page:{players:[],games:[]}}))!=="OK")process.exit(1);const result=JSON.parse(a(JSON.stringify({limit:100})));if(result.state!=="LIVE"||result.positions.length)process.exit(1)' "$RUNNER_TEMP/live-ranking-bridge.js"
       - run: node --check backoffice/app.mjs && node --check backoffice/build.mjs && node --check backoffice/startup.mjs && node --test backoffice/*.test.mjs

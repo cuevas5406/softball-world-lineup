@@ -1,4 +1,5 @@
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {validateConfig} from './bootstrap.mjs';
@@ -12,7 +13,9 @@ if(!sdk.length)throw Error('SDK vacío');
 const config={url:'https://wgeziptdoabyicufnrfk.supabase.co',publishableKey:process.env.SWL_PORTAL_PUBLISHABLE_KEY};
 validateConfig(config);
 await mkdir(resolve(output,'vendor'),{recursive:true});
-for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs','ad-preview.mjs','sports-photo.mjs'])await copyFile(resolve(root,name),resolve(output,name));
+for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs','ad-preview.mjs','sports-photo.mjs','live-ranking.mjs'])await copyFile(resolve(root,name),resolve(output,name));
+const compile=spawnSync('dart',['compile','js','-O2',resolve(root,'live-ranking-bridge.dart'),'-o',resolve(output,'live-ranking-bridge.js')],{stdio:'inherit'});
+if(compile.error||compile.status!==0)throw Error('No se pudo compilar la proyección Dart de pitcheo');
 await writeFile(resolve(output,'vendor/supabase.mjs'),sdk);
 await writeFile(resolve(output,'config.json'),JSON.stringify(config));
 console.log('Portal LAB empaquetado localmente; no desplegado.');
