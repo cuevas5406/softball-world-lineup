@@ -6,7 +6,7 @@ import 'package:softball_world_lineup/swl_notification_center.dart';
 
 void main() {
   testWidgets(
-    'Conserva el historial al actualizar y permite leer y cambiar preferencias',
+    'Conserva avisos sin leer, oculta los leídos y permite cambiar preferencias',
     (tester) async {
       final delayed = Completer<Map<String, dynamic>>();
       final actions = <String>[];
@@ -62,6 +62,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Marcar como leída'), findsNothing);
       expect(find.text('1 aviso nuevo'), findsNothing);
+      expect(find.text('Resultado oficial disponible'), findsNothing);
+      expect(find.text('Aún no tienes notificaciones.'), findsOneWidget);
       await tester.tap(find.byTooltip('Preferencias'));
       await tester.pumpAndSettle();
       await tester.tap(

@@ -66,7 +66,13 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
         _state = next;
         if (!data.containsKey('before')) _history.clear();
         for (final row in (next['items'] as List).whereType<Map>()) {
-          _history[row['id'] as String] = Map<String, dynamic>.from(row);
+          final id = row['id'] as String;
+          // Reading consumes the notice in the personal inbox, not the audit log.
+          if (row['read_at'] == null && row['invalidated_at'] == null) {
+            _history[id] = Map<String, dynamic>.from(row);
+          } else {
+            _history.remove(id);
+          }
         }
       });
     } catch (_) {
@@ -193,10 +199,10 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                   leading: const Icon(Icons.notifications_active, color: Colors.red),
                   title: Text(unread == 1 ? '1 aviso nuevo' : '$unread avisos nuevos'),
                 ),
-              if (_state != null && _history.isEmpty)
+              if (_state != null && _history.isEmpty && _state?['next'] == null)
                 const ListTile(title: Text('Aún no tienes notificaciones.')),
               if (_history.isNotEmpty) ...[
-                const ListTile(title: Text('Historial')),
+                const ListTile(title: Text('Avisos sin leer')),
                     for (final row in _history.values)
                       ListTile(
                         leading: Icon(
@@ -230,17 +236,17 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                             : () async {
                                 if (row['read_at'] == null && row['invalidated_at'] == null)
                                   await _run('mark', {'id': row['id']});
-                                if (mounted) widget.onOpen(row);
+                                if (mounted && !_failed) widget.onOpen(row);
                               },
                       ),
-                    if (_state?['next'] case final String before)
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _run('read', {'before': before}),
-                        child: const Text('Ver anteriores'),
-                      ),
               ],
+              if (_state?['next'] case final String before)
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _run('read', {'before': before}),
+                  child: const Text('Ver anteriores'),
+                ),
             ],
           ),
         ),
