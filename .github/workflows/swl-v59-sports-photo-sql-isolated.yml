@@ -1,0 +1,89 @@
+name: SWL V5.9 - foto deportiva SQL aislado
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-sports-photo-sql-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: isolated-fixture-only
+          POSTGRES_DB: swl_photo_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d swl_photo_fixture"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: swl_photo_fixture
+      PGUSER: postgres
+      PGPASSWORD: isolated-fixture-only
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fixture and exact versioned eligibility function
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = swl_photo_fixture
+          psql -X -v ON_ERROR_STOP=1 -c 'select version(), current_database();'
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/ensayo_fixture.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path('propuestas_lab/57_v59_fanatico/SWL-V59-fanatico-transaccion-LAB.sql').read_text()
+          start=source.index('CREATE FUNCTION swl_private.v59_fan_can_list(')
+          end=source.index('FROM PUBLIC, anon, authenticated, service_role;',start)+len('FROM PUBLIC, anon, authenticated, service_role;')
+          Path('/tmp/source-eligibility.sql').write_text(source[start:end]+'\n')
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/source-eligibility.sql
+      - name: Installation and roles
+        run: |
+          set -euo pipefail
+          sha256sum propuestas_lab/foto_deportiva_v59/{instalacion,reversion}.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/instalacion.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/ensayo_permisos.sql
+      - name: Concurrent replacement rejects stale request
+        run: |
+          set -euo pipefail
+          old='sports/11111111-1111-4111-8111-111111111111/00000000-0000-4000-8000-000000000002.jpg'
+          new='sports/11111111-1111-4111-8111-111111111111/00000000-0000-4000-8000-000000000001.jpg'
+          cat > /tmp/winner.sql <<EOF
+          BEGIN;
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+          SELECT public.swl_v59_set_my_sports_photo('$old','$new');
+          SELECT pg_sleep(5);
+          COMMIT;
+          EOF
+          cat > /tmp/stale.sql <<EOF
+          \\set VERBOSITY verbose
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+          SELECT public.swl_v59_set_my_sports_photo('$old',NULL);
+          EOF
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/winner.sql > /tmp/winner.log 2>&1 & winner=$!
+          for attempt in $(seq 1 40); do
+            if grep -Fq "$new" /tmp/winner.log; then break; fi
+            sleep 0.1
+          done
+          grep -Fq "$new" /tmp/winner.log
+          if psql -X -v ON_ERROR_STOP=1 -f /tmp/stale.sql >/tmp/stale.log 2>&1; then
+            echo 'Unexpected successful stale mutation'; exit 1
+          fi
+          wait "$winner"
+          grep -F '40001: SWL_SPORTS_PHOTO_CONFLICT' /tmp/stale.log
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT public.test_assert((SELECT object_path FROM swl_private.v59_sports_photo WHERE player_id='11111111-1111-4111-8111-111111111111')='$new','concurrent winner retained');"
+      - name: Reverse and verify no exposure
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/reversion.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/ensayo_reversion.sql
