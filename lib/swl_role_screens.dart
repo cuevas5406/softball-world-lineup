@@ -15,6 +15,7 @@ import 'swl_code_input.dart';
 import 'swl_stats_profiles.dart';
 import 'swl_game_detail_page.dart';
 import 'swl_player_hub.dart';
+import 'swl_sports_photo.dart';
 import 'swl_finish_label.dart';
 import 'dart:async';
 
@@ -482,6 +483,47 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     return (games: visible, teams: teams);
   }
 
+  Future<void> _changeSportsPhoto() async {
+    if (_busy || !swlSportsPhotoEnabled) return;
+    await _mutate(() async {
+      final state = await swlMySportsPhoto(_client);
+      if (!mounted) return;
+      if (state == null || !state.eligible) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
+          Text('La publicación deportiva requiere verificar la elegibilidad y autorización de la ficha.')));
+        return;
+      }
+      final choice = await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+        title: const Text('Foto deportiva pública'),
+        content: const Text('La foto que selecciones aparecerá junto a tu nombre y estadísticas en SWL, premios y tarjetas para redes. Elige una imagen deportiva propia que puedes autorizar para ese uso. Tu foto privada no se copiará automáticamente. Puedes retirar la foto de futuras consultas; no se eliminan tarjetas ya compartidas.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancelar')),
+          if (state.path != null)
+            OutlinedButton(onPressed: () => Navigator.pop(dialog, 'remove'), child: const Text('Retirar foto')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, 'select'), child: const Text('Seleccionar y autorizar')),
+        ],
+      ));
+      if (!mounted || choice == null) return;
+      if (choice == 'remove') {
+        await swlSetMySportsPhoto(_client, state, null);
+        return;
+      }
+      final account = _client.auth.currentUser?.id;
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery,
+        maxWidth: 1024, maxHeight: 1024, imageQuality: 85, requestFullMetadata: false);
+      if (!mounted || image == null || account == null || _client.auth.currentUser?.id != account) return;
+      final bytes = await image.readAsBytes();
+      if (!swlValidSportsJpeg(bytes)) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
+          Text('Selecciona una foto JPEG de hasta 2 MB.')));
+        return;
+      }
+      await swlSetMySportsPhoto(_client, state, bytes);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
+        Text('Foto deportiva autorizada.')));
+    });
+  }
+
   Future<void> _changeVisibility() async {
     if (_busy) return;
     final listed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
@@ -525,6 +567,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       await _profile;
     },
     changePhoto: _busy ? null : () => _changePhoto(profile),
+    changeSportsPhoto: !_busy && swlSportsPhotoEnabled ? _changeSportsPhoto : null,
     changeBio: _busy ? null : () => _changeBio(profile),
     changeVisibility: !_busy
         ? _changeVisibility : null,
