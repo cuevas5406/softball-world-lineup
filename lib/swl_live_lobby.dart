@@ -1,4 +1,5 @@
 import 'swl_advance_notice.dart';
+import 'swl_double_jornada.dart';
 import 'swl_compound_play.dart';
 import 'swl_mixed_batted_play.dart';
 import 'swl_dropped_strike_play.dart';
@@ -132,8 +133,25 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     });
   }
 
+  Future<void> _checkDoubleManagerAccess(Map<String, dynamic> game) async {
+    if (!swlDoubleAgendaEnabled || widget.readOnly) return;
+    final user = _client.auth.currentUser?.id;
+    if (user == null) return;
+    final manages = game['home_manager_id'] == user || game['away_manager_id'] == user ||
+        widget.authorizedTeams.any((team) => team['id'] != null &&
+            (team['id'] == game['home_team_id'] || team['id'] == game['away_team_id']));
+    final id = game['id'];
+    if (manages && id is String && id.isNotEmpty) {
+      await swlAssertDoubleGameReady(_client, id);
+    }
+  }
+
   Future<void> _openSavedGame(String id) async {
-    await _run(() => _client.from('swl_live_games').select().eq('id', id).single());
+    await _run(() async {
+      final game = await _client.from('swl_live_games').select().eq('id', id).single();
+      await _checkDoubleManagerAccess(game);
+      return game;
+    });
     if (mounted && _game?['id']?.toString() == id) {
       final game = _game!;
       if ((game['status'] == 'SCHEDULED' || game['status'] == 'IN_PROGRESS') &&
@@ -177,6 +195,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       final game = await _client.from('swl_live_games')
           .select().eq('game_pin', pin).maybeSingle()
           .timeout(const Duration(seconds: 12));
+      if (game != null) await _checkDoubleManagerAccess(game);
       final userId = _client.auth.currentUser?.id;
       final authorizedIds = widget.authorizedTeams
           .map((team) => team['id']?.toString())
@@ -204,6 +223,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       if (linked['game_pin']?.toString().trim().toUpperCase() != pin) {
         throw StateError('La respuesta no corresponde al PIN solicitado.');
       }
+      if (game == null || linked['id'] != game['id']) await _checkDoubleManagerAccess(linked);
       return linked;
     });
   }
@@ -266,6 +286,8 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       await _refreshGame(afterCurrent: true);
       if (_myTeamId(game) != null) await _loadSavedLineups();
       await _loadNames();
+    } on SwlDoubleFirstPending {
+      if (mounted) setState(() => _error = swlDoubleFirstPendingMessage);
     } catch (_) {
       if (mounted) setState(() => _error = 'No se pudo completar la operación. Inténtalo de nuevo.');
     } finally {
@@ -1737,6 +1759,8 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     setState(() => _startingGame = true);
     String? correctionTeam;
     try {
+      await _checkDoubleManagerAccess(game);
+      if (!mounted || _game?['id'] != game['id']) return;
       await _client.rpc('swl_v56_start_game', params: {
         'p_game_id': game['id'],
         'p_expected_version': game['version'],
@@ -1767,12 +1791,17 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         }
         return;
       }
-      final message = error.code == 'PGRST202' || error.code == '42883'
+      final message = error.message == 'SWL_DOUBLE_FIRST_NOT_FINISHED'
+          ? swlDoubleFirstPendingMessage
+          : error.code == 'PGRST202' || error.code == '42883'
           ? 'LAB aún no tiene habilitada la transición para iniciar el partido.'
           : error.message == 'SWL_EARLY_START_APPROVAL_REQUIRED'
             ? 'El partido aún no está en horario. Solicita el adelanto al mánager rival.'
             : _eligibilityMessage(error) ?? error.message;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } on SwlDoubleFirstPending {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(swlDoubleFirstPendingMessage)));
     } catch (_) {
       await _refreshGame(afterCurrent: true);
       if (mounted && _game?['status'] != 'IN_PROGRESS') {

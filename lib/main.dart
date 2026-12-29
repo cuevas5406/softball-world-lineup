@@ -2267,6 +2267,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   final _client = Supabase.instance.client;
   List<Map<String, dynamic>> _inbox = [];
+  List<Map<String, dynamic>> _doubleFirstRows = [];
   List<Map<String, dynamic>> _directGames = [];
   Map<String, Map<String, dynamic>> _agendaTeams = {};
   bool _loadingAgenda = false;
@@ -2322,6 +2323,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final request = ++_agendaRequest;
     setState(() { _loadingAgenda = true; _agendaError = null; });
     try {
+      final allFirstRows = <Map<String, dynamic>>[];
       Future<List<Map<String, dynamic>>> readChallenges() async {
         final rows = <Map<String, dynamic>>[];
         const pageSize = 60;
@@ -2342,6 +2344,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
               if (error.code != 'PGRST202' && error.code != '42883') rethrow;
             }
           }
+          allFirstRows.addAll(page.where((row) => row['swl_double_number'] == 1));
           rows.addAll(page.where((row) => !archived.contains(row['id'])));
           if (page.length < pageSize) break;
         }
@@ -2371,13 +2374,17 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         for (final game in games)
           if (linkedIds.contains(game['id'])) game['id'].toString(): game,
       };
-      final missing = linkedIds.where((id) => !linkedGames.containsKey(id)).toList();
+      final firstGameIds = {for (final row in allFirstRows) if (row['game_id'] is String) row['game_id'] as String};
+      final gameStatuses = {for (final game in games) game['id'].toString(): game['status']};
+      final missing = {...linkedIds.where((id) => !linkedGames.containsKey(id)),
+        ...firstGameIds.where((id) => !gameStatuses.containsKey(id))}.toList();
       for (var i = 0; i < missing.length; i += 60) {
         final linked = await _client.from('swl_live_games').select('id,status,created_at,game_pin,home_runs,away_runs')
             .inFilter('id', missing.skip(i).take(60).toList())
             .timeout(const Duration(seconds: 12));
         for (final game in linked) {
           linkedGames[game['id'].toString()] = game;
+          gameStatuses[game['id'].toString()] = game['status'];
         }
       }
       final ids = {
@@ -2403,6 +2410,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       }
       setState(() {
         _agendaAvailable = true;
+        _doubleFirstRows = [for (final row in allFirstRows)
+          {...row, 'linked_game_status': gameStatuses[row['game_id']?.toString()]}];
         _directGames = directGames..sort(swlCompareRecentGames);
         _inbox = [
           for (final row in rows)
@@ -2493,7 +2502,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
 
   void _showAgendaActionError(Object error) {
     if (!mounted) return;
-    final message = error is PostgrestException
+    final message = error is SwlDoubleFirstPending ? swlDoubleFirstPendingMessage : error is PostgrestException
         ? (error.code == 'PGRST202' ? 'La Agenda compartida aún no está habilitada en LAB.' : error.message)
         : 'No se confirmó la operación. Actualiza la Agenda antes de reintentar.';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -2531,6 +2540,10 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     // fails, never resend PREPARE automatically: refresh the challenge instead.
     var preparedOnServer = false;
     try {
+      if (action == 'OPEN' || action == 'PREPARE') {
+        await swlAssertDoubleChallengeReady(_client, challenge);
+        if (!mounted || widget.teamId != team || _client.auth.currentUser?.id != account) return;
+      }
       final result = action == 'OPEN' ? challenge :
           await _client.rpc('swl_v56_act_challenge', params: {
             'p_id': challenge['id'], 'p_action': action,
@@ -2783,6 +2796,8 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     final date = swlGameDateLabel(challenge);
     final gameStatus = challenge['linked_game_status'];
     final externalSchedule = swlExternalSchedule(challenge, now);
+    final secondBlocked = swlDoubleAgendaEnabled &&
+        !swlDoubleFirstFinished(challenge, _doubleFirstRows);
     final label = switch (gameStatus) {
       'CANCELLED' || 'CANCELED' => 'PARTIDO CANCELADO · RETO ACEPTADO',
       'IN_PROGRESS' => 'EN VIVO',
@@ -2825,7 +2840,13 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
         if (status == 'SENT' && !isHome) ...[
           action('ACEPTAR', 'ACCEPT'), action('RECHAZAR', 'REJECT'),
         ],
-        if (status == 'ACCEPTED' && challenge['game_id'] != null)
+        if (status == 'ACCEPTED' && secondBlocked) ...[
+          const Padding(padding: EdgeInsets.all(12), child: Text(
+            swlDoubleFirstPendingMessage, textAlign: TextAlign.center)),
+          if (challenge['game_id'] == null)
+            TextButton(onPressed: _changingChallenge ? null : () => _jointChallengeCancellation(challenge),
+              child: const Text('CANCELACIÓN CONJUNTA')),
+        ] else if (status == 'ACCEPTED' && challenge['game_id'] != null)
           action('ABRIR PARTIDO', 'OPEN')
         else ...[
           if (isHome && status == 'ACCEPTED') action('PREPARAR PARTIDO EN VIVO', 'PREPARE'),
