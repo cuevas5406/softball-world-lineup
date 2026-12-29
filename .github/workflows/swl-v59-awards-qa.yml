@@ -58,6 +58,7 @@ jobs:
             --dart-define=SWL_RANKING_CARDS_ENABLED=true \
             --dart-define=SWL_RANKING_PROVINCE_ENABLED=true \
             --dart-define=SWL_NATIONAL_TOP_CARD_ENABLED=true \
+            --dart-define=SWL_DOUBLE_AGENDA_ENABLED=true \
             --dart-define=SWL_TEAM_MUNICIPALITY_ENABLED=true
       - name: Prueba de apelaciones con todas las opciones desactivadas por defecto
         run: flutter test --no-pub test/swl_appeal_form_test.dart
