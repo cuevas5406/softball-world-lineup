@@ -6,6 +6,11 @@ import 'package:image/image.dart' as img;
 import 'package:softball_world_lineup/swl_sports_photo.dart';
 
 void main() {
+  if (const bool.fromEnvironment('SWL_EXPECT_SPORTS_PHOTO_ENABLED')) {
+    test('LAB release enables sports photo feature', () {
+      expect(swlSportsPhotoEnabled, isTrue);
+    });
+  }
   const player = '12345678-abcd-4321-9876-123456789abc';
   const other = '22345678-abcd-4321-9876-123456789abc';
   test('sports photo path uses exact owner and random nonce', () {
