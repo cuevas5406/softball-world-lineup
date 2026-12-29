@@ -1,4 +1,5 @@
 import 'swl_document_edge.dart';
+import 'swl_sports_photo.dart';
 import 'swl_identity_document.dart';
 import 'swl_ad_banner.dart';
 import 'swl_fielding_stats.dart';
@@ -560,7 +561,7 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: widget.changePhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Cambiar foto')),
-          if (widget.changeSportsPhoto != null)
+          if (!swlUnifiedPhotoEnabled && widget.changeSportsPhoto != null)
             OutlinedButton.icon(onPressed: widget.changeSportsPhoto,
               icon: const Icon(Icons.photo_camera_outlined), label: const Text('Foto deportiva pública')),
           OutlinedButton.icon(onPressed: widget.changeBio, icon: const Icon(Icons.edit_outlined), label: const Text('Editar información')),
