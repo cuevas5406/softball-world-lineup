@@ -19,5 +19,6 @@ DROP FUNCTION public.swl_v59_send_double_challenge(uuid,uuid,uuid,timestamptz,te
 DROP TABLE swl_private.v59_double_request;
 DROP INDEX public.swl_double_slot_unique;
 ALTER TABLE public.swl_v56_challenges DROP CONSTRAINT swl_double_number_valid,
+  DROP COLUMN swl_double_auto_previous_at, DROP COLUMN swl_double_auto_released_at,
   DROP COLUMN swl_double_number, DROP COLUMN swl_double_id;
 COMMIT;
