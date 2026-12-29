@@ -93,6 +93,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         db.execute("UPDATE public.swl_live_games SET status='OFFICIAL' WHERE id=%s",(g1,))
         assert db.execute("SELECT count(*) FROM public.test_schedule_changes WHERE challenge=%s",(ids[1],)).fetchone()[0] == 1
         db.execute("UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=%s",(g2,))
+        denied(lambda: db.execute("UPDATE public.swl_live_games SET status='IN_PROGRESS',swl_finish_reason=NULL WHERE id=%s",(g1,)), "55000")
         assert db.execute('SELECT count(*) FROM swl_private.v59_double_request').fetchone()[0] == 1
         # Synthetic cleanup avoids an artificial common now() in this rollback transaction.
         db.execute("UPDATE public.swl_v56_challenges SET status='CANCELLED' WHERE id=%s",(ids[1],))
@@ -132,6 +133,32 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         scenario(6,"Knockout",second_status="CANCELLED")
         scenario(7,"Knockout",pending_cancel=True)
         scenario(8,"Súper knockout",second_status="SENT",late_accept=True)
+        # Actual engine may reopen FINAL by Deshacer until it is signed.
+        def undo_release(offset, manual_change=False):
+            when=first_time+timedelta(days=offset)
+            as_user(manager)
+            pair=send(uuid4(),when)
+            db.execute("RESET ROLE")
+            a,b=UUID(pair["first"]),UUID(pair["second"])
+            x,y=uuid4(),uuid4()
+            db.execute("INSERT INTO public.swl_live_games VALUES(%s,'IN_PROGRESS',NULL,NULL),(%s,'SCHEDULED',NULL,NULL)",(x,y))
+            db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED',game_id=%s WHERE id=%s",(x,a))
+            db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED',game_id=%s WHERE id=%s",(y,b))
+            db.execute("UPDATE public.swl_live_games SET status='FINAL',swl_finish_reason='Knockout' WHERE id=%s",(x,))
+            assert db.execute("SELECT scheduled_at<=now() FROM public.swl_v56_challenges WHERE id=%s",(b,)).fetchone()[0]
+            expected=when+timedelta(hours=3)
+            if manual_change:
+                expected+=timedelta(minutes=20)
+                db.execute("UPDATE public.swl_v56_challenges SET scheduled_at=%s WHERE id=%s",(expected,b))
+            db.execute("UPDATE public.swl_live_games SET status='IN_PROGRESS',swl_finish_reason=NULL WHERE id=%s",(x,))
+            assert db.execute("SELECT scheduled_at FROM public.swl_v56_challenges WHERE id=%s",(b,)).fetchone()[0]==expected
+            denied(lambda: db.execute("UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=%s",(y,)))
+            db.execute("UPDATE public.swl_live_games SET status='FINAL',swl_finish_reason='Reglamentario' WHERE id=%s",(x,))
+            assert db.execute("SELECT scheduled_at FROM public.swl_v56_challenges WHERE id=%s",(b,)).fetchone()[0]==expected
+            db.execute("UPDATE public.swl_v56_challenges SET status='CANCELLED' WHERE id=%s",(b,))
+        undo_release(9)
+        undo_release(14,True)
+        print("SWL_DOUBLE_UNDO_OK")
         print("SWL_DOUBLE_EDGE_CASES_OK")
     db.execute("RESET ROLE")
     # Genuine independent connections, disposable loopback database only.
