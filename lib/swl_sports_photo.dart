@@ -1,0 +1,108 @@
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+// Se habilita únicamente después del ensayo e instalación autorizados del contrato SQL.
+const swlSportsPhotoEnabled = bool.fromEnvironment('SWL_SPORTS_PHOTO_ENABLED');
+const swlSportsPhotoBucket = 'swl-player-photos';
+const _ttlSeconds = 300;
+
+final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+
+bool swlOwnSportsPhotoPath(String playerId, String path) {
+  if (!_uuid.hasMatch(playerId)) return false;
+  final parts = path.split('/');
+  return parts.length == 3 && parts[0] == 'sports' && parts[1] == playerId &&
+      parts[2].endsWith('.jpg') && _uuid.hasMatch(parts[2].substring(0, parts[2].length - 4));
+}
+
+String swlNewSportsPhotoPath(String playerId) {
+  if (!_uuid.hasMatch(playerId)) throw ArgumentError('Identidad deportiva no válida');
+  final bytes = List.generate(16, (_) => Random.secure().nextInt(256));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return 'sports/$playerId/${hex.substring(0,8)}-${hex.substring(8,12)}-${hex.substring(12,16)}-${hex.substring(16,20)}-${hex.substring(20)}.jpg';
+}
+
+bool swlValidSportsJpeg(Uint8List bytes) =>
+    bytes.length >= 3 && bytes.length <= 2 * 1024 * 1024 &&
+    bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255;
+
+class SwlSportsPhotoState {
+  const SwlSportsPhotoState(this.playerId, this.eligible, this.path);
+  final String playerId;
+  final bool eligible;
+  final String? path;
+}
+
+Future<SwlSportsPhotoState?> swlMySportsPhoto(SupabaseClient client) async {
+  final account = client.auth.currentUser?.id;
+  if (!swlSportsPhotoEnabled || account == null) return null;
+  final row = await client.rpc('swl_v59_my_sports_photo').timeout(const Duration(seconds: 8));
+  if (client.auth.currentUser?.id != account || row is! Map || row['player_id'] is! String) return null;
+  final id = row['player_id'] as String;
+  final path = row['object_path'] as String?;
+  if (!_uuid.hasMatch(id) || (path != null && !swlOwnSportsPhotoPath(id, path))) return null;
+  return SwlSportsPhotoState(id, row['eligible'] == true, path);
+}
+
+// La selección explícita publica una copia deportiva, nunca copia automáticamente el retrato privado.
+Future<void> swlSetMySportsPhoto(SupabaseClient client, SwlSportsPhotoState state, Uint8List? bytes) async {
+  if (!swlSportsPhotoEnabled) throw StateError('Foto deportiva desactivada');
+  final account = client.auth.currentUser?.id;
+  if (account == null) throw StateError('Sesión no disponible');
+  String? path;
+  if (bytes != null) {
+    if (!state.eligible || !swlValidSportsJpeg(bytes)) throw StateError('Fotografía no elegible');
+    path = swlNewSportsPhotoPath(state.playerId);
+    await client.storage.from(swlSportsPhotoBucket).uploadBinary(path, bytes,
+        fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false))
+        .timeout(const Duration(seconds: 25));
+  }
+  if (client.auth.currentUser?.id != account) throw StateError('Sesión cambiada');
+  // No borrar el archivo recién cargado ante un timeout ambiguo: primero reconciliar el estado.
+  final row = await client.rpc('swl_v59_set_my_sports_photo', params: {
+    'p_expected': state.path, 'p_path': path,
+  }).timeout(const Duration(seconds: 12));
+  if (client.auth.currentUser?.id != account || row is! Map ||
+      row['player_id'] != state.playerId || row['object_path'] != path) {
+    throw StateError('No se pudo confirmar la autorización');
+  }
+  if (state.path != null && state.path != path) {
+    try { await client.storage.from(swlSportsPhotoBucket).remove([state.path!]).timeout(const Duration(seconds: 8)); }
+    catch (_) { /* El objeto anterior ya no tiene permiso deportivo. */ }
+  }
+}
+
+// Devuelve exclusivamente imágenes de jugadores solicitados con acreditación y autorización vigentes.
+Future<Map<String,String>> swlSportsPhotoUrls(SupabaseClient client, Iterable<String> ids) async {
+  if (!swlSportsPhotoEnabled) return {};
+  final account = client.auth.currentUser?.id;
+  if (account == null) return {};
+  final wanted = ids.where(_uuid.hasMatch).toSet().take(100).toList();
+  if (wanted.isEmpty) return {};
+  try {
+    final rows = await client.rpc('swl_v59_sports_photo_paths', params: {
+      'p_player_ids': wanted,
+    }).timeout(const Duration(seconds: 5));
+    if (rows is! List || client.auth.currentUser?.id != account) return {};
+    final output = <String,String>{};
+    final valid = rows.whereType<Map>().where((row) {
+      final id = row['player_id'], path = row['object_path'];
+      return id is String && path is String && wanted.contains(id) && swlOwnSportsPhotoPath(id,path);
+    }).toList();
+    for (var i=0; i<valid.length; i+=10) {
+      if (client.auth.currentUser?.id != account) return {};
+      await Future.wait(valid.skip(i).take(10).map((row) async {
+        try {
+          final url = await client.storage.from(swlSportsPhotoBucket)
+              .createSignedUrl(row['object_path'] as String, _ttlSeconds).timeout(const Duration(seconds: 5));
+          if (client.auth.currentUser?.id == account) output[row['player_id'] as String] = url;
+        } catch (_) { /* Iniciales o imagen aprobada anterior si no se puede cargar. */ }
+      }));
+    }
+    return client.auth.currentUser?.id == account ? output : {};
+  } catch (_) { return {}; }
+}
