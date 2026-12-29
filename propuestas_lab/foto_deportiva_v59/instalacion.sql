@@ -6,7 +6,8 @@ DO $pre$
 BEGIN
  IF to_regprocedure('swl_private.v59_fan_can_list(uuid)') IS NULL OR
     to_regclass('swl_private.player_identity') IS NULL OR
-    NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='swl-player-photos' AND NOT public)
+    NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='swl-player-photos' AND NOT public) OR
+    NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='storage.objects'::regclass AND relrowsecurity)
  THEN RAISE EXCEPTION 'SWL_SPORTS_PHOTO_DEPENDENCIES'; END IF;
 END $pre$;
 
@@ -47,6 +48,24 @@ CREATE POLICY swl_v59_sports_photo_select ON storage.objects FOR SELECT TO authe
  USING (bucket_id='swl-player-photos' AND (swl_private.v59_sports_photo_own(name) OR swl_private.v59_sports_photo_readable(name)));
 CREATE POLICY swl_v59_sports_photo_delete ON storage.objects FOR DELETE TO authenticated
  USING (bucket_id='swl-player-photos' AND swl_private.v59_sports_photo_own(name));
+
+-- Las políticas permisivas se combinan con OR; estas guardas restrictivas impiden
+-- que una autorización antigua permita acceder a la nueva ruta reservada.
+CREATE POLICY swl_v59_sports_photo_guard_select ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated
+ USING (CASE WHEN bucket_id='swl-player-photos' AND name LIKE 'sports/%'
+  THEN swl_private.v59_sports_photo_own(name) OR swl_private.v59_sports_photo_readable(name) ELSE true END);
+CREATE POLICY swl_v59_sports_photo_guard_insert ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+ WITH CHECK (CASE WHEN bucket_id='swl-player-photos' AND name LIKE 'sports/%'
+  THEN swl_private.v59_sports_photo_own(name) ELSE true END);
+CREATE POLICY swl_v59_sports_photo_guard_delete ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
+ USING (CASE WHEN bucket_id='swl-player-photos' AND name LIKE 'sports/%'
+  THEN swl_private.v59_sports_photo_own(name) ELSE true END);
+CREATE POLICY swl_v59_sports_photo_guard_update ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
+ USING (NOT (bucket_id='swl-player-photos' AND name LIKE 'sports/%'))
+ WITH CHECK (NOT (bucket_id='swl-player-photos' AND name LIKE 'sports/%'));
+CREATE POLICY swl_v59_sports_photo_guard_anon ON storage.objects AS RESTRICTIVE FOR ALL TO anon
+ USING (NOT (bucket_id='swl-player-photos' AND name LIKE 'sports/%'))
+ WITH CHECK (NOT (bucket_id='swl-player-photos' AND name LIKE 'sports/%'));
 
 CREATE FUNCTION public.swl_v59_my_sports_photo()
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
