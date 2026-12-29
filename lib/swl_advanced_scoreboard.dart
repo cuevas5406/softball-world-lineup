@@ -4240,11 +4240,11 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             }
           }
         }
-        final canSave = runs != null &&
-            (!defensiveError || fielders.isEmpty ||
-                listEquals(reviewedDestinations, destinations)) &&
-            (outCount <= 1 || live.outs + outCount != 3 || lastOutSource != null) &&
-            (defensiveError || outCount <= 1);
+        final canSave = !(runs == null ||
+            (defensiveError && fielders.isNotEmpty &&
+                !listEquals(reviewedDestinations, destinations)) ||
+            (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
+            (!defensiveError && outCount > 1));
         void save(Map<String, String> facts) => Navigator.pop(dialogContext, {
           'p_batter_id': batterId,
           if (errorCredits?.isNotEmpty == true)
