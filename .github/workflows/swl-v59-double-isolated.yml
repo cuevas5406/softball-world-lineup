@@ -13,12 +13,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f370c01e27adabc09e9e007b78f277ff7c32f0e1
+          ref: 773cc345f279421a2546916b55a7f1ade7543603
           persist-credentials: false
       - name: Ensayo PostgreSQL 17.11 solo loopback
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f370c01e27adabc09e9e007b78f277ff7c32f0e1"
+          test "$(git rev-parse HEAD)" = "773cc345f279421a2546916b55a7f1ade7543603"
           cd propuestas_lab/doble_jornada_v59
           sha256sum instalacion-candidata.sql reversion-candidata.sql ensayo-candidato.py
           cd ../..
