@@ -132,7 +132,12 @@ void main() {
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
     expect(find.text('Usar out sugerido'), findsNothing);
-    await tester.tap(find.text('ERROR · OUT EVITADO\nSin error: corredores en sus bases'));
+    expect(find.text('REGISTRAR ERROR'), findsOneWidget);
+    await tester.ensureVisible(find.text('El error evitó el out del bateador'));
+    await tester.tap(find.text('El error evitó el out del bateador'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('REGISTRAR ERROR'));
+    await tester.tap(find.text('REGISTRAR ERROR'));
     await tester.pumpAndSettle();
     expect(saved?['p_batter_base'], 1);
     expect(saved?['p_first_to'], 2);

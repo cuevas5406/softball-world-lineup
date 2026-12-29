@@ -44,6 +44,7 @@ jobs:
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
             --dart-define=SWL_V59_DOCUMENT_EDGE_ENABLED=false \
             --dart-define=SWL_V59_FIELDING_ENABLED=true \
+            --dart-define=SWL_V59_COMPOUND_ENABLED=true \
             --dart-define=SWL_EXPECT_FIELDING_ENABLED=true \
             --dart-define=SWL_V59_BACKOFFICE_ENABLED=true \
             --dart-define=SWL_SPORTS_PHOTO_ENABLED=true \
@@ -215,6 +216,7 @@ jobs:
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
             --dart-define=SWL_V59_DOCUMENT_EDGE_ENABLED=false \
             --dart-define=SWL_V59_FIELDING_ENABLED=true \
+            --dart-define=SWL_V59_COMPOUND_ENABLED=true \
             --dart-define=SWL_V59_BACKOFFICE_ENABLED=true \
             --dart-define=SWL_SPORTS_PHOTO_ENABLED=true \
             --dart-define=SWL_UNIFIED_PHOTO_ENABLED=true \

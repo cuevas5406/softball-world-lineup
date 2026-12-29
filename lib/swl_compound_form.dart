@@ -7,14 +7,15 @@ import 'swl_play_rules.dart';
 /// Exceptional plays require the scorer to confirm who was retired and who
 /// reached a base. Ordinary OUT and conventional DP retain their quick menus.
 Future<Map<String, dynamic>?> showSwlCompoundPlayForm(
-  BuildContext context, SwlPlayState state, {bool mixed = false, bool droppedStrike = false}
+  BuildContext context, SwlPlayState state, {bool mixed = false, bool droppedStrike = false, bool sacrificeOnly = false}
 ) => showModalBottomSheet<Map<String, dynamic>>(
   context: context, isScrollControlled: true,
-  builder: (_) => _CompoundForm(state: state, mixed: mixed, droppedStrike: droppedStrike),
+  builder: (_) => _CompoundForm(state: state, mixed: mixed, droppedStrike: droppedStrike, sacrificeOnly: sacrificeOnly),
 );
 
 class _CompoundForm extends StatefulWidget {
-  const _CompoundForm({required this.state, required this.mixed, required this.droppedStrike});
+  const _CompoundForm({required this.state, required this.mixed, required this.droppedStrike, required this.sacrificeOnly});
+  final bool sacrificeOnly;
   final bool droppedStrike;
   final bool mixed;
   final SwlPlayState state;
@@ -46,6 +47,12 @@ class _CompoundFormState extends State<_CompoundForm> {
       for (final source in sources.skip(1))
         source: List.generate(source, (i)=>i+1).every(sources.contains) ? source+1 : source,
     };
+    if (widget.sacrificeOnly) {
+      outcomes[0] = 10;
+      order.add(0);
+      for (final source in sources.skip(1)) { outcomes[source] = source == 3 ? 4 : source; }
+      rbi = 1;
+    }
   }
 
   bool isOut(int value) => value>=10;
@@ -59,6 +66,9 @@ class _CompoundFormState extends State<_CompoundForm> {
   bool get timing => prior.outs+order.length==3 && order.isNotEmpty &&
       kind(outcomes[order.last]!)=='TAG';
   bool get caught => order.isNotEmpty && outcomes[order.first]==10;
+
+  int get confirmedRuns => prior.outs + order.length == 3 && !timing ? 0 :
+      sources.where((s) => outcomes[s] == 4 && (!timing || before.contains(s))).length;
 
   Map<String,dynamic> payload() => {
     'safe_destinations': {
@@ -74,8 +84,8 @@ class _CompoundFormState extends State<_CompoundForm> {
     ],
     if (widget.droppedStrike) 'advance_cause': advanceCause,
     if (!widget.droppedStrike) ...{
-      'rbi': widget.mixed ? rbiSources.length : rbi,
-      'sacrifice_fly': sacrifice,
+      'rbi': widget.mixed ? rbiSources.length : widget.sacrificeOnly ? (confirmedRuns == 0 ? 0 : rbi.clamp(1, confirmedRuns).toInt()) : rbi,
+      'sacrifice_fly': widget.sacrificeOnly ? confirmedRuns > 0 : sacrifice,
     },
     if (widget.mixed) ...{
       'hit_bases': hitBases,
@@ -93,7 +103,7 @@ class _CompoundFormState extends State<_CompoundForm> {
       } else {
         order.remove(source);
       }
-      before.clear(); rbi=0; rbiSources.clear(); errorSources.clear();
+      before.clear(); rbi=widget.sacrificeOnly ? 1 : 0; rbiSources.clear(); errorSources.clear();
       if(!caught) sacrifice=false;
       error=null;
     });
@@ -104,13 +114,17 @@ class _CompoundFormState extends State<_CompoundForm> {
       DropdownMenuItem(value:dest,child:Text(dest==4?'Anota':'A ${baseName(dest)}')),
     if(source==0 && !widget.mixed && !widget.droppedStrike) const DropdownMenuItem(value:10,child:Text('Out · atrapada')),
     if(source==0) const DropdownMenuItem(value:11,child:Text('Out · antes de 1B')),
-    if(source>0 && List.generate(source,(i)=>i).every(sources.contains))
+    if(!widget.sacrificeOnly && source>0 && List.generate(source,(i)=>i).every(sources.contains))
       DropdownMenuItem(value:20+source+1,child:Text('Out forzado en ${baseName(source+1)}')),
     for(var dest=source==0?1:source;dest<=4;dest++)
       DropdownMenuItem(value:30+dest,child:Text('Out por toque en ${baseName(dest)}')),
   ];
 
   void submit() {
+    if (widget.sacrificeOnly && order.length > 2) {
+      setState(() => error = 'Solo un out adicional al elevado.');
+      return;
+    }
     final data=payload();
     try {
       if (widget.droppedStrike) {
@@ -142,9 +156,9 @@ class _CompoundFormState extends State<_CompoundForm> {
       child: SingleChildScrollView(child: Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,
         mainAxisSize:MainAxisSize.min,children:[
-          Text(widget.droppedStrike ? 'Tercer strike no retenido' : widget.mixed ? 'Batazo mixto' : 'Jugada compuesta',style:Theme.of(context).textTheme.titleLarge),
+          Text(widget.droppedStrike ? 'Tercer strike no retenido' : widget.mixed ? 'Batazo mixto' : widget.sacrificeOnly ? 'Fly de sacrificio' : 'Jugada compuesta',style:Theme.of(context).textTheme.titleLarge),
           Text(widget.droppedStrike ? 'Un ponche. Confirma los destinos reales y hasta un retiro.' : widget.mixed ? 'Hit con avance por error o out; o batazo sin hit con error.'
-              : 'Sin hit ni error · ${3-prior.outs} out(s) disponibles'),
+              : widget.sacrificeOnly ? 'Bateador retirado por atrapada. Confirma los demás corredores.' : 'Sin hit ni error · ${3-prior.outs} out(s) disponibles'),
           if (widget.droppedStrike) ...[
             DropdownButton<String>(isExpanded:true,value:advanceCause,
               items:const [
@@ -173,7 +187,7 @@ class _CompoundFormState extends State<_CompoundForm> {
                 value:wouldForce,onChanged:(v)=>setState(()=>wouldForce=v??false)),
           ],
           const SizedBox(height:12),
-          for(final source in sources) ...[
+          for(final source in sources.where((s) => !widget.sacrificeOnly || (s != 0 && s != 3))) ...[
             Text(sourceName(source)),
             DropdownButton<int>(
               key: ValueKey('compound-source-$source'),
@@ -187,7 +201,7 @@ class _CompoundFormState extends State<_CompoundForm> {
             for(final (index,source) in order.indexed)
               Row(children:[
                 Expanded(child:Text('${index+1}. ${sourceName(source)}')),
-                IconButton(tooltip:'Subir out',onPressed:index==0?null:()=>setState((){
+                if (!widget.sacrificeOnly) IconButton(tooltip:'Subir out',onPressed:index==0?null:()=>setState((){
                   order.removeAt(index);order.insert(index-1,source);before.clear();rbi=0; if(!caught)sacrifice=false;
                 }),icon:const Icon(Icons.arrow_upward)),
               ]),
@@ -199,10 +213,10 @@ class _CompoundFormState extends State<_CompoundForm> {
                 title:Text(sourceName(source)),value:before.contains(source),
                 onChanged:(value)=>setState((){
                   if(value==true){before.add(source);}else{before.remove(source);}
-                  rbi=0;rbiSources.clear();errorSources.clear();error=null;
+                  rbi=widget.sacrificeOnly ? 1 : 0;rbiSources.clear();errorSources.clear();error=null;
                 })),
           ],
-          if(caught && runs>0)
+          if(!widget.sacrificeOnly && caught && runs>0)
             CheckboxListTile(contentPadding:EdgeInsets.zero,title:const Text('Fly de sacrificio'),
               value:sacrifice,onChanged:(v)=>setState(()=>sacrifice=v??false)),
           if(widget.mixed && runs>0)
@@ -219,8 +233,8 @@ class _CompoundFormState extends State<_CompoundForm> {
           if(!widget.mixed && !widget.droppedStrike && runs>0)
             Row(children:[
               const Expanded(child:Text('Carreras impulsadas')),
-              DropdownButton<int>(value:rbi.clamp(0,runs).toInt(),
-                items:[for(var n=0;n<=runs;n++)DropdownMenuItem(value:n,child:Text('$n'))],
+              DropdownButton<int>(value:rbi.clamp(widget.sacrificeOnly ? 1 : 0,runs).toInt(),
+                items:[for(var n=widget.sacrificeOnly ? 1 : 0;n<=runs;n++)DropdownMenuItem(value:n,child:Text('$n'))],
                 onChanged:(n)=>setState(()=>rbi=n??0)),
             ]),
           if(error!=null) Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),

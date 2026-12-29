@@ -3041,6 +3041,7 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
           payload['third_out'] != 'TIME') || compoundGroundPivot,
       allowFlyDoublePlay: action == 'DOUBLE_PLAY' || compoundFly,
       initialFlyDoublePlay: compoundFly,
+      catchOnly: action == 'SACRIFICE_FLY' || (compoundOuts.length == 1 && compoundOuts.first['kind'] == 'CATCH'),
       onRoute: (positions) => route = positions);
     if (!mounted || credits == null) return null;
     final current = _currentLiveSnapshot;
@@ -3394,6 +3395,24 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
     if (!game.thirdOccupied || game.outs >= 2) {
       if (mounted) setState(() => _liveActionError =
           'El fly de sacrificio requiere corredor en tercera y menos de dos outs.');
+      return;
+    }
+    if (swlCompoundPlayEnabled && (game.firstOccupied || game.secondOccupied)) {
+      final payload = await showSwlCompoundPlayForm(context, game.playState,
+          sacrificeOnly: true);
+      if (!mounted || payload == null || _currentLiveSnapshot?.gameId != game.gameId ||
+          _currentLiveSnapshot?.version != game.version) return;
+      final retirements = payload['retirements'] as List;
+      final destinations = payload['safe_destinations'] as Map;
+      // Preserve the previously verified simple SF operation when there is no additional out.
+      if (retirements.length == 1 && payload['rbi'] == destinations.values.where((v) => v == 4).length) {
+        await _sendSpecial('SACRIFICE_FLY', {
+          for (final (source, key) in [(1, 'first_to'), (2, 'second_to'), (3, 'third_to')])
+            if (destinations.containsKey('$source')) key: destinations['$source'] == 4 ? 0 : destinations['$source'],
+        });
+      } else {
+        await _sendSpecial('COMPOUND_OUT', payload);
+      }
       return;
     }
     final moves = <String, dynamic>{'third_to': 0,
@@ -4122,6 +4141,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
   List<String>? errorRoute;
   int batterBase = 1;
   bool countRunsOnThirdOut = false;
+  bool routineOutConfirmed = false;
   int? lastOutSource;
 
   // Avance sugerido según el tipo de batazo; editable por el mánager.
@@ -4146,10 +4166,11 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             value: n, child: Text(batter
                 ? (defensiveError ? '${n}B por error' : const ['Hit', 'Doble', 'Triple', 'Jonrón'][n - 1])
                 : n == 0 ? 'Anota carrera' : n == -4 ? 'Out en home'
-                : n < 0 ? 'Out en ${-n}B' : '${n}B'))],
+                : n < 0 ? 'Out en ${-n}B' : title == 'Corredor en tercera' && n == 3 ? 'Se queda en 3B' : '${n}B'))],
           onChanged: (n) {
             if (n != null) update(() {
               countRunsOnThirdOut = false;
+              routineOutConfirmed = false;
               change(n);
             });
           },
@@ -4244,7 +4265,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             (defensiveError && fielders.isNotEmpty &&
                 !listEquals(reviewedDestinations, destinations)) ||
             (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
-            (!defensiveError && outCount > 1));
+            (!defensiveError && outCount > 1) || (!defensiveError && outCount > 0 && thirdTo == 3));
         void save(Map<String, String> facts) => Navigator.pop(dialogContext, {
           'p_batter_id': batterId,
           if (errorCredits?.isNotEmpty == true)
@@ -4276,7 +4297,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                   (n) => firstTo = n),
               if (second && batterBase != 4) choice('Corredor en segunda', secondTo!, [if (defensiveError) 2, 3, 0, if (defensiveError) -2, -3, -4],
                   (n) => secondTo = n),
-              if (third && batterBase != 4) choice('Corredor en tercera', thirdTo!, [if (defensiveError) 3, 0, if (defensiveError) -3, -4],
+              if (third && batterBase != 4) choice('Corredor en tercera', thirdTo!, [if (defensiveError || (batterBase < 3 && !(first && second))) 3, 0, if (defensiveError) -3, -4],
                   (n) => thirdTo = n),
               if (defensiveError && outCount > 1 && live.outs + outCount == 3)
                 DropdownButtonFormField<int>(
@@ -4332,12 +4353,23 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                     });
                   },
                 ),
+              if (routineEvidence != null)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('El error evitó el out del bateador'),
+                  subtitle: clSources.isEmpty ? null : const Text('Sin el error, los corredores permanecían en sus bases.'),
+                  value: routineOutConfirmed,
+                  onChanged: (value) => update(() => routineOutConfirmed = value == true),
+                ),
+              if (!defensiveError && outCount > 0 && thirdTo == 3)
+                const Text('El hit con out adicional no admite conservar tercera en este contrato.'),
               if (clEnabled)
                 SwlClEvidenceFields(
                   sources: clSources,
                   suggestBatterOut: swlSuggestBatterOut(batterBase, destinations),
                   values: withoutError,
                   onChanged: (source, value) => update(() {
+                    routineOutConfirmed = false;
                     if (value == null) {
                       withoutError.remove(source);
                     } else {
@@ -4363,19 +4395,10 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             TextButton(onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('CANCELAR')),
             FilledButton(
-              onPressed: canSave ? () => save(withoutError) : null,
+              onPressed: canSave ? () => save(routineOutConfirmed && routineEvidence != null ? routineEvidence : withoutError) : null,
               child: Text(defensiveError ? 'REGISTRAR ERROR' : 'CONFIRMAR BATAZO'),
             ),
-            if (routineEvidence != null)
-              FilledButton(
-                onPressed: canSave ? () => save(routineEvidence) : null,
-                child: Text(
-                  clSources.isEmpty
-                      ? 'ERROR · OUT EVITADO'
-                      : 'ERROR · OUT EVITADO\nSin error: corredores en sus bases',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+
           ],
         );
       },

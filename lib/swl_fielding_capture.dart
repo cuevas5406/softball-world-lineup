@@ -28,6 +28,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
   bool forceDoublePlayFromFirst = false,
   bool allowFlyDoublePlay = false,
   bool initialFlyDoublePlay = false,
+  bool catchOnly = false,
   ValueChanged<List<String>>? onRoute,
 }) => showDialog<List<Map<String, dynamic>>>(
   context: context,
@@ -41,6 +42,7 @@ Future<List<Map<String, dynamic>>?> swlChooseFieldingCredits(
     forceDoublePlayFromFirst: forceDoublePlayFromFirst,
     allowFlyDoublePlay: allowFlyDoublePlay,
     initialFlyDoublePlay: initialFlyDoublePlay,
+    catchOnly: catchOnly,
     onRoute: onRoute,
   ),
 );
@@ -56,6 +58,7 @@ class _FieldingCapture extends StatefulWidget {
     required this.forceDoublePlayFromFirst,
     required this.allowFlyDoublePlay,
     required this.initialFlyDoublePlay,
+    required this.catchOnly,
     this.onRoute,
   });
 
@@ -67,6 +70,7 @@ class _FieldingCapture extends StatefulWidget {
   final bool forceDoublePlayFromFirst;
   final bool allowFlyDoublePlay;
   final bool initialFlyDoublePlay;
+  final bool catchOnly;
   final ValueChanged<List<String>>? onRoute;
 
   @override
@@ -77,7 +81,7 @@ enum _Credit { putout, assist, error }
 
 class _FieldingCaptureState extends State<_FieldingCapture> {
   final _selection = <(SwlActiveFielder, _Credit)>[];
-  _Credit? _mode;
+  late _Credit? _mode = widget.catchOnly ? _Credit.putout : null;
   late bool _flyDoublePlay = widget.initialFlyDoublePlay && widget.allowFlyDoublePlay;
   bool get _routeMode => widget.outs > 0 && _mode == null;
 
@@ -164,7 +168,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
 
   @override
   Widget build(BuildContext context) {
-    final modes = [
+    final modes = widget.catchOnly ? <_Credit>[_Credit.putout] : [
       if (widget.outs > 0) _Credit.putout,
       if (widget.outs > 0 || (widget.allowAssistWithoutOut && (widget.errorFielderId != null ||
           (widget.canChargeError && _selection.any((entry) => entry.$2 == _Credit.error))))) _Credit.assist,
@@ -216,7 +220,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
       content: SizedBox(
         width: contentWidth,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.outs == 1
+          Text(widget.catchOnly ? 'Toca al defensor que atrapó el elevado.' : widget.outs == 1
               ? 'Toca a los defensores en el orden de la pelota. El último registra el out.'
               : widget.outs > 1
                   ? 'Toca a los defensores en el orden de la pelota. En una doble matanza convencional se asignan los créditos automáticamente. Para jugadas especiales puedes indicar los outs.'
@@ -224,7 +228,7 @@ class _FieldingCaptureState extends State<_FieldingCapture> {
           if (widget.outs == 0 && widget.allowAssistWithoutOut && (widget.errorFielderId != null || widget.canChargeError))
             const Text('Acredita una asistencia solo si la acción habría producido un out '
               'sin el error de un compañero.'),
-          if (modes.length > 1)
+          if (modes.length > 1 && !widget.initialFlyDoublePlay)
             Wrap(spacing: 6, children: [
               for (final option in modes)
                 ChoiceChip(label: Text(label(option)), selected: _mode == option || (widget.outs == 0 && mode == option),
