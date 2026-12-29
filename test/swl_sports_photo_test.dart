@@ -11,6 +11,15 @@ void main() {
       expect(swlSportsPhotoEnabled, isTrue);
     });
   }
+  test('unified photo requires both deployment flags', () {
+    expect(swlUnifiedPhotoEnabled, swlSportsPhotoEnabled &&
+        const bool.fromEnvironment('SWL_UNIFIED_PHOTO_ENABLED'));
+  });
+  if (const bool.fromEnvironment('SWL_EXPECT_UNIFIED_PHOTO_ENABLED')) {
+    test('LAB unified-photo build enables the atomic workflow', () {
+      expect(swlUnifiedPhotoEnabled, isTrue);
+    });
+  }
   const player = '12345678-abcd-4321-9876-123456789abc';
   const other = '22345678-abcd-4321-9876-123456789abc';
   test('sports photo path uses exact owner and random nonce', () {
