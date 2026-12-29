@@ -16,6 +16,8 @@ jobs:
       - name: Probar tarjetas con sesión simulada
         run: |
           set -euo pipefail
+          # Keep the simulated response aligned with the versioned directory RPC contract.
+          grep -F 'RETURNS TABLE (id uuid, name text, code text, number text, primary_position text,' propuestas_lab/57_v59_fanatico/SWL-V59-fanatico-transaccion-LAB.sql
           cp -r backoffice "$RUNNER_TEMP/swl-portal"
           cd "$RUNNER_TEMP/swl-portal"
           node --test *.test.mjs
@@ -52,8 +54,9 @@ jobs:
            if(name==='swl_v59_fan_players'){
             photoCalls.push(params);
             if(params.p_player_id==='p2')return {error:{code:'DENIED'}};
-            if(params.p_player_id==='p3')return {data:[{player_id:'p1',photo_url:approvedPhoto}]}; // Reject mismatched identities.
-            return {data:params.p_player_id==='p1'?[{player_id:'p1',photo_url:approvedPhoto}]:[]};
+            if(params.p_player_id==='p3')return {data:[{id:'p1',photo_url:approvedPhoto}]}; // Reject mismatched identities.
+            if(params.p_player_id==='p4')return {data:[{id:'p4',photo_url:null}]}; // Visible profile, no approved image.
+            return {data:params.p_player_id==='p1'?[{id:'p1',photo_url:approvedPhoto}]:[]};
            }
            if(name.endsWith('award_comparison'))return {data:[
             {name:'Pelotero con crédito',stats:{hits:0,homeRuns:2,average:.4,runs:null,rbi:5,outs:8,strikeouts:2}},
