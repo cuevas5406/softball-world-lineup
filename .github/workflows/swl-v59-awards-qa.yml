@@ -11,6 +11,11 @@ on:
       - 'lib/swl_double_jornada.dart'
       - 'lib/main.dart'
       - 'test/swl_appeal_form_test.dart'
+      - 'test/swl_cl_evidence_test.dart'
+      - 'test/swl_defensive_error_form_test.dart'
+      - 'test/swl_game_box_data_test.dart'
+      - 'lib/swl_cl_evidence.dart'
+      - 'lib/swl_advanced_scoreboard.dart'
       - 'test/flutter_test_config.dart'
       - 'lib/swl_award_standings.dart'
       - 'lib/swl_quick_player_card.dart'
@@ -40,6 +45,10 @@ jobs:
         run: |
           flutter test --no-pub --reporter expanded \
             --dart-define=SWL_EXPECT_RELEASE_FLAGS=true \
+            --dart-define=SWL_EXPECT_SPORTS_PHOTO_ENABLED=true \
+            --dart-define=SWL_EXPECT_UNIFIED_PHOTO_ENABLED=true \
+            --dart-define=SWL_SPORTS_PHOTO_ENABLED=true \
+            --dart-define=SWL_UNIFIED_PHOTO_ENABLED=true \
             --dart-define=SWL_ADMOB_TEST_ENABLED=true \
             --dart-define=SWL_V59_DOCUMENT_EDGE_ENABLED=false \
             --dart-define=SWL_V59_FIELDING_ENABLED=true \
