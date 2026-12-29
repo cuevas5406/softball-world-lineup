@@ -87,3 +87,5 @@ jobs:
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/reversion.sql
           psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/ensayo_reversion.sql
+
+# Re-run after correcting isolated fixture installation syntax.
