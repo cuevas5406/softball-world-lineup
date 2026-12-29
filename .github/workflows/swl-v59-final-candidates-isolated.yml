@@ -2,7 +2,7 @@ name: SWL V5.9 - candidatos de cierre aislados
 on:
   push:
     branches: [pruebas-de-V5.9]
-    paths: ['.github/workflows/swl-v59-final-candidates-isolated.yml']
+    paths: ['.github/workflows/swl-v59-final-candidates-isolated.yml', 'propuestas_lab/ranking_dinamico_v59/ensayo_aislado.sql', 'propuestas_lab/cierre_v59_hit_out_tercera/ensayo.py', 'propuestas_lab/cierre_v59_doble_avisos/ensayo_aislado.sql']
 permissions:
   contents: read
 jobs:

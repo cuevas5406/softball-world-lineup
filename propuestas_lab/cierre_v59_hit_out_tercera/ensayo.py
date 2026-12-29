@@ -20,6 +20,14 @@ with base.connect("swl_hit_out_hold_third") as db:
     assert base.scalar(db,"SELECT to_regclass('public.swl_live_games') IS NULL")
     base.setup(db)
     archived.load_motor(db)
+    # Original terminal-out capture dependencies omitted from PF102 fixture.
+    create=(folder.parent/'88_pf13_tercer_out/instalacion.sql').read_text()
+    db.execute(create[create.index("CREATE TABLE IF NOT EXISTS"):create.index("CREATE FUNCTION swl_private.pf88_restore_third_out")],prepare=False)
+    for name in ('pf89_capture','pf89_mark'):
+        dep=next(r for r in meta['functions'] if r['function_name']==name)
+        db.execute(dep['definition'])
+        assert base.scalar(db,"SELECT md5(prosrc) FROM pg_proc WHERE oid=%s::regprocedure",(dep['signature'],))==dep['body_md5']
+    db.execute("CREATE TRIGGER swl_pf89_mark BEFORE INSERT ON public.swl_game_events FOR EACH ROW WHEN (NEW.event_type::text IN ('ERROR','HIT','RUNNER_OUT','SACRIFICE_FLY','STRIKE')) EXECUTE FUNCTION swl_private.pf89_mark()")
     db.execute(definition['definition'])
     db.execute("REVOKE ALL ON FUNCTION public.swl_v57_batted_ball(uuid,bigint,text,uuid,jsonb) FROM PUBLIC,anon")
     db.execute("GRANT EXECUTE ON FUNCTION public.swl_v57_batted_ball(uuid,bigint,text,uuid,jsonb) TO authenticated,service_role")
@@ -38,6 +46,7 @@ with base.connect("swl_hit_out_hold_third") as db:
             assert result['bases']==dict(first=outs!=2,second=False,third=outs!=2)
             e=base.scalar(db,"SELECT event_data FROM public.swl_game_events WHERE game_id=%s AND version=1",(fixture.game,))
             assert e['third_to']==3 and e['batter_base']==1
+            if outs==2: assert e['third_out_undo_available'] is True
             assert base.scalar(db,"SELECT jsonb_build_array(outs,hits) FROM public.swl_v56_pitching_events WHERE game_id=%s AND version=1",(fixture.game,))==[1,1]
             assert projection.batting(db)[fixture.batter]['hits']==1
     db.execute((folder/'reversion.sql').read_text(),prepare=False)

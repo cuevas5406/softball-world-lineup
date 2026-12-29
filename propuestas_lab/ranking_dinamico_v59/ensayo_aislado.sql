@@ -29,9 +29,10 @@ DECLARE
  m date := (date_trunc('year',now() AT TIME ZONE 'America/Santo_Domingo')-interval '10 months')::date;
  team uuid := '20000000-0000-0000-0000-000000000001';
  town text := 'Santo Domingo Oeste';
- p jsonb; page jsonb; next_page jsonb;
+ p jsonb; page jsonb; next_page jsonb; written text;
 BEGIN
- IF public.swl_v59_set_team_ranking_sector(team,NULL,'  Sector A  ') IS DISTINCT FROM 'Sector A'
+ written:=public.swl_v59_set_team_ranking_sector(team,NULL,'  Sector A  ');
+ IF written IS DISTINCT FROM 'Sector A'
  OR public.swl_v59_team_ranking_sector(team) IS DISTINCT FROM 'Sector A' THEN
   RAISE EXCEPTION 'Sector no guardado'; END IF;
  IF NOT EXISTS(SELECT FROM public.swl_v59_ranking_sectors('Santo Domingo',town) WHERE sector_key='sector a') THEN
