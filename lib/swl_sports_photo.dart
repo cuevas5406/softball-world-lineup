@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Se habilita únicamente después del ensayo e instalación autorizados del contrato SQL.
 const swlSportsPhotoEnabled = bool.fromEnvironment('SWL_SPORTS_PHOTO_ENABLED');
+const swlUnifiedPhotoEnabled = swlSportsPhotoEnabled &&
+    bool.fromEnvironment('SWL_UNIFIED_PHOTO_ENABLED');
 const swlSportsPhotoBucket = 'swl-player-photos';
 const _ttlSeconds = 300;
 
@@ -108,6 +110,68 @@ Future<void> swlSetMySportsPhoto(SupabaseClient client, SwlSportsPhotoState stat
   if (state.path != null && state.path != path) {
     try { await client.storage.from(swlSportsPhotoBucket).remove([state.path!]).timeout(const Duration(seconds: 8)); }
     catch (_) { /* El objeto anterior ya no tiene permiso deportivo. */ }
+  }
+}
+
+// Una selección, dos copias internas con permisos distintos. No publicar una
+ // fotografía privada anterior sin autorización explícita ni actualizar solo
+ // una de las dos referencias si la transacción no está instalada.
+Future<void> swlSetMyUnifiedPhoto(
+  SupabaseClient client,
+  SwlSportsPhotoState state,
+  String? previousProfilePath,
+  Uint8List? bytes, {
+  required bool publish,
+  required String account,
+}) async {
+  if (!swlUnifiedPhotoEnabled) throw StateError('Foto unificada desactivada');
+  void requireAccount() {
+    if (client.auth.currentUser?.id != account) {
+      throw StateError('Sesión cambiada');
+    }
+  }
+  requireAccount();
+  if (publish && (!state.eligible || bytes == null)) {
+    throw StateError('Publicación no elegible');
+  }
+  var profilePath = previousProfilePath;
+  String? sportsPath;
+  if (bytes != null) {
+    final clean = await compute(swlSanitizeSportsJpeg, bytes);
+    requireAccount();
+    if (clean == null) throw StateError('Fotografía no válida');
+    profilePath = '$account/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await client.storage.from(swlSportsPhotoBucket).uploadBinary(
+      profilePath, clean,
+      fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+    ).timeout(const Duration(seconds: 25));
+    requireAccount();
+    if (publish) {
+      sportsPath = swlNewSportsPhotoPath(state.playerId);
+      await client.storage.from(swlSportsPhotoBucket).uploadBinary(
+        sportsPath, clean,
+        fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+      ).timeout(const Duration(seconds: 25));
+      requireAccount();
+    }
+  }
+  // Ante un timeout ambiguo, no borrar objetos potencialmente referenciados.
+  final row = await client.rpc('swl_v59_set_my_unified_photo', params: {
+    'p_expected_profile': previousProfilePath,
+    'p_profile_path': profilePath,
+    'p_expected_sports': state.path,
+    'p_sports_path': sportsPath,
+  }).timeout(const Duration(seconds: 20));
+  requireAccount();
+  if (row is! Map || row['player_id'] != state.playerId ||
+      row['profile_path'] != profilePath || row['object_path'] != sportsPath) {
+    throw StateError('No se pudo confirmar la foto unificada');
+  }
+  if (state.path != null && state.path != sportsPath) {
+    try {
+      await client.storage.from(swlSportsPhotoBucket).remove([state.path!])
+          .timeout(const Duration(seconds: 8));
+    } catch (_) { /* El objeto anterior ya no tiene permiso deportivo. */ }
   }
 }
 
