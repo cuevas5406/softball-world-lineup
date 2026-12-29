@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_agenda_date.dart';
+import 'swl_sports_photo.dart';
 
 import 'swl_dominican_provinces.dart';
 
@@ -96,7 +97,7 @@ Future<SwlPublishedAward?> swlReadAwardStandings(
     'p_province': province,
     'p_municipality': municipality,
   }).timeout(const Duration(seconds: 12));
-  return data == null ? null : SwlPublishedAward.fromJson(Map<String, dynamic>.from(data as Map));
+  return _awardWithSportsPhotos(data);
 }
 
 Future<SwlPublishedAward?> swlReadNationalTop(SwlAwardKind kind, DateTime day) async {
@@ -104,7 +105,22 @@ Future<SwlPublishedAward?> swlReadNationalTop(SwlAwardKind kind, DateTime day) a
     'p_start': SwlAwardPeriod.year.start(day),
     'p_award': kind.value,
   }).timeout(const Duration(seconds: 12));
-  return data == null ? null : SwlPublishedAward.fromJson(Map<String, dynamic>.from(data as Map));
+  return _awardWithSportsPhotos(data);
+}
+
+Future<SwlPublishedAward?> _awardWithSportsPhotos(dynamic data) async {
+  if (data == null) return null;
+  final item = Map<String, dynamic>.from(data as Map);
+  if (swlSportsPhotoEnabled) {
+    final positions = item['positions'] as List;
+    final photos = await swlSportsPhotoUrls(Supabase.instance.client,
+        positions.whereType<Map>().map((row) => row['playerId']).whereType<String>());
+    item['positions'] = [
+      for (final row in positions)
+        {...(row as Map), if (photos[row['playerId']] case final String url) 'photoUrl': url},
+    ];
+  }
+  return SwlPublishedAward.fromJson(item);
 }
 
 Future<List<String>> _readMunicipalities(String province) async {
