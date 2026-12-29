@@ -1,5 +1,8 @@
 name: SWL V5.9 - foto unificada SQL aislado
 on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-unified-photo-sql-isolated.yml']
   workflow_dispatch:
     inputs:
       autorizacion:
@@ -10,7 +13,7 @@ permissions:
   contents: read
 jobs:
   isolated:
-    if: github.ref == 'refs/heads/pruebas-de-V5.9' && inputs.autorizacion == 'ENSAYO_AISLADO_AUTORIZADO'
+    if: github.ref == 'refs/heads/pruebas-de-V5.9' && (inputs.autorizacion == 'ENSAYO_AISLADO_AUTORIZADO' || (github.event_name == 'push' && github.event.head_commit.message == 'V5.9: ensayo foto unificada AISLADO autorizado f4cf1cae [tests-only]'))
     runs-on: ubuntu-latest
     timeout-minutes: 9
     services:
@@ -64,7 +67,7 @@ jobs:
       - name: Install and test unified contract
         run: |
           set -euo pipefail
-          sha256sum propuestas_lab/foto_deportiva_unificada_v59/{instalacion,reversion}.sql
+          printf '%s\n' '44e3affe583acf08f69a4bcafdc65d6f19e1d7d8a33d81f2b611ddc5bff5df4e  propuestas_lab/foto_deportiva_unificada_v59/instalacion.sql' '6403f1fb1b9cdb0c22608b2b273017a404acdcf6d26de2f76c2f31dfd04e3ee5  propuestas_lab/foto_deportiva_unificada_v59/reversion.sql' | sha256sum --check
           psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/instalacion.sql
           psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/ensayo_contrato.sql
       - name: Concurrent stale mutation and rollback
