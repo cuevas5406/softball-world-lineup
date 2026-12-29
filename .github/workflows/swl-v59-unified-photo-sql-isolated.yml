@@ -1,0 +1,78 @@
+name: SWL V5.9 - foto unificada SQL aislado
+on:
+  workflow_dispatch:
+    inputs:
+      autorizacion:
+        description: 'Escribir ENSAYO_AISLADO_AUTORIZADO solo tras aprobación del arquitecto'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/pruebas-de-V5.9' && inputs.autorizacion == 'ENSAYO_AISLADO_AUTORIZADO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: isolated-fixture-only
+          POSTGRES_DB: swl_photo_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d swl_photo_fixture"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: swl_photo_fixture
+      PGUSER: postgres
+      PGPASSWORD: isolated-fixture-only
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare synthetic-only database and real versioned dependencies
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = swl_photo_fixture
+          psql -X -v ON_ERROR_STOP=1 -c 'select version(), current_database();'
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/ensayo_fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/ensayo_previo.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path('propuestas_lab/28_v57_roles_box_score.sql').read_text()
+          parts=[]
+          for marker in ['create function swl_private.can_store_player_photo(', 'create function public.swl_v57_update_my_player(']:
+              start=source.index(marker)
+              end=source.index('$$;', start)+3
+              parts.append(source[start:end])
+          eligibility=Path('propuestas_lab/57_v59_fanatico/SWL-V59-fanatico-transaccion-LAB.sql').read_text()
+          start=eligibility.index('CREATE FUNCTION swl_private.v59_fan_can_list(')
+          end=eligibility.index('FROM PUBLIC, anon, authenticated, service_role;',start)+len('FROM PUBLIC, anon, authenticated, service_role;')
+          parts.append(eligibility[start:end])
+          parts.append('REVOKE ALL ON FUNCTION public.swl_v57_update_my_player(text,text) FROM PUBLIC,anon,authenticated,service_role; GRANT EXECUTE ON FUNCTION public.swl_v57_update_my_player(text,text) TO authenticated;')
+          Path('/tmp/exact-photo-dependencies.sql').write_text('\n'.join(parts))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/exact-photo-dependencies.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/92_pf01_fotografias/instalacion.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_v59/instalacion.sql
+          psql -X -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false); SELECT public.swl_v59_set_my_sports_photo(NULL,'sports/11111111-1111-4111-8111-111111111111/00000000-0000-4000-8000-000000000010.jpg');"
+      - name: Install and test unified contract
+        run: |
+          set -euo pipefail
+          sha256sum propuestas_lab/foto_deportiva_unificada_v59/{instalacion,reversion}.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/instalacion.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/ensayo_contrato.sql
+      - name: Concurrent stale mutation and rollback
+        run: |
+          set -euo pipefail
+          python3 propuestas_lab/foto_deportiva_unificada_v59/ensayo_concurrencia.py
+      - name: Reverse and confirm references preserved
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/reversion.sql
+          psql -X -v ON_ERROR_STOP=1 -f propuestas_lab/foto_deportiva_unificada_v59/ensayo_reversion.sql
