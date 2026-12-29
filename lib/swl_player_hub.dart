@@ -53,6 +53,7 @@ class SwlPlayerHub extends StatefulWidget {
     this.legacyStats,
     this.ranking,
     this.changeVisibility,
+    this.changeSportsPhoto,
     this.now,
     this.savedFilter,
     this.saveFilter,
@@ -65,7 +66,7 @@ class SwlPlayerHub extends StatefulWidget {
   final Future<SwlPlayerSchedule> Function(List<SwlRow>)? loadConfirmed;
   final SwlOpenPlayerGame openGame;
   final Future<void> Function() refreshProfile;
-  final VoidCallback? changePhoto, changeBio, changeVisibility;
+  final VoidCallback? changePhoto, changeBio, changeVisibility, changeSportsPhoto;
   final Widget? legacyStats, ranking;
   final DateTime? now;
   final ({String period, String? team, DateTime? date})? savedFilter;
@@ -559,6 +560,9 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: widget.changePhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('Cambiar foto')),
+          if (widget.changeSportsPhoto != null)
+            OutlinedButton.icon(onPressed: widget.changeSportsPhoto,
+              icon: const Icon(Icons.photo_camera_outlined), label: const Text('Foto deportiva pública')),
           OutlinedButton.icon(onPressed: widget.changeBio, icon: const Icon(Icons.edit_outlined), label: const Text('Editar información')),
           if (widget.changeVisibility != null)
             OutlinedButton.icon(onPressed: widget.changeVisibility,
