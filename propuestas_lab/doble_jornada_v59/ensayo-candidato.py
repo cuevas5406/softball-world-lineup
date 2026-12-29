@@ -219,9 +219,54 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         assert at<=datetime.now(timezone.utc) and count==1
     concurrent_release(11,True)
     concurrent_release(12,False)
+    def concurrent_undo(offset, start_first):
+        as_user(manager)
+        pair=send(uuid4(),first_time+timedelta(days=offset))
+        db.execute("RESET ROLE")
+        a,b=UUID(pair["first"]),UUID(pair["second"])
+        x,y=uuid4(),uuid4()
+        db.execute("INSERT INTO public.swl_live_games VALUES(%s,'IN_PROGRESS',NULL,NULL),(%s,'SCHEDULED',NULL,NULL)",(x,y))
+        db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED',game_id=%s WHERE id=%s",(x,a))
+        db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED',game_id=%s WHERE id=%s",(y,b))
+        db.execute("UPDATE public.swl_live_games SET status='FINAL',swl_finish_reason='Knockout' WHERE id=%s",(x,))
+        start=("UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=%s",(y,))
+        undo=("UPDATE public.swl_live_games SET status='IN_PROGRESS',swl_finish_reason=NULL WHERE id=%s",(x,))
+        held,waiting=(start,undo) if start_first else (undo,start)
+        ready=Event()
+        info={}
+        def other():
+            with connect() as worker:
+                info["pid"]=worker.info.backend_pid
+                ready.set()
+                worker.execute(*waiting)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with db.transaction():
+                db.execute(*held)
+                future=pool.submit(other)
+                assert ready.wait(5)
+                deadline=monotonic()+3
+                while monotonic()<deadline:
+                    db.execute("SELECT pg_stat_clear_snapshot()")
+                    blocked=db.execute("SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s",(info["pid"],)).fetchone()
+                    if blocked and blocked[0]=="Lock":
+                        break
+                    sleep(.05)
+                else:
+                    raise AssertionError("Expected serialization of start and reopen")
+            try:
+                future.result(timeout=10)
+            except psycopg.Error as error:
+                assert ("SWL_DOUBLE_SECOND_ALREADY_STARTED" if start_first else "SWL_DOUBLE_FIRST_NOT_FINISHED") in str(error),error
+            else:
+                raise AssertionError("Both conflicting operations succeeded")
+        states=db.execute("SELECT status FROM public.swl_live_games WHERE id IN(%s,%s) ORDER BY id=%s DESC",(x,y,x)).fetchall()
+        assert states==([("FINAL",),("IN_PROGRESS",)] if start_first else [("IN_PROGRESS",),("SCHEDULED",)])
+    concurrent_undo(15,True)
+    concurrent_undo(16,False)
+    print("SWL_DOUBLE_UNDO_CONCURRENCY_OK")
     print("SWL_DOUBLE_CONCURRENCY_OK")
     # Synthetic rows only: this database was created exclusively for the test.
-    assert db.execute("SELECT count(*) FROM swl_private.v59_double_request").fetchone()[0]==3
+    assert db.execute("SELECT count(*) FROM swl_private.v59_double_request").fetchone()[0]==5
     db.execute("DELETE FROM swl_private.v59_double_request")
     db.execute("DELETE FROM public.swl_v56_challenges WHERE swl_double_id IS NOT NULL")
     db.execute((root / "reversion-candidata.sql").read_text(),prepare=False)
