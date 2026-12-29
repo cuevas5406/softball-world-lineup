@@ -23,3 +23,16 @@ Usar exclusivamente LAB y partidos nuevos de prueba. Preservar los partidos y la
 ## Paso posterior a Google
 Solo después del resultado físico y la decisión de lanzamiento: preparar el corte oficial, comprobar configuración oficial limpia sin datos deportivos de prueba y firma oficial separada, y validar los requisitos vigentes de Google Play para la cuenta y el canal de pruebas. No cargar APK LAB como versión oficial ni eliminar datos sin autorización específica. No iniciar V6.0.
 
+
+
+### Recorrido físico obligatorio: doble jornada r2 (LAB)
+
+Servidor instalado y verificado con preservación de 14 retos, 27 partidos, 630 eventos y 1 identidad existente. Usar una jornada de prueba nueva entre los dos equipos autorizados; no cambiar los partidos históricos. En una APK LAB con `SWL_DOUBLE_AGENDA_ENABLED=true`:
+
+1. En el mánager local, agendar contra el rival registrado. Verificar dos retos distintos, mismo estadio y segundo horario exactamente tres horas después. Enviar una vez; actualizar y confirmar que no se duplican.
+2. En el mánager visitante aceptar los dos retos; verificar ambos en Próximos. Mantener un fanático independiente con seguimiento de equipos y permisos de notificación.
+3. Preparar los dos partidos cuando corresponda, intentando iniciar el segundo antes de cerrar el primero: debe rechazarse. Anotar el primero hasta KO/SKO reglamentario. Comprobar el nuevo horario del segundo, el aviso de cambio en centro de notificaciones y, con dispositivo habilitado, la recepción push en fanático y mánagers.
+4. Antes de iniciar el segundo, probar Deshacer del cierre no firmado cuando el motor lo permite: se restaura el horario anterior, sin perder la jugada/estadísticas. Finalizar nuevamente; comprobar que el segundo queda habilitado. Tras iniciarlo, el primero no debe reabrirse.
+5. Registrar captura de ambos horarios y del aviso recibido, versiones de APK, códigos nuevos y resultado de cada dispositivo. No publicar ganadores de premios a partir de evidencia incompleta.
+
+No equivale a entrega real confirmada mientras no se complete el recorrido. La regla no se habilita para producción ni para versiones anteriores.
