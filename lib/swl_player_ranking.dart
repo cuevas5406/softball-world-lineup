@@ -118,9 +118,12 @@ class _SwlPlayerRankingState extends State<SwlPlayerRanking> {
                   title: Text('Top 100 nacional · ${_topDiscipline(kind)}'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SwlNationalTopPage(
-                      kind: kind, load: widget.loadNationalTop ?? swlReadNationalTop,
-                    ),
+                    builder: (_) => swlLiveBattingRankingEnabled &&
+                        widget.loadNationalTop == null && kind == SwlAwardKind.batting
+                      ? const SwlLiveBattingRankingPage()
+                      : SwlNationalTopPage(
+                        kind: kind, load: widget.loadNationalTop ?? swlReadNationalTop,
+                      ),
                   )),
                 ),
             ],

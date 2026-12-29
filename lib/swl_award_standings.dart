@@ -42,17 +42,18 @@ typedef SwlAwardLoad = Future<SwlPublishedAward?> Function(
 class SwlPublishedAward {
   SwlPublishedAward.fromJson(Map<String, dynamic> data)
       : official = data['state'] == 'OFFICIAL',
+        live = data['state'] == 'LIVE',
         revision = data['revision'] as int,
         rows = (data['positions'] as List).map((row) => SwlAwardPosition._(row as Map)).toList();
 
-  final bool official;
+  final bool official, live;
   final int revision;
   final List<SwlAwardPosition> rows;
 
   Iterable<SwlAwardPosition> get nationalTop =>
       rows.where((row) => row.place >= 1 && row.place <= swlNationalTopLimit);
 
-  String get revisionLabel => '${official ? 'Oficial' : 'Provisional'} · Revisión $revision';
+  String get revisionLabel => live ? 'Acumulado de partidos oficiales' : '${official ? 'Oficial' : 'Provisional'} · Revisión $revision';
 }
 
 class SwlAwardPosition {
@@ -101,9 +102,31 @@ Future<SwlPublishedAward?> swlReadAwardStandings(
 }
 
 Future<SwlPublishedAward?> swlReadNationalTop(SwlAwardKind kind, DateTime day) async {
+  if (swlLiveBattingRankingEnabled && kind == SwlAwardKind.batting) {
+    return swlReadLiveBatting(SwlAwardPeriod.year, SwlAwardPeriod.year.start(day), limit: 100);
+  }
   final data = await Supabase.instance.client.rpc('swl_v59_national_top_100', params: {
     'p_start': SwlAwardPeriod.year.start(day),
     'p_award': kind.value,
+  }).timeout(const Duration(seconds: 12));
+  return _awardWithSportsPhotos(data);
+}
+
+const swlLiveBattingRankingEnabled =
+    bool.fromEnvironment('SWL_LIVE_BATTING_RANKING_ENABLED');
+
+typedef SwlLiveBattingLoad = Future<SwlPublishedAward?> Function(
+  SwlAwardPeriod period, String start, {
+  String? province, String? municipality, required int limit,
+});
+
+Future<SwlPublishedAward?> swlReadLiveBatting(
+  SwlAwardPeriod period, String start, {
+  String? province, String? municipality, required int limit,
+}) async {
+  final data = await Supabase.instance.client.rpc('swl_v59_live_batting_top', params: {
+    'p_start': start, 'p_period': period.value,
+    'p_province': province, 'p_municipality': municipality, 'p_limit': limit,
   }).timeout(const Duration(seconds: 12));
   return _awardWithSportsPhotos(data);
 }
@@ -123,7 +146,7 @@ Future<SwlPublishedAward?> _awardWithSportsPhotos(dynamic data) async {
   return SwlPublishedAward.fromJson(item);
 }
 
-Future<List<String>> _readMunicipalities(String province) async {
+Future<List<String>> swlReadRankingMunicipalities(String province) async {
   final data = await Supabase.instance.client.rpc('swl_v59_team_municipalities',
     params: {'p_province': province}).timeout(const Duration(seconds: 12));
   return [for (final row in data as List) row['municipality'] as String];
@@ -131,7 +154,7 @@ Future<List<String>> _readMunicipalities(String province) async {
 
 class SwlAwardsHome extends StatefulWidget {
   const SwlAwardsHome({
-    super.key, this.load = swlReadAwardStandings, this.loadMunicipalities = _readMunicipalities,
+    super.key, this.load = swlReadAwardStandings, this.loadMunicipalities = swlReadRankingMunicipalities,
   });
 
   final SwlAwardLoad load;
@@ -428,5 +451,135 @@ class _SwlNationalTopCardRanksState extends State<SwlNationalTopCardRanks> {
         ]),
       ));
     },
+  );
+}
+
+/// Candidate live batting ranking. The release flag is deliberately disabled
+/// until the server query and the remaining ranking disciplines are validated.
+class SwlLiveBattingRankingPage extends StatefulWidget {
+  const SwlLiveBattingRankingPage({
+    super.key,
+    this.load = swlReadLiveBatting,
+    this.loadMunicipalities = swlReadRankingMunicipalities,
+    this.day,
+  });
+  final SwlLiveBattingLoad load;
+  final Future<List<String>> Function(String) loadMunicipalities;
+  final DateTime? day;
+
+  @override
+  State<SwlLiveBattingRankingPage> createState() => _SwlLiveBattingRankingPageState();
+}
+
+class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
+  late final _today = widget.day ?? swlVenueClock(DateTime.now());
+  late int _year = _today.year;
+  late int _month = _today.month;
+  var _period = SwlAwardPeriod.year;
+  var _limit = 100;
+  String? _province, _municipality;
+  Future<List<String>>? _municipalities;
+  late Future<SwlPublishedAward?> _rows = _read();
+
+  Future<SwlPublishedAward?> _read() => widget.load(
+    _period, _period.start(DateTime(_year, _month)),
+    province: _province, municipality: _municipality, limit: _limit,
+  );
+
+  void _change(VoidCallback update) => setState(() {
+    update();
+    _rows = _read();
+  });
+
+  void _selectProvince(String? value) => _change(() {
+    _province = value;
+    _municipality = null;
+    _municipalities = value == null ? null : widget.loadMunicipalities(value);
+  });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Top $_limit · Bateo'), actions: [
+      IconButton(tooltip: 'Actualizar ranking', icon: const Icon(Icons.refresh),
+        onPressed: () => _change(() {})),
+    ]),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      DropdownButton<SwlAwardPeriod>(
+        isExpanded: true, value: _period,
+        items: const [
+          DropdownMenuItem(value: SwlAwardPeriod.month, child: Text('Mensual')),
+          DropdownMenuItem(value: SwlAwardPeriod.year, child: Text('Anual acumulado')),
+        ],
+        onChanged: (value) { if (value != null) _change(() => _period = value); },
+      ),
+      DropdownButton<int>(
+        isExpanded: true, value: _year,
+        items: [for (var y = _today.year; y >= _today.year - 4; y--)
+          DropdownMenuItem(value: y, child: Text('$y'))],
+        onChanged: (value) { if (value != null) _change(() {
+          _year = value;
+          if (_year == _today.year && _month > _today.month) _month = _today.month;
+        }); },
+      ),
+      if (_period == SwlAwardPeriod.month)
+        DropdownButton<int>(
+          isExpanded: true, value: _month,
+          items: [for (var m = 1; m <= (_year == _today.year ? _today.month : 12); m++)
+            DropdownMenuItem(value: m, child: Text(const [
+              'Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio',
+              'Agosto','Septiembre','Octubre','Noviembre','Diciembre',
+            ][m - 1]))],
+          onChanged: (value) { if (value != null) _change(() => _month = value); },
+        ),
+      DropdownButton<String>(
+        isExpanded: true, value: _province ?? '',
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Nacional')),
+          for (final province in swlDominicanProvinces)
+            DropdownMenuItem(value: province, child: Text(province)),
+        ],
+        onChanged: (value) => _selectProvince(value == '' ? null : value),
+      ),
+      if (_municipalities case final municipalities?)
+        FutureBuilder<List<String>>(
+          future: municipalities,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (snapshot.hasError) return TextButton(
+              onPressed: () => _selectProvince(_province), child: const Text('Reintentar municipios'));
+            return DropdownButton<String>(
+              isExpanded: true, value: _municipality ?? '',
+              items: [
+                const DropdownMenuItem(value: '', child: Text('Todos los municipios')),
+                for (final m in (snapshot.data ?? const <String>[]).toSet())
+                  DropdownMenuItem(value: m, child: Text(m)),
+              ],
+              onChanged: (value) => _change(() => _municipality = value == '' ? null : value),
+            );
+          },
+        ),
+      DropdownButton<int>(
+        key: const Key('live-ranking-limit'), isExpanded: true, value: _limit,
+        items: [for (final n in const [5,10,20,50,100])
+          DropdownMenuItem(value: n, child: Text('Top $n jugadores'))],
+        onChanged: (value) { if (value != null) _change(() => _limit = value); },
+      ),
+      FutureBuilder<SwlPublishedAward?>(
+        future: _rows,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+          if (snapshot.hasError) return TextButton(
+            onPressed: () => _change(() {}), child: const Text('Reintentar consulta'));
+          final rows = snapshot.data?.rows.where((r) => r.place >= 1 && r.place <= _limit).toList();
+          if (rows == null || rows.isEmpty) return const ListTile(title: Text('Sin jugadores elegibles en este período.'));
+          return Column(children: [
+            const ListTile(subtitle: Text('Acumulado de partidos oficiales')),
+            for (final row in rows)
+              ListTile(leading: _AwardAvatar(row: row), title: Text('${row.place}. ${row.name}'),
+                subtitle: Text(row.summary(SwlAwardKind.batting))),
+          ]);
+        },
+      ),
+    ]),
   );
 }

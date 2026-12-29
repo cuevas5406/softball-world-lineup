@@ -199,7 +199,7 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                   leading: const Icon(Icons.notifications_active, color: Colors.red),
                   title: Text(unread == 1 ? '1 aviso nuevo' : '$unread avisos nuevos'),
                 ),
-              if (_state != null && _history.isEmpty && _state?['next'] == null)
+              if (_state != null && _history.isEmpty && unread == 0)
                 const ListTile(title: Text('Aún no tienes notificaciones.')),
               if (_history.isNotEmpty) ...[
                 const ListTile(title: Text('Avisos sin leer')),
@@ -240,11 +240,11 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
                               },
                       ),
               ],
-              if (_state?['next'] case final String before)
+              if (unread > _history.length && _state?['next'] is String)
                 TextButton(
                   onPressed: _busy
                       ? null
-                      : () => _run('read', {'before': before}),
+                      : () => _run('read', {'before': _state!['next']}),
                   child: const Text('Ver anteriores'),
                 ),
             ],

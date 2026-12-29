@@ -84,4 +84,37 @@ void main() {
       expect(actions, ['read', 'read', 'mark', 'preferences']);
     },
   );
+  testWidgets('Abrir consume un aviso y leer todos limpia sin borrar auditoría',
+    (tester) async {
+      final read = <String>{};
+      final opened = <String>[];
+      Map<String, dynamic> state() => {
+        'unread': 2-read.length,
+        'next':'old-read-page',
+        'items': [
+          for (final id in ['a','b']) {
+            'id':id, 'title':'Aviso $id', 'read_at':read.contains(id)?'2026-12-29T20:00:00Z':null,
+          },
+        ],
+      };
+      await tester.pumpWidget(MaterialApp(home: SwlNotificationCenter(
+        onOpen: (row) => opened.add(row['id'] as String),
+        call: (action, data) async {
+          if (action == 'mark') read.add(data['id'] as String);
+          if (action == 'read_all') read.addAll(['a','b']);
+          return state();
+        },
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aviso a'));
+      await tester.pumpAndSettle();
+      expect(opened,['a']);
+      expect(find.text('Aviso a'),findsNothing);
+      expect(find.text('Aviso b'),findsOneWidget);
+      await tester.tap(find.byTooltip('Marcar todas como leídas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aviso b'),findsNothing);
+      expect(find.text('Ver anteriores'),findsNothing);
+      expect(find.text('Aún no tienes notificaciones.'),findsOneWidget);
+    });
 }
