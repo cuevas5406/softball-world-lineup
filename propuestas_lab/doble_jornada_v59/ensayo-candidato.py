@@ -91,6 +91,8 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         assert db.execute("SELECT count(*) FROM public.test_schedule_changes WHERE challenge=%s",(ids[1],)).fetchone()[0] == 1
         db.execute("UPDATE public.swl_live_games SET status='IN_PROGRESS' WHERE id=%s",(g2,))
         assert db.execute('SELECT count(*) FROM swl_private.v59_double_request').fetchone()[0] == 1
+        # Synthetic cleanup avoids an artificial common now() in this rollback transaction.
+        db.execute("UPDATE public.swl_v56_challenges SET status='CANCELLED' WHERE id=%s",(ids[1],))
         # Each scenario uses an independent future slot; no sample affects the others.
         def scenario(offset, reason, second_status="ACCEPTED", pending_cancel=False,
                      late_accept=False):
@@ -121,6 +123,7 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
                 assert at < when and count == 1
             db.execute("UPDATE public.swl_live_games SET status='OFFICIAL' WHERE id=%s",(x,))
             assert read() == (at,count)
+            db.execute("UPDATE public.swl_v56_challenges SET status='CANCELLED' WHERE id=%s",(b,))
         scenario(4,"Súper knockout")
         scenario(5,"Reglamentario")
         scenario(6,"Knockout",second_status="CANCELLED")
