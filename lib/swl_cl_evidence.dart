@@ -18,6 +18,27 @@ List<int> swlClAffectedSources(List<int?> destinations) => [
 bool swlSuggestBatterOut(int batterBase, List<int?> destinations) =>
     batterBase == 1 && destinations.every((dest) => dest == null || dest >= 0);
 
+/// Evidence for the explicit routine-error classification: without the
+/// error the batter would be out and runners would remain in their bases.
+/// The recorded destinations alone never establish this counterfactual.
+/// Complex plays continue to use the configurable evidence path.
+Map<String, String>? swlRoutineErrorEvidence(
+  int batterBase, List<int?> destinations,
+) {
+  if (batterBase != 1 || destinations.length != 3) return null;
+  for (final (index, dest) in destinations.indexed) {
+    final base = index + 1;
+    if (dest != null && (dest < base || dest > base + 1 || dest > 3)) {
+      return null;
+    }
+  }
+  return {
+    '0': 'OUT',
+    for (final source in swlClAffectedSources(destinations))
+      '$source': const ['FIRST', 'SECOND', 'THIRD'][source - 1],
+  };
+}
+
 class SwlClEvidenceFields extends StatelessWidget {
   const SwlClEvidenceFields({
     super.key,
