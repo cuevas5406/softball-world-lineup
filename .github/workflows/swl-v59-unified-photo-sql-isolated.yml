@@ -13,7 +13,8 @@ permissions:
   contents: read
 jobs:
   isolated:
-    if: github.ref == 'refs/heads/pruebas-de-V5.9' && (inputs.autorizacion == 'ENSAYO_AISLADO_AUTORIZADO' || (github.event_name == 'push' && github.event.head_commit.message == 'V5.9: ensayo foto unificada AISLADO autorizado f4cf1cae [tests-only]'))
+    if: >-
+      github.ref == 'refs/heads/pruebas-de-V5.9' && (inputs.autorizacion == 'ENSAYO_AISLADO_AUTORIZADO' || (github.event_name == 'push' && github.event.head_commit.message == 'V5.9: ensayo foto unificada AISLADO autorizado f4cf1cae [tests-only]'))
     runs-on: ubuntu-latest
     timeout-minutes: 9
     services:
