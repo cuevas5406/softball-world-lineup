@@ -4158,6 +4158,9 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
         final clSources = clEnabled ? swlClAffectedSources(destinations) : const <int>[];
         withoutError.removeWhere((key, _) =>
           !clEnabled || (key != '0' && !clSources.contains(int.parse(key))));
+        final routineEvidence = defensiveError && clEnabled && withoutError.isEmpty
+            ? swlRoutineErrorEvidence(batterBase, destinations)
+            : null;
         final outCount = destinations.whereType<int>().where((d) => d < 0).length;
         final retired = destinations.indexWhere((d) => d != null && d < 0);
         final outSources = <int>[
@@ -4237,6 +4240,27 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             }
           }
         }
+        final canSave = runs != null &&
+            (!defensiveError || fielders.isEmpty ||
+                listEquals(reviewedDestinations, destinations)) &&
+            (outCount <= 1 || live.outs + outCount != 3 || lastOutSource != null) &&
+            (defensiveError || outCount <= 1);
+        void save(Map<String, String> facts) => Navigator.pop(dialogContext, {
+          'p_batter_id': batterId,
+          if (errorCredits?.isNotEmpty == true)
+            swlFieldingPayloadKey: errorCredits,
+          if (errorRoute != null) swlFieldingRouteKey: errorRoute,
+          if (errorCredits case final credits? when
+              swlFieldingReviewed(credits, outCount, requiresError: true))
+            'swl_fielding_reviewed': true,
+          if (clEnabled) 'cl_evidence': {...facts},
+          'p_batter_base': batterBase,
+          'p_first_to': firstTo,
+          'p_second_to': secondTo,
+          'p_third_to': thirdTo,
+          if (outCount > 0) 'count_runs_on_third_out': timePlay && countRunsOnThirdOut,
+          if (outCount > 1 && live.outs + outCount == 3) 'p_last_out_source': lastOutSource,
+        });
         return AlertDialog(
           title: Text(defensiveError ? 'Error defensivo' : 'Batazo'),
           content: SingleChildScrollView(child: Column(
@@ -4338,27 +4362,20 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('CANCELAR')),
-            FilledButton(onPressed: runs == null ||
-                (defensiveError && fielders.isNotEmpty &&
-                  !listEquals(reviewedDestinations, destinations)) ||
-                (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
-                (!defensiveError && outCount > 1) ? null : () =>
-                Navigator.pop(dialogContext, {
-                  'p_batter_id': batterId,
-                  if (errorCredits?.isNotEmpty == true)
-                    swlFieldingPayloadKey: errorCredits,
-                  if (errorRoute != null) swlFieldingRouteKey: errorRoute,
-                  if (errorCredits case final credits? when
-                      swlFieldingReviewed(credits, outCount, requiresError: true))
-                    'swl_fielding_reviewed': true,
-                  if (clEnabled) 'cl_evidence': {...withoutError},
-                  'p_batter_base': batterBase,
-                  'p_first_to': firstTo,
-                  'p_second_to': secondTo,
-                  'p_third_to': thirdTo,
-                  if (outCount > 0) 'count_runs_on_third_out': timePlay && countRunsOnThirdOut,
-                  if (outCount > 1 && live.outs + outCount == 3) 'p_last_out_source': lastOutSource,
-                }), child: Text(defensiveError ? 'REGISTRAR ERROR' : 'CONFIRMAR BATAZO')),
+            FilledButton(
+              onPressed: canSave ? () => save(withoutError) : null,
+              child: Text(defensiveError ? 'REGISTRAR ERROR' : 'CONFIRMAR BATAZO'),
+            ),
+            if (routineEvidence != null)
+              FilledButton(
+                onPressed: canSave ? () => save(routineEvidence) : null,
+                child: Text(
+                  clSources.isEmpty
+                      ? 'ERROR · OUT EVITADO'
+                      : 'ERROR · OUT EVITADO\nSin error: corredores en sus bases',
+                  textAlign: TextAlign.center,
+                ),
+              ),
           ],
         );
       },
