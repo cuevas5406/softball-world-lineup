@@ -73,7 +73,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
       TextButton(onPressed: () async {
         result = await showSwlBattedBallForm(context,
-          live: SwlLiveScoreboardSnapshot.fromGame({'outs': 0, 'bases_state': {'third': true}}),
+          live: SwlLiveScoreboardSnapshot.fromGame({'outs': 0, 'inning': 1, 'is_top': true, 'bases_state': {'third': true}}),
           order: 3, batterId: 'b', batterName: 'Bateador',
           batterJersey: '3', batterCode: 'SWL-0003', defensiveError: false, clEnabled: false);
       }, child: const Text('Abrir'))))));
@@ -84,6 +84,7 @@ void main() {
     await tester.tap(find.text('Se queda en 3B').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('CONFIRMAR BATAZO'));
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'CONFIRMAR BATAZO')).onPressed, isNotNull);
     await tester.tap(find.text('CONFIRMAR BATAZO'));
     await tester.pumpAndSettle();
     expect(result?['p_third_to'], 3);
