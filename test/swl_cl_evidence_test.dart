@@ -15,6 +15,23 @@ void main() {
     expect(swlSuggestBatterOut(1, [-2, null, null]), isFalse);
   });
 
+  test('Clasificación directa de error sencillo genera evidencia completa', () {
+    expect(swlRoutineErrorEvidence(1, [null, null, null]), {'0': 'OUT'});
+    expect(swlRoutineErrorEvidence(1, [2, null, null]), {
+      '0': 'OUT', '1': 'FIRST',
+    });
+    expect(swlRoutineErrorEvidence(1, [2, 3, null]), {
+      '0': 'OUT', '1': 'FIRST', '2': 'SECOND',
+    });
+    expect(swlRoutineErrorEvidence(1, [2, null, 3]), {
+      '0': 'OUT', '1': 'FIRST',
+    });
+    expect(swlRoutineErrorEvidence(2, [null, null, null]), isNull);
+    expect(swlRoutineErrorEvidence(1, [-2, null, null]), isNull);
+    expect(swlRoutineErrorEvidence(1, [null, null, 0]), isNull);
+    expect(swlRoutineErrorEvidence(1, [3, null, null]), isNull);
+  });
+
   testWidgets('Captura opcional empieza plegada y admite sin determinar', (
     tester,
   ) async {
