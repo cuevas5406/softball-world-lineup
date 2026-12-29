@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_accumulated_stats.dart';
 import 'package:softball_world_lineup/swl_game_box_data.dart';
 import 'package:softball_world_lineup/swl_player_hub.dart';
+import 'package:softball_world_lineup/swl_sports_photo.dart';
 import 'package:softball_world_lineup/swl_stats_profiles.dart';
 
 const _memberships = <SwlRow>[
@@ -69,6 +70,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final boundary = GlobalKey();
     var statsReads = 0, rosterReads = 0, scheduleReads = 0, confirmedReads = 0;
+    var photoChanges = 0;
     (String, bool)? opened;
     final samples = Platform.environment['SWL_EXPORT_SAMPLE_DIR'];
     if (samples != null) {
@@ -110,7 +112,8 @@ void main() {
         },
         openGame: (id, _, {required boxScore}) => opened = (id, boxScore),
         refreshProfile: () async {},
-        changePhoto: () {},
+        changePhoto: () { photoChanges++; },
+        changeSportsPhoto: swlSportsPhotoEnabled ? () {} : null,
         changeBio: () {},
       )),
     ));
@@ -256,6 +259,10 @@ void main() {
     await navigate('Perfil');
     expect(find.text('Perfil de prueba'), findsOneWidget);
     expect(find.text('Cambiar foto'), findsOneWidget);
+    expect(find.text('Foto deportiva pública'),
+      swlSportsPhotoEnabled && !swlUnifiedPhotoEnabled ? findsOneWidget : findsNothing);
+    await tester.tap(find.text('Cambiar foto'));
+    expect(photoChanges, 1);
     await capture('perfil');
     await tester.tap(find.text('Tarjeta deportiva'));
     await tester.pumpAndSettle();
