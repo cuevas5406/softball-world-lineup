@@ -27,6 +27,11 @@ jobs:
           const claims=btoa(JSON.stringify({sub:'fixture',session_id:'fixture-session'}));
           const calls=[],photoCalls=[];
           const approvedPhoto='https://fixture.invalid/approved-player.png';
+          const sportsId='11111111-1111-4111-8111-111111111111';
+          const sportsPath='sports/'+sportsId+'/00000000-0000-4000-8000-000000000001.jpg';
+          const sportsUrl='https://fixture.invalid/signed-sports-photo.jpg';
+          const sportsCalls=[],signedCalls=[];
+          let sportsMode=false,sportsGranted=true;
           let awardState='PROVISIONAL';
           const locations=[{province:'Santiago',municipality:'Tamboril'},{province:'Santiago',municipality:'Licey'},{province:'La Vega',municipality:'Constanza'}];
           let settleLocations;
@@ -35,7 +40,14 @@ jobs:
            getSession:async()=>({data:{session:session?{access_token:'x.'+claims+'.x',user:{id:'fixture'}}:null}}),
            mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal2'}})},
            signOut:async()=>{session=false;return{};},onAuthStateChange:()=>{}
-          },rpc:async(name,params)=>{
+          },storage:{from:bucket=>({createSignedUrl:async(path,ttl)=>{
+           signedCalls.push({bucket,path,ttl});
+           return {data:{signedUrl:sportsUrl}};
+          }})},rpc:async(name,params)=>{
+           if(name==='swl_v59_sports_photo_paths'){
+            sportsCalls.push(params);
+            return {data:sportsGranted?[{player_id:sportsId,object_path:sportsPath}]:[]};
+           }
            if(name==='swl_pf_backoffice_sponsors')return {data:[
             {id:'sponsor-1',name:'Campaña de prueba',image_url:'http://127.0.0.1:18765/logo.png'},
            ]};
@@ -66,12 +78,12 @@ jobs:
             calls.push(params);
             if(awardState===null)return {data:null};
             if(params.p_award==='BATTING')return {data:{state:awardState,revision:2,positions:[
-             {place:1,playerId:'p1',name:'Bateador Uno',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
+             {place:1,playerId:sportsMode?sportsId:'p1',name:'Bateador Uno',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
              {place:1,playerId:'p2',name:'Bateador Dos',score:90,stats:{hits:12,homeRuns:3,rbi:9,average:.4}},
              {place:3,playerId:'p3',name:'Tercero',score:65,stats:{hits:8,homeRuns:1,rbi:5,average:.3}},
             ]}};
             return {data:{state:awardState,revision:2,positions:[
-             {place:1,playerId:'p1',name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10,earnedRuns:0,outs:17}},
+             {place:1,playerId:sportsMode?sportsId:'p1',name:'Lanzador Uno',score:90,stats:{era:1.5,whip:1.2,strikeouts:10,earnedRuns:0,outs:17}},
              {place:1,playerId:'p2',name:'Lanzador Dos',score:90,stats:{era:1.5,whip:1.2,strikeouts:10}},
              {place:3,playerId:'p3',name:'Tercero',score:65,stats:{era:2.5}},
             ]}};
@@ -81,7 +93,7 @@ jobs:
           // Serve a local synthetic fixture in place of an approved HTTPS profile photo.
           const imageSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
           Object.defineProperty(HTMLImageElement.prototype,'src',{...imageSrc,set(value){
-           imageSrc.set.call(this,value===approvedPhoto?new URL('logo.png',location.href).href:value);
+           imageSrc.set.call(this,(value===approvedPhoto||value===sportsUrl)?new URL('logo.png',location.href).href:value);
           }});
           const result=document.createElement('pre');document.body.append(result);
           const el=id=>document.getElementById(id);
@@ -283,6 +295,26 @@ jobs:
              assert(form.querySelector('textarea').value.includes('Provisional · Revisión 2'),'provisional label preserved');
              assert(photoCalls.slice(startPhotos).map(call=>call.p_player_id).join(',')==='p1,p2,p3'&&photoDraws===1,'provisional award exactly one authorized photo: '+kind);
             }
+            // Real UUID + new consent-filtered path + signed Storage image rendered into PNG.
+            sportsMode=true;awardState='OFFICIAL';
+            for(const kind of ['BATTING','PITCHING']){
+             input(controls.kind,'top_mvp');input(controls.award,kind);
+             const before=signedCalls.length,lookups=sportsCalls.length;
+             photoDraws=0;downloaded=null;
+             form.requestSubmit();await tick();
+             for(let retry=0;retry<10&&form.querySelector('canvas').hidden;retry++)await tick();
+             assert(sportsCalls.length===lookups+1&&sportsCalls.at(-1).p_player_ids.join(',')===sportsId,'sports lookup targets exact UUID');
+             assert(signedCalls.length===before+1&&signedCalls.at(-1).path===sportsPath&&signedCalls.at(-1).bucket==='swl-player-photos'&&signedCalls.at(-1).ttl===300,'sports photo signed with 300 second TTL');
+             assert(photoDraws===1&&photoDraw?.[6]===100&&photoDraw?.[7]===100,'signed sports photo drawn for '+kind);
+             form.querySelector('[data-download]').click();
+             assert(downloaded?.startsWith('data:image/png;base64,iVBOR'),'signed photo PNG '+kind);
+            }
+            sportsGranted=false;photoDraws=0;
+            const signedBefore=signedCalls.length;
+            form.requestSubmit();await tick();
+            for(let retry=0;retry<10&&form.querySelector('canvas').hidden;retry++)await tick();
+            assert(photoDraws===0&&signedCalls.length===signedBefore,'withdrawn sports photo not rendered or signed');
+            sportsMode=false;sportsGranted=true;
             awardState='OFFICIAL';
             input(controls.award,'PITCHING');
             input(controls.kind,'year');
