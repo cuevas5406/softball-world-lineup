@@ -18,6 +18,7 @@ import 'swl_player_hub.dart';
 import 'swl_sports_photo.dart';
 import 'swl_finish_label.dart';
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -483,6 +484,93 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
     return (games: visible, teams: teams);
   }
 
+
+  Future<void> _changeUnifiedPhoto(Map<String, dynamic> profile) async {
+    if (_busy || !swlUnifiedPhotoEnabled) return;
+    await _mutate(() async {
+      final account = _client.auth.currentUser?.id;
+      if (account == null) return;
+      final state = await swlMySportsPhoto(_client);
+      if (!mounted || _client.auth.currentUser?.id != account) return;
+      if (state == null) throw StateError('No se pudo verificar la ficha');
+      final previous = profile['photo_path'] as String?;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: const Text('Cambiar foto'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Text('Una sola fotografía para tu perfil. Si autorizas su publicación, también aparecerá en las fichas, premios y tarjetas deportivas. Puedes retirarla de futuras publicaciones, no de imágenes ya compartidas.'),
+            ),
+            if (state.eligible)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, 'publish'),
+                child: const Text('Elegir foto y publicar'),
+              ),
+            if (state.eligible && previous != null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, 'current'),
+                child: const Text('Usar y publicar mi foto de perfil actual'),
+              ),
+            if (state.eligible && state.path != null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, 'sports'),
+                child: const Text('Usar mi foto deportiva actual también en el perfil'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog, 'private'),
+              child: const Text('Elegir foto solo para el perfil'),
+            ),
+            if (state.path != null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, 'remove'),
+                child: const Text('Retirar foto de publicaciones'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null ||
+          _client.auth.currentUser?.id != account) return;
+      Uint8List? bytes;
+      final publish = choice == 'publish' || choice == 'current' || choice == 'sports';
+      if (choice == 'current' || choice == 'sports') {
+        final source = choice == 'current' ? previous : state.path;
+        if (source == null) throw StateError('Foto no disponible');
+        bytes = await _client.storage.from(_bucket).download(source)
+            .timeout(const Duration(seconds: 15));
+      } else if (choice != 'remove') {
+        final image = await ImagePicker().pickImage(
+          source: ImageSource.gallery, maxWidth: 1024, maxHeight: 1024,
+          imageQuality: 85, requestFullMetadata: false,
+        );
+        if (!mounted || image == null ||
+            _client.auth.currentUser?.id != account) return;
+        if (await image.length() > 2 * 1024 * 1024) {
+          throw StateError('Fotografía demasiado grande');
+        }
+        bytes = await image.readAsBytes();
+      }
+      if (!mounted || _client.auth.currentUser?.id != account) return;
+      if (bytes != null && !swlValidSportsJpeg(bytes)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Selecciona una foto JPEG de hasta 2 MB.'),
+        ));
+        return;
+      }
+      await swlSetMyUnifiedPhoto(_client, state, previous, bytes,
+          publish: publish, account: account);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(publish ? 'Foto de perfil y deportiva actualizada.' :
+            choice == 'remove' ? 'Foto retirada de publicaciones.' : 'Foto de perfil actualizada.'),
+      ));
+    });
+  }
+
   Future<void> _changeSportsPhoto() async {
     if (_busy || !swlSportsPhotoEnabled) return;
     await _mutate(() async {
@@ -567,8 +655,10 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
       _reload();
       await _profile;
     },
-    changePhoto: _busy ? null : () => _changePhoto(profile),
-    changeSportsPhoto: !_busy && swlSportsPhotoEnabled ? _changeSportsPhoto : null,
+    changePhoto: _busy ? null : () => swlUnifiedPhotoEnabled
+        ? _changeUnifiedPhoto(profile) : _changePhoto(profile),
+    changeSportsPhoto: !_busy && swlSportsPhotoEnabled && !swlUnifiedPhotoEnabled
+        ? _changeSportsPhoto : null,
     changeBio: _busy ? null : () => _changeBio(profile),
     changeVisibility: !_busy
         ? _changeVisibility : null,
