@@ -18,3 +18,14 @@ El filtro local determina equipo representado, no residencia. Las banderas de
 bateo y pitcheo siguen desactivadas hasta validar SQL y permisos. La estrategia
 de reconstruir partidos en el cliente requiere una prueba de carga nacional
 antes de habilitarla; no se certifica escalabilidad para miles de peloteros.
+
+## Tercer candidato: sector deportivo
+Orden de ensayo e instalación (aún no autorizado ni ejecutado): sectores.sql,
+bateo.sql, pitcheo.sql. Reversión: orden inverso. Los equipos sin sector
+conservan participación nacional/provincial/municipal; no se inventan valores.
+El mánager declara solo el sector del equipo en configuración, mediante RPC
+con autorización y control de revisión. El ranking filtra créditos antes de
+calcular los puntajes y posiciones, no después de recortar el Top 100.
+El catálogo usa nombres declarados, normalizados en espacios y mayúsculas;
+no es un catálogo oficial de barrios. No se guardarían datos de domicilios.
+La reversión tras datos reales requeriría respaldar el catálogo primero.

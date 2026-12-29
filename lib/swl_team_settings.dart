@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_team_logo_editor.dart';
+import 'swl_award_standings.dart';
 
 class SwlTeamSettings extends StatefulWidget {
   const SwlTeamSettings({
@@ -109,6 +110,43 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
         );
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editRankingSector() async {
+    final client = Supabase.instance.client;
+    try {
+      final previous = await client.rpc('swl_v59_team_ranking_sector',
+        params: {'p_team_id':widget.teamId}).timeout(const Duration(seconds:12)) as String?;
+      if (!mounted) return;
+      var value = previous ?? '';
+      final result = await showDialog<String>(
+        context:context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Sector deportivo del equipo'),
+          content: TextFormField(
+            initialValue:value, maxLength:80,
+            decoration: const InputDecoration(
+              labelText:'Sector', helperText:'Solo localidad deportiva; no dirección personal.',
+              helperMaxLines:2,
+            ),
+            onChanged:(text) => value=text,
+          ),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('Cancelar')),
+            FilledButton(onPressed:()=>Navigator.pop(dialog,value.trim()),child:const Text('Guardar sector')),
+          ],
+        ),
+      );
+      if (result == null || !mounted) return;
+      await client.rpc('swl_v59_set_team_ranking_sector',params:{
+        'p_team_id':widget.teamId,'p_expected':previous,'p_sector':result,
+      }).timeout(const Duration(seconds:12));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Sector deportivo actualizado.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('No se confirmó el sector. Verifica el municipio y vuelve a consultar.')));
     }
   }
 
@@ -220,6 +258,13 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
             padding: const EdgeInsets.all(16),
             children: [
               SwlTeamLogoEditor(teamId: widget.teamId),
+              if (swlLiveBattingRankingEnabled || swlLivePitchingRankingEnabled)
+                ListTile(
+                  title: const Text('Sector deportivo'),
+                  subtitle: const Text('Localidad pública del equipo para el ranking'),
+                  trailing: const Icon(Icons.place_outlined),
+                  onTap: _saving || _loading ? null : _editRankingSector,
+                ),
               const SizedBox(height: 16),
               for (final entry in _fields.entries)
                 if (entry.key.endsWith('_color'))

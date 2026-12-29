@@ -5,7 +5,7 @@ SET LOCAL lock_timeout='5s';
 -- CL evidence projections; never returns documents, contacts or raw private rows.
 CREATE FUNCTION public.swl_v59_live_pitching_page(
  p_start date,p_period text,p_province text DEFAULT NULL,p_municipality text DEFAULT NULL,
- p_before_date timestamptz DEFAULT NULL,p_before_id uuid DEFAULT NULL,p_snapshot text DEFAULT NULL
+ p_before_date timestamptz DEFAULT NULL,p_before_id uuid DEFAULT NULL,p_snapshot text DEFAULT NULL,p_sector text DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE start_at timestamptz; end_at timestamptz; province_key text;
   scope_ids uuid[]; snapshot_key text; payload jsonb;
@@ -26,6 +26,9 @@ BEGIN
       AND (p_municipality IS NULL OR c.municipality=p_municipality)) THEN
     RAISE EXCEPTION 'SWL_RANKING_INVALID_LOCATION' USING ERRCODE='22023';
  END IF;
+ IF p_sector IS NOT NULL AND (p_province IS NULL OR p_municipality IS NULL OR
+   NOT EXISTS(SELECT FROM public.swl_v59_ranking_sectors(p_province,p_municipality) s WHERE s.sector_key=p_sector)) THEN
+   RAISE EXCEPTION 'SWL_RANKING_INVALID_SECTOR' USING ERRCODE='22023'; END IF;
  start_at:=p_start::timestamp AT TIME ZONE 'America/Santo_Domingo';
  end_at:=(p_start+CASE p_period WHEN 'MONTH' THEN interval '1 month' ELSE interval '1 year' END)
    AT TIME ZONE 'America/Santo_Domingo';
@@ -35,7 +38,9 @@ BEGIN
  SELECT coalesce(array_agg(t.id ORDER BY t.id),ARRAY[]::uuid[]) INTO scope_ids
  FROM public.teams t
  WHERE (p_province IS NULL OR lower(swl_private.v59_ranking_province_label(t.province::text))=province_key)
-   AND (p_municipality IS NULL OR t.municipality=p_municipality);
+   AND (p_municipality IS NULL OR t.municipality=p_municipality)
+   AND (p_sector IS NULL OR EXISTS(SELECT FROM swl_private.v59_current_ranking_sectors s
+        WHERE s.team_id=t.id AND s.sector_key=p_sector));
 
  -- Every page verifies the same complete set of official game versions
  -- and represented team scope; a newly official result forces a fresh query.
@@ -95,8 +100,8 @@ BEGIN
  IF payload IS NULL THEN RAISE EXCEPTION 'SWL_RANKING_INCOMPLETE_SOURCE'; END IF;
  RETURN payload;
 END $$;
-REVOKE ALL ON FUNCTION public.swl_v59_live_pitching_page(date,text,text,text,timestamptz,uuid,text)
+REVOKE ALL ON FUNCTION public.swl_v59_live_pitching_page(date,text,text,text,timestamptz,uuid,text,text)
  FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.swl_v59_live_pitching_page(date,text,text,text,timestamptz,uuid,text)
+GRANT EXECUTE ON FUNCTION public.swl_v59_live_pitching_page(date,text,text,text,timestamptz,uuid,text,text)
  TO authenticated;
 COMMIT;

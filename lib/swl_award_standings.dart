@@ -129,16 +129,16 @@ bool swlLiveRankingEnabled(SwlAwardKind kind) => kind == SwlAwardKind.batting
 
 typedef SwlLiveBattingLoad = Future<SwlPublishedAward?> Function(
   SwlAwardPeriod period, String start, {
-  String? province, String? municipality, required int limit,
+  String? province, String? municipality, String? sector, required int limit,
 });
 
 Future<SwlPublishedAward?> swlReadLiveBatting(
   SwlAwardPeriod period, String start, {
-  String? province, String? municipality, required int limit,
+  String? province, String? municipality, String? sector, required int limit,
 }) async {
   final data = await Supabase.instance.client.rpc('swl_v59_live_batting_top', params: {
     'p_start': start, 'p_period': period.value,
-    'p_province': province, 'p_municipality': municipality, 'p_limit': limit,
+    'p_province': province, 'p_municipality': municipality, 'p_limit': limit, 'p_sector': sector,
   }).timeout(const Duration(seconds: 12));
   return _awardWithSportsPhotos(data);
 }
@@ -147,7 +147,7 @@ Future<SwlPublishedAward?> swlReadLiveBatting(
 /// The server verifies the complete official-game snapshot on every page.
 Future<SwlPublishedAward?> swlReadLivePitching(
   SwlAwardPeriod period, String start, {
-  String? province, String? municipality, required int limit,
+  String? province, String? municipality, String? sector, required int limit,
 }) async {
   final client = Supabase.instance.client;
   final account = client.auth.currentUser?.id;
@@ -159,7 +159,7 @@ Future<SwlPublishedAward?> swlReadLivePitching(
     final data = await client.rpc('swl_v59_live_pitching_page', params: {
       'p_start': start, 'p_period': period.value,
       'p_province': province, 'p_municipality': municipality,
-      'p_before_date': beforeDate, 'p_before_id': beforeId, 'p_snapshot': snapshot,
+      'p_before_date': beforeDate, 'p_before_id': beforeId, 'p_snapshot': snapshot, 'p_sector': sector,
     }).timeout(const Duration(seconds: 20));
     if (client.auth.currentUser?.id != account) throw StateError('Sesión cambió');
     final page = Map<String,dynamic>.from(data as Map);
@@ -514,16 +514,27 @@ class _SwlNationalTopCardRanksState extends State<SwlNationalTopCardRanks> {
 
 /// Candidate live batting ranking. The release flag is deliberately disabled
 /// until the server query and the remaining ranking disciplines are validated.
+typedef SwlRankingSector = ({String key, String label});
+Future<List<SwlRankingSector>> swlReadRankingSectors(String province, String municipality) async {
+  final data = await Supabase.instance.client.rpc('swl_v59_ranking_sectors', params: {
+    'p_province':province, 'p_municipality':municipality,
+  }).timeout(const Duration(seconds: 12));
+  return [for (final row in data as List)
+    (key:row['sector_key'] as String, label:row['sector'] as String)];
+}
+
 class SwlLiveBattingRankingPage extends StatefulWidget {
   const SwlLiveBattingRankingPage({
     super.key,
     this.load,
     this.kind = SwlAwardKind.batting,
+    this.loadSectors = swlReadRankingSectors,
     this.loadMunicipalities = swlReadRankingMunicipalities,
     this.day,
   });
   final SwlLiveBattingLoad? load;
   final SwlAwardKind kind;
+  final Future<List<SwlRankingSector>> Function(String,String) loadSectors;
   final Future<List<String>> Function(String) loadMunicipalities;
   final DateTime? day;
 
@@ -537,14 +548,15 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
   late int _month = _today.month;
   var _period = SwlAwardPeriod.year;
   var _limit = 100;
-  String? _province, _municipality;
+  String? _province, _municipality, _sector;
+  Future<List<SwlRankingSector>>? _sectors;
   Future<List<String>>? _municipalities;
   late Future<SwlPublishedAward?> _rows = _read();
 
   Future<SwlPublishedAward?> _read() => (widget.load ?? (widget.kind == SwlAwardKind.batting
       ? swlReadLiveBatting : swlReadLivePitching))(
     _period, _period.start(DateTime(_year, _month)),
-    province: _province, municipality: _municipality, limit: _limit,
+    province: _province, municipality: _municipality, sector: _sector, limit: _limit,
   );
 
   void _change(VoidCallback update) => setState(() {
@@ -555,7 +567,15 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
   void _selectProvince(String? value) => _change(() {
     _province = value;
     _municipality = null;
+    _sector = null;
+    _sectors = null;
     _municipalities = value == null ? null : widget.loadMunicipalities(value);
+  });
+
+  void _selectMunicipality(String? value) => _change(() {
+    _municipality = value;
+    _sector = null;
+    _sectors = value == null || _province == null ? null : widget.loadSectors(_province!,value);
   });
 
   @override
@@ -593,7 +613,7 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
           onChanged: (value) { if (value != null) _change(() => _month = value); },
         ),
       DropdownButton<String>(
-        isExpanded: true, value: _province ?? '',
+        key: const Key('live-ranking-province'), isExpanded: true, value: _province ?? '',
         items: [
           const DropdownMenuItem(value: '', child: Text('Nacional')),
           for (final province in swlDominicanProvinces)
@@ -609,13 +629,31 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
             if (snapshot.hasError) return TextButton(
               onPressed: () => _selectProvince(_province), child: const Text('Reintentar municipios'));
             return DropdownButton<String>(
-              isExpanded: true, value: _municipality ?? '',
+              key: const Key('live-ranking-municipality'), isExpanded: true, value: _municipality ?? '',
               items: [
                 const DropdownMenuItem(value: '', child: Text('Todos los municipios')),
                 for (final m in (snapshot.data ?? const <String>[]).toSet())
                   DropdownMenuItem(value: m, child: Text(m)),
               ],
-              onChanged: (value) => _change(() => _municipality = value == '' ? null : value),
+              onChanged: (value) => _selectMunicipality(value == '' ? null : value),
+            );
+          },
+        ),
+      if (_sectors case final sectors?)
+        FutureBuilder<List<SwlRankingSector>>(
+          future: sectors,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+            if (snapshot.hasError) return TextButton(
+              onPressed: () => _selectMunicipality(_municipality), child: const Text('Reintentar sectores'));
+            final items = snapshot.data ?? const <SwlRankingSector>[];
+            return DropdownButton<String>(
+              key: const Key('live-ranking-sector'), isExpanded: true, value: _sector ?? '',
+              items: [
+                DropdownMenuItem(value: '', child: Text(items.isEmpty ? 'Sin sectores registrados' : 'Todos los sectores')),
+                for (final s in items) DropdownMenuItem(value:s.key, child:Text(s.label)),
+              ],
+              onChanged: items.isEmpty ? null : (value) => _change(() => _sector = value == '' ? null : value),
             );
           },
         ),
