@@ -43,10 +43,10 @@ GRANT EXECUTE ON FUNCTION swl_private.v59_sports_photo_readable(text) TO authent
 
 -- No se reutiliza la ruta de una foto autorizada: reemplazar/revocar primero.
 CREATE FUNCTION swl_private.v59_sports_photo_own_unregistered(p_path text)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT swl_private.v59_sports_photo_own(p_path) AND NOT EXISTS (
   SELECT 1 FROM swl_private.v59_sports_photo s WHERE s.object_path=p_path)
-$;
+$$;
 REVOKE ALL ON FUNCTION swl_private.v59_sports_photo_own_unregistered(text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION swl_private.v59_sports_photo_own_unregistered(text) TO authenticated;
 
