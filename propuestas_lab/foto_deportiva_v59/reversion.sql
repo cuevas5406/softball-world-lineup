@@ -17,6 +17,7 @@ DROP FUNCTION public.swl_v59_sports_photo_paths(uuid[]);
 DROP FUNCTION public.swl_v59_set_my_sports_photo(text,text);
 DROP FUNCTION public.swl_v59_my_sports_photo();
 DROP FUNCTION swl_private.v59_sports_photo_readable(text);
+DROP FUNCTION swl_private.v59_sports_photo_own_unregistered(text);
 DROP FUNCTION swl_private.v59_sports_photo_own(text);
 ALTER TABLE swl_private.v59_sports_photo RENAME TO v59_sports_photo_archived;
 REVOKE ALL ON swl_private.v59_sports_photo_archived FROM PUBLIC,anon,authenticated,service_role;
