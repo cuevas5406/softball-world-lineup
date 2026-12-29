@@ -24,3 +24,14 @@ jobs:
           dart compile js -O2 backoffice/live-ranking-bridge.dart -o "$RUNNER_TEMP/live-ranking-bridge.js"
           node -e 'globalThis.self=globalThis;require(process.argv[1]);const a=globalThis.swlNewPitchingRanking();if(a(JSON.stringify({page:{players:[],games:[]}}))!=="OK")process.exit(1);const result=JSON.parse(a(JSON.stringify({limit:100})));if(result.state!=="LIVE"||result.positions.length)process.exit(1)' "$RUNNER_TEMP/live-ranking-bridge.js"
       - run: node --check backoffice/app.mjs && node --check backoffice/build.mjs && node --check backoffice/startup.mjs && node --test backoffice/*.test.mjs
+      - name: Preparar artefacto verificable del portal LAB
+        run: |
+          mkdir -p portal-build
+          cp "$RUNNER_TEMP/live-ranking-bridge.js" portal-build/
+          cp backoffice/{index.html,style.css,logo.png,startup.mjs,bootstrap.mjs,app.mjs,access.mjs,campaign-form.mjs,ad-preview.mjs,sports-photo.mjs,live-ranking.mjs} portal-build/
+          (cd portal-build && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SWL-V59-portal-compilado
+          path: portal-build/
+          if-no-files-found: error
