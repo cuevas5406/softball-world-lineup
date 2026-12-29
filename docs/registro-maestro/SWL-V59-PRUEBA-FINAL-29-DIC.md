@@ -4,9 +4,9 @@ Objetivo del arquitecto: concentrar las pruebas físicas el 29 de diciembre, ant
 
 ## 28 de diciembre — preparación
 - [x] Preflight de configuración exacta LAB aprobado en commit `94a8c7134fbd7b79f397bdc1bd48101e79f618c9`: [GitHub Actions 52384086763](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52384086763). 505 Flutter, 92 Python, 17 Node, apelaciones con flags desactivados y defensa desactivada aprobadas; SDK UMP nativo simulado solo en widgets. Verificar integración final posterior al corte y SDK real en dispositivo.
-- [ ] Cotejar con la Agenda maestra los pendientes del resto de bloques, incluida la doble jornada (dos partidos con intervalo inicial de 3 h, habilitación anticipada si finaliza por KO/SKO y notificación). No dar por integrado lo que no se verificó.
+- [x] Doble jornada instalada en LAB y habilitada en la APK +14; validación automatizada aprobada. Falta recorrido físico, incluyendo entrega push.
 - [ ] Cerrar el enlace seguro de la fuente canónica de pitchers y publicación provisional o identificarlo expresamente como bloqueador/función no certificada. No declarar ganador a partir de históricos incompletos.
-- [ ] Consolidar un único corte APK LAB para ambos dispositivos, con firma permanente LAB existente; no compilar hasta coordinar el corte final. Mantener firma oficial separada y no tocar V5.7/V5.8.
+- [x] APK LAB V5.9.0+14 consolidada para ambos dispositivos; firma permanente LAB, arranque limpio y actualización +13 → +14 en emulador aprobados. Firma oficial separada; V5.7/V5.8 intactas.
 
 ## 29 de diciembre — pruebas de aceptación física
 Usar exclusivamente LAB y partidos nuevos de prueba. Preservar los partidos y las identidades existentes. No borrar datos de LAB ni ejecutar SQL como parte de este recorrido.
@@ -14,9 +14,9 @@ Usar exclusivamente LAB y partidos nuevos de prueba. Preservar los partidos y la
 | Orden | Prueba | Criterio de aceptación |
 |---|---|---|
 | 1 | Instalación/actualización de la APK consolidada | Mismo código de versión y firma LAB en teléfono y tablet; logo y arranque correctos; acceso y datos conservados al actualizar. |
-| 2 | Roles y Agenda | Mánager, pelotero, fanático; desafío/agendado, permisos, notificaciones y visualización consistente. Doble jornada conforme al requisito, si está integrada; validar KO/SKO. |
+| 2 | Roles y Agenda | Mánager, pelotero, fanático; desafío/agendado, permisos, notificaciones y visualización consistente. Doble jornada activa; validar KO/SKO. |
 | 3 | Motor deportivo y Realtime | Partido nuevo entre Los Jodones y Los 300; anotación de un sencillo, HR, impulsada, out/DP, asistencia, error, cambio de lanzador, carrera limpia/no limpia y Deshacer. Sincronía entre dispositivos; Box Score y acumulados conciliados; no otorgar créditos sin evidencia. |
-| 4 | Premios y rankings | H, HR, CI, AVE, criterio MVP aprobado y estadísticas de pitchers EFE, WHIP, CL, K, IP. Comparar cada dato con el Box Score nuevo. Verificar elegibilidad y nulos frente a ceros. Top 100 según integración y reglas. |
+| 4 | Premios y rankings | H, HR, CI, AVE, criterio MVP aprobado y estadísticas de pitchers EFE, WHIP, CL, K, IP. Comparar cada dato con el Box Score nuevo. Verificar elegibilidad y nulos frente a ceros. Top 100 nacional de bateo y pitcheo habilitado; validar reglas y disponibilidad de datos canónicos. |
 | 5 | Backoffice y fanático | MFA, permisos, tarjetas/PNG, patrocinio opcional, estadísticas visibles de solo lectura, notificaciones, navegación y exportación WhatsApp. La [vista de prueba de pitchers](https://pitchers-1dbcb13.swl-backoffice-lab.pages.dev/) ya respondió con sesión real. |
 | 6 | Cierre | Registrar fallo, dispositivo, versión, ID de partido y evidencia. Repetir solo el escenario afectado después de una corrección. No dar aprobado a fallos de seguridad, cálculos, sincronización ni funcionalidades obligatorias. |
 
@@ -36,3 +36,36 @@ Servidor instalado y verificado con preservación de 14 retos, 27 partidos, 630 
 5. Registrar captura de ambos horarios y del aviso recibido, versiones de APK, códigos nuevos y resultado de cada dispositivo. No publicar ganadores de premios a partir de evidencia incompleta.
 
 No equivale a entrega real confirmada mientras no se complete el recorrido. La regla no se habilita para producción ni para versiones anteriores.
+
+## Agenda operativa de la mañana · 29/12 · hora dominicana
+
+Horario propuesto, ajustable al inicio real, no una cita fija. Jornada de aproximadamente cinco horas de aceptación, con margen posterior para incidencias. Corte único [V5.9.0+14](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52451192542/artifacts/18115584096); [evidencia Android](https://github.com/cuevas5406/softball-world-lineup/actions/runs/52451192542/artifacts/18116356197). SHA-256 `2dd79e933ea826882c295276426bafb3ccb2a5708eaa77c3a87c409979b647b7`. 512 Flutter y 92 Python aprobados en este corte; 17 Node aprobados en QA previo. No ejecutar otra batería completa de CI sin cambio relevante.
+
+| Hora estimada | Bloque | Prioridad | Evidencia mínima |
+|---|---|---|---|
+| 08:00–08:20 | Instalación +14, logo, versión y cuentas en teléfono Los Jodones y tablet Los 300; confirmar datos intactos y cambio de rol | P0 | Capturas de versión e inicio de ambos |
+| 08:20–09:00 | Agenda, retos, aceptación y doble jornada: crear dos retos a 3 h, evitar duplicados, impedir inicio adelantado del segundo | P0 | Códigos nuevos y horarios; prueba de rival externo separada |
+| 09:00–10:30 | Partido completo controlado y sincronizado; usar el script de jugadas de abajo, finalizar por KO/SKO, habilitar segundo y confirmar notificaciones; probar recuperación de conexión | P0 | Historial, ambas pizarras, datos esperados por jugada y avisos |
+| 10:30–11:10 | Conciliación Box Score, acumulados, defensa, bateo, pitcheo, MVP, Top 100 y tarjeta deportiva | P0/P1 | Tabla de cifras esperadas/observadas y tarjetas, indicando cobertura |
+| 11:10–11:50 | Fanático y Pelotero, Backoffice MFA y autorización, permisos, exportar WhatsApp, patrocinio, promociones, banner y consentimiento | P0/P1 | Prueba de lectura, denegación de acceso indebido, PNG y clic sintético si campaña habilitada; sin clics a publicidad real |
+| 11:50–12:20 | Segundo juego, prueba de restauración de horario cuando corresponda, comprobación de cierres e historial; revisar reinicio y persistencia | P0 | Resultado de ambos juegos y bloqueo de reapertura indebida |
+| 12:20–13:00 | Dictamen GO/NO-GO y preparación de la siguiente fase | P0 | Registro de aceptación, pendientes, responsable y siguiente acción |
+
+### Guion de control deportivo (partidos nuevos; no alterar los históricos)
+
+- Antes de cada jugada, registrar entrada, outs, bases y marcador. Sencillo: H y AB; jonrón con corredor: H, HR, carreras e impulsadas según jugada; BB no suma AB; elevado de sacrificio y avance, ponche, error y asistencia observada; no inventar créditos defensivos.
+- Doble play 3–4–3: con corredor en primera y cero outs, marcar recorrido y verificar dos outs, 2B y 1B con putouts correspondientes, asistencias y reversión. Deshacer; fly atrapado y tiro a primera para retirar corredor, verificar dos outs y créditos. Deshacer cuando corresponda y continuar el partido. Revisar que la interfaz no obligue a introducir manualmente créditos derivables del recorrido.
+- Lanzador: sustitución con corredor heredado; carrera limpia, carrera no limpia originada por error, ponche, boleto. Cotejar outs/IP, H permitidos, BB, CL, K, EFE = 18 × CL / outs, WHIP = 3 × (BB + H permitidos) / outs, conforme a cobertura y reglas implementadas. No certificar un valor indeterminado como cero. Probar una apelación y Deshacer si está habilitada para situación reproducible.
+- Sincronización: dos pantallas deben coincidir en marcador, entrada, outs, bases, historial y jugadores tras cada jugada crítica. Desconectar/reconectar un dispositivo sin pérdida ni duplicación. Fanático con cuenta independiente de solo lectura; con tercer dispositivo comprobar push en segundo plano, o anotar pendiente si no está disponible.
+- Cierre por KO/SKO conforme a reglas de SWL; seguir el recorrido r2 anterior (Deshacer del primer cierre antes de comenzar el segundo, si corresponde, y confirmar bloqueo de reapertura tras inicio del segundo). No imponer un marcador reglamentario distinto al motor. Probar extras con corredor en segunda y cierre ordinario en fixture adicional solo si faltan pruebas físicas y hay tiempo; si no, registrar pendiente explícito.
+- Premios: conservar H, HR, CI y AVE, cada uno pesa 25 % en el MVP de bateo según decisión aprobada. Comparar acumulados con período y alcance correctos; revisar nacional/provincia/municipio y empates. Verificar clasificación Top 100 y puesto de tarjeta por identidad exacta; no publicar ganador oficial con datos incompletos. En pitchers, contrastar métricas normales y confirmar fuente canónica real de la publicación; si no hay evidencia elegible, dejar la prueba como pendiente, no forzar ganador.
+- Perfiles y formularios: identidad y nombre/apellido, Provincia→Municipio y limpieza de municipio anterior, permisos por equipo; desplegables cerrados de inicio, carga sutil, historial del Fanático y tarjeta. Probar exportación de Box Score/cromito recibido por WhatsApp (sin compartir datos reales fuera del LAB).
+- Backoffice: MFA, cuenta sin permiso, auditoría, tarjeta de premio/PNG y patrocinio opcional. Revisar campaña de prueba sin inflar métricas reales y verificar rechazo de acciones no autorizadas. No reasignar operadores ni ejecutar SQL en este recorrido. Captura documental desactivada en +14: no confundirla con una regresión de esta APK; cualquier habilitación requiere decisión separada.
+
+### Clasificación de incidencias y aceptación
+
+- P0: cálculos deportivos incorrectos, datos perdidos/duplicados, sincronización, seguridad/permisos, arranque, cierre y doble jornada obligatoria. Bloquea el paso al corte oficial hasta corregir y verificar el caso afectado.
+- P1: premios/rankings, tarjeta/PNG, filtros, publicidad de prueba, presentación y funciones de alcance acordado. Un fallo funcional obligatorio exige corrección o decisión explícita de alcance del arquitecto antes de avanzar. No confundir solo una mejora visual menor con P0.
+- P2: mejoras futuras (chat de mánagers, reconstrucción histórica de partidos de prueba y nuevas funciones fuera del corte). No empezar V6.0 ni ampliar alcance hoy.
+- Estado de cada prueba: pendiente / aprobada / fallida / no aplicable justificada. Registrar ID, hora, APK, dispositivo/rol, ID del partido, expectativa, resultado y evidencia. Una prueba no realizada nunca se marca aprobada.
+- Google Play: después de aprobación física y decisión del arquitecto, revisar estado real de cuenta, canal de pruebas, requisitos vigentes, privacidad/eliminación de cuenta, seguridad de datos, ficha y probadores; preparar AAB oficial con firma y configuración separadas. La meta del 30/12 es avanzar a Google según el estado de la cuenta, no garantizar publicación pública en dicha fecha. No borrar los datos de LAB ni ejecutar SQL adicional, ni subir APK LAB como oficial.
