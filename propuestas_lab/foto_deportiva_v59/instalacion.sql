@@ -16,7 +16,7 @@ CREATE TABLE swl_private.v59_sports_photo (
  player_id uuid PRIMARY KEY REFERENCES public.players(id) ON DELETE CASCADE,
  object_path text NOT NULL UNIQUE,
  authorized_at timestamptz NOT NULL DEFAULT now(),
- CHECK (object_path ~ '^sports/[0-9a-f-]{36}/[0-9a-f-]{36}[.]jpg$'),
+ CHECK (object_path ~ '^sports/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$'),
  CHECK (split_part(object_path,'/',2)=player_id::text)
 );
 ALTER TABLE swl_private.v59_sports_photo ENABLE ROW LEVEL SECURITY;
@@ -24,7 +24,7 @@ REVOKE ALL ON swl_private.v59_sports_photo FROM PUBLIC,anon,authenticated,servic
 
 CREATE FUNCTION swl_private.v59_sports_photo_own(p_path text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT auth.uid() IS NOT NULL AND p_path ~ '^sports/[0-9a-f-]{36}/[0-9a-f-]{36}[.]jpg$'
+ SELECT auth.uid() IS NOT NULL AND p_path ~ '^sports/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$'
  AND EXISTS (SELECT 1 FROM swl_private.player_identity i
   WHERE i.account_id=auth.uid() AND i.player_id::text=split_part(p_path,'/',2))
 $$;
@@ -70,7 +70,7 @@ BEGIN
    DELETE FROM swl_private.v59_sports_photo WHERE player_id=v_player;
    RETURN jsonb_build_object('player_id',v_player,'object_path',NULL);
  END IF;
- IF NOT swl_private.v59_fan_can_list(v_player) OR NOT swl_private.v59_sports_photo_own(p_path)
+ IF swl_private.v59_fan_can_list(v_player) IS DISTINCT FROM true OR swl_private.v59_sports_photo_own(p_path) IS DISTINCT FROM true
  OR NOT EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id='swl-player-photos' AND o.name=p_path
    AND lower(coalesce(o.metadata->>'mimetype',''))='image/jpeg'
    AND CASE WHEN o.metadata->>'size' ~ '^[0-9]{1,8}$' THEN (o.metadata->>'size')::int BETWEEN 3 AND 2097152 ELSE false END)
