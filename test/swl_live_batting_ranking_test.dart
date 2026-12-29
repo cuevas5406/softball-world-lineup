@@ -34,4 +34,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.length,3);
     });
+  testWidgets('Pitcheo usa el mismo filtro y muestra datos certificados', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: SwlLiveBattingRankingPage(
+      kind: SwlAwardKind.pitching, day: DateTime(2026,12,29),
+      loadMunicipalities: (_) async => [],
+      load: (period, start, {province, municipality, required limit}) async =>
+        SwlPublishedAward.fromJson({
+          'state':'LIVE','revision':0,'pendingPlayers':1,'positions':[
+            {'place':1,'name':'Lanzador','score':100,'stats':{
+              'era':2.0,'whip':1.2,'earnedRuns':3,'strikeouts':10,'outs':27,
+            }},
+          ],
+        }),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Top 100 · Pitcheo'), findsOneWidget);
+    expect(find.text('1. Lanzador'), findsOneWidget);
+    expect(find.textContaining('2.00 EFE'), findsOneWidget);
+    expect(find.textContaining('3 CL'), findsOneWidget);
+    expect(find.textContaining('pendientes de confirmar'), findsOneWidget);
+  });
 }

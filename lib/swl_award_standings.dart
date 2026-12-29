@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_agenda_date.dart';
 import 'swl_sports_photo.dart';
+import 'swl_live_pitching_ranking.dart';
 
 import 'swl_dominican_provinces.dart';
 
@@ -44,10 +45,12 @@ class SwlPublishedAward {
       : official = data['state'] == 'OFFICIAL',
         live = data['state'] == 'LIVE',
         revision = data['revision'] as int,
+        pendingPlayers = data['pendingPlayers'] as int? ?? 0,
+        pendingTeamGames = data['pendingTeamGames'] as int? ?? 0,
         rows = (data['positions'] as List).map((row) => SwlAwardPosition._(row as Map)).toList();
 
   final bool official, live;
-  final int revision;
+  final int revision, pendingPlayers, pendingTeamGames;
   final List<SwlAwardPosition> rows;
 
   Iterable<SwlAwardPosition> get nationalTop =>
@@ -105,6 +108,9 @@ Future<SwlPublishedAward?> swlReadNationalTop(SwlAwardKind kind, DateTime day) a
   if (swlLiveBattingRankingEnabled && kind == SwlAwardKind.batting) {
     return swlReadLiveBatting(SwlAwardPeriod.year, SwlAwardPeriod.year.start(day), limit: 100);
   }
+  if (swlLivePitchingRankingEnabled && kind == SwlAwardKind.pitching) {
+    return swlReadLivePitching(SwlAwardPeriod.year, SwlAwardPeriod.year.start(day), limit: 100);
+  }
   final data = await Supabase.instance.client.rpc('swl_v59_national_top_100', params: {
     'p_start': SwlAwardPeriod.year.start(day),
     'p_award': kind.value,
@@ -114,6 +120,12 @@ Future<SwlPublishedAward?> swlReadNationalTop(SwlAwardKind kind, DateTime day) a
 
 const swlLiveBattingRankingEnabled =
     bool.fromEnvironment('SWL_LIVE_BATTING_RANKING_ENABLED');
+
+const swlLivePitchingRankingEnabled =
+    bool.fromEnvironment('SWL_LIVE_PITCHING_RANKING_ENABLED');
+
+bool swlLiveRankingEnabled(SwlAwardKind kind) => kind == SwlAwardKind.batting
+    ? swlLiveBattingRankingEnabled : swlLivePitchingRankingEnabled;
 
 typedef SwlLiveBattingLoad = Future<SwlPublishedAward?> Function(
   SwlAwardPeriod period, String start, {
@@ -129,6 +141,52 @@ Future<SwlPublishedAward?> swlReadLiveBatting(
     'p_province': province, 'p_municipality': municipality, 'p_limit': limit,
   }).timeout(const Duration(seconds: 12));
   return _awardWithSportsPhotos(data);
+}
+
+/// No cached publication and no privileged credentials in the client.
+/// The server verifies the complete official-game snapshot on every page.
+Future<SwlPublishedAward?> swlReadLivePitching(
+  SwlAwardPeriod period, String start, {
+  String? province, String? municipality, required int limit,
+}) async {
+  final client = Supabase.instance.client;
+  final account = client.auth.currentUser?.id;
+  if (account == null) throw StateError('Sesión requerida');
+  final ranking = SwlLivePitchingAccumulator();
+  String? snapshot, beforeDate, beforeId;
+  final cursors = <(String,String)>{};
+  while (true) {
+    final data = await client.rpc('swl_v59_live_pitching_page', params: {
+      'p_start': start, 'p_period': period.value,
+      'p_province': province, 'p_municipality': municipality,
+      'p_before_date': beforeDate, 'p_before_id': beforeId, 'p_snapshot': snapshot,
+    }).timeout(const Duration(seconds: 20));
+    if (client.auth.currentUser?.id != account) throw StateError('Sesión cambió');
+    final page = Map<String,dynamic>.from(data as Map);
+    final token = page['snapshot'] as String;
+    if (token.isEmpty || (snapshot != null && token != snapshot)) {
+      throw StateError('La clasificación cambió; actualiza la consulta');
+    }
+    snapshot = token;
+    for (final row in (page['players'] as List).cast<Map>()) {
+      ranking.addPlayer(row['id'] as String, row['name'] as String);
+    }
+    final games = (page['games'] as List).cast<Map>();
+    if (beforeId != null && games.isEmpty) throw StateError('Página vacía inesperada');
+    for (final row in games) {
+      ranking.addGame(Map<String,dynamic>.from(row['source'] as Map),
+        (row['scope'] as List).cast<String>().toSet());
+    }
+    final next = page['next'];
+    if (next == null) break;
+    if (next is! Map || games.isEmpty) throw StateError('Página incompleta');
+    beforeDate = next['date'] as String;
+    beforeId = next['id'] as String;
+    if (!cursors.add((beforeDate,beforeId))) throw StateError('Cursor repetido');
+  }
+  final result = await _awardWithSportsPhotos(ranking.result(limit: limit));
+  if (client.auth.currentUser?.id != account) throw StateError('Sesión cambió');
+  return result;
 }
 
 Future<SwlPublishedAward?> _awardWithSportsPhotos(dynamic data) async {
@@ -459,11 +517,13 @@ class _SwlNationalTopCardRanksState extends State<SwlNationalTopCardRanks> {
 class SwlLiveBattingRankingPage extends StatefulWidget {
   const SwlLiveBattingRankingPage({
     super.key,
-    this.load = swlReadLiveBatting,
+    this.load,
+    this.kind = SwlAwardKind.batting,
     this.loadMunicipalities = swlReadRankingMunicipalities,
     this.day,
   });
-  final SwlLiveBattingLoad load;
+  final SwlLiveBattingLoad? load;
+  final SwlAwardKind kind;
   final Future<List<String>> Function(String) loadMunicipalities;
   final DateTime? day;
 
@@ -481,7 +541,8 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
   Future<List<String>>? _municipalities;
   late Future<SwlPublishedAward?> _rows = _read();
 
-  Future<SwlPublishedAward?> _read() => widget.load(
+  Future<SwlPublishedAward?> _read() => (widget.load ?? (widget.kind == SwlAwardKind.batting
+      ? swlReadLiveBatting : swlReadLivePitching))(
     _period, _period.start(DateTime(_year, _month)),
     province: _province, municipality: _municipality, limit: _limit,
   );
@@ -499,7 +560,7 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Top $_limit · Bateo'), actions: [
+    appBar: AppBar(title: Text('Top $_limit · ${widget.kind == SwlAwardKind.batting ? 'Bateo' : 'Pitcheo'}'), actions: [
       IconButton(tooltip: 'Actualizar ranking', icon: const Icon(Icons.refresh),
         onPressed: () => _change(() {})),
     ]),
@@ -570,13 +631,16 @@ class _SwlLiveBattingRankingPageState extends State<SwlLiveBattingRankingPage> {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
           if (snapshot.hasError) return TextButton(
             onPressed: () => _change(() {}), child: const Text('Reintentar consulta'));
-          final rows = snapshot.data?.rows.where((r) => r.place >= 1 && r.place <= _limit).toList();
-          if (rows == null || rows.isEmpty) return const ListTile(title: Text('Sin jugadores elegibles en este período.'));
+          final award = snapshot.data;
+          final rows = award?.rows.where((r) => r.place >= 1 && r.place <= _limit).toList() ?? const <SwlAwardPosition>[];
           return Column(children: [
             const ListTile(subtitle: Text('Acumulado de partidos oficiales')),
+            if (award != null && (award.pendingPlayers > 0 || award.pendingTeamGames > 0))
+              const ListTile(title: Text('Hay estadísticas pendientes de confirmar que no se incluyeron.')),
+            if (rows.isEmpty) const ListTile(title: Text('Sin jugadores elegibles en este período.')),
             for (final row in rows)
               ListTile(leading: _AwardAvatar(row: row), title: Text('${row.place}. ${row.name}'),
-                subtitle: Text(row.summary(SwlAwardKind.batting))),
+                subtitle: Text(row.summary(widget.kind))),
           ]);
         },
       ),
