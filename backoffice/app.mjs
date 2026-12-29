@@ -314,7 +314,7 @@ if(client) {
    }).join(' · ');
   }
   async function playerPhoto(row){
-   // The monthly ranking RPC returns player_id but no photo.
+   // Both rankings and published awards carry an identity; resolve consent-filtered photos by exact ID.
    // Use the existing consent-filtered fan profile RPC; never query private player tables.
    if(row.photo)return loadCardImage(row.photo);
    if(!row.playerId)return null;
@@ -325,7 +325,7 @@ if(client) {
      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);}),
     ]);
     if(!result||result.error||!Array.isArray(result.data))return null;
-    const profile=result.data[0];
+    const profile=result.data.find(profile=>profile?.player_id===row.playerId);
     return profile?.photo_url?loadCardImage(profile.photo_url):null;
    }catch{return null;}
    finally{clearTimeout(timer);}
@@ -514,7 +514,7 @@ if(client) {
     :'Top 5 · '+category.selectedOptions[0].textContent;
    const rows=awards
     ? data.positions.filter(row=>!winners||row.place===1).map(row=>({
-       place:row.place,name:row.name,stats:awardLine(row),photo:row.photoUrl,
+       place:row.place,name:row.name,stats:awardLine(row),playerId:row.playerId,photo:row.photoUrl,
       }))
     : (data??[]).map(row=>({
        place:row.place,name:row.name,stats:rankingLine(row,category.value),
