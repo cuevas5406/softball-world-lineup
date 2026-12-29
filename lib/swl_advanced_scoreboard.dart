@@ -4119,6 +4119,9 @@ class _ScoreboardScreenState extends State<SwlAdvancedScoreboard> {
 }
 
 
+const swlHitOutHoldThirdEnabled =
+    bool.fromEnvironment('SWL_HIT_OUT_HOLD_THIRD_ENABLED');
+
 /// Shared form for a batted ball. The caller supplies the authorized snapshot.
 Future<Map<String, dynamic>?> showSwlBattedBallForm(
   BuildContext context, {
@@ -4131,6 +4134,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
   required bool defensiveError,
   required bool clEnabled,
   List<SwlActiveFielder> fielders = const [],
+  bool allowHitOutHoldThird = swlHitOutHoldThirdEnabled,
 }) {
   final first = live.firstOccupied;
   final second = live.secondOccupied;
@@ -4231,7 +4235,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
               final allowed = switch (origin) {
                 1 => const [0, 2, 3, -2, -3, -4],
                 2 => const [0, 3, -3, -4],
-                _ => const [0, -4],
+                _ => [0, if (allowHitOutHoldThird) 3, -4],
               };
               if (!allowed.contains(dest) &&
                   !(defensiveError && (dest == -origin || dest == origin))) {
@@ -4265,7 +4269,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
             (defensiveError && fielders.isNotEmpty &&
                 !listEquals(reviewedDestinations, destinations)) ||
             (outCount > 1 && live.outs + outCount == 3 && lastOutSource == null) ||
-            (!defensiveError && outCount > 1) || (!defensiveError && outCount > 0 && thirdTo == 3));
+            (!defensiveError && outCount > 1) || (!defensiveError && !allowHitOutHoldThird && outCount > 0 && thirdTo == 3));
         void save(Map<String, String> facts) => Navigator.pop(dialogContext, {
           'p_batter_id': batterId,
           if (errorCredits?.isNotEmpty == true)
@@ -4297,7 +4301,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                   (n) => firstTo = n),
               if (second && batterBase != 4) choice('Corredor en segunda', secondTo!, [if (defensiveError) 2, 3, 0, if (defensiveError) -2, -3, -4],
                   (n) => secondTo = n),
-              if (third && batterBase != 4) choice('Corredor en tercera', thirdTo!, [if (defensiveError || (batterBase < 3 && !(first && second))) 3, 0, if (defensiveError) -3, -4],
+              if (third && batterBase != 4) choice('Corredor en tercera', thirdTo!, [if (defensiveError || (batterBase < 3 && (allowHitOutHoldThird || !(first && second)))) 3, 0, if (defensiveError) -3, -4],
                   (n) => thirdTo = n),
               if (defensiveError && outCount > 1 && live.outs + outCount == 3)
                 DropdownButtonFormField<int>(
@@ -4361,7 +4365,7 @@ Future<Map<String, dynamic>?> showSwlBattedBallForm(
                   value: routineOutConfirmed,
                   onChanged: (value) => update(() => routineOutConfirmed = value == true),
                 ),
-              if (!defensiveError && outCount > 0 && thirdTo == 3)
+              if (!defensiveError && !allowHitOutHoldThird && outCount > 0 && thirdTo == 3)
                 const Text('El hit con out adicional no admite conservar tercera en este contrato.'),
               if (clEnabled)
                 SwlClEvidenceFields(
