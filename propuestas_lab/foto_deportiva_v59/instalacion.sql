@@ -41,13 +41,22 @@ $$;
 REVOKE ALL ON FUNCTION swl_private.v59_sports_photo_readable(text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION swl_private.v59_sports_photo_readable(text) TO authenticated;
 
+-- No se reutiliza la ruta de una foto autorizada: reemplazar/revocar primero.
+CREATE FUNCTION swl_private.v59_sports_photo_own_unregistered(p_path text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+ SELECT swl_private.v59_sports_photo_own(p_path) AND NOT EXISTS (
+  SELECT 1 FROM swl_private.v59_sports_photo s WHERE s.object_path=p_path)
+$;
+REVOKE ALL ON FUNCTION swl_private.v59_sports_photo_own_unregistered(text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION swl_private.v59_sports_photo_own_unregistered(text) TO authenticated;
+
 -- Extiende solo el subdirectorio deportivo. No cambia acceso a los objetos privados preexistentes.
 CREATE POLICY swl_v59_sports_photo_insert ON storage.objects FOR INSERT TO authenticated
- WITH CHECK (bucket_id='swl-player-photos' AND swl_private.v59_sports_photo_own(name));
+ WITH CHECK (bucket_id='swl-player-photos' AND swl_private.v59_sports_photo_own_unregistered(name));
 CREATE POLICY swl_v59_sports_photo_select ON storage.objects FOR SELECT TO authenticated
  USING (bucket_id='swl-player-photos' AND (swl_private.v59_sports_photo_own(name) OR swl_private.v59_sports_photo_readable(name)));
 CREATE POLICY swl_v59_sports_photo_delete ON storage.objects FOR DELETE TO authenticated
- USING (bucket_id='swl-player-photos' AND swl_private.v59_sports_photo_own(name));
+ USING (bucket_id='swl-player-photos' AND swl_private.v59_sports_photo_own_unregistered(name));
 
 -- Las políticas permisivas se combinan con OR; estas guardas restrictivas impiden
 -- que una autorización antigua permita acceder a la nueva ruta reservada.
@@ -56,10 +65,10 @@ CREATE POLICY swl_v59_sports_photo_guard_select ON storage.objects AS RESTRICTIV
   THEN swl_private.v59_sports_photo_own(name) OR swl_private.v59_sports_photo_readable(name) ELSE true END);
 CREATE POLICY swl_v59_sports_photo_guard_insert ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
  WITH CHECK (CASE WHEN bucket_id='swl-player-photos' AND name LIKE 'sports/%'
-  THEN swl_private.v59_sports_photo_own(name) ELSE true END);
+  THEN swl_private.v59_sports_photo_own_unregistered(name) ELSE true END);
 CREATE POLICY swl_v59_sports_photo_guard_delete ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
  USING (CASE WHEN bucket_id='swl-player-photos' AND name LIKE 'sports/%'
-  THEN swl_private.v59_sports_photo_own(name) ELSE true END);
+  THEN swl_private.v59_sports_photo_own_unregistered(name) ELSE true END);
 CREATE POLICY swl_v59_sports_photo_guard_update ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
  USING (NOT (bucket_id='swl-player-photos' AND name LIKE 'sports/%'))
  WITH CHECK (NOT (bucket_id='swl-player-photos' AND name LIKE 'sports/%'));
