@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_official_box_score.dart' show swlRows;
+import 'swl_sports_photo.dart';
 
 Future<Map<String, dynamic>?> swlReadFanSource(
   SupabaseClient client, String gameId,
@@ -52,7 +53,13 @@ Future<List<Map<String, dynamic>>> swlFanDirectory(
       if (teamId != null) 'p_team_id': teamId,
       if (offset != null) 'p_offset': offset,
     }).timeout(const Duration(seconds: 10));
-    return swlRows(rows);
+    final result = swlRows(rows);
+    if (!swlSportsPhotoEnabled) return result;
+    final photos = await swlSportsPhotoUrls(client, result.map((row) => row['id']).whereType<String>());
+    return [
+      for (final row in result)
+        {...row, if (photos[row['id']] case final String url) 'photo_url': url},
+    ];
   } on PostgrestException catch (error) {
     if (teamId != null || (error.code != 'PGRST202' && error.code != '42883')) rethrow;
     return swlRows(await client.rpc('swl_v59_public_players', params: params)
