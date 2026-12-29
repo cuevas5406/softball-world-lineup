@@ -4,7 +4,10 @@ Uses the archived challenge/stadium RPCs and a minimal game table. The notice
 trigger is a spy, not the real delivery worker; concurrency and real motor
 integration remain independent acceptance gates.
 """
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Barrier, Event
+from time import monotonic, sleep
 from pathlib import Path
 from uuid import UUID, uuid4
 import sys
@@ -131,6 +134,69 @@ with psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
         scenario(8,"Súper knockout",second_status="SENT",late_accept=True)
         print("SWL_DOUBLE_EDGE_CASES_OK")
     db.execute("RESET ROLE")
+    # Genuine independent connections, disposable loopback database only.
+    def connect():
+        return psycopg.connect(host="127.0.0.1", port=int(sys.argv[1]),
+            dbname="swl_players_isolated", user="postgres", autocommit=True,
+            options="-c lock_timeout=5000 -c statement_timeout=10000")
+    simultaneous_key=uuid4()
+    when=first_time+timedelta(days=10)
+    barrier=Barrier(2)
+    def attempt():
+        with connect() as worker:
+            worker.execute("SELECT set_config('request.jwt.claim.sub',%s,false)",(str(manager),))
+            worker.execute("SET ROLE authenticated")
+            barrier.wait(timeout=5)
+            return worker.execute("SELECT public.swl_v59_send_double_challenge(%s,%s,%s,%s,%s,NULL)",
+                      (simultaneous_key,home,away,when,"Estadio")).fetchone()[0]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a,b=pool.submit(attempt),pool.submit(attempt)
+        assert a.result(timeout=15)==b.result(timeout=15)
+    assert db.execute("SELECT count(*) FROM public.swl_v56_challenges WHERE swl_double_id=%s",
+                      (simultaneous_key,)).fetchone()[0]==2
+    def concurrent_release(offset,finish_first):
+        as_user(manager)
+        pair=send(uuid4(),first_time+timedelta(days=offset))
+        db.execute("RESET ROLE")
+        a,b=UUID(pair["first"]),UUID(pair["second"])
+        x=uuid4()
+        db.execute("INSERT INTO public.swl_live_games VALUES(%s,'IN_PROGRESS',NULL,NULL)",(x,))
+        db.execute("UPDATE public.swl_v56_challenges SET status='ACCEPTED',game_id=%s WHERE id=%s",(x,a))
+        finish=("UPDATE public.swl_live_games SET status='FINAL',swl_finish_reason='Knockout' WHERE id=%s",(x,))
+        accept=("UPDATE public.swl_v56_challenges SET status='ACCEPTED' WHERE id=%s",(b,))
+        held,waiting=(finish,accept) if finish_first else (accept,finish)
+        ready=Event()
+        info={}
+        def other():
+            with connect() as worker:
+                info["pid"]=worker.info.backend_pid
+                ready.set()
+                worker.execute(*waiting)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with db.transaction():
+                db.execute(*held)
+                future=pool.submit(other)
+                assert ready.wait(5)
+                deadline=monotonic()+3
+                while monotonic()<deadline:
+                    db.execute("SELECT pg_stat_clear_snapshot()")
+                    blocked=db.execute("SELECT wait_event_type FROM pg_stat_activity WHERE pid=%s",(info["pid"],)).fetchone()
+                    if blocked and blocked[0]=="Lock":
+                        break
+                    sleep(.05)
+                else:
+                    raise AssertionError("Expected the concurrent operation to wait on a row lock")
+            future.result(timeout=10)
+        at,count=db.execute("""SELECT scheduled_at,(SELECT count(*) FROM public.test_schedule_changes
+          WHERE challenge=%s) FROM public.swl_v56_challenges WHERE id=%s""",(b,b)).fetchone()
+        assert at<=datetime.now(timezone.utc) and count==1
+    concurrent_release(11,True)
+    concurrent_release(12,False)
+    print("SWL_DOUBLE_CONCURRENCY_OK")
+    # Synthetic rows only: this database was created exclusively for the test.
+    assert db.execute("SELECT count(*) FROM swl_private.v59_double_request").fetchone()[0]==3
+    db.execute("DELETE FROM swl_private.v59_double_request")
+    db.execute("DELETE FROM public.swl_v56_challenges WHERE swl_double_id IS NOT NULL")
     db.execute((root / "reversion-candidata.sql").read_text(),prepare=False)
     assert db.execute("SELECT to_regprocedure('public.swl_v59_send_double_challenge(uuid,uuid,uuid,timestamptz,text,uuid)')").fetchone()[0] is None
     print("SWL_DOUBLE_CANDIDATE_ISOLATED_OK")
