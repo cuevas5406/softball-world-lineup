@@ -9,6 +9,8 @@
 \set p3 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/3.jpg'
 \set p4 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/4.jpg'
 \set cp 'cccccccc-cccc-4ccc-8ccc-cccccccccccc/1.jpg'
+\set cp2 'cccccccc-cccc-4ccc-8ccc-cccccccccccc/2.jpg'
+\set cs1 'sports/33333333-3333-4333-8333-333333333333/00000000-0000-4000-8000-000000000001.jpg'
 \set s0 'sports/11111111-1111-4111-8111-111111111111/00000000-0000-4000-8000-000000000010.jpg'
 \set s1 'sports/11111111-1111-4111-8111-111111111111/00000000-0000-4000-8000-000000000011.jpg'
 \set s2 'sports/11111111-1111-4111-8111-111111111111/00000000-0000-4000-8000-000000000012.jpg'
@@ -50,7 +52,9 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub',:'c',false);
 SELECT public.test_assert((public.swl_v59_set_my_unified_photo(NULL,:'cp',NULL,NULL)->>'profile_path')=:'cp','ineligible owner can still keep private image');
 SELECT public.test_deny(format('SELECT public.swl_v59_set_my_unified_photo(%L,%L,%L,%L)',:'cp',:'p4',NULL,:'s3'),'P0001','foreign paths never accepted');
+SELECT public.test_deny(format('SELECT public.swl_v59_set_my_unified_photo(%L,%L,%L,%L)',:'cp',:'cp2',NULL,:'cs1'),'42501','ineligible owner cannot publish own photo');
 RESET ROLE;
+SELECT public.test_assert((SELECT photo_path FROM swl_private.player_identity WHERE account_id=:'c')=:'cp','failed ineligible publication rolls back private update');
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub',:'a',false);
 SELECT public.swl_v59_set_my_unified_photo(:'p3',:'p4',NULL,:'s3');
