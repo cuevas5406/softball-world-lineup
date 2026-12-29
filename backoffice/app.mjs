@@ -1,6 +1,7 @@
 import {profiles,bannerGeometry,carouselGeometry,campaignClickDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
 import {campaignInput,commercialTerms,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign,enrollmentSessionKey} from './access.mjs';
+import {resolveSportsPhoto} from './sports-photo.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
@@ -316,6 +317,8 @@ if(client) {
   async function playerPhoto(row){
    // Both rankings and published awards carry an identity; resolve consent-filtered photos by exact ID.
    // Use the existing consent-filtered fan profile RPC; never query private player tables.
+   const sportsPhoto=await resolveSportsPhoto(client,row.playerId);
+   if(sportsPhoto){const image=await loadCardImage(sportsPhoto);if(image)return image;}
    if(row.photo)return loadCardImage(row.photo);
    if(!row.playerId)return null;
    let timer;
