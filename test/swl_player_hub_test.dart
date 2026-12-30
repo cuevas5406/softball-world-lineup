@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -6,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:softball_world_lineup/swl_accumulated_stats.dart';
+import 'package:softball_world_lineup/swl_award_standings.dart';
 import 'package:softball_world_lineup/swl_game_box_data.dart';
 import 'package:softball_world_lineup/swl_player_hub.dart';
 import 'package:softball_world_lineup/swl_sports_photo.dart';
@@ -64,6 +66,83 @@ Future<void> _loadScreenshotFonts() async {
 }
 
 void main() {
+  testWidgets('Tarjeta deportiva usa el puesto nacional anual exacto y lo incorpora al PNG',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final batting = Completer<SwlPublishedAward?>();
+    final reads = <(SwlAwardKind, int)>[];
+    var place = 3, pitchingPlace = 101;
+    var battingReads = 0;
+    SwlPublishedAward award(int position) => SwlPublishedAward.fromJson({
+      'state': 'LIVE', 'revision': 1, 'positions': [
+        {'place': 1, 'playerId': 'other', 'name': 'Mismo nombre',
+          'score': 100, 'stats': <String, dynamic>{}},
+        {'place': position, 'playerId': 'player', 'name': 'Mismo nombre',
+          'score': 50, 'stats': <String, dynamic>{}},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(home: SwlPlayerHub(
+      profile: const {'name': 'Mismo nombre', 'code': 'SWL-0019',
+        'position': 'P', 'teams': _memberships},
+      now: DateTime(2026, 12, 29, 12),
+      loadStats: () async => SwlStatsProfile([_game], _teams, playerId: 'player'),
+      loadTeams: () async => _memberships,
+      loadSchedule: (_) async => (teams: _teams, games: <SwlRow>[]),
+      openGame: (_, _, {required boxScore}) {},
+      refreshProfile: () async {},
+      changePhoto: () {},
+      changeBio: () {},
+      loadNationalTop: (kind, day) async {
+        reads.add((kind, day.year));
+        if (kind == SwlAwardKind.pitching) return award(pitchingPlace);
+        if (++battingReads == 1) return batting.future;
+        return award(place);
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Perfil')));
+    await tester.pumpAndSettle();
+    final open = find.text('Tarjeta deportiva');
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(reads, [(SwlAwardKind.pitching, 2026)]);
+    expect(find.textContaining('nacional · Top 100'), findsNothing);
+    await tester.tap(find.text('Bateo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preparando tarjeta…'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Preparando tarjeta…')).onPressed, isNull);
+    batting.complete(award(3));
+    await tester.pumpAndSettle();
+    final rank = find.text('#3 nacional · Top 100 · 2026');
+    expect(rank, findsOneWidget);
+    final boundaries = find.ancestor(of: find.text('Rendimiento oficial · 2026'),
+        matching: find.byType(RepaintBoundary));
+    expect(find.descendant(of: boundaries, matching: rank), findsOneWidget);
+    expect(find.text('Compartir por WhatsApp'), findsOneWidget);
+    await tester.tap(find.text('Defensa'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('nacional · Top 100'), findsNothing);
+    await tester.tap(find.text('Pitcheo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('nacional · Top 100'), findsNothing);
+    expect(reads, [(SwlAwardKind.pitching, 2026), (SwlAwardKind.batting, 2026)]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    place = 2;
+    pitchingPlace = 5;
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(find.text('#5 nacional · Top 100 · 2026'), findsOneWidget);
+    await tester.tap(find.text('Bateo'));
+    await tester.pumpAndSettle();
+    expect(find.text('#2 nacional · Top 100 · 2026'), findsOneWidget);
+    expect(find.text('#3 nacional · Top 100 · 2026'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Pelotero reúne las cinco vistas, filtros, Box Score y tarjeta con una sola carga',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(412, 875));

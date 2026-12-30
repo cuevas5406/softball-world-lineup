@@ -25,5 +25,16 @@ void main() {
     expect(award.nationalTop.map((row) => row.place), [1, 100, 100]);
     expect(award.nationalTop.map((row) => row.playerId), ['leader', 'boundary', null]);
     expect(award.official, isFalse);
+    expect(swlNationalTopPosition(award, 'leader')?.place, 1);
+    expect(swlNationalTopPosition(award, 'boundary')?.place, 100);
+    expect(swlNationalTopPosition(award, 'outside'), isNull);
+    expect(swlNationalTopPosition(award, 'Pelotero 1'), isNull);
+    expect(swlNationalTopPosition(award, ''), isNull);
+    expect(swlNationalTopPosition(null, 'leader'), isNull);
+    final ambiguous = SwlPublishedAward.fromJson({
+      'state': 'LIVE', 'revision': 1,
+      'positions': [row(1, playerId: 'leader'), row(2, playerId: 'leader')],
+    });
+    expect(swlNationalTopPosition(ambiguous, 'leader'), isNull);
   });
 }

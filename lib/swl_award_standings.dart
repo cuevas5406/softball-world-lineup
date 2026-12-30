@@ -428,8 +428,16 @@ typedef SwlNationalTopLoad = Future<SwlPublishedAward?> Function(
 const swlNationalTopCardEnabled =
     bool.fromEnvironment('SWL_NATIONAL_TOP_CARD_ENABLED');
 
-/// A national year ranking is a published result, never calculated by the
-/// client from a name, an incomplete history or another territorial scope.
+/// Resolve the exact sports identity in the authoritative national Top 100.
+/// Missing, ambiguous or out-of-range positions never produce a badge.
+SwlAwardPosition? swlNationalTopPosition(SwlPublishedAward? award, String playerId) {
+  if (award == null || playerId.trim().isEmpty) return null;
+  final matches = award.nationalTop.where((row) => row.playerId == playerId).toList();
+  return matches.length == 1 ? matches.single : null;
+}
+
+/// A national year ranking uses the same authoritative accumulated or published
+/// results as the ranking screen, never inferred from a name or partial history.
 class SwlNationalTopCardRanks extends StatefulWidget {
   const SwlNationalTopCardRanks({
     super.key, required this.playerId, required this.day,
@@ -468,12 +476,9 @@ class _SwlNationalTopCardRanksState extends State<SwlNationalTopCardRanks> {
       SwlAwardKind kind, String playerId, DateTime day) async {
     try {
       final award = await widget.load(kind, day);
-      if (award == null) return null;
-      final matches = award.nationalTop
-          .where((row) => row.playerId == playerId).toList();
-      // Duplicate/missing IDs are ambiguous; display nothing, not a guess.
-      if (matches.length != 1) return null;
-      return (kind, award, matches.single);
+      final rank = swlNationalTopPosition(award, playerId);
+      if (award == null || rank == null) return null;
+      return (kind, award, rank);
     } catch (_) {
       return null;
     }

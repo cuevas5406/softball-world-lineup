@@ -15,6 +15,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_accumulated_stats.dart';
+import 'swl_award_standings.dart';
 import 'swl_game_box_data.dart';
 import 'swl_official_box_score.dart';
 import 'swl_stats_profiles.dart';
@@ -53,6 +54,7 @@ class SwlPlayerHub extends StatefulWidget {
     required this.changeBio,
     this.legacyStats,
     this.ranking,
+    this.loadNationalTop,
     this.changeVisibility,
     this.changeSportsPhoto,
     this.now,
@@ -69,6 +71,7 @@ class SwlPlayerHub extends StatefulWidget {
   final Future<void> Function() refreshProfile;
   final VoidCallback? changePhoto, changeBio, changeVisibility, changeSportsPhoto;
   final Widget? legacyStats, ranking;
+  final SwlNationalTopLoad? loadNationalTop;
   final DateTime? now;
   final ({String period, String? team, DateTime? date})? savedFilter;
   final void Function(String period, String? team, DateTime? date)? saveFilter;
@@ -596,6 +599,11 @@ class _SwlPlayerHubState extends State<SwlPlayerHub> {
           profile: {...widget.profile, 'teams': memberships},
           period: _periodCaption(period, filter, date, source.teams),
           stats: _aggregate(source, filter),
+          playerId: source.playerId,
+          rankingDay: period == 'Histórico'
+              ? swlVenueClock(widget.now ?? DateTime.now()) : date,
+          loadNationalTop: widget.loadNationalTop ??
+              (swlNationalTopCardEnabled ? swlReadNationalTop : null),
         ), retry: _retryTeams), retry: () {
           Navigator.of(context).pop();
           _retryStats();
@@ -839,11 +847,17 @@ class _PlayerIdentity extends StatelessWidget {
 }
 
 class _SwlSharePlayerCard extends StatefulWidget {
-  const _SwlSharePlayerCard({required this.profile, required this.period, required this.stats});
+  const _SwlSharePlayerCard({
+    required this.profile, required this.period, required this.stats,
+    required this.playerId, required this.rankingDay, required this.loadNationalTop,
+  });
 
   final SwlRow profile;
   final String period;
   final SwlAccumulatedStats stats;
+  final String? playerId;
+  final DateTime rankingDay;
+  final SwlNationalTopLoad? loadNationalTop;
 
   @override
   State<_SwlSharePlayerCard> createState() => _SwlSharePlayerCardState();
@@ -856,6 +870,36 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   late int _discipline = widget.profile['position'] == 'P' ||
       widget.profile['secondary_position'] == 'P' ? 1 : 0;
   bool get _pitching => _discipline == 1;
+  final _ranks = <SwlAwardKind, Future<SwlAwardPosition?>>{};
+
+  Future<SwlAwardPosition?>? _selectedRank() {
+    final id = widget.playerId;
+    final load = widget.loadNationalTop;
+    if (_discipline == 2 || id == null || id.trim().isEmpty || load == null) {
+      return null;
+    }
+    final kind = _pitching ? SwlAwardKind.pitching : SwlAwardKind.batting;
+    return _ranks.putIfAbsent(kind, () async {
+      try {
+        final award = await load(kind, widget.rankingDay)
+            .timeout(const Duration(seconds: 20));
+        return swlNationalTopPosition(award, id);
+      } catch (_) {
+        // The card and its export remain available if ranking is unavailable.
+        return null;
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SwlSharePlayerCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playerId != widget.playerId ||
+        oldWidget.rankingDay.year != widget.rankingDay.year ||
+        oldWidget.loadNationalTop != widget.loadNationalTop) {
+      _ranks.clear();
+    }
+  }
 
   Widget _specialtyMetrics() {
     if (_discipline == 2) {
@@ -929,7 +973,16 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Center(child: ConstrainedBox(
+  Widget build(BuildContext context) => FutureBuilder<SwlAwardPosition?>(
+    future: _selectedRank(),
+    builder: (context, snapshot) {
+      final rank = snapshot.connectionState == ConnectionState.done ? snapshot.data : null;
+      final loadingRank = snapshot.connectionState == ConnectionState.waiting;
+      return _buildCard(rank, loadingRank: loadingRank);
+    },
+  );
+
+  Widget _buildCard(SwlAwardPosition? rank, {required bool loadingRank}) => Center(child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 482),
     child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
       SegmentedButton<int>(
@@ -963,6 +1016,15 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
               Text('Rendimiento oficial · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               Text(const ['BATEO', 'PITCHEO', 'DEFENSA'][_discipline], style: const TextStyle(color: _yellow, fontWeight: FontWeight.w900)),
+              if (_discipline != 2 && rank != null) ...[
+                const SizedBox(height: 6),
+                Row(children: [
+                  const Icon(Icons.emoji_events_outlined, color: _yellow, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('#${rank.place} nacional · Top 100 · ${widget.rankingDay.year}',
+                    style: const TextStyle(color: _yellow, fontWeight: FontWeight.w800))),
+                ]),
+              ],
               const SizedBox(height: 8),
               _specialtyMetrics(),
               if (_pitching && widget.stats.fiveStrikeoutGames > 0) ...[
@@ -1013,9 +1075,9 @@ class _SwlSharePlayerCardState extends State<_SwlSharePlayerCard> {
       ),
       const SizedBox(height: 14),
       Builder(builder: (buttonContext) => FilledButton.icon(
-        onPressed: _sharing ? null : () => _share(buttonContext),
+        onPressed: _sharing || loadingRank ? null : () => _share(buttonContext),
         icon: const Icon(Icons.share_outlined),
-        label: Text(_sharing ? 'Preparando tarjeta…' : 'Compartir por WhatsApp'),
+        label: Text(_sharing || loadingRank ? 'Preparando tarjeta…' : 'Compartir por WhatsApp'),
       )),
     ]),
   ));
