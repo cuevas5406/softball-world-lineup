@@ -1,0 +1,57 @@
+name: SWL V5.9 - runtime PostgreSQL 17.11 para ensayo privado
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths: ['.github/workflows/swl-v59-isolated-postgres-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Empaquetar solo binarios y bibliotecas del PostgreSQL oficial
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/swl-pg-runtime"
+          docker pull postgres:17.11
+          docker image inspect postgres:17.11 --format '{{join .RepoDigests "\n"}}' > "$RUNNER_TEMP/swl-pg-runtime/image-digest.txt"
+          docker run --rm --network none --entrypoint sh postgres:17.11 -ec '
+            test "$(postgres --version)" = "postgres (PostgreSQL) 17.11 (Debian 17.11-1.pgdg13+1)" || postgres --version | grep -Eq "PostgreSQL\\) 17\\.11"
+            stage=$(mktemp -d)
+            bindir=$(pg_config --bindir)
+            pkglibdir=$(pg_config --pkglibdir)
+            sharedir=$(pg_config --sharedir)
+            mkdir -p "$stage$(dirname "$bindir")" "$stage$(dirname "$pkglibdir")" "$stage$(dirname "$sharedir")" "$stage/runtime-libs" "$stage/licenses"
+            cp -a "$bindir" "$stage$(dirname "$bindir")/"
+            if [ "$pkglibdir" != "$bindir" ]; then cp -a "$pkglibdir" "$stage$(dirname "$pkglibdir")/"; fi
+            cp -a "$sharedir" "$stage$(dirname "$sharedir")/"
+            {
+              for x in postgres initdb pg_ctl psql pg_dump pg_restore pg_config; do ldd "$bindir/$x"; done
+              for x in pgcrypto uuid-ossp; do test ! -f "$pkglibdir/$x.so" || ldd "$pkglibdir/$x.so"; done
+            } | awk '"'"'$2=="=>" && $3 ~ /^\// {print $3}'"'"' | sort -u > "$stage/dependencies.txt"
+            while IFS= read -r dep; do
+              case "$(basename "$dep")" in
+                libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|ld-linux*) continue;;
+              esac
+              cp -L "$dep" "$stage/runtime-libs/$(basename "$dep")"
+            done < "$stage/dependencies.txt"
+            for doc in /usr/share/doc/postgresql-17/copyright /usr/share/doc/postgresql-client-17/copyright; do
+              if test -f "$doc"; then cp "$doc" "$stage/licenses/$(basename "$(dirname "$doc")").txt"; fi
+            done
+            printf "BINDIR=%s\nPKGLIBDIR=%s\nSHAREDIR=%s\n" "$bindir" "$pkglibdir" "$sharedir" > "$stage/layout.txt"
+            postgres --version > "$stage/version.txt"
+            cat /etc/os-release > "$stage/os-release.txt"
+            tar -C "$stage" -czf - .
+          ' > "$RUNNER_TEMP/swl-pg-runtime/postgresql-17.11-linux-x86_64-runtime.tar.gz"
+          tar -tzf "$RUNNER_TEMP/swl-pg-runtime/postgresql-17.11-linux-x86_64-runtime.tar.gz" | grep -E '/bin/postgres$' > "$RUNNER_TEMP/swl-pg-runtime/binary-path.txt"
+          cd "$RUNNER_TEMP/swl-pg-runtime"
+          sha256sum postgresql-17.11-linux-x86_64-runtime.tar.gz > SHA256SUMS
+          echo SWL_RUNTIME_ONLY_NO_PROJECT_DATA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swl-postgresql-17-11-runtime-only
+          path: ${{ runner.temp }}/swl-pg-runtime/
+          retention-days: 1
+          if-no-files-found: error
