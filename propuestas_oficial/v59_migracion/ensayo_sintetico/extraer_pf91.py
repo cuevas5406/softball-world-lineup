@@ -4,7 +4,7 @@ import re,sys
 s=Path(sys.argv[1]).read_text()
 prefix,rest=s.split('DO $patch$',1)
 head=rest.split("  target := ",1)[0]
-names=('public.swl_pf_stadiums(uuid,text)','public.swl_pf_stadium_submit(uuid,text,text,text,text,numeric,numeric)','public.swl_pf_send_challenge_at_stadium(uuid,uuid,text,timestamptz,uuid)')
+names=('public.swl_pf_stadiums(uuid,text)','public.swl_pf_stadium_submit(uuid,text,text,text,text,text,numeric,numeric)','public.swl_pf_send_challenge_at_stadium(uuid,uuid,text,timestamptz,uuid)')
 blocks=[]
 for name in names:
     anchor=f"  target := '{name}'::regprocedure;"
