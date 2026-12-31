@@ -47,6 +47,7 @@ jobs:
           grep -Fxq SWL_MIGRATION_LEGACY_CONTRACT_OK "$RUNNER_TEMP/result.log"
           grep -Fxq SWL_MIGRATION_PF91_BASELINE_REPRODUCED "$RUNNER_TEMP/result.log"
           grep -Fxq SWL_MIGRATION_STADIUM_CONTRACT_OK "$RUNNER_TEMP/result.log"
+          grep -Fxq SWL_MIGRATION_SHARED_STADIUM_TWO_TEAMS_OK "$RUNNER_TEMP/result.log"
           docker exec swl-migration-test pg_dump -s -U postgres swl_v59_migration_isolated | sed '/^\\restrict /d; /^\\unrestrict /d' > "$RUNNER_TEMP/after.schema"
           docker exec swl-migration-test pg_dump -a -U postgres swl_v59_migration_isolated | sed '/^\\restrict /d; /^\\unrestrict /d' > "$RUNNER_TEMP/after.data"
           diff -u "$RUNNER_TEMP/before.schema" "$RUNNER_TEMP/after.schema"
