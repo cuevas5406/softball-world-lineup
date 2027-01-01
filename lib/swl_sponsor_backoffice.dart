@@ -45,7 +45,7 @@ class _SwlSponsorBackofficeState extends State<_SponsorCampaigns> {
     } on PostgrestException catch (error) {
       if (mounted) setState(() => _error = switch (error.code) {
         '42501' => 'Acceso administrativo no confirmado. Verifica MFA en el Backoffice web.',
-        'PGRST202' || '42883' => 'La administración de campañas aún no está habilitada en LAB.',
+        'PGRST202' || '42883' => 'La administración de campañas aún no está habilitada en Oficial.',
         _ => 'No se pudieron consultar las campañas.',
       });
     } catch (_) {
