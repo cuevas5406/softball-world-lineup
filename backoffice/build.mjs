@@ -2,7 +2,7 @@ import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateConfig} from './bootstrap.mjs';
+import {OFICIAL_URL,validateConfig} from './bootstrap.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 const output=resolve(root,'dist');
 // A vetted local ESM bundle is required. No remote imports or automatic deployment.
@@ -10,7 +10,7 @@ const source=process.env.SWL_SDK_BUNDLE;
 if(!source)throw Error('Se requiere SWL_SDK_BUNDLE revisado');
 const sdk=await readFile(resolve(source));
 if(!sdk.length)throw Error('SDK vacío');
-const config={url:'https://wgeziptdoabyicufnrfk.supabase.co',publishableKey:process.env.SWL_PORTAL_PUBLISHABLE_KEY};
+const config={url:OFICIAL_URL,publishableKey:process.env.SWL_OFICIAL_PORTAL_PUBLISHABLE_KEY};
 validateConfig(config);
 await mkdir(resolve(output,'vendor'),{recursive:true});
 for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs','ad-preview.mjs','sports-photo.mjs','live-ranking.mjs'])await copyFile(resolve(root,name),resolve(output,name));
@@ -20,4 +20,4 @@ const compile=spawnSync('dart',['compile','js','-O2',resolve(root,'live-ranking-
 if(compile.error||compile.status!==0)throw Error('No se pudo compilar la proyección Dart de pitcheo');
 await writeFile(resolve(output,'vendor/supabase.mjs'),sdk);
 await writeFile(resolve(output,'config.json'),JSON.stringify(config));
-console.log('Portal LAB empaquetado localmente; no desplegado.');
+console.log('Portal Oficial empaquetado localmente; no desplegado.');
