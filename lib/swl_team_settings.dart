@@ -71,7 +71,7 @@ class _SwlTeamSettingsState extends State<SwlTeamSettings> {
         setState(
           () =>
               _notice = error is PostgrestException && error.code == 'PGRST202'
-              ? 'La edición de datos y colores requiere habilitar la función en LAB.'
+              ? 'La edición de datos y colores requiere habilitar la función en Oficial.'
               : 'No se pudo consultar la configuración del equipo.',
         );
     } finally {
