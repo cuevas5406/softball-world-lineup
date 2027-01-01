@@ -36,6 +36,11 @@ jobs:
               missing=1
             fi
           done
+          if [[ "$missing" == 0 ]]; then
+            echo "credentials=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "credentials=false" >> "$GITHUB_OUTPUT"
+          fi
           if [[ "$CLOSED_TEST_READY" != true ]]; then
             echo "::notice::Compilación de prueba cerrada no habilitada."
             missing=1
@@ -46,6 +51,36 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo 'AAB NO generado: faltan configuraciones oficiales.' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Verificar custodia de clave y certificado de carga sin generar AAB
+        if: steps.ready.outputs.credentials == 'true'
+        shell: bash
+        env:
+          STORE: ${{ secrets.SWL_OFFICIAL_SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.SWL_OFFICIAL_SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.SWL_OFFICIAL_SIGNING_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.SWL_OFFICIAL_SIGNING_KEY_ALIAS }}
+          CERT: ${{ vars.SWL_OFFICIAL_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$(mktemp -d "$RUNNER_TEMP/swl-official-probe.XXXXXX")"
+          trap 'rm -rf "$w"' EXIT
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          printf '%s' "$STORE" | tr -d '[:space:]' | base64 --decode > "$w/store.p12"
+          unset STORE
+          expected="$(printf '%s' "$CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$expected" != 266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04 ]]
+          actual="$(keytool -exportcert -storetype PKCS12 -keystore "$w/store.p12" -alias "$ALIAS" -storepass:env STORE_PASS | sha256sum | cut -d' ' -f1)"
+          [[ "$actual" == "$expected" ]]
+          printf 'SWL official signing probe\n' > "$w/probe.txt"
+          jar --create --file "$w/probe.jar" -C "$w" probe.txt
+          jarsigner -storetype PKCS12 -keystore "$w/store.p12" -storepass:env STORE_PASS -keypass:env KEY_PASS "$w/probe.jar" "$ALIAS" >/dev/null
+          jarsigner -verify "$w/probe.jar" >/dev/null
+          actual="$(LC_ALL=C keytool -printcert -jarfile "$w/probe.jar" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$actual" == "$expected" ]]
+          echo 'Firma Oficial: almacén, alias, contraseña, firma de prueba y certificado verificados; LAB excluido.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Certificado de carga verificado: '"$actual"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: steps.ready.outputs.enabled == 'true'
         with:
