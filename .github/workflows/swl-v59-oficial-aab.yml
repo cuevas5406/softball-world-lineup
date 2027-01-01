@@ -1,0 +1,141 @@
+name: SWL V5.9 Oficial - AAB prueba cerrada
+on:
+  push:
+    branches: [publicacion-V5.9]
+    paths:
+      - '.github/workflows/swl-v59-oficial-aab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: swl-v59-oficial-aab
+  cancel-in-progress: false
+jobs:
+  aab:
+    if: github.ref == 'refs/heads/publicacion-V5.9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Comprobar disponibilidad oficial sin exponer valores
+        id: ready
+        shell: bash
+        env:
+          STORE: ${{ secrets.SWL_OFFICIAL_SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.SWL_OFFICIAL_SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.SWL_OFFICIAL_SIGNING_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.SWL_OFFICIAL_SIGNING_KEY_ALIAS }}
+          CERT: ${{ vars.SWL_OFFICIAL_SIGNING_CERT_SHA256 }}
+          PUBLISHABLE: ${{ secrets.SWL_OFFICIAL_PUBLISHABLE_KEY }}
+          CLOSED_TEST_READY: ${{ vars.SWL_OFFICIAL_CLOSED_TEST_READY }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in STORE STORE_PASS KEY_PASS ALIAS CERT PUBLISHABLE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::notice::Configuración oficial pendiente: $name"
+              missing=1
+            fi
+          done
+          if [[ "$CLOSED_TEST_READY" != true ]]; then
+            echo "::notice::Compilación de prueba cerrada no habilitada."
+            missing=1
+          fi
+          if [[ "$missing" == 0 ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo 'AAB NO generado: faltan configuraciones oficiales.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: steps.ready.outputs.enabled == 'true'
+        with:
+          persist-credentials: false
+      - name: Seleccionar Java 21
+        if: steps.ready.outputs.enabled == 'true'
+        run: |
+          test -d "$JAVA_HOME_21_X64"
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          printf '%s/bin\n' "$JAVA_HOME_21_X64" >> "$GITHUB_PATH"
+      - uses: subosito/flutter-action@v2
+        if: steps.ready.outputs.enabled == 'true'
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Resolver dependencias fijadas
+        if: steps.ready.outputs.enabled == 'true'
+        run: flutter pub get --enforce-lockfile
+      - name: Validar firma y backend oficial, compilar y verificar AAB
+        if: steps.ready.outputs.enabled == 'true'
+        shell: bash
+        env:
+          SWL_REQUIRE_OFFICIAL_SIGNING: 'true'
+          STORE_B64: ${{ secrets.SWL_OFFICIAL_SIGNING_KEYSTORE_BASE64 }}
+          SWL_OFFICIAL_SIGNING_STORE_PASSWORD: ${{ secrets.SWL_OFFICIAL_SIGNING_STORE_PASSWORD }}
+          SWL_OFFICIAL_SIGNING_KEY_PASSWORD: ${{ secrets.SWL_OFFICIAL_SIGNING_KEY_PASSWORD }}
+          SWL_OFFICIAL_SIGNING_KEY_ALIAS: ${{ secrets.SWL_OFFICIAL_SIGNING_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.SWL_OFFICIAL_SIGNING_CERT_SHA256 }}
+          SUPABASE_ANON_KEY: ${{ secrets.SWL_OFFICIAL_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          unset SWL_LAB_SIGNING_STORE SWL_REQUIRE_LAB_SIGNING
+          export SWL_OFFICIAL_SIGNING_STORE="$(mktemp "$RUNNER_TEMP/swl-official.XXXXXX")"
+          trap 'rm -f "$SWL_OFFICIAL_SIGNING_STORE"' EXIT
+          printf '%s' "$STORE_B64" | tr -d '[:space:]' | base64 --decode > "$SWL_OFFICIAL_SIGNING_STORE"
+          unset STORE_B64
+          expected="$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || { echo '::error::Huella oficial inválida'; exit 1; }
+          [[ "$expected" != 266b0773d8d71ee0b711f9a37172538703efadb8debdad14cf3ef95151609c04 ]] || { echo '::error::Prohibido usar firma LAB'; exit 1; }
+          actual="$(keytool -exportcert -keystore "$SWL_OFFICIAL_SIGNING_STORE" -alias "$SWL_OFFICIAL_SIGNING_KEY_ALIAS" -storepass:env SWL_OFFICIAL_SIGNING_STORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          [[ "$actual" == "$expected" ]] || { echo '::error::La firma no coincide con la huella oficial'; exit 1; }
+          [[ "$SUPABASE_ANON_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]] || { echo '::error::Se exige clave publicable moderna'; exit 1; }
+          curl --fail --silent --show-error --max-time 20 -o /dev/null -H "apikey: $SUPABASE_ANON_KEY" https://epqyabaegmyjtwqezvbc.supabase.co/auth/v1/settings
+          flutter build appbundle --release --no-pub --build-name=5.9.0 --build-number=21 \
+            --dart-define=SUPABASE_URL=https://epqyabaegmyjtwqezvbc.supabase.co \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=SWL_OFFICIAL_BUILD=true \
+            --dart-define=SWL_ADMOB_TEST_ENABLED=true \
+            --dart-define=SWL_V59_DOCUMENT_EDGE_ENABLED=false \
+            --dart-define=SWL_V59_FIELDING_ENABLED=true \
+            --dart-define=SWL_V59_COMPOUND_ENABLED=true \
+            --dart-define=SWL_V59_BACKOFFICE_ENABLED=true \
+            --dart-define=SWL_SPORTS_PHOTO_ENABLED=true \
+            --dart-define=SWL_UNIFIED_PHOTO_ENABLED=true \
+            --dart-define=SWL_APPEAL_ENABLED=true \
+            --dart-define=SWL_APPEAL_SF_ENABLED=true \
+            --dart-define=SWL_APPEAL_FORCE_ENABLED=true \
+            --dart-define=SWL_APPEAL_HIT_ENABLED=true \
+            --dart-define=SWL_APPEAL_CL_ENABLED=true \
+            --dart-define=SWL_APPEAL_RETAINED_CL_ENABLED=true \
+            --dart-define=SWL_APPEAL_DEFENSE_ENABLED=true \
+            --dart-define=SWL_RANKING_HR_ENABLED=true \
+            --dart-define=SWL_RANKING_CI_ENABLED=true \
+            --dart-define=SWL_RANKING_AVE_ENABLED=true \
+            --dart-define=SWL_RANKING_CARDS_ENABLED=true \
+            --dart-define=SWL_RANKING_PROVINCE_ENABLED=true \
+            --dart-define=SWL_NATIONAL_TOP_CARD_ENABLED=true \
+            --dart-define=SWL_DOUBLE_AGENDA_ENABLED=true \
+            --dart-define=SWL_TEAM_MUNICIPALITY_ENABLED=true \
+            --dart-define=SWL_LIVE_BATTING_RANKING_ENABLED=true \
+            --dart-define=SWL_LIVE_PITCHING_RANKING_ENABLED=true \
+            --dart-define=SWL_HIT_OUT_HOLD_THIRD_ENABLED=true
+          aab=build/app/outputs/bundle/release/app-release.aab
+          test -s "$aab"
+          jarsigner -verify "$aab" > /dev/null
+          actual="$(LC_ALL=C keytool -printcert -jarfile "$aab" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$actual" == "$expected" ]] || { echo '::error::AAB firmado con certificado incorrecto'; exit 1; }
+          unzip -tq "$aab" > /dev/null
+          mkdir -p entrega
+          cp "$aab" entrega/SWL-V5.9.0-21-OFICIAL-PRUEBA-CERRADA.aab
+          (cd entrega && sha256sum *.aab > SHA256SUMS.txt)
+          printf '%s\n' "$actual" > entrega/certificado-carga-sha256.txt
+          printf '%s\n' "$GITHUB_SHA" > entrega/commit.txt
+          echo 'AAB firmado y verificado; solo prueba cerrada con publicidad de prueba. Sin subida automática.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.enabled == 'true'
+        with:
+          name: SWL-V59-OFICIAL-AAB-PRUEBA-CERRADA
+          path: entrega/
+          if-no-files-found: error
+          retention-days: 14
