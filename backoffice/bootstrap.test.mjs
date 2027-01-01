@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {LAB_URL,initializeClient,validateConfig} from './bootstrap.mjs';
-const cfg={url:LAB_URL,publishableKey:'sb_publishable_fixture'};
+import {OFICIAL_URL,initializeClient,validateConfig} from './bootstrap.mjs';
+const cfg={url:OFICIAL_URL,publishableKey:'sb_publishable_fixture'};
 const client=initializeClient((url,key,options)=>({url,key,options}),cfg);
-assert.equal(client.url,LAB_URL);
+assert.equal(client.url,OFICIAL_URL);
 const previousStorage=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
 const tabStorage={
  getItem:()=>null,
@@ -24,6 +24,8 @@ try {
 }
 assert.equal(client.options.auth.detectSessionInUrl,false);
 for(const key of ['sb_secret_fixture','eyJhbGciOiJIUzI1NiJ9','','service_role'])assert.throws(()=>validateConfig({...cfg,publishableKey:key}));
-for(const url of ['https://production.supabase.co',LAB_URL+'.evil.invalid','http://wgeziptdoabyicufnrfk.supabase.co'])assert.throws(()=>validateConfig({...cfg,url}));
+for(const url of ['https://wgeziptdoabyicufnrfk.supabase.co',OFICIAL_URL+'.evil.invalid','http://epqyabaegmyjtwqezvbc.supabase.co'])assert.throws(()=>validateConfig({...cfg,url}));
 assert.throws(()=>validateConfig(null));
-console.log('PF19 LAB configuration fixture passed');
+console.log('PF19 OFICIAL configuration fixture passed');
+
+assert.equal(client.options.auth.storageKey,'swl-backoffice-oficial');
