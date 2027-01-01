@@ -43,7 +43,7 @@ class _SwlStartupGateState extends State<SwlStartupGate> {
         const SizedBox(height: 16),
         Text(
           _failed
-              ? 'No se pudo iniciar la conexión con LAB. Comprueba la conexión y vuelve a abrir SWL.'
+              ? 'No se pudo iniciar la conexión con Oficial. Comprueba la conexión y vuelve a abrir SWL.'
               : 'Iniciando Softball World Lineup…',
           textAlign: TextAlign.center,
         ),
