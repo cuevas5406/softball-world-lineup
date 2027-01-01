@@ -27,7 +27,7 @@ import 'swl_roster_repository.dart';
 import 'swl_substitution_rules.dart';
 
 /// V5.2: emparejamiento real, consulta del partido y reconexión.
-/// Anotación básica LAB disponible; reglas avanzadas pendientes.
+/// Anotación básica Oficial disponible; reglas avanzadas pendientes.
 class SwlLiveLobby extends StatefulWidget {
   final List<Map<String, dynamic>> authorizedTeams;
   final String? initialJoinPin;
@@ -352,7 +352,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     }
   }
 
-  /// Lee la alineación confirmada en LAB. No usa borradores locales.
+  /// Lee la alineación confirmada en Oficial. No usa borradores locales.
   Future<void> _loadSavedLineups({bool announce = false}) async {
     final gameId = _game?['id']?.toString();
     if (gameId == null || !mounted) return;
@@ -597,7 +597,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
   }
 
   /// Describe el boleto a partir del estado real recibido del servidor.
-  /// Es una vista previa: la transacción en LAB decide el resultado final.
+  /// Es una vista previa: la transacción en Oficial decide el resultado final.
   String _walkPreview(Map<String, dynamic> game) {
     final raw = game['bases_state'];
     final bases = raw is Map ? raw : const <String, dynamic>{};
@@ -879,13 +879,13 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         if (compound || mixed || dropped || (fielding is List && fielding.isNotEmpty)) {
           if (error.code == 'PGRST202' || error.code == '42883') {
             sent = false;
-            throw StateError('La captura defensiva aún no está habilitada en LAB.');
+            throw StateError('La captura defensiva aún no está habilitada en Oficial.');
           }
           rethrow;
         }
         if (action == 'ERROR' && error.message == 'V57_ERROR_OUT_NOT_ENABLED') {
           sent = false;
-          throw StateError('Los outs en errores defensivos requieren habilitación en LAB.');
+          throw StateError('Los outs en errores defensivos requieren habilitación en Oficial.');
         }
         if (action == 'DOUBLE_PLAY' && rpcParams.containsKey('p_advances') &&
             error.code == 'PGRST202') {
@@ -1336,7 +1336,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
         if (_client.auth.currentUser?.id != myId || _game?['status'] != game['status']) {
           throw StateError('Cambió la sesión o el estado del partido.');
         }
-        // LAB V5.6 requires a complete defensive lineup to start the game.
+        // Oficial V5.6 requires a complete defensive lineup to start the game.
         // Never silently save a batting-only lineup through the legacy RPC:
         // it would appear saved but fail BOTH_LINEUPS_REQUIRED on start.
         try {
@@ -1371,7 +1371,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(e is PostgrestException && e.code == 'PGRST202'
-            ? 'LAB aún no admite guardar pitcher y posiciones. La selección sigue sin confirmarse.'
+            ? 'Oficial aún no admite guardar pitcher y posiciones. La selección sigue sin confirmarse.'
             : e.toString().contains('LINEUP_LOCKED_AFTER_FIRST_PLATE_ACTION')
               ? 'La alineación se bloqueó al comenzar el bateo. Usa SUSTITUIR BATEADOR.'
               : e.toString().contains('INVALID_PITCHER_OR_POSITIONS')
@@ -1519,7 +1519,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
           _game?['id']?.toString() != gameId) return;
       final outgoingId = slots[order - 1]['player_id']?.toString();
       if (outgoingId == null) return;
-      // Validación local antes de llamar a LAB; el servidor vuelve a validar
+      // Validación local antes de llamar a Oficial; el servidor vuelve a validar
       // de manera transaccional frente a cambios concurrentes.
       try {
         SwlSubstitutionRequest(
@@ -1599,7 +1599,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       await _loadSubstitutionHistory();
       if (!mounted || _game?['id']?.toString() != gameId) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sustitución confirmada en LAB.')));
+          const SnackBar(content: Text('Sustitución confirmada en Oficial.')));
     } catch (e) {
       if (!mounted || _game?['id']?.toString() != gameId) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1794,7 +1794,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       final message = error.message == 'SWL_DOUBLE_FIRST_NOT_FINISHED'
           ? swlDoubleFirstPendingMessage
           : error.code == 'PGRST202' || error.code == '42883'
-          ? 'LAB aún no tiene habilitada la transición para iniciar el partido.'
+          ? 'Oficial aún no tiene habilitada la transición para iniciar el partido.'
           : error.message == 'SWL_EARLY_START_APPROVAL_REQUIRED'
             ? 'El partido aún no está en horario. Solicita el adelanto al mánager rival.'
             : _eligibilityMessage(error) ?? error.message;
@@ -1900,7 +1900,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         error is PostgrestException && error.code == 'PGRST202'
-          ? 'La función de cambio de pitcher aún no está instalada en LAB. El pitcher titular sigue igual.'
+          ? 'La función de cambio de pitcher aún no está instalada en Oficial. El pitcher titular sigue igual.'
           : 'No se confirmó el cambio. Actualiza la alineación antes de repetir: $error')));
     } finally {
       if (mounted) setState(() => _substitutionPending = false);
@@ -1968,7 +1968,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         error is PostgrestException && (error.code == 'PGRST202' || error.code == '42883')
-          ? 'El intercambio de posiciones requiere la función de LAB.'
+          ? 'El intercambio de posiciones requiere la función de Oficial.'
           : 'No se confirmó el intercambio: $error')));
     } finally {
       if (mounted) setState(() => _substitutionPending = false);
@@ -2028,7 +2028,7 @@ class _SwlLiveLobbyState extends State<SwlLiveLobby> {
     } on PostgrestException catch (error) {
       if (!cancel) {
         if (error.code == 'PGRST202' || error.code == '42883') {
-          throw StateError('Cierre y firmas pendientes de habilitación en LAB.');
+          throw StateError('Cierre y firmas pendientes de habilitación en Oficial.');
         }
         rethrow;
       }
