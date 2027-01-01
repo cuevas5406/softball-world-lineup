@@ -166,7 +166,7 @@ class _SwlTeamLogoEditorState extends State<SwlTeamLogoEditor> {
         setState(
           () =>
               _message = error is PostgrestException && error.code == 'PGRST202'
-              ? 'La carga de logos está pendiente de habilitación en LAB.'
+              ? 'La carga de logos está pendiente de habilitación en Oficial.'
               : 'No se confirmó el logo: $error',
         );
     } finally {
