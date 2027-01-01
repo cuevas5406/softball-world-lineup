@@ -1,0 +1,16 @@
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA swl_private; CREATE SCHEMA net; CREATE SCHEMA cron;
+CREATE TABLE swl_private.v59_notice_wake(id uuid PRIMARY KEY,expires_at timestamptz NOT NULL);
+CREATE TABLE swl_private.v59_notice_inbox(id int PRIMARY KEY);
+CREATE TABLE net.calls(id bigserial,url text,headers jsonb,body jsonb,timeout_milliseconds integer);
+CREATE TABLE cron.job(jobname text PRIMARY KEY,active bool,schedule text,command text);
+CREATE TABLE public.ticks(n int);
+CREATE FUNCTION public.swl_v59_notice_tick() RETURNS integer LANGUAGE plpgsql AS $$BEGIN INSERT INTO public.ticks VALUES(1); RETURN 1; END$$;
+CREATE FUNCTION public.swl_v59_notice_redeem_wake(p_wake uuid) RETURNS boolean LANGUAGE sql AS $$WITH consumed AS (DELETE FROM swl_private.v59_notice_wake WHERE id=p_wake AND expires_at>clock_timestamp() RETURNING id) SELECT EXISTS(SELECT FROM consumed)$$;
+CREATE FUNCTION swl_private.v59_notice_request_wake() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$BEGIN RETURN NULL; END$$;
+CREATE TRIGGER v59_notice_request_wake AFTER INSERT ON swl_private.v59_notice_inbox REFERENCING NEW TABLE AS new_notices FOR EACH STATEMENT EXECUTE FUNCTION swl_private.v59_notice_request_wake();
+CREATE FUNCTION net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer) RETURNS bigint LANGUAGE sql AS $$INSERT INTO net.calls(url,headers,body,timeout_milliseconds) VALUES(url,headers,body,timeout_milliseconds) RETURNING id$$;
+CREATE FUNCTION cron.schedule(name text,sched text,cmd text) RETURNS bigint LANGUAGE sql AS $$INSERT INTO cron.job VALUES(name,true,sched,cmd) RETURNING 1::bigint$$;
+CREATE FUNCTION cron.unschedule(name text) RETURNS boolean LANGUAGE sql AS $$WITH deleted AS (DELETE FROM cron.job WHERE jobname=name RETURNING jobname) SELECT EXISTS(SELECT FROM deleted)$$;
+GRANT USAGE ON SCHEMA net,cron TO PUBLIC;
+GRANT SELECT ON ALL TABLES IN SCHEMA net TO PUBLIC;
