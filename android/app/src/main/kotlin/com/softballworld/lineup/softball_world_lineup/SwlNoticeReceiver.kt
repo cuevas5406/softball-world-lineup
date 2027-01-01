@@ -94,7 +94,7 @@ class SwlNoticeReceiver : BroadcastReceiver() {
         private val executor = ThreadPoolExecutor(0, 4, 30, TimeUnit.SECONDS, SynchronousQueue<Runnable>())
         private val main = Handler(Looper.getMainLooper())
         private val endpoint = URL(
-            "https://wgeziptdoabyicufnrfk.supabase.co/functions/v1/swl-fcm-dispatch?receipt=1"
+            "https://epqyabaegmyjtwqezvbc.supabase.co/functions/v1/swl-fcm-dispatch?receipt=1"
         )
     }
 
