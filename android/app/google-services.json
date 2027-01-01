@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "1036921215004",
-    "project_id": "softball-world-lineup",
-    "storage_bucket": "softball-world-lineup.firebasestorage.app"
+    "project_number": "426326125853",
+    "project_id": "swl-oficial",
+    "storage_bucket": "swl-oficial.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1036921215004:android:d9586204a152e9da1627d9",
+        "mobilesdk_app_id": "1:426326125853:android:53ebd5223c073673b4c5f4",
         "android_client_info": {
           "package_name": "com.softballworld.lineup.softball_world_lineup"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyB4jfT3_WhIbdyLo9FrDn3vwg-BpRzJ3_A"
+          "current_key": "AIzaSyAMW3OYrHNoD8wsO-wdxqOfFluNY3mw0To"
         }
       ],
       "services": {
