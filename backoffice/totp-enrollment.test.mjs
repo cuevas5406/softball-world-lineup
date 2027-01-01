@@ -11,7 +11,7 @@ const client={
     enroll:async args=>{
       enrollments++;
       assert.equal(args.factorType,'totp');
-      assert.match(args.friendlyName,/^SWL LAB [a-f0-9-]{36}$/);
+      assert.match(args.friendlyName,/^SWL Oficial [a-f0-9-]{36}$/);
       return {data:{id:'new',totp:{qr_code:'data:image/svg+xml;utf-8,'+raw}}};
     },
     challenge:async({factorId})=>{assert.equal(factorId,'new');return {data:{id:'challenge'}};},
