@@ -85,6 +85,38 @@ jobs:
         if: steps.ready.outputs.enabled == 'true'
         with:
           persist-credentials: false
+      - name: Exigir Firebase Android Oficial antes de compilar
+        if: steps.ready.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('android/app')
+          config = root / 'google-services.json'
+          try:
+              paths = sorted(root.rglob('google-services.json'))
+              if paths != [config]:
+                  raise ValueError('Configuración Firebase ambigua')
+              doc = json.loads(config.read_text())
+              p = doc['project_info']
+              if p['project_id'] != 'swl-oficial' or str(p['project_number']) != '426326125853':
+                  raise ValueError('Proyecto Firebase no oficial')
+              clients = doc['client']
+              if len(clients) != 1:
+                  raise ValueError('Clientes Firebase ambiguos')
+              c = clients[0]['client_info']
+              if c['mobilesdk_app_id'] != '1:426326125853:android:53ebd5223c073673b4c5f4':
+                  raise ValueError('App Firebase no oficial')
+              if c['android_client_info']['package_name'] != 'com.softballworld.lineup.softball_world_lineup':
+                  raise ValueError('Paquete Android incorrecto')
+              if not any(k.get('current_key','').strip() for k in clients[0].get('api_key',[])):
+                  raise ValueError('Falta configuración de API')
+          except (OSError, ValueError, KeyError, TypeError):
+              raise SystemExit('Firebase Oficial no validado. AAB detenido antes de compilar.')
+          print('Firebase Oficial: proyecto, app Android y paquete verificados.')
+          PY
       - name: Seleccionar Java 21
         if: steps.ready.outputs.enabled == 'true'
         run: |
