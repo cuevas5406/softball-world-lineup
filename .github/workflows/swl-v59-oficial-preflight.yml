@@ -1,0 +1,82 @@
+name: SWL V5.9 Oficial - certificacion previa sin compilacion
+on:
+  workflow_dispatch:
+  push:
+    branches: [publicacion-V5.9]
+permissions:
+  contents: read
+concurrency:
+  group: swl-v59-oficial-preflight
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/publicacion-V5.9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verificar destinos de produccion
+        run: |
+          set -euo pipefail
+          if git grep -n 'wgeziptdoabyicufnrfk' -- lib android/app/src/main backoffice ':!backoffice/*.test.mjs'; then
+            echo 'Referencia operativa LAB detectada'
+            exit 1
+          fi
+          grep -Fq 'https://epqyabaegmyjtwqezvbc.supabase.co' lib/main.dart
+          grep -Fq 'https://epqyabaegmyjtwqezvbc.supabase.co/functions/v1/swl-fcm-dispatch?receipt=1' android/app/src/main/kotlin/com/softballworld/lineup/softball_world_lineup/SwlNoticeReceiver.kt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verificar Backoffice y guardas FCM sin red
+        run: |
+          node --test backoffice/*.test.mjs
+          node --experimental-strip-types supabase/functions/swl-fcm-dispatch/security_guard_test.mjs
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Resolver dependencias
+        run: flutter pub get --enforce-lockfile
+      - name: Verificar Flutter y contratos
+        env:
+          SWL_EXPORT_SAMPLE_DIR: ${{ github.workspace }}/muestras-exportacion
+        run: |
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test
+          flutter test --no-pub --reporter expanded \
+            --dart-define=SWL_EXPECT_RELEASE_FLAGS=true \
+            --dart-define=SWL_EXPECT_SPORTS_PHOTO_ENABLED=true \
+            --dart-define=SWL_EXPECT_UNIFIED_PHOTO_ENABLED=true \
+            --dart-define=SWL_ADMOB_TEST_ENABLED=true \
+            --dart-define=SWL_V59_DOCUMENT_EDGE_ENABLED=false \
+            --dart-define=SWL_V59_FIELDING_ENABLED=true \
+            --dart-define=SWL_V59_COMPOUND_ENABLED=true \
+            --dart-define=SWL_EXPECT_FIELDING_ENABLED=true \
+            --dart-define=SWL_V59_BACKOFFICE_ENABLED=true \
+            --dart-define=SWL_SPORTS_PHOTO_ENABLED=true \
+            --dart-define=SWL_UNIFIED_PHOTO_ENABLED=true \
+            --dart-define=SWL_APPEAL_ENABLED=true \
+            --dart-define=SWL_APPEAL_SF_ENABLED=true \
+            --dart-define=SWL_APPEAL_FORCE_ENABLED=true \
+            --dart-define=SWL_APPEAL_HIT_ENABLED=true \
+            --dart-define=SWL_APPEAL_CL_ENABLED=true \
+            --dart-define=SWL_APPEAL_RETAINED_CL_ENABLED=true \
+            --dart-define=SWL_APPEAL_DEFENSE_ENABLED=true \
+            --dart-define=SWL_RANKING_HR_ENABLED=true \
+            --dart-define=SWL_RANKING_CI_ENABLED=true \
+            --dart-define=SWL_RANKING_AVE_ENABLED=true \
+            --dart-define=SWL_RANKING_CARDS_ENABLED=true \
+            --dart-define=SWL_RANKING_PROVINCE_ENABLED=true \
+            --dart-define=SWL_NATIONAL_TOP_CARD_ENABLED=true \
+            --dart-define=SWL_DOUBLE_AGENDA_ENABLED=true \
+            --dart-define=SWL_TEAM_MUNICIPALITY_ENABLED=true \
+            --dart-define=SWL_LIVE_BATTING_RANKING_ENABLED=true \
+            --dart-define=SWL_LIVE_PITCHING_RANKING_ENABLED=true \
+            --dart-define=SWL_HIT_OUT_HOLD_THIRD_ENABLED=true
+          flutter test --no-pub test/swl_appeal_form_test.dart
+          flutter test --no-pub test/swl_fielding_build_config_test.dart --dart-define=SWL_V59_FIELDING_ENABLED=false
+          python3 -m unittest discover -s test -p 'test_*.py'
+      - name: Confirmar alcance
+        run: echo 'Solo certificacion de codigo; sin APK, AAB, credenciales ni despliegue.'
