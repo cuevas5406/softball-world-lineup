@@ -103,7 +103,7 @@ class _DocumentDialogState extends State<_DocumentDialog> with WidgetsBindingObs
     } on PostgrestException catch (error) {
       if (current()) setState(() => _message = switch ((error.code, error.message)) {
         (_, 'PF_DOCUMENT_STORAGE_UNAVAILABLE' || 'PF_DOCUMENT_KEY_INVALID') =>
-          'El almacenamiento seguro todavía no está habilitado en LAB.',
+          'El almacenamiento seguro todavía no está habilitado en Oficial.',
         ('55000', 'PF_DOCUMENT_RETENTION_PENDING') =>
           'El documento anterior está retirado y sujeto a su plazo de conservación.',
 
