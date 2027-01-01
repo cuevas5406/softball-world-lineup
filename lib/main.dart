@@ -39,18 +39,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String kSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const String kSupabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 const String kSwlBrandAsset = 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png';
-const String kLabUrl = 'https://wgeziptdoabyicufnrfk.supabase.co';
-// Debe coincidir con AndroidManifest.xml y la allowlist de Supabase LAB.
+const String kOfficialUrl = 'https://epqyabaegmyjtwqezvbc.supabase.co';
+const bool kOfficialBuild = bool.fromEnvironment('SWL_OFFICIAL_BUILD');
+
+bool swlIsOfficialConfiguration({required bool officialBuild, required String url, required String publishableKey}) =>
+    officialBuild && url == kOfficialUrl && RegExp(r'^sb_publishable_[A-Za-z0-9_-]+$').hasMatch(publishableKey);
+// Debe coincidir con AndroidManifest.xml y la allowlist de Supabase Oficial.
 const String kAuthRedirectUrl = 'com.softballworld.lineup://login-callback';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Fail closed: nunca permitir que una compilación de pruebas escriba en producción.
-  if (kSupabaseUrl != kLabUrl || kSupabaseAnonKey.isEmpty) {
+  // Fail closed: solo una compilación Oficial explícita puede conectarse a Oficial.
+  if (!swlIsOfficialConfiguration(officialBuild: kOfficialBuild, url: kSupabaseUrl, publishableKey: kSupabaseAnonKey)) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(
       padding: EdgeInsets.all(24),
-      child: Text('Configuración de LAB ausente o incorrecta. Esta versión no se conectará a producción.', textAlign: TextAlign.center),
+      child: Text('Configuración Oficial ausente o incorrecta. Esta versión no se conectará.', textAlign: TextAlign.center),
     )))));
     return;
   }
@@ -230,7 +234,7 @@ class _AuthTestGateState extends State<AuthTestGate> {
               message = const Column(mainAxisSize: MainAxisSize.min, children: [
                 CircularProgressIndicator(color: Colors.amber),
                 SizedBox(height: 18),
-                Text('Consultando tu perfil en Supabase LAB...'),
+                Text('Consultando tu perfil en Supabase Oficial...'),
               ]);
             } else if (snapshot.hasError) {
               message = Column(mainAxisSize: MainAxisSize.min, children: [
@@ -296,7 +300,7 @@ class _AuthTestGateState extends State<AuthTestGate> {
   }
 }
 
-// FASE 1: creación y lectura de equipos exclusivamente mediante Supabase LAB.
+// FASE 1: creación y lectura de equipos exclusivamente mediante Supabase Oficial.
 // No concede permisos por el rol solicitado durante el registro.
 class SwlTeamLabPanel extends StatefulWidget {
   const SwlTeamLabPanel({super.key});
@@ -372,7 +376,7 @@ class _SwlTeamLabPanelState extends State<SwlTeamLabPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirmar creación de equipo'),
-        content: Text('¿Crear el equipo "$name" en $location en Supabase LAB? Esta operación guardará datos reales.'),
+        content: Text('¿Crear el equipo "$name" en $location en Supabase Oficial? Esta operación guardará datos reales.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear equipo')),
@@ -2284,7 +2288,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
     super.initState();
     _refreshAgenda();
     _agendaTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      _refreshAgenda(); // Reintentar también cuando LAB se habilite posteriormente.
+      _refreshAgenda(); // Reintentar también cuando Oficial se habilite posteriormente.
     });
   }
 
@@ -2430,7 +2434,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
       setState(() {
         _agendaAvailable = error.code != 'PGRST205' && error.code != '42P01';
         _agendaError = _agendaAvailable ? 'No se pudo leer la Agenda compartida.' :
-            'Agenda compartida pendiente de habilitación en LAB.';
+            'Agenda compartida pendiente de habilitación en Oficial.';
       });
     } catch (_) {
       if (mounted && request == _agendaRequest && widget.teamId == team) {
@@ -2503,7 +2507,7 @@ class _MasterScheduleTabState extends State<MasterScheduleTab> {
   void _showAgendaActionError(Object error) {
     if (!mounted) return;
     final message = error is SwlDoubleFirstPending ? swlDoubleFirstPendingMessage : error is PostgrestException
-        ? (error.code == 'PGRST202' ? 'La Agenda compartida aún no está habilitada en LAB.' : error.message)
+        ? (error.code == 'PGRST202' ? 'La Agenda compartida aún no está habilitada en Oficial.' : error.message)
         : 'No se confirmó la operación. Actualiza la Agenda antes de reintentar.';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
