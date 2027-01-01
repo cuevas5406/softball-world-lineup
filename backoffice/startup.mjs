@@ -9,7 +9,7 @@ async function start(){
   config=await response.json();
   validateConfig(config);
  }catch{
-  status.textContent='Portal LAB sin configuración válida. Publicar el paquete dist completo.';
+  status.textContent='Portal Oficial sin configuración válida. Publicar el paquete dist completo.';
   return;
  }
  try{
@@ -17,7 +17,7 @@ async function start(){
   globalThis.swlBackofficeClient=initializeClient(createClient,config);
   await import('./app.mjs');
  }catch{
-  status.textContent='Portal LAB no pudo cargar sus módulos. Revisar el paquete publicado.';
+  status.textContent='Portal Oficial no pudo cargar sus módulos. Revisar el paquete publicado.';
  }
 }
 await start();
