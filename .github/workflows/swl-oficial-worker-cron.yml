@@ -1,0 +1,80 @@
+name: SWL Oficial - verificar y registrar cron privado
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - publicacion-V5.9
+    paths:
+      - .github/workflows/swl-oficial-worker-cron.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swl-oficial-worker-cron
+  cancel-in-progress: false
+
+jobs:
+  register:
+    if: github.ref == 'refs/heads/publicacion-V5.9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Registrar exclusivamente cron del Worker Oficial
+        env:
+          CF_TOKEN: ${{ secrets.SWL_OFFICIAL_WORKER_CRON_TEMP_TOKEN }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+          import urllib.error
+
+          token = os.environ.get("CF_TOKEN", "")
+          if not token:
+              sys.exit("Detenido: falta el token temporal de alcance individual.")
+          url = "https://api.cloudflare.com/client/v4/accounts/206a6a889c3ae8cbe522fe45043d5e1f/workers/scripts/swl-oficial-notifications/schedules"
+          cron = "* * * * *"
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect())
+          def schedules(method, payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              request = urllib.request.Request(url, data=data, headers={
+                  "Authorization": "Bearer " + token,
+                  "Content-Type": "application/json",
+                  "Accept": "application/json"
+              }, method=method)
+              try:
+                  with opener.open(request, timeout=30) as response:
+                      obj = json.load(response)
+                  if obj.get("success") is not True:
+                      sys.exit("API no confirmó éxito.")
+                  rows = obj["result"]["schedules"]
+                  if not isinstance(rows, list):
+                      sys.exit("Respuesta inesperada.")
+                  values = [row["cron"] for row in rows]
+                  if any(not isinstance(v, str) for v in values):
+                      sys.exit("Formato inesperado.")
+                  return values
+              except urllib.error.HTTPError as exc:
+                  sys.exit("API HTTP " + str(exc.code) + "; no se muestra el cuerpo.")
+              except Exception:
+                  sys.exit("Error de conexión o formato; no se muestran detalles sensibles.")
+
+          before = schedules("GET")
+          if before == []:
+              if schedules("PUT", [{"cron": cron}]) != [cron]:
+                  sys.exit("Registro no confirmado; comprobar manualmente.")
+          elif before != [cron]:
+              sys.exit("Hay programación distinta; no se reemplazó.")
+          if schedules("GET") != [cron]:
+              sys.exit("Lectura de confirmación no coincide.")
+          print("Confirmado por API: un cron por minuto exclusivamente en swl-oficial-notifications.")
+          PY
