@@ -1,3 +1,8 @@
 # This worker validates the caller at Supabase Auth before handling any document.
 [functions.swl-document-edge]
 verify_jwt = false
+
+# The FCM worker validates its own dispatch secret, wake nonce and signed receipt.
+# It remains disabled until SWL_OFICIAL_PUSH_ENABLED and production-only credentials are configured.
+[functions.swl-fcm-dispatch]
+verify_jwt = false
