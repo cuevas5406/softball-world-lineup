@@ -690,7 +690,7 @@ class _SwlPlayerScreenState extends State<SwlPlayerScreen> {
             children: [
               Text(
                 _missingRpc(snapshot.error!)
-                    ? 'La vinculación de peloteros requiere habilitación en LAB.'
+                    ? 'La vinculación de peloteros requiere habilitación en Oficial.'
                     : 'No se pudo consultar el perfil.',
               ),
               TextButton(onPressed: _reload, child: const Text('Reintentar')),
@@ -1740,7 +1740,7 @@ class _SwlFanDirectorySearchState extends State<_SwlFanDirectorySearch> {
       }
       if (snapshot.hasError) {
         return ListTile(subtitle: Text(isPlayer && _missingRpc(snapshot.error!)
-            ? 'El directorio de peloteros aún no está habilitado en LAB.'
+            ? 'El directorio de peloteros aún no está habilitado en Oficial.'
             : 'No se pudo completar esta búsqueda.'));
       }
       final rows = snapshot.data ?? [];
