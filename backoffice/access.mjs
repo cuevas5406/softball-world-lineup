@@ -88,9 +88,9 @@ export function createAccess(client) {
     if(permission.error || typeof permission.data!=='boolean')
       return {stage:'enroll',message:'No se pudo comprobar la autorización de inscripción. Inténtalo de nuevo.'};
     if(!permission.data)
-      return {stage:'enrollmentDenied',message:'Esta cuenta LAB requiere autorización de inscripción del autenticador.'};
+      return {stage:'enrollmentDenied',message:'Esta cuenta Oficial requiere autorización de inscripción del autenticador.'};
     const result=await client.auth.mfa.enroll({
-      factorType:'totp',friendlyName:'SWL LAB '+crypto.randomUUID(),
+      factorType:'totp',friendlyName:'SWL Oficial '+crypto.randomUUID(),
     });
     const after=await client.auth.getSession();
     if(epoch!==generation || enrollmentSession!==enrollmentSessionKey(after.data?.session))
