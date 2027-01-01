@@ -1,3 +1,4 @@
+# Autorizado: generar AAB firmado de prueba cerrada; sin subida automática a Play.
 name: SWL V5.9 Oficial - AAB prueba cerrada
 on:
   push:
