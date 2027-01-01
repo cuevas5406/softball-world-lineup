@@ -1,0 +1,91 @@
+name: SWL V5.9 Oficial - paquete Backoffice
+on:
+  push:
+    branches: [publicacion-V5.9]
+    paths: ['backoffice/**', '.github/workflows/swl-v59-oficial-backoffice.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: swl-v59-oficial-backoffice
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/publicacion-V5.9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Validar fuentes y pruebas administrativas
+        run: |
+          set -euo pipefail
+          node --check backoffice/app.mjs
+          node --check backoffice/build.mjs
+          node --check backoffice/startup.mjs
+          node --test backoffice/*.test.mjs
+      - name: Preparar SDK ESM desde versiones exactas
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/swl-sdk"
+          mkdir -p "$sdk"
+          npm install --prefix "$sdk" --ignore-scripts --no-audit --no-fund --save-exact @supabase/supabase-js@2.120.0 esbuild@0.25.12
+          printf '%s\n' 'export {createClient} from "@supabase/supabase-js";' > "$sdk/entry.mjs"
+          "$sdk/node_modules/.bin/esbuild" "$sdk/entry.mjs" --bundle --platform=browser --format=esm --target=es2022 --outfile="$sdk/supabase.mjs"
+          node --input-type=module -e 'const m=await import(process.argv[1]);if(typeof m.createClient!=="function")process.exit(1)' "$sdk/supabase.mjs"
+          printf 'SWL_SDK_BUNDLE=%s\n' "$sdk/supabase.mjs" >> "$GITHUB_ENV"
+      - name: Empaquetar contra Supabase Oficial
+        env:
+          SWL_OFICIAL_PORTAL_PUBLISHABLE_KEY: ${{ secrets.SWL_OFFICIAL_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$SWL_OFICIAL_PORTAL_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]
+          curl --fail --silent --show-error --max-time 30 -o /dev/null -H "apikey: $SWL_OFICIAL_PORTAL_PUBLISHABLE_KEY" https://epqyabaegmyjtwqezvbc.supabase.co/auth/v1/settings
+          node backoffice/build.mjs
+          unset SWL_OFICIAL_PORTAL_PUBLISHABLE_KEY
+          node --input-type=module -e 'import fs from "node:fs";const config=JSON.parse(fs.readFileSync("backoffice/dist/config.json"));if(config.url!=="https://epqyabaegmyjtwqezvbc.supabase.co"||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey))process.exit(1)'
+          test -s backoffice/dist/index.html
+          test -s backoffice/dist/vendor/supabase.mjs
+          test -s backoffice/dist/live-ranking-bridge.js
+          if grep -RqlE 'wgeziptdoabyicufnrfk|swl-backoffice-lab\.pages\.dev|sb_secret_[A-Za-z0-9_-]+' backoffice/dist; then
+            echo '::error::Referencia LAB o clave privada en paquete'
+            exit 1
+          fi
+          node -e 'globalThis.self=globalThis;require(process.argv[1]);const a=globalThis.swlNewPitchingRanking();if(a(JSON.stringify({page:{players:[],games:[]}}))!=="OK")process.exit(1);const result=JSON.parse(a(JSON.stringify({limit:100})));if(result.state!=="LIVE"||result.positions.length)process.exit(1)' "$GITHUB_WORKSPACE/backoffice/dist/live-ranking-bridge.js"
+      - name: Preparar paquete para Cloudflare Pages
+        run: |
+          set -euo pipefail
+          cat > backoffice/dist/_headers <<'HEADERS'
+          /*
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: no-referrer
+            X-Robots-Tag: noindex, nofollow
+            Permissions-Policy: camera=(), microphone=(), geolocation=()
+          /config.json
+            Cache-Control: no-store
+          /index.html
+            Cache-Control: no-cache
+          HEADERS
+          mkdir -p entrega
+          (cd backoffice/dist && zip -q -r "$GITHUB_WORKSPACE/entrega/SWL-V59-Backoffice-Oficial.zip" .)
+          unzip -tq entrega/SWL-V59-Backoffice-Oficial.zip
+          cp "$RUNNER_TEMP/swl-sdk/package-lock.json" entrega/sdk-package-lock.json
+          printf '%s\n' "$GITHUB_SHA" > entrega/commit.txt
+          (cd entrega && sha256sum SWL-V59-Backoffice-Oficial.zip sdk-package-lock.json > SHA256SUMS.txt)
+          echo 'Paquete del Backoffice Oficial validado; no publicado automáticamente.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SWL-V59-BACKOFFICE-OFICIAL
+          path: entrega/
+          if-no-files-found: error
+          retention-days: 14
