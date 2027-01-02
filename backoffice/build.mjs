@@ -13,7 +13,7 @@ if(!sdk.length)throw Error('SDK vacío');
 const config={url:'https://wgeziptdoabyicufnrfk.supabase.co',publishableKey:process.env.SWL_PORTAL_PUBLISHABLE_KEY};
 validateConfig(config);
 await mkdir(resolve(output,'vendor'),{recursive:true});
-for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs','ad-preview.mjs','sports-photo.mjs','live-ranking.mjs'])await copyFile(resolve(root,name),resolve(output,name));
+for(const name of ['index.html','style.css','logo.png','startup.mjs','bootstrap.mjs','app.mjs','access.mjs','campaign-form.mjs','ad-preview.mjs','sports-photo.mjs','live-ranking.mjs','audience.mjs'])await copyFile(resolve(root,name),resolve(output,name));
 const deps=spawnSync('flutter',['pub','get','--enforce-lockfile'],{cwd:resolve(root,'..'),stdio:'inherit'});
 if(deps.error||deps.status!==0)throw Error('No se pudieron resolver las dependencias Flutter fijadas');
 const compile=spawnSync('dart',['compile','js','-O2',resolve(root,'live-ranking-bridge.dart'),'-o',resolve(output,'live-ranking-bridge.js')],{cwd:resolve(root,'..'),stdio:'inherit'});
