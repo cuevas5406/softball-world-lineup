@@ -148,6 +148,13 @@ export function createAccess(client) {
     if(action!=='list'&&!result.data?.id)throw Error('Registro no confirmado');
     return result.data;
   }
+  async function audience(view='capabilities',search='',offset=0) {
+    const state=await inspect(),epoch=generation;
+    if(state.stage!=='ready'||!state.capabilities.sponsors)throw Error('Sin permiso');
+    const result=await client.rpc('swl_pf_backoffice_audience',{p_view:view,p_search:search,p_offset:offset});
+    if(result.error||epoch!==generation||!result.data||typeof result.data!=='object')throw Error('Consulta no disponible');
+    return result.data;
+  }
   async function commercialReport() {
     const state=await inspect(),epoch=generation;
     if(state.stage!=='ready'||!state.capabilities.sponsors)throw Error('Sin permiso');
@@ -231,7 +238,7 @@ export function createAccess(client) {
     return result.data;
   }
   async function logout(){clear();const result=await client.auth.signOut();if(result.error)throw Error('Cierre no confirmado');}
-  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,commercialReport,uploadAdImage,saveCampaign,stadiumPicture,editStadium,decideStadium,mergeStadium,archiveChallenge,logout,clear};
+  return {inspect,login,enroll,keepEnrollment,verify,audit,read,editorial,audience,commercialReport,uploadAdImage,saveCampaign,stadiumPicture,editStadium,decideStadium,mergeStadium,archiveChallenge,logout,clear};
 }
 
 export function validateCampaign(input) {

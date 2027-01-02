@@ -1,3 +1,4 @@
+import {mountAudience} from './audience.mjs';
 import {profiles,bannerGeometry,carouselGeometry,campaignClickDestination,carouselContent,campaignStatus,coverage} from './ad-preview.mjs';
 import {campaignInput,commercialTerms,venueInput} from './campaign-form.mjs';
 import {createAccess,revalidateCapabilities,validateCampaign,enrollmentSessionKey} from './access.mjs';
@@ -6,7 +7,7 @@ import {resolveSportsPhoto} from './sports-photo.mjs';
 const el=id=>document.getElementById(id);
 const client=globalThis.swlBackofficeClient;
 if(client) {
- const access=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
+ const access=createAccess(client),audienceAccess=createAccess(client); let version=0; let editing=null; let activePermissions=null; let editorialKind='campaign'; let draftItem=null; let previewFile=null; let previewSignature=null; let imageUrl=null; let imageGeneration=0;
  const workspaces=new Map(), scrollPositions=new Map();
  const socialStorageKey='swl.backoffice.socialDraft';
  const socialSectionKey='swl.backoffice.socialSection';
@@ -615,9 +616,9 @@ if(client) {
  rankingButton.onclick=()=>openEditorialShortcut('live_month');
 
  const moduleTitles={sponsors:'Campañas publicitarias',carousel:'Carrusel',stadiums:'Revisión de estadios',
-  photos:'Fotografías pendientes',archive:'Retiro administrativo',audit:'Mi actividad auditada',social:'Premios, rankings y contenido para redes'};
+  photos:'Fotografías pendientes',archive:'Retiro administrativo',audit:'Mi actividad auditada',social:'Premios, rankings y contenido para redes',audience:'Audiencia y directorios'};
  function selectModule(scope){
-  el('socialEditor')?.remove();
+  el('socialEditor')?.remove();el('audiencePanel')?.remove();
   view=scope;
   if(scope&&sessionKey){
    try{
@@ -640,8 +641,11 @@ if(client) {
   el('adFrame').replaceChildren();el('adPreview').hidden=true;el('publishCampaign').disabled=true;
   el('adDestination').removeAttribute('href');
  }
- function hide(preserve=false){if(!preserve){workspaces.clear();scrollPositions.clear();sessionKey=null;suspended=null;}clearEditor();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','social','awardsShortcut','rankingsShortcut','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('results').replaceChildren();selectModule(null);}
- function show(state,preserve=false){hide(preserve);if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}sessionKey=state.sessionKey??null;activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';socialButton.hidden=state.stage!=='ready'||state.capabilities?.sponsors!==true;awardButton.hidden=socialButton.hidden;rankingButton.hidden=socialButton.hidden;for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;}
+ function hide(preserve=false){audienceAccess.clear();if(!preserve){workspaces.clear();scrollPositions.clear();sessionKey=null;suspended=null;}clearEditor();el('totpManual').open=false;el('totpManual').hidden=true;el('totpSetupKey').textContent='';el('totpQr').removeAttribute('src');el('totpQr').hidden=true;activePermissions=null;el('mfa').reset();for(const id of ['login','mfa','enroll','logout','modules','sponsors','carousel','stadiums','photos','archive','audit','audience','social','awardsShortcut','rankingsShortcut','newCampaign','campaign'])el(id).hidden=true;editing=null;el('campaign').reset();el('coverageRows').replaceChildren();el('results').replaceChildren();selectModule(null);}
+ function show(state,preserve=false){hide(preserve);if(document.hidden && state.stage==='ready'){restoreOnReturn=true;return;}sessionKey=state.sessionKey??null;activePermissions=state.stage==='ready'?state.capabilities:null;el('status').textContent=state.message??labels[state.stage];el('login').hidden=state.stage!=='login';el('enroll').hidden=state.stage!=='enroll';el('mfa').hidden=!['mfa','enrolling'].includes(state.stage);if(state.stage==='enrolling'){if(state.qr){el('totpQr').src=state.qr;el('totpQr').hidden=false;}if(state.setupKey){el('totpSetupKey').textContent=state.setupKey;el('totpManual').hidden=false;}}el('logout').hidden=state.stage==='login';el('modules').hidden=state.stage!=='ready';el('carousel').hidden=state.capabilities?.sponsors!==true;el('photos').hidden=state.capabilities?.stadiums!==true;el('audit').hidden=state.stage!=='ready';socialButton.hidden=state.stage!=='ready'||state.capabilities?.sponsors!==true;awardButton.hidden=socialButton.hidden;rankingButton.hidden=socialButton.hidden;for(const scope of ['sponsors','stadiums','archive'])el(scope).hidden=state.capabilities?.[scope]!==true;if(state.stage==='ready'&&state.capabilities?.sponsors===true){
+ const permissions=activePermissions,key=sessionKey;
+ void audienceAccess.audience().then(data=>{if(activePermissions===permissions&&sessionKey===key&&!document.hidden)el('audience').hidden=data.allowed!==true;}).catch(()=>{});
+ }}
  function restoreSocialSection(){
   if(!sessionKey||activePermissions?.sponsors!==true)return;
   let savedSession;
@@ -878,6 +882,12 @@ if(client) {
    restoreScroll(scope,stamp);
   }catch{if(stamp===version){hide();el('logout').hidden=false;el('status').textContent='Consulta no autorizada o no disponible.';}}
  }
+ el('audience').onclick=()=>{
+   if(busy||el('audience').hidden)return;
+   rememberView();selectModule('audience');clearEditor();const stamp=++version;
+   el('newCampaign').hidden=true;el('results').replaceChildren();
+   mountAudience(el('results').parentElement,(...args)=>audienceAccess.audience(...args),()=>stamp===version&&view==='audience'&&Boolean(activePermissions));
+  };
  for(const scope of ['sponsors','stadiums','photos','carousel'])el(scope).onclick=()=>{if(!busy)void load(scope);};
  el('archive').onclick=()=>{
   if(busy)return;

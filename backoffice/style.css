@@ -56,3 +56,12 @@ button:disabled{opacity:.6;cursor:default}
 #socialEditor input[type="file"]::file-selector-button{font:inherit;margin-inline-end:.35rem}
 #socialEditor [data-comparison] table{inline-size:max-content;min-inline-size:100%;border-collapse:collapse}
 #socialEditor [data-comparison] :is(th,td){text-align:start;padding:.35rem .5rem;border-bottom:1px solid var(--line)}
+
+.audience-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.audience-metrics>div{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid #526070;border-radius:10px}
+.audience-metrics strong{font-size:1.6rem;color:#ffc928}
+.audience-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}
+.audience-table-wrap{overflow-x:auto;max-width:100%}
+.audience-table-wrap table{border-collapse:collapse;width:100%}
+.audience-table-wrap th,.audience-table-wrap td{padding:10px;text-align:left;border-bottom:1px solid #526070}
+.audience-pager{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
