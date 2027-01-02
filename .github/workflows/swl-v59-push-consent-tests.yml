@@ -1,0 +1,27 @@
+name: SWL V5.9 - Consentimiento inicial push (solo pruebas)
+on:
+  push:
+    branches: [pruebas-de-V5.9]
+    paths:
+      - 'lib/swl_push_consent.dart'
+      - 'lib/swl_push_notifications.dart'
+      - 'lib/swl_notification_center.dart'
+      - 'test/swl_push_consent_test.dart'
+      - '.github/workflows/swl-v59-push-consent-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  push-consent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib/main.dart lib/swl_push_consent.dart lib/swl_push_notifications.dart lib/swl_notification_center.dart test/swl_push_consent_test.dart
+      - run: flutter test --no-pub test/swl_push_consent_test.dart test/swl_notification_center_test.dart --reporter expanded

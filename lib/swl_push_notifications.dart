@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'swl_push_consent.dart';
 
 /// A push received while the app is backgrounded is handled by Android/FCM.
 /// Never call Supabase or write private data from this background isolate.
@@ -154,6 +155,77 @@ class SwlPushNotifications {
     } catch (_) {
       debugPrint('Permiso de notificaciones no disponible.');
       return false;
+    }
+  }
+
+  bool _offeringInitialConsent = false;
+  static const _initialConsentKey = 'swl.push.initial-consent.v1.';
+
+  /// Do not register a token or persist opt-in unless Android grants permission.
+  Future<SwlPushConsentResult> enableCurrentDevice() async {
+    if (!_android) return SwlPushConsentResult.unavailable;
+    await initialize();
+    final session = _sessionId();
+    if (!_initialized || session == null) return SwlPushConsentResult.unavailable;
+    return swlActivatePushConsent(
+      isCurrent: () => _sessionId() == session,
+      requestPermission: requestPermission,
+      saveConsent: () async {
+        final result = await Supabase.instance.client.rpc(
+          'swl_v59_notifications',
+          params: {'p_action': 'preferences', 'p_data': {'push': true}},
+        ).timeout(const Duration(seconds: 10));
+        return result is Map && (result['preferences'] as Map?)?['push'] == true;
+      },
+      registerDevice: () async {
+        await registerCurrentDevice();
+        return _registeredSession == session;
+      },
+    );
+  }
+
+  /// Offer once per installed app/account. Never confuse a dismissal with
+  /// consent, and never carry a prompt across an account/session switch.
+  Future<SwlPushConsentResult?> offerInitialConsent(
+    Future<bool?> Function() ask,
+  ) async {
+    if (!_android || !_initialized || _offeringInitialConsent) return null;
+    final session = _sessionId();
+    final account = Supabase.instance.client.auth.currentUser?.id;
+    if (session == null || account == null) return null;
+    bool current() => !_suspended && _sessionId() == session &&
+        Supabase.instance.client.auth.currentUser?.id == account;
+    _offeringInitialConsent = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = '$_initialConsentKey$account';
+      if (!current() || prefs.getBool(key) == true) return null;
+      final os = await FirebaseMessaging.instance.getNotificationSettings();
+      final state = await Supabase.instance.client.rpc(
+        'swl_v59_notifications',
+        params: {'p_action': 'read', 'p_data': <String, dynamic>{}},
+      ).timeout(const Duration(seconds: 10));
+      if (!current()) return null;
+      final consent = state is Map && (state['preferences'] as Map?)?['push'] == true;
+      if (!swlShouldOfferInitialPush(
+        alreadyOffered: false,
+        osAllowed: os.authorizationStatus == AuthorizationStatus.authorized,
+        accountConsent: consent,
+      )) {
+        await prefs.setBool(key, true);
+        return null;
+      }
+      final choice = await ask();
+      if (!current() || choice == null) return null;
+      await prefs.setBool(key, true);
+      if (!current()) return null;
+      if (!choice) return SwlPushConsentResult.later;
+      return await enableCurrentDevice();
+    } catch (_) {
+      debugPrint('SWL: no se pudo comprobar el consentimiento inicial.');
+      return null;
+    } finally {
+      _offeringInitialConsent = false;
     }
   }
 

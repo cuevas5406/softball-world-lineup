@@ -16,6 +16,7 @@ import 'swl_game_detail_page.dart' show SwlGameDetailPage;
 import 'swl_code_input.dart';
 import 'swl_role_screens.dart';
 import 'swl_push_notifications.dart';
+import 'swl_push_consent.dart';
 import 'swl_notification_center.dart';
 import 'swl_player_positions.dart';
 import 'swl_publication_settings.dart';
@@ -1545,7 +1546,47 @@ class _MainAppMasterHubState extends State<MainAppMasterHub> {
         if (mounted && (fromTray || initial?.data['screen'] == 'notifications')) {
           await _openNotices();
         }
-        if (mounted) unawaited(push.registerCurrentDevice());
+        if (!mounted) return;
+        final consent = await push.offerInitialConsent(() async {
+          if (!mounted) return null;
+          return showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialog) => AlertDialog(
+              title: const Text('Activa las notificaciones'),
+              content: const Text(
+                'Recibe avisos de partidos, retos, cancelaciones y resultados. '
+                'Puedes cambiar esta opción desde la campana de SWL.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog, false),
+                  child: const Text('Ahora no'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, true),
+                  child: const Text('Activar'),
+                ),
+              ],
+            ),
+          );
+        });
+        if (!mounted) return;
+        if (consent == null) {
+          unawaited(push.registerCurrentDevice());
+        } else if (consent == SwlPushConsentResult.denied ||
+            consent == SwlPushConsentResult.pending) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(consent == SwlPushConsentResult.denied
+                ? 'El permiso de Android no está activo. Puedes habilitarlo en Ajustes.'
+                : 'El registro de notificaciones aún no se confirmó. Revisa la campana.'),
+            action: consent == SwlPushConsentResult.denied
+                ? SnackBarAction(label: 'Ajustes', onPressed: () {
+                    unawaited(push.openAndroidNoticeSettings());
+                  })
+                : null,
+          ));
+        }
       } catch (_) {
         debugPrint('SWL_BOOT: notificaciones no disponibles');
       }

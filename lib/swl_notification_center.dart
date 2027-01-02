@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'swl_agenda_date.dart';
 import 'swl_push_notifications.dart';
+import 'swl_push_consent.dart';
 
 typedef SwlNoticeCall = Future<Map<String, dynamic>> Function(
   String action,
@@ -83,25 +84,38 @@ class _SwlNotificationCenterState extends State<SwlNotificationCenter> {
   }
 
   Future<void> _preference(String key, bool enabled) async {
-    await _run('preferences', {key: enabled});
-    if (key != 'push' || _failed || !mounted) return;
-    final push = SwlPushNotifications.instance;
-    if (enabled) {
-      await push.initialize();
-      if (await push.requestPermission()) {
-        await push.registerCurrentDevice();
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Android no habilitó las notificaciones push. El centro sigue disponible.',
-            ),
-          ),
-        );
+    if (_busy) return;
+    if (key != 'push' || !enabled) {
+      await _run('preferences', {key: enabled});
+      if (key == 'push' && !_failed && mounted) {
+        await SwlPushNotifications.instance.unregisterCurrentDevice();
       }
-    } else {
-      await push.unregisterCurrentDevice();
+      return;
     }
+    // Store account consent only after Android has granted local permission.
+    setState(() => _busy = true);
+    final push = SwlPushNotifications.instance;
+    SwlPushConsentResult outcome;
+    try {
+      outcome = await push.enableCurrentDevice();
+    } catch (_) {
+      outcome = SwlPushConsentResult.unavailable;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    await _run('read');
+    if (!mounted || outcome == SwlPushConsentResult.registered) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(outcome == SwlPushConsentResult.denied
+          ? 'Android no habilitó las notificaciones. El centro sigue disponible.'
+          : 'No se confirmó el registro de notificaciones. Inténtalo de nuevo.'),
+      action: outcome == SwlPushConsentResult.denied
+          ? SnackBarAction(label: 'Ajustes', onPressed: () {
+              push.openAndroidNoticeSettings();
+            })
+          : null,
+    ));
   }
 
   Future<void> _openPreferences() => showModalBottomSheet<void>(
